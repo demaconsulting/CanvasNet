@@ -1,6 +1,7 @@
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>How a filter primitive names its input.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgFilterInputKind
 {
     /// <summary>The attribute is absent: the previous primitive's result (or the source graphic for the first).</summary>
@@ -22,6 +23,7 @@ public enum SvgFilterInputKind
 public readonly record struct SvgFilterInput(SvgFilterInputKind Kind, string? Name);
 
 /// <summary>An <c>feComposite</c> operator.</summary>
+/// <remarks>New members may be added if the Filter Effects specification adds operators, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgCompositeOperator
 {
     /// <summary><c>over</c>.</summary>
@@ -44,6 +46,7 @@ public enum SvgCompositeOperator
 }
 
 /// <summary>An <c>feBlend</c> mode.</summary>
+/// <remarks>The keyword set follows CSS Compositing, which may grow: new members may be added, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgBlendMode
 {
     /// <summary><c>normal</c>.</summary>
@@ -96,6 +99,7 @@ public enum SvgBlendMode
 }
 
 /// <summary>An <c>feColorMatrix</c> type.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgColorMatrixType
 {
     /// <summary><c>matrix</c>, twenty values.</summary>
@@ -112,6 +116,7 @@ public enum SvgColorMatrixType
 }
 
 /// <summary>A transfer function type of <c>feFuncR</c>, <c>feFuncG</c>, <c>feFuncB</c>, and <c>feFuncA</c>.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgFuncType
 {
     /// <summary><c>identity</c>.</summary>
@@ -131,6 +136,7 @@ public enum SvgFuncType
 }
 
 /// <summary>A color channel.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgChannel
 {
     /// <summary>Red (<c>R</c>).</summary>
@@ -147,6 +153,7 @@ public enum SvgChannel
 }
 
 /// <summary>An <c>feMorphology</c> operator.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgMorphologyOperator
 {
     /// <summary><c>erode</c>.</summary>
@@ -157,6 +164,7 @@ public enum SvgMorphologyOperator
 }
 
 /// <summary>An <c>edgeMode</c> of <c>feConvolveMatrix</c>.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgEdgeMode
 {
     /// <summary><c>duplicate</c>.</summary>
@@ -170,6 +178,7 @@ public enum SvgEdgeMode
 }
 
 /// <summary>The lighting model of an <c>feDiffuseLighting</c> or <c>feSpecularLighting</c>.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgLightingKind
 {
     /// <summary><c>feDiffuseLighting</c>.</summary>
@@ -180,6 +189,7 @@ public enum SvgLightingKind
 }
 
 /// <summary>The <c>type</c> of an <c>feTurbulence</c>.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgTurbulenceType
 {
     /// <summary><c>turbulence</c>.</summary>

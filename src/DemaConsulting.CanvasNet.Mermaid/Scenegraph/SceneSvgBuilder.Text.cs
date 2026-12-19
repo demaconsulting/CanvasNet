@@ -106,7 +106,7 @@ internal sealed partial class SceneSvgBuilder
         var parts = new List<SvgNode>(1 + runs.Count);
         parts.Add(new SvgText
         {
-            Style = runs.Count == 1 ? _pool.Intern(TextStyle(runs[0].Run, runs[0].Face, stroke, item.Anchor)) : SvgStyle.Empty,
+            Style = runs.Count == 1 ? SvgFactory.Share(TextStyle(runs[0].Run, runs[0].Face, stroke, item.Anchor)) : SvgStyle.Empty,
             Space = SvgXmlSpace.Preserve,
             Position = At(item.X, item.Baseline),
             Content = content,
@@ -121,7 +121,7 @@ internal sealed partial class SceneSvgBuilder
             {
                 parts.Add(new SvgPath
                 {
-                    Style = _pool.Intern(FillStyle(run.Color)),
+                    Style = SvgFactory.Share(FillStyle(run.Color)),
                     D = SvgPathData.FromPath(ScenePainter.UnderlineBar(face, size, x, item.Baseline, width)),
                     Class = RoleClass(item.Role),
                 });
@@ -170,7 +170,7 @@ internal sealed partial class SceneSvgBuilder
                     ? new SvgTextRun(text)
                     : new SvgTspan
                     {
-                        Style = _pool.Intern(TextStyle(run, face, stroke, SceneTextAnchor.Start)),
+                        Style = SvgFactory.Share(TextStyle(run, face, stroke, SceneTextAnchor.Start)),
                         Position = At(x, item.Baseline),
                         Content = [new SvgTextRun(text)],
                     });

@@ -64,12 +64,23 @@ internal sealed record SvgPositionBindings(IReadOnlyList<(string Name, string Va
         new([.. Attributes.Select(a => (a.Name, map(a.Value)))]);
 }
 
-/// <summary>The base of every node of the typed SVG model; the hierarchy is closed to this assembly.</summary>
+/// <summary>The base of every node of the typed SVG model; only this assembly derives from it.</summary>
 /// <remarks>
-///     Nodes are immutable value records, so two documents with the same content compare equal and rewriting
-///     passes use <c>with</c>. References between nodes are by id (<see cref="SvgRef{T}"/>), never by pointer.
-///     A node holds only what SVG defines: what a load adds (findings, source lines, CanvasNet extensions) is kept
-///     beside the tree, in the <see cref="SvgDocument"/>.
+///     <para>
+///         Nodes are immutable value records, so two documents with the same content compare equal and rewriting
+///         passes use <c>with</c>. References between nodes are by id (<see cref="SvgRef{T}"/>), never by pointer.
+///         A node holds only what SVG defines: what a load adds (findings, source lines, CanvasNet extensions) is kept
+///         beside the tree, in the <see cref="SvgDocument"/>.
+///     </para>
+///     <para>
+///         <b>The set of node kinds may grow.</b> A consumer must not assume the kinds known today are the only ones:
+///         a container's children are typed <see cref="SvgNode"/>, and code that walks them handles a kind it does not
+///         know (it skips it or copies it unchanged). The model carries a defined subset of SVG; what it does not carry
+///         (<c>foreignObject</c>, scripts, animation, unknown and foreign-namespace elements) is dropped when a document is
+///         loaded and reported on <see cref="SvgDocument.Diagnostics"/>. A later version may preserve unknown elements with a
+///         node such as an <c>SvgUnknownElement</c> derived from <see cref="SvgNode"/>; that is an addition that code written
+///         against the base type keeps working with.
+///     </para>
 /// </remarks>
 public abstract record SvgNode
 {
@@ -456,6 +467,7 @@ public abstract record SvgPaintServer : SvgElement
 }
 
 /// <summary>A gradient spread method.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgSpread
 {
     /// <summary><c>pad</c>.</summary>
@@ -610,6 +622,7 @@ public sealed record SvgMask : SvgContainer
 }
 
 /// <summary>The <c>markerUnits</c> of a marker.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgMarkerUnits
 {
     /// <summary><c>strokeWidth</c>.</summary>
@@ -620,6 +633,7 @@ public enum SvgMarkerUnits
 }
 
 /// <summary>The kind of a marker's <c>orient</c>.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgOrientKind
 {
     /// <summary>A fixed angle.</summary>

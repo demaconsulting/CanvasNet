@@ -10,8 +10,8 @@ Four test classes in `test/DemaConsulting.CanvasNet.Svg.Tests/Model/` cover the 
   or parsed) and tests the internals: the immutable list, path data equality and conversion, `with` copies, hrefs, the
   id index, and the defaults. The unit uses the real core `PathBuilder` (a sibling in-house unit), so nothing is mocked.
 - `SvgDocumentApiTests.cs` tests the entry points and the construction helpers: `SvgFactory`, `SvgPathBuilder`,
-  `SvgPaint.Parse`, the implicit `double` to `SvgLength` conversion, `SvgStylePool`, save and load as text, stream, and
-  file, rendering, and the document walks.
+  `SvgPaint.Parse`, the implicit `double` to `SvgLength` conversion, `SvgFactory.Share`, save and load as text, stream,
+  and file, rendering, and the document walks.
 - `SvgPublicApiTests.cs` is the consumer's view: it uses **only public members** to build a diagram (a gradient, a
   marker, a group with a transform, shapes, a path, text), write it, read it back, compare the models, and draw both,
   so it proves the public API is enough for the whole path from construction to pixels.
@@ -74,17 +74,17 @@ parents; walks a very deep tree without overflowing the stack.
 Parses a fragment (with surrounding white space), a data URI in upper case, and a file name, and asserts the kind and
 the trimmed text.
 
-##### CanvasNetSvg-Model-SvgDocumentModel-PublicSurface: The Model Is A Public, Closed, Immutable API
+##### CanvasNetSvg-Model-SvgDocumentModel-PublicSurface: The Model Is A Public, Immutable API
 
 **Tests**: `SvgPublicSurface_ModelNamespace_IsPublishedAndNotExperimental`,
 `SvgPublicSurface_Internals_StayInternal`, `SvgPublicSurface_ModelTypes_AreImmutableValues`,
 `SvgPublicSurface_NodeTypes_AreSealedOrAbstractRecords`
 
-Asserts by reflection that the document, the nodes, the style, the values, the path data, and the helpers are public
-and carry no experimental or obsolete attribute; that each internal type listed (the side table, the list, the keyword
-tables, the reader, the writer, the binder, the style builder, the limits, and the renderer) is not visible outside the
-assembly; that no public type has a public field or a set accessor that is not an `init` accessor; and that every node
-is a sealed record or an abstract base that cannot be derived from outside the assembly.
+Asserts by reflection that the document, the nodes, the style, the values, the path data, and the helpers are public and
+carry no experimental or obsolete attribute; that each internal type listed (the side table, the list, the keyword
+tables, the reader, the writer, the binder, the style builder, the style pool, the limits, and the renderer) is not
+visible outside the assembly; that no public type has a public field or a set accessor that is not an `init` accessor;
+and that every node is a sealed record or an abstract base that cannot be derived from outside the assembly.
 
 ##### CanvasNetSvg-Model-SvgDocumentModel-BuildSaveLoadRender: A Document Can Be Built, Written, Read, And Drawn
 
@@ -107,12 +107,34 @@ surface, that `RenderOnto` leaves earlier pixels under the drawing, and that an 
 **Tests**: `SvgFactory_Document_SizesRootAndViewBox`, `SvgFactory_Style_SpecifiesOnlyGivenProperties`,
 `SvgFactory_Transforms_ComposeLikeTheSvgTransformList`, `SvgLength_ImplicitConversion_FromDouble_IsUserUnits`,
 `SvgPaint_Parse_ReadsEachKindOfPaint`, `SvgPathBuilder_Build_KeepsTheCommandsAsWritten`,
-`SvgStylePool_Intern_EqualStyles_ShareOneInstance`
+`SvgFactory_Share_EqualStyles_ShareOneInstance`
 
 Asserts the root size and view box of a factory document, that a factory style specifies only the properties it is
 given, that the translate, scale, and rotate helpers compose as an SVG transform list does, that a number converts to a
 length in user units, that paint text parses to each paint kind and an invalid text does not, that the path builder
-keeps its commands, and that the pool returns one instance for equal styles.
+keeps its commands, and that `SvgFactory.Share` returns one instance for equal styles (the empty style stays the shared
+empty singleton) and rejects a null style.
+
+##### CanvasNetSvg-Model-SvgDocumentModel-ReadBudgets: A Caller Can Bound A Load
+
+**Tests**: `SvgDocument_Parse_OverACallerBudget_FailsNamingTheBudget`,
+`SvgReadOptions_Budgets_CanOnlyBeTightened_AndTheCodecHonorsThem`
+
+For each budget (elements, depth, attribute length, image data, geometry work, document characters) loads a document
+that is within the default budgets through `Parse` and asserts that, with that one budget tightened, `Parse`, `Load`
+of a stream, and `Load` of a file all throw `InvalidDataException` with the same message that names the budget; asserts
+that a zero budget and a budget above the ceiling throw `ArgumentOutOfRangeException`, that the defaults are the
+ceilings, and that `SvgCodec` honors `SvgLoadOptions.ReadOptions`.
+
+##### CanvasNetSvg-Model-SvgDocumentModel-AdditiveEvolution: Unknown Content Is Dropped, And The Surface Can Grow
+
+**Tests**: `SvgReader_Read_UnknownElement_DroppedWithDiagnostic`,
+`SvgPublicSurface_NodeTypes_AreSealedOrAbstractRecords`
+
+Loads an unknown element and asserts it is dropped with the `svg-unknown-element` finding; asserts that every node is
+a sealed record or an abstract record with no accessible constructor, so that a new node kind derives from the same
+base without changing an existing type. That children are typed as `SvgNode` and that there is no exhaustive-switch
+helper are properties of the signatures, which the API baseline guards.
 
 ##### CanvasNetSvg-Model-SvgDocumentModel-LoadDiagnostics: A Load Keeps Its Findings Beside The Tree
 

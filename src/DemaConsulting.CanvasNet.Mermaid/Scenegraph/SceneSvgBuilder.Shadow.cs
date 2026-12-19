@@ -77,7 +77,7 @@ internal sealed partial class SceneSvgBuilder
                         Dx = key.Dx,
                         Dy = key.Dy,
                         StdDeviationX = key.Sigma,
-                        Style = _pool.Intern(flood),
+                        Style = SvgFactory.Share(flood),
                     },
                 ],
             };

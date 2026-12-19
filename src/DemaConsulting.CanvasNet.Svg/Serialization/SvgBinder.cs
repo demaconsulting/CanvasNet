@@ -131,11 +131,11 @@ internal sealed partial class SvgBinder
 
     /// <summary>Charges geometry work against the document budget.</summary>
     /// <param name="amount">The commands or points just parsed.</param>
-    /// <exception cref="InvalidDataException">Thrown when the document total exceeds <see cref="SvgLimits.MaxGeometryWork"/>.</exception>
+    /// <exception cref="InvalidDataException">Thrown when the document total exceeds the geometry budget of the read.</exception>
     private void ChargeGeometry(int amount)
     {
         _geometryWork += amount;
-        if (_geometryWork > SvgLimits.MaxGeometryWork)
+        if (_geometryWork > _raw.Limits.MaxGeometryWork)
         {
             ThrowGeometryBudget();
         }
@@ -143,9 +143,9 @@ internal sealed partial class SvgBinder
 
     /// <summary>Fails the load because the document's geometry budget is used up.</summary>
     /// <exception cref="InvalidDataException">Always thrown.</exception>
-    private static void ThrowGeometryBudget() =>
+    private void ThrowGeometryBudget() =>
         throw new InvalidDataException(
-            string.Create(CultureInfo.InvariantCulture, $"The document's path and polygon data exceed {SvgLimits.MaxGeometryWork} commands and points."));
+            string.Create(CultureInfo.InvariantCulture, $"The document's path and polygon data exceed {_raw.Limits.MaxGeometryWork} commands and points."));
 
     /// <summary>Shortens an attribute value for a message.</summary>
     /// <param name="value">The value.</param>

@@ -101,7 +101,7 @@ internal sealed partial class SceneSvgBuilder
             Height = SvgLength.User((float)(height / placement.Scale)),
             AspectRatio = new SvgAspectRatio(SvgAlign.None, false),
             Href = SvgHref.Parse(href),
-            Style = _pool.Intern(style),
+            Style = SvgFactory.Share(style),
             Class = RoleClass(item.Role),
         });
     }

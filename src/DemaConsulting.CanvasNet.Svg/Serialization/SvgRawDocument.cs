@@ -125,6 +125,9 @@ internal sealed class SvgRawDocument : ICssElementSource
         _counter = counter;
     }
 
+    /// <summary>Gets the size budgets of this read.</summary>
+    public SvgReadLimits Limits => _limits;
+
     /// <summary>Gets the number of nodes, text included.</summary>
     public int Count => _nodes.Count;
 
@@ -514,16 +517,16 @@ internal sealed class SvgRawDocument : ICssElementSource
         }
 
         // Charge the budgets: nesting depth (root is 1) and the total element count
-        if (reader.Depth + 1 > SvgLimits.MaxDepth)
+        if (reader.Depth + 1 > _limits.MaxDepth)
         {
             throw new InvalidDataException(
-                string.Create(CultureInfo.InvariantCulture, $"The document's elements are nested deeper than {SvgLimits.MaxDepth} levels."));
+                string.Create(CultureInfo.InvariantCulture, $"The document's elements are nested deeper than {_limits.MaxDepth} levels."));
         }
 
-        if (++ElementCount > SvgLimits.MaxElements)
+        if (++ElementCount > _limits.MaxElements)
         {
             throw new InvalidDataException(
-                string.Create(CultureInfo.InvariantCulture, $"The document contains more than {SvgLimits.MaxElements} elements."));
+                string.Create(CultureInfo.InvariantCulture, $"The document contains more than {_limits.MaxElements} elements."));
         }
 
         // Copy the attributes: the ones the model understands (no-namespace, xlink, xml, and the position bindings) and, under a name
@@ -549,10 +552,10 @@ internal sealed class SvgRawDocument : ICssElementSource
                 }
                 else
                 {
-                    if (value.Length > SvgLimits.MaxAttributeLength)
+                    if (value.Length > _limits.MaxAttributeLength)
                     {
                         throw new InvalidDataException(
-                            string.Create(CultureInfo.InvariantCulture, $"The attribute '{(name is { Length: > 0 } && name[0] != '{' ? name : reader.LocalName)}' is longer than {SvgLimits.MaxAttributeLength} characters."));
+                            string.Create(CultureInfo.InvariantCulture, $"The attribute '{(name is { Length: > 0 } && name[0] != '{' ? name : reader.LocalName)}' is longer than {_limits.MaxAttributeLength} characters."));
                     }
 
                     ChargeContent(value.Length);

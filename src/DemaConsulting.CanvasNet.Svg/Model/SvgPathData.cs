@@ -6,6 +6,7 @@ using Path = DemaConsulting.CanvasNet.Geometry.Path;
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>The kind of a path data command (SVG 2, Paths, "The grammar for path data").</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgPathCommandKind
 {
     /// <summary><c>M</c> or <c>m</c>: start a new subpath.</summary>

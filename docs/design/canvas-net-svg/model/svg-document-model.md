@@ -21,11 +21,11 @@ facade over the same reader and the same renderer, so there is one render path.
   `SvgDocument` and its findings (`SvgDiagnostics`, `SvgDiagnostic`, `SvgDroppedAttributes`); the node records; the
   values (`SvgLength`, `SvgUnit`, `SvgViewBox`, `SvgAspectRatio`, `SvgAlign`, `SvgUnits`, `SvgXmlSpace`, `SvgRef<T>`,
   `SvgHref`, `SvgHrefKind`, `SvgOrient`, `SvgConditions`); the path data (`SvgPathData`, the path command records,
-  `SvgPathCommandKind`); and the helpers `SvgFactory`, `SvgPathBuilder`, and `SvgStylePool`. `SvgWriterOptions` is in
-  the `DemaConsulting.CanvasNet.Svg` namespace because it belongs to the write call. The model is spec-shaped (the
-  records and their properties follow the SVG elements and attributes, named as SVG names them) and not experimental: it
-  is the API that `MathMl`, `PlantUml`, `Mermaid`, and `VegaLite` build their SVG export with, using the public surface
-  only.
+  `SvgPathCommandKind`); and the helpers `SvgFactory` and `SvgPathBuilder`. `SvgWriterOptions` and `SvgReadOptions` are
+  in the `DemaConsulting.CanvasNet.Svg` namespace because they belong to the write and read calls. The model is
+  spec-shaped (the records and their properties follow the SVG elements and attributes, named as SVG names them) and not
+  experimental: it is the API that `MathMl`, `PlantUml`, `Mermaid`, and `VegaLite` build their SVG export with, using
+  the public surface only.
 - **Internal, and why.** The reader, the binder, the CSS cascade, the load limits, the emitter, the value parsers and
   formatter, and the renderer are `Serialization` and `ModelRenderer` internals: they are algorithms with budgets and
   tolerances that callers should not depend on, reached through the entry points of `SvgDocument`. Inside the model
@@ -45,19 +45,19 @@ facade over the same reader and the same renderer, so there is one render path.
   author wrote whenever it has at most seven significant digits. The helpers that take numbers (`SvgFactory`,
   `SvgPathBuilder`, and the implicit conversion of a `double` to an `SvgLength`) accept `double` and narrow once, so a
   caller that works in `double` needs no cast.
-- **Nodes.** `SvgNode` (`Id`, `Class`) is the closed base (its constructor is `private protected`, so only this
-  assembly derives from it); `SvgElement` adds `Style`, `Transform` (`Matrix3x2?`, one composed matrix), `Space`
-  (`xml:space`), `Title` and `Description` (the first `title` and `desc` children), and `Conditions`
-  (`SvgConditions`: `requiredExtensions`, `requiredFeatures`, `systemLanguage`); `SvgContainer` adds `Children`.
-  Sealed records: `SvgRoot` (the viewport: `Width`, `Height`, `ViewBox`, and an `AspectRatio` that is `null` when the
-  root does not state one), `SvgGroup`, `SvgAnchor`, `SvgSwitch`, `SvgDefs`, `SvgSymbol` (with its `x`, `y`, `width`,
-  `height`, `viewBox`, and `preserveAspectRatio`), `SvgNestedSvg`, `SvgUse` (un-expanded, with an `SvgRef<SvgNode>`),
-  the shapes `SvgRect`, `SvgCircle`, `SvgEllipse`, `SvgLine`, `SvgPolyline`, `SvgPolygon`, `SvgPath`
-  (`SvgPathData`), the text nodes `SvgText`, `SvgTspan`, `SvgTextPath`, `SvgTextRun` (raw characters, white space
-  untouched), `SvgImage`, the paint servers `SvgLinearGradient`, `SvgRadialGradient` (with `SvgStop` children and an
-  optional template reference) and `SvgPattern`, `SvgClipPath`, `SvgMask`, and `SvgMarker`; the filter nodes are the
-  `SvgFilterModel` unit. A node is a record with `init` properties and collection-expression lists
-  (`Children = [a, b]`); a change is a `with` copy.
+- **Nodes.** `SvgNode` (`Id`, `Class`) is the abstract base (its constructor is `private protected`, so only this
+  assembly derives from it today, and the set of node kinds is open to growth, see *Additive evolution* below);
+  `SvgElement` adds `Style`, `Transform` (`Matrix3x2?`, one composed matrix), `Space` (`xml:space`), `Title` and
+  `Description` (the first `title` and `desc` children), and `Conditions` (`SvgConditions`: `requiredExtensions`,
+  `requiredFeatures`, `systemLanguage`); `SvgContainer` adds `Children`. Sealed records: `SvgRoot` (the viewport:
+  `Width`, `Height`, `ViewBox`, and an `AspectRatio` that is `null` when the root does not state one), `SvgGroup`,
+  `SvgAnchor`, `SvgSwitch`, `SvgDefs`, `SvgSymbol` (with its `x`, `y`, `width`, `height`, `viewBox`, and
+  `preserveAspectRatio`), `SvgNestedSvg`, `SvgUse` (un-expanded, with an `SvgRef<SvgNode>`), the shapes `SvgRect`,
+  `SvgCircle`, `SvgEllipse`, `SvgLine`, `SvgPolyline`, `SvgPolygon`, `SvgPath` (`SvgPathData`), the text nodes
+  `SvgText`, `SvgTspan`, `SvgTextPath`, `SvgTextRun` (raw characters, white space untouched), `SvgImage`, the paint
+  servers `SvgLinearGradient`, `SvgRadialGradient` (with `SvgStop` children and an optional template reference) and
+  `SvgPattern`, `SvgClipPath`, `SvgMask`, and `SvgMarker`; the filter nodes are the `SvgFilterModel` unit. A node is a
+  record with `init` properties and collection-expression lists (`Children = [a, b]`); a change is a `with` copy.
 - **Values.** `SvgLength` is a number with an `SvgUnit`, or an `Expression`: the text of a CSS math function
   (`calc()`, `min()`, `max()`, `clamp()`) or a keyword such as `medium`. The expression is kept as specified text and
   evaluated by the renderer at draw time; it is not parsed into an expression tree, because its value depends on the
@@ -78,8 +78,10 @@ facade over the same reader and the same renderer, so there is one render path.
   see nor mutate the storage (a list a caller keeps is copied, not shared). `SvgPathData` and the style's list values
   (dash arrays, font families) use the same mechanism. Two documents with the same content are equal.
 - **Style.** An element's `Style` is an `SvgStyle`, a flat immutable record of `SvgValue<T>` specified values; see
-  *SvgStyleModel Unit Design*. `SvgStylePool` interns styles so that a producer or a load shares one instance between
-  equal styles.
+  *SvgStyleModel Unit Design*. A style is plain data: public construction takes `SvgStyle` values. `SvgStylePool` is
+  internal; the sharing of equal styles happens inside `SvgFactory.Style` and `SvgFactory.Share(style)` (a bounded,
+  thread-safe, never-evicting cache of 4,096 distinct styles, after which a style is returned as given) and inside the
+  reader (a per-load pool). Sharing is an optimization: it never changes equality or meaning.
 - **References, ids, and hrefs.** A reference between nodes is an `SvgRef<T>` (a typed id, never a pointer, because
   cycles are legal input); `SvgDocument.Resolve<T>` returns the node, or `null` for a dangling reference or a node of
   another kind. `SvgHref` keeps the attribute text as the URL Standard's parser sees it (`Raw`: leading and trailing
@@ -97,13 +99,17 @@ facade over the same reader and the same renderer, so there is one render path.
 - **Document.** `SvgDocument` holds the `Root`, the `Diagnostics`, an id index built once at construction (the first
   node of an id wins), and a parent index built on first use (`ParentOf`, matched by reference), which resolves a
   property that inherits through the document tree for content reached by a reference.
-- **Entry points.** `Parse(string)`, `Load(Stream)`, and `Load(string)` read a document with the hardened, budgeted
-  reader. A load takes no options: its budgets are the fixed constants `MaxDocumentCharacters`, `MaxAttributeLength`,
-  and the rest of the load limits, so a limit error is the same on every machine. `ToSvgString`, `Save(Stream)`, and
-  `Save(string)` write it, taking an optional `SvgWriterOptions`. `Render(width, height, options, fonts)` returns a
-  new `Surface` and `RenderOnto(surface, options, fonts)` draws onto an existing one, both fitted to the whole
-  surface with the options and budgets of `SvgCodec`, which calls the same render path. `Descendants`, `Find`,
-  `Resolve<T>`, and `ParentOf` walk and look up nodes.
+- **Entry points.** `Parse(string, options)`, `Load(Stream, options)`, and `Load(string, options)` read a document with
+  the hardened, budgeted reader. The optional `SvgReadOptions` carries the budgets (`MaxDocumentCharacters`,
+  `MaxImageDataCharacters`, `MaxElements`, `MaxDepth`, `MaxAttributeLength`, `MaxGeometryWork`); each defaults to the
+  safe ceiling and can only be tightened (a value below 1 or above the ceiling throws `ArgumentOutOfRangeException`), so
+  an untrusted document is bounded whatever the caller passes and a limit error is deterministic.
+  `SvgLoadOptions.ReadOptions` gives `SvgCodec` the same budgets. The reader never fetches a resource, so resolution
+  policy (`ImageResolver`, `UseSystemFonts`) belongs to the render call. `ToSvgString`, `Save(Stream)`, and
+  `Save(string)` write it, taking an optional `SvgWriterOptions`. `Render(width, height, options, fonts)` returns a new
+  `Surface` and `RenderOnto(surface, options, fonts)` draws onto an existing one, both fitted to the whole surface with
+  the options and budgets of `SvgCodec`, which calls the same render path. `Descendants`, `Find`, `Resolve<T>`, and
+  `ParentOf` walk and look up nodes.
 - **Construction helpers.** `SvgFactory` (`Document`, `Group`, `Rect`, `Circle`, `Ellipse`, `Line`, `Polyline`,
   `Polygon`, `Path`, `Text`, `Use`, `Style`, `Translate`, `Scale`, `Rotate`) builds the common nodes with `double`
   parameters; `SvgPathBuilder` builds `SvgPathData` with one fluent method per path command.
@@ -119,10 +125,18 @@ facade over the same reader and the same renderer, so there is one render path.
   dropped at load with the `svg-unsupported-element`, `svg-unknown-element`, and `svg-foreign-namespace` findings;
   the document model has no node for them, and the text inside such an element is no longer reported through the
   unsupported-feature handler. Producers cannot write them either.
+- **Additive evolution.** Preserving unknown content can be added without a breaking change, so the public surface
+  commits to nothing that would block it: every child list is typed as the abstract `SvgNode` (never a closed union),
+  `GetChildren()` enumerates `SvgNode`, and the model offers no exhaustive-switch, visitor, or `Accept` helper that a
+  new kind would break. A later version may add `SvgUnknownElement : SvgNode` (the element's namespace, local name,
+  attributes, and children) and keep the content a load now drops; the findings would stay, and a consumer that follows
+  the documented rule (skip or report a kind it does not know, keep a default case) is unaffected. The same rule covers
+  the enumerations that mirror a specification keyword set (`SvgUnit`, `SvgBlendMode`, `SvgCompositeOperator`, and the
+  others): new members may be added, and the XML documentation of each says so.
 
 Invariants: every node is immutable; equality is structural and ignores the diagnostics (for the document) and the
-side table; the node hierarchy is closed; the model holds no `style` attribute, style sheet, source line, or load
-option.
+side table; the node hierarchy is derived only in this assembly (and may gain kinds); the model holds no `style`
+attribute, style sheet, source line, or load option.
 
 #### Key Methods
 
@@ -176,14 +190,15 @@ light), so a walk needs no knowledge of the node kinds.
 
 #### Error Handling
 
-Construction throws `ArgumentNullException` for a null root, and `SvgPathData` throws for a null or null-holding
-command list. A load throws `ArgumentNullException`, `ArgumentException` (an unreadable stream or a blank path), and
-`InvalidDataException` for a document that is not well-formed, declares a DTD, has a root other than `svg`, or exceeds
-a load budget; everything else is a finding on `Diagnostics`. A write throws `InvalidOperationException` for a number
-that is not finite and `ArgumentException` for text XML cannot carry. A render throws `InvalidDataException` for a
-deferred fault it reaches, a limit, or a non-finite geometry, and `ArgumentOutOfRangeException` for an invalid
-surface size. Everything else is data: a dangling reference resolves to `null`, and a malformed attribute never
-reaches the model (it is a deferred fault in the side table or a finding of the reader).
+Construction throws `ArgumentNullException` for a null root, and `SvgPathData` throws for a null or null-holding command
+list. A load throws `ArgumentNullException`, `ArgumentException` (an unreadable stream or a blank path), and
+`InvalidDataException` for a document that is not well-formed, declares a DTD, has a root other than `svg`, or exceeds a
+read budget (the message names the budget); `SvgReadOptions` throws `ArgumentOutOfRangeException` for a budget that is
+not in 1 to its ceiling; everything else is a finding on `Diagnostics`. A write throws `InvalidOperationException` for a
+number that is not finite and `ArgumentException` for text XML cannot carry. A render throws `InvalidDataException` for
+a deferred fault it reaches, a limit, or a non-finite geometry, and `ArgumentOutOfRangeException` for an invalid surface
+size. Everything else is data: a dangling reference resolves to `null`, and a malformed attribute never reaches the
+model (it is a deferred fault in the side table or a finding of the reader).
 
 #### Dependencies
 
@@ -203,5 +218,5 @@ its friend access, `SvgCodec`, and the `SvgReader`, `SvgWriter`, and `SvgModelRe
 
 All types are immutable and safe to share between threads. The id index is read-only after construction; the parent
 index is built on first use with an atomic publish, and the cached path of an `SvgPathData` is an immutable value
-computed on first use (two threads may both compute it, with the same result). `SvgStylePool` is not
-thread-safe (one pool serves one document).
+computed on first use (two threads may both compute it, with the same result). The shared-style cache of
+`SvgFactory` is a concurrent dictionary, and the reader's internal `SvgStylePool` is private to one load.

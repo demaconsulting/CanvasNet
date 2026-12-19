@@ -61,7 +61,7 @@ internal sealed partial class SceneSvgBuilder
             drawn = true;
         }
 
-        return drawn ? _pool.Intern(style) : null;
+        return drawn ? SvgFactory.Share(style) : null;
     }
 
     /// <summary>
@@ -113,7 +113,7 @@ internal sealed partial class SceneSvgBuilder
                 stopStyle = stopStyle with { StopOpacity = color.A / 255f };
             }
 
-            stops.Add(new SvgStop { Offset = (float)Math.Clamp(stop.Offset, 0, 1), Style = _pool.Intern(stopStyle) });
+            stops.Add(new SvgStop { Offset = (float)Math.Clamp(stop.Offset, 0, 1), Style = SvgFactory.Share(stopStyle) });
         }
 
         var bounds = geometry().GetBounds(ScenePainter.DefaultFlattenTolerance);

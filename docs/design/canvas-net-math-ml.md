@@ -126,7 +126,7 @@ CanvasNetMathMl references the sibling `CanvasNet` system: its `Canvas` subsyste
 `MathMlImageSource` implements). The `MATH` table reader and the bundled-font cache are internal to the core and reached
 through friend access (`InternalsVisibleTo`), so that the SFNT data is parsed once, by the core that owns SFNT parsing.
 The SVG export builds the public document model of the sibling `Svg` package (its `SvgDocument`, `SvgText`, `SvgPath`,
-and `SvgRect` nodes, `SvgStylePool`, and `SvgDocument.ToSvgString`) through its public API only, with no friend access;
+and `SvgRect` nodes, `SvgFactory`, and `SvgDocument.ToSvgString`) through its public API only, with no friend access;
 the dependency is one way (`Svg` references only the core), so there is no cycle. It has no OTS runtime dependency and
 references no other format package of the repository. See *CanvasNet System Design* and *CanvasNetSvg System Design* for
 the referenced subsystems.

@@ -119,7 +119,6 @@ internal static class SceneSvgBuilder
         ArgumentNullException.ThrowIfNull(sink);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var pool = new SvgStylePool();
         var content = new List<SvgNode>(scene.Items.Count);
         foreach (var item in scene.Items)
         {
@@ -127,10 +126,10 @@ internal static class SceneSvgBuilder
             switch (item)
             {
                 case ScenePath path:
-                    AddPath(content, path, placement, pool);
+                    AddPath(content, path, placement);
                     break;
                 case SceneText text:
-                    AddText(content, text, placement, pool, sink);
+                    AddText(content, text, placement, sink);
                     break;
                 default:
                     throw new PlantUmlRenderException(
@@ -150,7 +149,7 @@ internal static class SceneSvgBuilder
                 Y = SvgLength.User(0),
                 Width = SvgLength.User(width),
                 Height = SvgLength.User(height),
-                Style = pool.Intern(FillStyle(fill)),
+                Style = SvgFactory.Share(FillStyle(fill)),
             });
         }
 
@@ -197,8 +196,7 @@ internal static class SceneSvgBuilder
     /// <param name="nodes">The nodes of the scene group.</param>
     /// <param name="item">The path item.</param>
     /// <param name="placement">The placement.</param>
-    /// <param name="pool">The style pool of the document.</param>
-    private static void AddPath(List<SvgNode> nodes, ScenePath item, ScenePlacement placement, SvgStylePool pool)
+    private static void AddPath(List<SvgNode> nodes, ScenePath item, ScenePlacement placement)
     {
         if (item.Segments.Count == 0 || !ScenePainter.SegmentsBounded(item.Segments, placement))
         {
@@ -236,7 +234,7 @@ internal static class SceneSvgBuilder
 
         nodes.Add(new SvgPath
         {
-            Style = pool.Intern(style),
+            Style = SvgFactory.Share(style),
             D = SvgPathData.FromPath(Scene.ToPath(item.Segments, 1, 0, 0)),
             Class = RoleClass(item.Role),
         });
@@ -249,9 +247,8 @@ internal static class SceneSvgBuilder
     /// <param name="nodes">The nodes of the scene group.</param>
     /// <param name="item">The text item.</param>
     /// <param name="placement">The placement.</param>
-    /// <param name="pool">The style pool of the document.</param>
     /// <param name="sink">The sink of the reports of the call.</param>
-    private static void AddText(List<SvgNode> nodes, SceneText item, ScenePlacement placement, SvgStylePool pool, PlantUmlReportSink sink)
+    private static void AddText(List<SvgNode> nodes, SceneText item, ScenePlacement placement, PlantUmlReportSink sink)
     {
         var scale = placement.Scale;
         var box = item.Box;
@@ -293,7 +290,7 @@ internal static class SceneSvgBuilder
                 ? new SvgTextRun(text)
                 : new SvgTspan
                 {
-                    Style = pool.Intern(TextStyle(run)),
+                    Style = SvgFactory.Share(TextStyle(run)),
                     Position = At(start, item.Baseline),
                     Content = [new SvgTextRun(text)],
                 });
@@ -309,7 +306,7 @@ internal static class SceneSvgBuilder
 
         nodes.Add(new SvgText
         {
-            Style = runs.Count == 1 ? pool.Intern(TextStyle(runs[0].Run)) : SvgStyle.Empty,
+            Style = runs.Count == 1 ? SvgFactory.Share(TextStyle(runs[0].Run)) : SvgStyle.Empty,
             Space = SvgXmlSpace.Preserve,
             Position = runs.Count == 1 ? At(runs[0].X, item.Baseline) : At(item.X, item.Baseline),
             Content = content,
@@ -318,7 +315,7 @@ internal static class SceneSvgBuilder
 
         foreach (var (run, start) in runs)
         {
-            AddBars(nodes, run, start, item.Baseline, scale, pool);
+            AddBars(nodes, run, start, item.Baseline, scale);
         }
     }
 
@@ -330,19 +327,18 @@ internal static class SceneSvgBuilder
     /// <param name="start">The scene x where the run starts.</param>
     /// <param name="baseline">The scene y of the baseline.</param>
     /// <param name="scale">The scale of the placement, which sets the least thickness of a bar (half a device pixel).</param>
-    /// <param name="pool">The style pool of the document.</param>
-    private static void AddBars(List<SvgNode> nodes, SceneTextRun run, double start, double baseline, double scale, SvgStylePool pool)
+    private static void AddBars(List<SvgNode> nodes, SceneTextRun run, double start, double baseline, double scale)
     {
         var size = run.Font.Size;
         var half = Math.Max(0.5 / scale, ScenePainter.BarThickness * size) / 2;
         if (run.Underline)
         {
-            nodes.Add(Bar(start, baseline + (ScenePainter.UnderlineOffset * size), half, run, pool));
+            nodes.Add(Bar(start, baseline + (ScenePainter.UnderlineOffset * size), half, run));
         }
 
         if (run.Strike)
         {
-            nodes.Add(Bar(start, baseline - (ScenePainter.StrikeOffset * size), half, run, pool));
+            nodes.Add(Bar(start, baseline - (ScenePainter.StrikeOffset * size), half, run));
         }
     }
 
@@ -353,16 +349,15 @@ internal static class SceneSvgBuilder
     /// <param name="center">The y of the center.</param>
     /// <param name="half">Half the thickness.</param>
     /// <param name="run">The run, for its advance and color.</param>
-    /// <param name="pool">The style pool of the document.</param>
     /// <returns>The rectangle.</returns>
-    private static SvgRect Bar(double x, double center, double half, SceneTextRun run, SvgStylePool pool) =>
+    private static SvgRect Bar(double x, double center, double half, SceneTextRun run) =>
         new()
         {
             X = SvgLength.User((float)x),
             Y = SvgLength.User((float)(center - half)),
             Width = SvgLength.User((float)run.Width),
             Height = SvgLength.User((float)(2 * half)),
-            Style = pool.Intern(FillStyle(run.Color)),
+            Style = SvgFactory.Share(FillStyle(run.Color)),
         };
 
     /// <summary>

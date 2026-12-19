@@ -130,7 +130,7 @@ system through its public API: its `Canvas` subsystem (`Surface`, `Rgba32`, `Css
 (path filling and stroking), `Fonts` (the bundled fonts through a font resolver with no system fonts), `Rendering` (text
 measuring and text paths), `Files` (the file reference resolver and the file-access policy of the include files), and
 `ImageSources` (the image source interface). The SVG export builds the public document model of the sibling `Svg`
-package (its `SvgDocument`, `SvgGroup`, `SvgText`, `SvgPath`, and `SvgRect` nodes, `SvgStylePool`, and
+package (its `SvgDocument`, `SvgGroup`, `SvgText`, `SvgPath`, and `SvgRect` nodes, `SvgFactory`, and
 `SvgDocument.ToSvgString`) through its public API only, with no friend access; the
 dependency is one way (`Svg` references only the core), so there is no cycle. It has no OTS runtime dependency and
 references no other format package of the repository (not the Mermaid package, whose scene graph it does not share). See

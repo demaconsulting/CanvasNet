@@ -29,10 +29,12 @@ sections:
               - id: CanvasNetSvg-Model-SvgStyleModel-Interning
                 title: >-
                   The SvgStyleModel unit shall intern styles so that equal styles share one instance and an empty
-                  style is the shared empty singleton.
+                  style is the shared empty singleton, inside the reader and through a public helper that takes
+                  and returns plain styles, without exposing the pool.
                 justification: |
                   A chart with 100,000 marks has a handful of distinct styles; sharing them keeps the memory of a
                   large document proportional to its distinct styles, not to its elements.
                 tests:
                   - SvgStylePool_Intern_EqualStyles_ShareOneInstance
                   - SvgStylePool_Intern_EmptyStyle_ReturnsEmptySingleton
+                  - SvgFactory_Share_EqualStyles_ShareOneInstance

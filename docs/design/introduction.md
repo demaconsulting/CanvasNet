@@ -1080,7 +1080,7 @@ src/DemaConsulting.CanvasNet.Svg/
 │   ├── SvgFactory.cs, SvgPathBuilder.cs, NamespaceDoc.cs
 │   │                             — `SvgDocumentModel` unit: the construction helpers and the namespace documentation
 │   ├── SvgStyle.cs, SvgStyleValues.cs
-│   │                             — `SvgStyleModel` unit: the style record, specified values, paints, pool
+│   │                             — `SvgStyleModel` unit: the style record, specified values, paints, internal reader pool
 │   └── SvgFilterNodes.cs       — `SvgFilterModel` unit: the filter and its primitives
 ├── Serialization/              — `Serialization` subsystem (namespace `...Svg.Serialization`, internal)
 │   ├── SvgReader.cs, SvgRawDocument.cs, SvgBinder*.cs, SvgStyleBuilder.cs, SvgValueParser.cs, SvgLimits.cs

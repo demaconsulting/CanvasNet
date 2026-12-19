@@ -1365,6 +1365,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Svg/Model/SvgPathBuilder.cs"           # unit source (path builder)
       - "src/DemaConsulting.CanvasNet.Svg/Model/SvgFactory.cs"               # unit source (construction helpers)
       - "src/DemaConsulting.CanvasNet.Svg/Model/NamespaceDoc.cs"             # unit source (namespace documentation)
+      - "src/DemaConsulting.CanvasNet.Svg/SvgReadOptions.cs"                 # unit source (read budgets)
       - "src/DemaConsulting.CanvasNet.Svg/PublicAPI.Shipped.txt"             # public API baseline
       - "src/DemaConsulting.CanvasNet.Svg/PublicAPI.Unshipped.txt"           # public API baseline (unreleased)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgDocumentModelTests.cs"  # unit tests

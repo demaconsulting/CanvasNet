@@ -271,4 +271,86 @@ public class SvgPublicApiTests
         Assert.Contains(document.Diagnostics.Items, item => item.Code == "svg-deferred-error");
         Assert.Throws<InvalidDataException>(() => document.Render(10, 10));
     }
+
+    /// <summary>The root start tag that wraps the budget documents.</summary>
+    private const string Open = "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>";
+
+    /// <summary>Proves that an untrusted text that is over a caller's budget fails deterministically, naming the budget.</summary>
+    [Theory]
+    [InlineData("elements", "<g/><g/><g/>", 2, 0, 0, 0, 0, 0)]
+    [InlineData("nested deeper", "<g><g><g/></g></g>", 0, 3, 0, 0, 0, 0)]
+    [InlineData("longer than 20 characters", "<rect width='10' height='10' id='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'/>", 0, 0, 20, 0, 0, 0)]
+    [InlineData("image data", "<image href='data:image/png;base64,AAAAAAAAAAAAAAAAAAAA'/>", 0, 0, 0, 10, 0, 0)]
+    [InlineData("path and polygon data", "<path d='M0 0 L1 1 L2 2 L3 3 L4 4'/>", 0, 0, 0, 0, 3, 0)]
+    [InlineData("characters", "<g><g><g><g/></g></g></g>", 0, 0, 0, 0, 0, 40)]
+    public void SvgDocument_Parse_OverACallerBudget_FailsNamingTheBudget(
+        string budget, string body, int elements, int depth, int attribute, long imageData, long geometry, int characters)
+    {
+        // Arrange: tighten only the budget under test
+        var options = new SvgReadOptions();
+        options = elements > 0 ? options with { MaxElements = elements } : options;
+        options = depth > 0 ? options with { MaxDepth = depth } : options;
+        options = attribute > 0 ? options with { MaxAttributeLength = attribute } : options;
+        options = imageData > 0 ? options with { MaxImageDataCharacters = imageData } : options;
+        options = geometry > 0 ? options with { MaxGeometryWork = geometry } : options;
+        options = characters > 0 ? options with { MaxDocumentCharacters = characters } : options;
+        var text = Open + body + "</svg>";
+
+        // Act: the same text is within the default budgets, and fails the same way on every public overload
+        var defaults = SvgDocument.Parse(text);
+        var fromText = Assert.Throws<InvalidDataException>(() => SvgDocument.Parse(text, options));
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        var fromStream = Assert.Throws<InvalidDataException>(() => SvgDocument.Load(stream, options));
+        var path = Path.Combine(Path.GetTempPath(), $"svg-budget-{Guid.NewGuid():N}.svg");
+        File.WriteAllText(path, text);
+        try
+        {
+            var fromFile = Assert.Throws<InvalidDataException>(() => SvgDocument.Load(path, options));
+            Assert.Equal(fromText.Message, fromFile.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        // Assert
+        Assert.NotNull(defaults);
+        Assert.Contains(budget, fromText.Message);
+        Assert.Equal(fromText.Message, fromStream.Message);
+    }
+
+    /// <summary>Proves that a budget can only be tightened and that the codec honors the read options of its load options.</summary>
+    [Fact]
+    public void SvgReadOptions_Budgets_CanOnlyBeTightened_AndTheCodecHonorsThem()
+    {
+        // Act / Assert: a zero or a budget above the safe ceiling is refused
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SvgReadOptions { MaxElements = 0 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SvgReadOptions { MaxDepth = SvgReadOptions.DefaultMaxDepth + 1 });
+        Assert.Equal(SvgReadOptions.DefaultMaxElements, SvgReadOptions.Default.MaxElements);
+
+        // Assert: the codec reads with the same budgets
+        var text = Open + "<g/><g/><g/></svg>";
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        var load = new SvgLoadOptions { ReadOptions = new SvgReadOptions { MaxElements = 2 } };
+        Assert.Throws<InvalidDataException>(() => SvgCodec.LoadWithFontFaces(stream, 10, 10, null, load));
+    }
+
+    /// <summary>Proves that sharing a style returns one instance for equal styles and never changes a node.</summary>
+    [Fact]
+    public void SvgFactory_Share_EqualStyles_ShareOneInstance()
+    {
+        // Arrange
+        var first = new SvgStyle { Fill = SvgPaint.FromColor(new Rgba32(1, 2, 3, 255)) };
+        var second = new SvgStyle { Fill = SvgPaint.FromColor(new Rgba32(1, 2, 3, 255)) };
+
+        // Act
+        var a = SvgFactory.Share(first);
+        var b = SvgFactory.Share(second);
+
+        // Assert
+        Assert.Same(a, b);
+        Assert.Equal(first, a);
+        Assert.Same(SvgStyle.Empty, SvgFactory.Share(new SvgStyle()));
+        Assert.Throws<ArgumentNullException>(() => SvgFactory.Share(null!));
+    }
 }

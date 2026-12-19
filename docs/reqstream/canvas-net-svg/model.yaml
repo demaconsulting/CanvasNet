@@ -43,11 +43,14 @@ sections:
               - CanvasNetSvg-Model-SvgDocumentModel-ConstructionHelpers
               - CanvasNetSvg-Model-SvgDocumentModel-PathData
               - CanvasNetSvg-Model-SvgDocumentModel-NumericType
+              - CanvasNetSvg-Model-SvgDocumentModel-ReadBudgets
+              - CanvasNetSvg-Model-SvgDocumentModel-AdditiveEvolution
             tests:
               - SvgDocument_SaveThenParse_RoundTripsABuiltDiagram
               - SvgDocument_Render_DrawsGradientMarkerAndTransformedGroup
               - SvgPublicSurface_ModelNamespace_IsPublishedAndNotExperimental
               - SvgPublicSurface_Internals_StayInternal
+              - SvgDocument_Parse_OverACallerBudget_FailsNamingTheBudget
 
           - id: CanvasNetSvg-Model-LoadSideInformation
             title: >-

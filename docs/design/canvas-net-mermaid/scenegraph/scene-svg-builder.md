@@ -28,7 +28,7 @@ outputs are one scene drawn twice. The unit's behavior is specified by the
 - The input is the `Scene` (its items in paint order and its picture loader), the `ScenePlacement` that the raster
   painter would use, the picture size in pixels, the optional background, the title, the font resolver of the call, the
   limit of embedded picture pixels, the report sink of the call, and a cancellation token. The builder is created for
-  one build (`Build` is the static entry point) and holds the style pool, the filters, the pixels embedded so far, and
+  one build (`Build` is the static entry point) and holds the filters, the pixels embedded so far, and
   the call's resources.
 - The output is an `SvgDocument` whose root `svg` is `width` by `height` user units (device pixels of the picture) with
   a matching `viewBox` and an optional `title`; its children are a `defs` with the shadow filters (when there are any),
@@ -39,7 +39,7 @@ outputs are one scene drawn twice. The unit's behavior is specified by the
   CSS generic family last. `Families(family)` chooses the chain from the family of the face the font resolver of the
   call resolved the run to, so the face that was measured is the first family named, whatever the CSS family list of the
   run (Mermaid's `"trebuchet ms", verdana, arial` resolves to Liberation Sans).
-- Styles are interned in an `SvgStylePool` per document, so equal fills, strokes, and text styles share one instance.
+- Styles are shared through `SvgFactory.Share`, so equal fills, strokes, and text styles share one instance.
 - Shadows are keyed by their region, offset, standard deviation, and color, so equal shadows of equal shapes share one
   filter with the id `mermaid-shadow-{n}`, numbered in the order they were first needed.
 
@@ -117,10 +117,10 @@ stroke width, the dash rule, the underline bar, the turned box, and the shadow b
 outputs draw the same things), the font resolver and `TextRenderer.MeasureText` of the core `Fonts` and `Rendering`
 subsystems (the advances of the runs), `PngCodec` of the core `Codecs` subsystem (the pictures), the report sink and the
 codes of the package, and, of the Svg package, the `SvgDocumentModel` unit (the document, `SvgRoot`, `SvgGroup`,
-`SvgDefs`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgImage`, `SvgViewBox`, and `SvgLength`),
-the `SvgFilterModel` unit (`SvgFilter` and `SvgFeDropShadow`), and the `SvgStyleModel` unit (`SvgStyle` and
-`SvgStylePool`), plus the core `Canvas` (`Rgba32`, `Surface`) and `Geometry` (`Path`) subsystems, all through the
-public API of the Svg package. `MermaidSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
+`SvgDefs`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgImage`, `SvgViewBox`, and `SvgLength`), the `SvgFilterModel`
+unit (`SvgFilter` and `SvgFeDropShadow`), and the `SvgStyleModel` unit (`SvgStyle` and `SvgStyleModel` unit (`SvgStyle`,
+shared through `SvgFactory.Share`), plus the core `Canvas` (`Rgba32`, `Surface`) and `Geometry` (`Path`) subsystems, all
+through the public API of the Svg package. `MermaidSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
 
 #### Callers
 

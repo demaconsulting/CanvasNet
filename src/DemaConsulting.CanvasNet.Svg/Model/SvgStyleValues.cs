@@ -3,6 +3,7 @@ using DemaConsulting.CanvasNet.Canvas;
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>How an <see cref="SvgValue{T}"/> was specified.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgValueKind
 {
     /// <summary>Nothing was specified; the property inherits or takes its initial value as it defines.</summary>
@@ -142,6 +143,7 @@ public sealed record SvgPaintColor(Rgba32 Color) : SvgPaint;
 public sealed record SvgPaintReference(SvgRef<SvgPaintServer> Server, SvgPaint? Fallback, string? ExternalUrl = null) : SvgPaint;
 
 /// <summary>The rule that decides which areas are inside a shape.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgFillRule
 {
     /// <summary><c>nonzero</c>.</summary>
@@ -152,6 +154,7 @@ public enum SvgFillRule
 }
 
 /// <summary>The shape at the end of an open stroke.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgLineCap
 {
     /// <summary><c>butt</c>.</summary>
@@ -165,6 +168,7 @@ public enum SvgLineCap
 }
 
 /// <summary>The shape at a stroke corner.</summary>
+/// <remarks>The keyword set follows SVG 2 and CSS, which may grow: new members may be added, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgLineJoin
 {
     /// <summary><c>miter</c>.</summary>
@@ -184,6 +188,7 @@ public enum SvgLineJoin
 }
 
 /// <summary>How text is anchored to its x position.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgTextAnchor
 {
     /// <summary><c>start</c>.</summary>
@@ -197,6 +202,7 @@ public enum SvgTextAnchor
 }
 
 /// <summary>A <c>font-style</c> value; named to avoid the public <c>SvgFontStyle</c> of the codec.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgFontSlant
 {
     /// <summary><c>normal</c>.</summary>
@@ -210,6 +216,7 @@ public enum SvgFontSlant
 }
 
 /// <summary>An <c>overflow</c> value.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgOverflow
 {
     /// <summary><c>visible</c>.</summary>
@@ -226,6 +233,7 @@ public enum SvgOverflow
 }
 
 /// <summary>A <c>display</c> value, reduced to what decides whether an element is rendered.</summary>
+/// <remarks>New members may be added if more values of the property become distinguishable, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgDisplay
 {
     /// <summary>Any value other than <c>none</c> and <c>contents</c>: the element is rendered.</summary>
@@ -242,6 +250,7 @@ public enum SvgDisplay
 }
 
 /// <summary>A <c>visibility</c> value (CSS 2.1, 11.2).</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgVisibility
 {
     /// <summary><c>visible</c>: the element is painted.</summary>
@@ -259,6 +268,7 @@ public enum SvgVisibility
 ///     text are painted. The keywords that are left out follow in the default order (fill, stroke, markers), so the
 ///     property has six values, named by their resulting order.
 /// </summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgPaintOrder
 {
     /// <summary><c>normal</c> (and <c>fill stroke markers</c>): the fill, then the stroke, then the markers.</summary>
@@ -281,6 +291,7 @@ public enum SvgPaintOrder
 }
 
 /// <summary>An <c>image-rendering</c> value.</summary>
+/// <remarks>The keyword set follows CSS Images, which may grow: new members may be added, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgImageRendering
 {
     /// <summary><c>auto</c>.</summary>
@@ -306,6 +317,7 @@ public enum SvgImageRendering
 }
 
 /// <summary>The kind of a <see cref="SvgFontWeight"/>.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgFontWeightKind
 {
     /// <summary>A number from 1 to 1000 (the keywords <c>normal</c> and <c>bold</c> are 400 and 700).</summary>
@@ -331,6 +343,7 @@ public readonly record struct SvgFontWeight(SvgFontWeightKind Kind, float Value)
 }
 
 /// <summary>A <c>font-size</c> keyword (CSS Fonts 4).</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgFontSizeKeyword
 {
     /// <summary><c>xx-small</c>.</summary>
@@ -381,6 +394,7 @@ public readonly record struct SvgFontSize(SvgLength Length, SvgFontSizeKeyword? 
 }
 
 /// <summary>A <c>baseline-shift</c> keyword (CSS Inline Layout 3).</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgBaselineShiftKeyword
 {
     /// <summary><c>baseline</c>: no shift.</summary>

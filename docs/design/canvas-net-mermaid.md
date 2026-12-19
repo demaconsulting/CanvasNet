@@ -253,7 +253,7 @@ records the name and the class simply adds no style.
   `InternalsVisibleTo`; the two packages are built and released in lockstep (see *CanvasNetLayout System Design*).
 - **CanvasNetSvg (sibling system, same repository; package dependency)** - the public SVG document model
   (`SvgDocument`, `SvgRoot`, `SvgGroup`, `SvgPath`, `SvgText`, `SvgTspan`, `SvgImage`, `SvgDefs`, `SvgFilter`,
-  `SvgFeDropShadow`, `SvgStyle`, `SvgStylePool`, and `SvgDocument.ToSvgString`), used through its public API for the SVG
+  `SvgFeDropShadow`, `SvgStyle`, `SvgFactory`, and `SvgDocument.ToSvgString`), used through its public API for the SVG
   export only, with no `InternalsVisibleTo`; `CanvasNetSvg` references only the core, so there is no cycle, and the two
   packages are built and released in lockstep.
 - **CanvasNet (sibling system, same repository)** - `Canvas` (`Surface`, `Rgba32`, `CssColor`), `Geometry` (`Path`

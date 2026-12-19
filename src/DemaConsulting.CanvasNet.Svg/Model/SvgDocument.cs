@@ -179,7 +179,7 @@ internal sealed class SvgNotes
 ///     </para>
 ///     <para>
 ///         Build a document with <see cref="SvgFactory"/> or from the node records themselves, read one with
-///         <see cref="Parse(string)"/> or <see cref="Load(Stream)"/>, write it with <see cref="ToSvgString"/> or
+///         <see cref="Parse(string, SvgReadOptions?)"/> or <see cref="Load(Stream, SvgReadOptions?)"/>, write it with <see cref="ToSvgString"/> or
 ///         <see cref="Save(Stream, SvgWriterOptions?)"/>, and draw it with <see cref="Render"/> or <see cref="RenderOnto"/>.
 ///         Every number of the model is a <see cref="float"/>, the type of the canvas pipeline (<see cref="Vector2"/>,
 ///         <see cref="Matrix3x2"/>, <see cref="Geometry.Path"/>); the renderer converts units, compares limits, and converts arcs in
@@ -189,14 +189,14 @@ internal sealed class SvgNotes
 public sealed class SvgDocument : IEquatable<SvgDocument>
 {
     /// <summary>
-    ///     The most characters of a document that are not embedded image data: <see cref="Parse(string)"/> and
-    ///     <see cref="Load(Stream)"/> fail with an <see cref="InvalidDataException"/> beyond it. A producer that writes a
+    ///     The default and ceiling of the most characters of a document that are not embedded image data: a read fails with an
+    ///     <see cref="InvalidDataException"/> beyond it (see <see cref="SvgReadOptions"/> to tighten it). A producer that writes a
     ///     document to be read back keeps within it.
     /// </summary>
-    public const int MaxDocumentCharacters = SvgLimits.MaxDocumentCharacters;
+    public const int MaxDocumentCharacters = SvgReadOptions.DefaultMaxDocumentCharacters;
 
-    /// <summary>The longest attribute value, in characters, that <see cref="Parse(string)"/> and <see cref="Load(Stream)"/> accept.</summary>
-    public const int MaxAttributeLength = SvgLimits.MaxAttributeLength;
+    /// <summary>The default and ceiling of the longest attribute value, in characters, that a read accepts (see <see cref="SvgReadOptions"/>).</summary>
+    public const int MaxAttributeLength = SvgReadOptions.DefaultMaxAttributeLength;
     /// <summary>The first node of each id.</summary>
     private readonly Dictionary<string, SvgNode> _index = new(StringComparer.Ordinal);
 
@@ -255,47 +255,50 @@ public sealed class SvgDocument : IEquatable<SvgDocument>
 
     /// <summary>Reads a document from SVG text.</summary>
     /// <remarks>
-    ///     The read is hardened and budgeted: it never resolves a DTD or an external resource, and the load budgets are the
-    ///     fixed constants of the reader (a load takes no options). Content the model does not carry is reported on
-    ///     <see cref="Diagnostics"/>, not as an error.
+    ///     The read is hardened and budgeted: it never resolves a DTD or an external resource, and performs no I/O. The budgets
+    ///     default to the safe ceilings of <see cref="SvgReadOptions"/>; a host loading an untrusted document passes tighter ones.
+    ///     Content the model does not carry is reported on <see cref="Diagnostics"/>, not as an error.
     /// </remarks>
     /// <param name="svg">The document text.</param>
+    /// <param name="options">The read budgets, or <see langword="null"/> for the defaults.</param>
     /// <returns>The document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="svg"/> is null.</exception>
     /// <exception cref="InvalidDataException">
-    ///     Thrown when the text is not well-formed XML, declares a DTD, has a root other than <c>svg</c>, or exceeds a load budget.
+    ///     Thrown when the text is not well-formed XML, declares a DTD, has a root other than <c>svg</c>, or exceeds a read budget.
     /// </exception>
-    public static SvgDocument Parse(string svg)
+    public static SvgDocument Parse(string svg, SvgReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(svg);
-        return SvgReader.Read(svg);
+        return SvgReader.Read(svg, SvgReadLimits.From(options));
     }
 
     /// <summary>Reads a document from a stream.</summary>
-    /// <remarks>The budgets are those of <see cref="Parse(string)"/>; the stream is left open.</remarks>
+    /// <remarks>The budgets are those of <see cref="Parse(string, SvgReadOptions?)"/>; the stream is left open.</remarks>
     /// <param name="stream">The readable stream.</param>
+    /// <param name="options">The read budgets, or <see langword="null"/> for the defaults.</param>
     /// <returns>The document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="stream"/> is not readable.</exception>
-    /// <exception cref="InvalidDataException">See <see cref="Parse(string)"/>.</exception>
-    public static SvgDocument Load(Stream stream)
+    /// <exception cref="InvalidDataException">See <see cref="Parse(string, SvgReadOptions?)"/>.</exception>
+    public static SvgDocument Load(Stream stream, SvgReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        return SvgReader.Read(stream);
+        return SvgReader.Read(stream, SvgReadLimits.From(options));
     }
 
     /// <summary>Reads a document from a file.</summary>
-    /// <remarks>The budgets are those of <see cref="Parse(string)"/>.</remarks>
+    /// <remarks>The budgets are those of <see cref="Parse(string, SvgReadOptions?)"/>; links of the document are never followed.</remarks>
     /// <param name="path">The path of the SVG file; must not be null, empty, or white space.</param>
+    /// <param name="options">The read budgets, or <see langword="null"/> for the defaults.</param>
     /// <returns>The document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="path"/> is empty or white space.</exception>
-    /// <exception cref="InvalidDataException">See <see cref="Parse(string)"/>.</exception>
-    public static SvgDocument Load(string path)
+    /// <exception cref="InvalidDataException">See <see cref="Parse(string, SvgReadOptions?)"/>.</exception>
+    public static SvgDocument Load(string path, SvgReadOptions? options = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
-        return SvgReader.Read(stream);
+        return SvgReader.Read(stream, SvgReadLimits.From(options));
     }
 
     /// <summary>Writes the document as SVG text.</summary>

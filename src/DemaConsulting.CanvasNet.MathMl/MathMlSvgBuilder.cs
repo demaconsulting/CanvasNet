@@ -82,11 +82,10 @@ internal static class MathMlSvgBuilder
         cancellationToken.ThrowIfCancellationRequested();
 
         var plan = MathMlPainter.Plan(root, maxPaintedGlyphs);
-        var pool = new SvgStylePool();
         var nodes = new List<SvgNode>(plan.Count + 1);
         if (background is { } fill)
         {
-            nodes.Add(Rect(0, 0, width, height, fill, pool));
+            nodes.Add(Rect(0, 0, width, height, fill));
         }
 
         var visited = 0;
@@ -100,22 +99,22 @@ internal static class MathMlSvgBuilder
             switch (item)
             {
                 case GlyphItem glyph:
-                    if (Glyph(glyph, x, y, placement, pool) is { } node)
+                    if (Glyph(glyph, x, y, placement) is { } node)
                     {
                         nodes.Add(node);
                     }
 
                     break;
                 case BackgroundItem backgroundItem:
-                    AddRect(nodes, backgroundItem.Rect.Offset(x, y), backgroundItem.Color, placement, pool);
+                    AddRect(nodes, backgroundItem.Rect.Offset(x, y), backgroundItem.Color, placement);
                     break;
                 case RuleItem rule:
-                    AddRect(nodes, rule.Rect.Offset(x, y), rule.Color, placement, pool);
+                    AddRect(nodes, rule.Rect.Offset(x, y), rule.Color, placement);
                     break;
                 case BorderItem border:
                     foreach (var side in MathMlPainter.BorderSides(border, x, y))
                     {
-                        AddRect(nodes, side, border.Color, placement, pool);
+                        AddRect(nodes, side, border.Color, placement);
                     }
 
                     break;
@@ -140,9 +139,8 @@ internal static class MathMlSvgBuilder
     /// <param name="x">The x of the origin of its box.</param>
     /// <param name="y">The y of the origin of its box.</param>
     /// <param name="placement">The placement.</param>
-    /// <param name="pool">The style pool of the document.</param>
     /// <returns>The node, or null for a glyph without contours.</returns>
-    private static SvgNode? Glyph(GlyphItem glyph, double x, double y, MathPlacement placement, SvgStylePool pool)
+    private static SvgNode? Glyph(GlyphItem glyph, double x, double y, MathPlacement placement)
     {
         var transform = MathMlPainter.GlyphTransform(glyph, x, y, placement);
         if (IsTextGlyph(glyph))
@@ -158,7 +156,7 @@ internal static class MathMlSvgBuilder
             };
             return new SvgText
             {
-                Style = pool.Intern(style),
+                Style = SvgFactory.Share(style),
                 Position = new SvgTextPosition
                 {
                     X = [SvgLength.User(transform.M31)],
@@ -176,7 +174,7 @@ internal static class MathMlSvgBuilder
 
         return new SvgPath
         {
-            Style = pool.Intern(FillStyle(glyph.Color)),
+            Style = SvgFactory.Share(FillStyle(glyph.Color)),
             D = SvgPathData.FromPath(outline.Transform(transform)),
         };
     }
@@ -214,12 +212,11 @@ internal static class MathMlSvgBuilder
     /// <param name="rect">The rectangle in CSS pixels relative to the math origin.</param>
     /// <param name="color">The fill color.</param>
     /// <param name="placement">The placement.</param>
-    /// <param name="pool">The style pool of the document.</param>
-    private static void AddRect(List<SvgNode> nodes, MathRect rect, Rgba32 color, MathPlacement placement, SvgStylePool pool)
+    private static void AddRect(List<SvgNode> nodes, MathRect rect, Rgba32 color, MathPlacement placement)
     {
         if (MathMlPainter.DeviceRect(rect, placement) is { } device)
         {
-            nodes.Add(Rect(device.X, device.Y, device.Width, device.Height, color, pool));
+            nodes.Add(Rect(device.X, device.Y, device.Width, device.Height, color));
         }
     }
 
@@ -231,16 +228,15 @@ internal static class MathMlSvgBuilder
     /// <param name="width">The width.</param>
     /// <param name="height">The height.</param>
     /// <param name="color">The fill color.</param>
-    /// <param name="pool">The style pool of the document.</param>
     /// <returns>The rectangle.</returns>
-    private static SvgRect Rect(float x, float y, float width, float height, Rgba32 color, SvgStylePool pool) =>
+    private static SvgRect Rect(float x, float y, float width, float height, Rgba32 color) =>
         new()
         {
             X = SvgLength.User(x),
             Y = SvgLength.User(y),
             Width = SvgLength.User(width),
             Height = SvgLength.User(height),
-            Style = pool.Intern(FillStyle(color)),
+            Style = SvgFactory.Share(FillStyle(color)),
         };
 
     /// <summary>

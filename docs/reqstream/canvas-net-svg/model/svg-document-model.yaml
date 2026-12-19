@@ -72,10 +72,10 @@ sections:
               - id: CanvasNetSvg-Model-SvgDocumentModel-PublicSurface
                 title: >-
                   The SvgDocumentModel unit shall publish the document model (the document, the node records, the
-                  values, the typed path data, the style, and the construction helpers) as a public API of immutable,
-                  closed record types that is not marked experimental, shall keep the reader, the binder, the
-                  renderer, the writer's emitter, and the load side table internal, and shall list the published
-                  surface in an API baseline that the build checks.
+                  values, the typed path data, the style, and the construction helpers) as a public API of immutable
+                  record types that is not marked experimental, shall keep the reader, the binder, the
+                  renderer, the writer's emitter, the style pool, and the load side table internal, and shall list the
+                  published surface in an API baseline that the build checks.
                 justification: |
                   The four diagram producers and library users build SVG with this model, so it must be a stable,
                   deliberate API; an accidental public member, or an implementation type that leaks, would become a
@@ -114,7 +114,7 @@ sections:
                   The SvgDocumentModel unit shall provide helpers that build a document without writing every
                   record: a factory for the common nodes, styles, and transforms that specifies only what it is
                   given, a path builder with one method per path command, a paint parser, a conversion of a number to
-                  a length in user units, and a style pool that gives equal styles one shared instance.
+                  a length in user units, and a shared-style helper that gives equal styles one shared instance.
                 justification: |
                   Producers make documents of 100,000 marks; building each from records by hand is verbose and error
                   prone, and sharing one style between equal marks keeps such a document small.
@@ -125,7 +125,36 @@ sections:
                   - SvgLength_ImplicitConversion_FromDouble_IsUserUnits
                   - SvgPaint_Parse_ReadsEachKindOfPaint
                   - SvgPathBuilder_Build_KeepsTheCommandsAsWritten
-                  - SvgStylePool_Intern_EqualStyles_ShareOneInstance
+                  - SvgFactory_Share_EqualStyles_ShareOneInstance
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-ReadBudgets
+                title: >-
+                  The SvgDocumentModel unit shall let a caller bound a load through every public load entry point
+                  (text, stream, and file) with budgets for the document characters, the embedded image data, the
+                  elements, the nesting depth, the length of an attribute, and the geometry work, shall default each
+                  to a safe ceiling and refuse a budget that is not between 1 and that ceiling, and shall fail a
+                  document over a budget with an InvalidDataException that names the budget, the same way on every
+                  call and entry point.
+                justification: |
+                  A host that reads an untrusted document through the public API must be able to bound the memory and
+                  time of the read without reaching for the codec; budgets that can only be tightened keep a mistaken
+                  option from removing the protection.
+                tests:
+                  - SvgDocument_Parse_OverACallerBudget_FailsNamingTheBudget
+                  - SvgReadOptions_Budgets_CanOnlyBeTightened_AndTheCodecHonorsThem
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-AdditiveEvolution
+                title: >-
+                  The SvgDocumentModel unit shall drop an unknown, unsupported, or foreign element at load with a
+                  finding rather than model it, shall type every child of a node as the abstract node base, and shall
+                  offer no exhaustive-switch helper, so that a node kind that preserves such content can be added
+                  later without a breaking change.
+                justification: |
+                  Preserving unknown content is a plausible later feature; a public surface that closed the set of node
+                  kinds would make it a breaking change for every consumer.
+                tests:
+                  - SvgReader_Read_UnknownElement_DroppedWithDiagnostic
+                  - SvgPublicSurface_NodeTypes_AreSealedOrAbstractRecords
 
               - id: CanvasNetSvg-Model-SvgDocumentModel-LoadDiagnostics
                 title: >-

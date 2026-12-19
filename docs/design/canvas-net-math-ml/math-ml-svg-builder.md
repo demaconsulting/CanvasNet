@@ -28,7 +28,7 @@ unit's behavior is specified by the `CanvasNetMathMl-MathMlSvgBuilder-*` require
 - `BundledFontFamily` - `Noto Sans Math`, the family the equation is laid out with; every `text` names it first, then
   `STIX Two Math`, `Cambria Math`, `Latin Modern Math`, the CSS generic family `math`, and `serif`. The text is real
   text in these fonts, so its appearance in another viewer depends on the fonts installed there.
-- Styles are interned in an `SvgStylePool` per document, so equal fills and equal text styles share one instance.
+- Styles are shared through `SvgFactory.Share`, so equal fills and equal text styles share one instance.
 
 ### Key Methods
 
@@ -65,7 +65,7 @@ behind.
 The `MathMlPainter` unit (the plan, the glyph transform, the border sides, the device rectangles, the cancellation
 interval), the `MathBox` unit (the items), the `MathFont` unit (the character-to-glyph resolution that proves a glyph is
 text), and, of the Svg package, the `SvgDocumentModel` unit (the document, `SvgRoot`, `SvgText`, `SvgPath`, `SvgRect`,
-`SvgViewBox`, and `SvgLength`) and the `SvgStyleModel` unit (`SvgStyle` and `SvgStylePool`), plus the
+`SvgViewBox`, and `SvgLength`) and the `SvgStyleModel` unit (`SvgStyle`, shared through `SvgFactory.Share`), plus the
 core `Canvas` (`Rgba32`) and `Geometry` (`Path`) subsystems, all through the public API of the Svg package.
 `MathMlSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
 

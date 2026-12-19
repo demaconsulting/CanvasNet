@@ -265,21 +265,4 @@ public class SvgDocumentApiTests
         // Act / Assert
         Assert.Equal(20_001, node.DescendantsAndSelf().Count());
     }
-
-    /// <summary>Proves that a style pool hands out one instance for equal styles.</summary>
-    [Fact]
-    public void SvgStylePool_Intern_EqualStyles_ShareOneInstance()
-    {
-        // Arrange
-        var pool = new SvgStylePool();
-
-        // Act
-        var first = pool.Intern(SvgFactory.Style(opacity: 0.5));
-        var second = pool.Intern(SvgFactory.Style(opacity: 0.5));
-
-        // Assert
-        Assert.Same(first, second);
-        Assert.Equal(1, pool.Count);
-        Assert.Same(SvgStyle.Empty, pool.Intern(SvgFactory.Style()));
-    }
 }

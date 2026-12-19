@@ -87,9 +87,6 @@ internal sealed partial class SceneSvgBuilder
     /// </summary>
     internal static readonly IReadOnlyList<string> MonospaceFamilies = ["Liberation Mono", "Courier New", "Courier", "monospace"];
 
-    /// <summary>The pool that interns the styles of the document.</summary>
-    private readonly SvgStylePool _pool = new();
-
     /// <summary>The filters of the drop shadows by what makes them equal.</summary>
     private readonly Dictionary<ShadowKey, SvgFilter> _filters = [];
 
@@ -209,7 +206,7 @@ internal sealed partial class SceneSvgBuilder
                 Y = SvgLength.User(0),
                 Width = SvgLength.User(width),
                 Height = SvgLength.User(height),
-                Style = _pool.Intern(FillStyle(fill)),
+                Style = SvgFactory.Share(FillStyle(fill)),
             });
         }
 
@@ -377,7 +374,7 @@ internal sealed partial class SceneSvgBuilder
 
         nodes.Add(new SvgPath
         {
-            Style = _pool.Intern(style),
+            Style = SvgFactory.Share(style),
             D = SvgPathData.FromPath(geometry),
             Class = RoleClass(item.Role),
         });

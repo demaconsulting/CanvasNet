@@ -596,7 +596,7 @@ public static class SvgCodec
         try
         {
             // The one render path: the reader builds the typed model, and the document draws itself
-            SvgReader.Read(stream).RenderOntoCore(surface, options, diagnostics, fonts);
+            SvgReader.Read(stream, SvgReadLimits.From(options?.ReadOptions)).RenderOntoCore(surface, options, diagnostics, fonts);
         }
         catch
         {

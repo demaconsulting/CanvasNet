@@ -34,7 +34,7 @@ list properties (`SvgList<T>`), the keyword tables (`SvgKeywords`), and the load
   entry points (`Parse`, `Load`, `ToSvgString`, `Save`, `Render`, `RenderOnto`), and the construction helpers
   `SvgFactory` and `SvgPathBuilder`; see *SvgDocumentModel Unit Design* (`model/svg-document-model.md`).
 - **SvgStyleModel** - `SvgStyle` (the specified presentation properties, a flat immutable record), `SvgValue<T>`, the
-  paints and property enumerations, and the public `SvgStylePool`; see *SvgStyleModel Unit Design*
+  paints and property enumerations; the pool of the reader is internal; see *SvgStyleModel Unit Design*
   (`model/svg-style-model.md`).
 - **SvgFilterModel** - `SvgFilter`, one sealed record per filter primitive, the light sources, and the filter input
   type; see *SvgFilterModel Unit Design* (`model/svg-filter-model.md`).
@@ -42,10 +42,11 @@ list properties (`SvgList<T>`), the keyword tables (`SvgKeywords`), and the load
 ### Interfaces
 
 The subsystem exposes the node records, styles, values, `SvgDocument`, `SvgFactory`, `SvgPathBuilder`, and
-`SvgStylePool` as public types (the entry points of `SvgDocument` are `Parse`, `Load`, `ToSvgString`, `Save`, `Render`,
-`RenderOnto`, and `Descendants`) and keeps the plumbing `internal`; it is consumed by the `Serialization` subsystem
-(which builds and walks it), by the renderer, and by the producers. It consumes the core `Geometry.Path` (path
-geometry), `Canvas.Rgba32` (colors), and `System.Numerics.Matrix3x2` and `Vector2`.
+`SvgReadOptions` as public types (the entry points of `SvgDocument` are `Parse`, `Load` (both with optional read
+budgets), `ToSvgString`, `Save`, `Render`, `RenderOnto`, and `Descendants`) and keeps the plumbing `internal`; it is
+consumed by the `Serialization` subsystem (which builds and walks it), by the renderer, and by the producers. It
+consumes the core `Geometry.Path` (path geometry), `Canvas.Rgba32` (colors), and `System.Numerics.Matrix3x2` and
+`Vector2`.
 
 ### Design
 

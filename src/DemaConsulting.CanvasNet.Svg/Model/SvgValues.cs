@@ -1,6 +1,7 @@
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>The unit of an <see cref="SvgLength"/>.</summary>
+/// <remarks>The units follow CSS Values, which may grow: new members may be added, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgUnit
 {
     /// <summary>A bare number, in user units.</summary>
@@ -98,6 +99,7 @@ public readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None
 public readonly record struct SvgViewBox(float X, float Y, float Width, float Height);
 
 /// <summary>The alignment part of a <c>preserveAspectRatio</c> value.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgAlign
 {
     /// <summary>Scale each axis independently (<c>none</c>).</summary>
@@ -145,6 +147,7 @@ public readonly record struct SvgAspectRatio(SvgAlign Align, bool Slice, bool De
 }
 
 /// <summary>A coordinate system selector for gradients, patterns, clip paths, masks, and filters.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgUnits
 {
     /// <summary>The coordinate system in place when the element is referenced (<c>userSpaceOnUse</c>).</summary>
@@ -155,6 +158,7 @@ public enum SvgUnits
 }
 
 /// <summary>An <c>xml:space</c> value.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgXmlSpace
 {
     /// <summary>Collapse white space (<c>default</c>).</summary>
@@ -179,6 +183,7 @@ public readonly record struct SvgRef<T>(string Id)
 #pragma warning restore S2326
 
 /// <summary>How an <c>href</c> reaches its target.</summary>
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
 public enum SvgHrefKind
 {
     /// <summary>A same-document fragment (<c>#id</c>).</summary>

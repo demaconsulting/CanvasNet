@@ -33,7 +33,8 @@ and paint references with fallbacks, and font weights.
 ##### CanvasNetSvg-Model-SvgStyleModel-Interning: Equal Styles Share One Instance
 
 **Tests**: `SvgStylePool_Intern_EqualStyles_ShareOneInstance`,
-`SvgStylePool_Intern_EmptyStyle_ReturnsEmptySingleton`
+`SvgStylePool_Intern_EmptyStyle_ReturnsEmptySingleton`, `SvgFactory_Share_EqualStyles_ShareOneInstance`
 
 Interns two equal styles and a different one and asserts the first two are the same instance and the pool holds two;
-interns an empty style and asserts the shared empty instance is returned and nothing is stored.
+interns an empty style and asserts the shared empty instance is returned and nothing is stored; shares two equal styles
+through `SvgFactory.Share` and asserts one instance.

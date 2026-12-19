@@ -504,7 +504,7 @@ internal sealed partial class SvgBinder
         if (Attr(index, "points") is { } text)
         {
             // Count first and charge the document budget before anything is allocated for the points
-            if (SvgValueParser.TryCountPoints(text, SvgLimits.MaxGeometryWork - _geometryWork, out var count, out var budgetExceeded))
+            if (SvgValueParser.TryCountPoints(text, _raw.Limits.MaxGeometryWork - _geometryWork, out var count, out var budgetExceeded))
             {
                 ChargeGeometry(count);
                 points = SvgValueParser.ReadPoints(text, count);
@@ -535,7 +535,7 @@ internal sealed partial class SvgBinder
         if (Attr(index, "d") is { } text && !string.IsNullOrWhiteSpace(text))
         {
             // The commands read before an error are kept, as the specification has them drawn; the error is the fault
-            var ok = SvgValueParser.TryParsePathData(text, SvgLimits.MaxGeometryWork - _geometryWork, out data, out var budgetExceeded, out var error);
+            var ok = SvgValueParser.TryParsePathData(text, _raw.Limits.MaxGeometryWork - _geometryWork, out data, out var budgetExceeded, out var error);
             ChargeGeometry(data.Count);
             if (!ok)
             {

@@ -182,14 +182,46 @@ public sealed record SvgStyle
 }
 
 /// <summary>
+///     The bounded, thread-safe cache behind <see cref="SvgFactory.Share"/>.
+/// </summary>
+/// <remarks>The cache never evicts and never grows past <see cref="Capacity"/> styles, so a hostile producer cannot grow it without bound.</remarks>
+internal static class SvgSharedStyles
+{
+    /// <summary>The most styles the cache holds.</summary>
+    private const int Capacity = 4_096;
+
+    /// <summary>The shared instances by value.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<SvgStyle, SvgStyle> Styles = new();
+
+    /// <summary>Returns the shared instance equal to <paramref name="style"/>.</summary>
+    /// <param name="style">The style.</param>
+    /// <returns>The empty style, the shared instance, or <paramref name="style"/> when the cache is full.</returns>
+    public static SvgStyle Share(SvgStyle style)
+    {
+        if (style.Equals(SvgStyle.Empty))
+        {
+            return SvgStyle.Empty;
+        }
+
+        if (Styles.TryGetValue(style, out var existing))
+        {
+            return existing;
+        }
+
+        // A full cache keeps what it has; the style is still correct, only not shared
+        return Styles.Count >= Capacity ? style : Styles.GetOrAdd(style, style);
+    }
+}
+
+/// <summary>
 ///     Interns <see cref="SvgStyle"/> instances so that every element with the same specified values shares one.
 /// </summary>
 /// <remarks>
-///     One pool serves one document, a load or a producer. It is not thread-safe. Interning matters for scale: a chart with
-///     100,000 marks has a handful of distinct styles, so a producer that interns the styles it builds holds one instance
-///     of each rather than one per mark.
+///     One pool serves one load. It is not thread-safe, and it is not part of the public API: a producer shares styles
+///     through <see cref="SvgFactory.Share"/>. Interning matters for scale: a chart with 100,000 marks has a handful of
+///     distinct styles.
 /// </remarks>
-public sealed class SvgStylePool
+internal sealed class SvgStylePool
 {
     /// <summary>The canonical instances by value.</summary>
     private readonly Dictionary<SvgStyle, SvgStyle> _styles = [];

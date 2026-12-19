@@ -832,10 +832,18 @@ their SVG export with this model through its public API.
   `document.ParentOf(node)` finds the parent of a node of the document.
 
 A load is hardened and budgeted: it never resolves a DTD or an external resource, and it throws `InvalidDataException`
-for a document that is not well-formed XML, declares a DTD, has a root other than `svg`, or exceeds a limit
-(`SvgDocument.MaxDocumentCharacters` characters in all, `MaxAttributeLength` in one attribute, and the element, depth,
-and geometry budgets of the codec). The limits are fixed, so a load takes no options. `Render` and `RenderOnto` take the
-`SvgLoadOptions` and the font faces of `SvgCodec` and apply the same render budgets. `SvgWriterOptions` has `Indent`
+for a document that is not well-formed XML, declares a DTD, has a root other than `svg`, or exceeds a budget. Every
+overload takes an optional `SvgReadOptions` (`SvgDocument.Parse(text, options)`, `Load(stream, options)`, and
+`Load(path, options)`), and `SvgLoadOptions.ReadOptions` gives the same budgets to `SvgCodec`. Without options the safe
+ceilings apply: `MaxDocumentCharacters` (5,000,000 characters in all), `MaxImageDataCharacters` (embedded `data:` image
+text), `MaxElements` (100,000), `MaxDepth` (100), `MaxAttributeLength` (1,000,000 characters in one attribute), and
+`MaxGeometryWork` (1,000,000 path commands and points). A host that reads an untrusted document sets tighter values:
+`new SvgReadOptions { MaxElements = 5_000, MaxImageDataCharacters = 1_000_000 }`. A budget can only be tightened, so a
+value of zero or above the ceiling throws `ArgumentOutOfRangeException`, and a document over a budget fails the same
+way every time, with a message that names the budget. A load never fetches a linked picture: the policy for those is
+`SvgLoadOptions.ImageResolver` (and `UseSystemFonts` for fonts), applied when the document is drawn. `Render` and
+`RenderOnto` take the `SvgLoadOptions` and the font faces of `SvgCodec` and apply the same render budgets.
+`SvgWriterOptions` has `Indent`
 (two spaces per level, never inside `text`, whose white space is content) and `XlinkHref` (write `xlink:href`, the
 default, or the SVG 2 `href`).
 
@@ -870,8 +878,9 @@ gradient or a pattern, or `SvgPaint.Parse("#336699")` for CSS text. Path data is
 (`SvgMoveTo`, `SvgLineTo`, `SvgCurveTo`, `SvgArcTo`, `SvgClosePath`, and the others, each with `IsRelative`): build it
 with `SvgPathBuilder` (one method for each command), or read it with `SvgPathData.Parse("M0 0 L10 10 Z")`. The commands
 stay as written, so a path reads back and writes out unchanged; `ToPath()` converts them to the absolute
-`Geometry.Path` of the canvas. A producer that makes many nodes with the same style gives them to an `SvgStylePool`
-(`pool.Intern(style)`), which returns one shared instance for equal styles.
+`Geometry.Path` of the canvas. A producer that makes many nodes with the same style passes each style through
+`SvgFactory.Share(style)`, which returns one shared instance for equal styles (`SvgFactory.Style` already does); a style
+is plain data, so sharing is an optimization and never changes what a node means.
 
 A reference between nodes is an id: `SvgPaint.FromServer("sky")`, `markerEnd: "arrow"`, and `new SvgUse { Href =
 new SvgRef<SvgNode>("shape") }`. Put the referenced node (a gradient, a pattern, a marker, a filter, a clip path) in an
@@ -928,7 +937,14 @@ documents) with the same content are equal, and they hash equally, so a model ca
 
 The model carries what the renderer can draw and the writer can write. `foreignObject`, `metadata`, `script`, the
 animation elements, elements of another namespace, and unknown elements are dropped when a document is read (each with a
-finding), so they are not in the model and cannot be written. There is no `style` element or `style` attribute: the
+finding, see *Load Findings*), so they are not in the model and cannot be written; their children go with them. A
+version of CanvasNet may later keep such content as a node of a new kind (an `SvgUnknownElement` that derives from
+`SvgNode`) without a breaking change, so write code that does not assume the set of node kinds is closed: the children
+of a node are `SvgNode`, handle an unfamiliar kind by skipping it or by reporting it, and keep a default case in a
+`switch` over node types. The same holds for the enumerations that mirror a specification's keyword set (`SvgUnit`,
+`SvgBlendMode`, `SvgCompositeOperator`, and the other `Svg...` enumerations): a later version may add members, so give a
+`switch` over one a default case. The model has no exhaustive-switch or visitor helper, so adding a kind never breaks
+code that compiles against it. There is no `style` element or `style` attribute: the
 cascade is resolved into the specified values of each element. A `textPath` is modeled so that it round-trips, but it is
 not drawn yet (the unsupported-feature handler reports it). The `title`, `desc`, and conditional-processing attributes
 of an element are properties of the element (`Title`, `Description`, `Conditions`). CanvasNet's own position-binding

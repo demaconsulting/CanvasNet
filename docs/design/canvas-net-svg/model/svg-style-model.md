@@ -3,7 +3,7 @@
 ![Model Structure](CanvasNetSvgModelView.svg)
 
 `SvgStyleModel` is the second unit of the `Model` subsystem: the cascade-resolved, specified presentation properties
-of one element as a public immutable record, and the public pool that makes equal styles share one instance.
+of one element as a public immutable record, and the shared-instance helper that makes equal styles share one instance.
 
 #### Purpose
 
@@ -47,9 +47,12 @@ handful of style objects instead of 100,000.
   text) make the values. The records are `SvgPaintNone`, `SvgPaintCurrentColor`, `SvgPaintColor` (an `Rgba32`), and
   `SvgPaintReference` (an `SvgRef<SvgPaintServer>` with an optional fallback paint, and, for a `url()` that names
   another document, that address, so the reference never resolves and the fallback is used).
-- **SvgStylePool.** A public, per-document dictionary from style to its canonical instance. It is public because the
-  four diagram producers build documents of 100,000 marks that have a handful of distinct styles, so each interns the
-  styles it builds; the reader interns every element's style the same way.
+- **SvgStylePool (internal).** A per-load dictionary from style to its canonical instance, used by the reader, which
+  interns every element's style. It is internal so that public construction takes plain `SvgStyle` values and no
+  caller has to carry a pool: the producers build documents of 100,000 marks that have a handful of distinct styles, and
+  they share instances through `SvgFactory.Style` and `SvgFactory.Share(style)`, which use a bounded, thread-safe,
+  never-evicting process-wide cache (`SvgSharedStyles`, 4,096 distinct styles; beyond that a style is returned as
+  given). Sharing is only an optimization: equal styles are equal either way.
 - **SvgStyleBuilder.** Internal to the `Serialization` subsystem: the mutable twin of `SvgStyle` that the reader fills
   in while it resolves the cascade of one element and turns into an immutable `SvgStyle` once (`Build`), because a
   record's properties can only be set when it is created.
@@ -58,10 +61,11 @@ Invariant: a style is immutable; `SvgStyle.Empty` is the shared style of an elem
 
 #### Key Methods
 
-##### SvgStylePool.Intern(style)
+##### SvgStylePool.Intern(style) and SvgFactory.Share(style)
 
-Returns `SvgStyle.Empty` for an empty style, otherwise the instance already stored for an equal style or the given
-one after storing it. Not thread-safe; one pool serves one document.
+`SvgStylePool.Intern` (internal) returns `SvgStyle.Empty` for an empty style, otherwise the instance already stored for
+an equal style or the given one after storing it; not thread-safe, one pool serves one load. `SvgFactory.Share` does
+the same against the process-wide bounded cache and is thread-safe; it throws `ArgumentNullException` for a null style.
 
 ##### SvgFactory.Style(...)
 
@@ -83,8 +87,9 @@ reader's.
 #### Callers
 
 `SvgReader` (fills a style through `SvgStyleBuilder` and interns it), `SvgWriter` (writes each specified property as
-an attribute), every `SvgElement` (holds one), and the producers and library users (build them and pool them).
+an attribute), every `SvgElement` (holds one), and the producers and library users (build them and share them).
 
 #### Thread Safety
 
-A style is immutable and safe to share. `SvgStylePool` is not thread-safe.
+A style is immutable and safe to share. The internal `SvgStylePool` is not thread-safe (one load uses it); the
+`SvgFactory.Share` cache is.

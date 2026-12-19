@@ -412,7 +412,7 @@ added for the system: the `Files` subsystem is public core API.
 
 `CanvasNetVegaLite` also references the `DemaConsulting.CanvasNet.Svg` package (a project reference): the
 `SceneSvgBuilder` unit of the `Scenegraph`
-subsystem builds the SVG export with the public SVG document model (`SvgDocument`, the nodes, `SvgStylePool`, and
+subsystem builds the SVG export with the public SVG document model (`SvgDocument`, the nodes, `SvgFactory`, and
 `SvgDocument.ToSvgString`), through its public API only (no friend access). The Svg package references only the core
 library, so the dependency has no cycle, and the public API of this package is unchanged.
 

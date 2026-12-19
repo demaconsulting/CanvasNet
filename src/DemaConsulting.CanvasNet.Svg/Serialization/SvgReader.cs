@@ -5,14 +5,38 @@ using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 namespace DemaConsulting.CanvasNet.Svg.Serialization;
 
 /// <summary>
-///     The two size budgets of a document read, which a caller (a test) may lower: the characters that are not embedded
-///     image data, and the characters of embedded image data. The defaults are the constants of <see cref="SvgLimits"/>.
+///     The budgets of a document read, which a caller may lower: the characters that are not embedded image data, the
+///     characters of embedded image data, the elements, the nesting depth, the length of an attribute value, and the
+///     path and polygon work. The defaults are the constants of <see cref="SvgLimits"/>.
 /// </summary>
 /// <param name="DocumentCharacters">The most characters of the document that are not embedded image data.</param>
 /// <param name="ImageDataCharacters">The most characters of embedded image data (the values of the <c>data:</c> URI attributes).</param>
-internal sealed record SvgReadLimits(int DocumentCharacters, long ImageDataCharacters)
+/// <param name="MaxElements">The most elements.</param>
+/// <param name="MaxDepth">The deepest element nesting.</param>
+/// <param name="MaxAttributeLength">The longest attribute value that is not embedded image data.</param>
+/// <param name="MaxGeometryWork">The most path commands and polygon points in the whole document.</param>
+internal sealed record SvgReadLimits(
+    int DocumentCharacters,
+    long ImageDataCharacters,
+    int MaxElements = SvgLimits.MaxElements,
+    int MaxDepth = SvgLimits.MaxDepth,
+    int MaxAttributeLength = SvgLimits.MaxAttributeLength,
+    long MaxGeometryWork = SvgLimits.MaxGeometryWork)
 {
-    /// <summary>Gets the limits of <see cref="SvgLimits"/>.</summary>
+    /// <summary>Gets the budgets of a caller's options.</summary>
+    /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The budgets.</returns>
+    public static SvgReadLimits From(SvgReadOptions? options) =>
+        options is null
+            ? Default
+            : new SvgReadLimits(
+                options.MaxDocumentCharacters,
+                options.MaxImageDataCharacters,
+                options.MaxElements,
+                options.MaxDepth,
+                options.MaxAttributeLength,
+                options.MaxGeometryWork);
+
     public static SvgReadLimits Default { get; } = new(SvgLimits.MaxDocumentCharacters, SvgLimits.MaxImageDataCharacters);
 
     /// <summary>Gets the most bytes a stream may deliver: four per character of the document and one per character of image data.</summary>

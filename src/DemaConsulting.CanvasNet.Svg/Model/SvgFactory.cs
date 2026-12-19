@@ -194,6 +194,22 @@ public static class SvgFactory
         return new SvgUse { Href = new SvgRef<SvgNode>(id), X = x, Y = y, Style = style ?? SvgStyle.Empty };
     }
 
+    /// <summary>Gets the shared instance of a style, so many nodes with the same style hold one object.</summary>
+    /// <remarks>
+    ///     A drawing with 100,000 marks has a handful of distinct styles; a producer passes the styles it builds through this
+    ///     method (<see cref="Style"/> does it for its result) to hold one instance of each rather than one per mark. The
+    ///     equal styles are looked up in a bounded, thread-safe cache of the process; once it is full a new style is returned
+    ///     as it is. Sharing never changes a document: styles are values, and equal styles are equal either way.
+    /// </remarks>
+    /// <param name="style">The style.</param>
+    /// <returns>The shared instance equal to <paramref name="style"/>, or <paramref name="style"/> itself when it cannot be shared.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="style"/> is null.</exception>
+    public static SvgStyle Share(SvgStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        return SvgSharedStyles.Share(style);
+    }
+
     /// <summary>Creates a style from the commonly used properties; a property that is not given stays unspecified.</summary>
     /// <param name="fill">The <c>fill</c> paint.</param>
     /// <param name="stroke">The <c>stroke</c> paint.</param>
@@ -230,7 +246,7 @@ public static class SvgFactory
         string? markerMid = null,
         SvgLineCap? strokeLineCap = null,
         SvgLineJoin? strokeLineJoin = null) =>
-        new()
+        SvgSharedStyles.Share(new SvgStyle
         {
             Fill = SpecifyReference(fill),
             Stroke = SpecifyReference(stroke),
@@ -248,7 +264,7 @@ public static class SvgFactory
             MarkerMid = SpecifyMarker(markerMid),
             StrokeLineCap = SpecifyValue(strokeLineCap),
             StrokeLineJoin = SpecifyValue(strokeLineJoin),
-        };
+        });
 #pragma warning restore S107
 
     /// <summary>Creates a translation.</summary>

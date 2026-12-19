@@ -99,9 +99,6 @@ internal sealed partial class SceneSvgBuilder
     /// <summary>The font families of the monospace face: the bundled Liberation Mono, Courier New, Courier, and the CSS generic family.</summary>
     internal static readonly IReadOnlyList<string> MonospaceFamilies = ["Liberation Mono", "Courier New", "Courier", "monospace"];
 
-    /// <summary>The pool that interns the styles of the document.</summary>
-    private readonly SvgStylePool _pool = new();
-
     /// <summary>The clip paths of the document by their rectangle.</summary>
     private readonly Dictionary<ClipKey, SvgClipPath> _clips = [];
 
@@ -244,7 +241,7 @@ internal sealed partial class SceneSvgBuilder
                 Y = SvgLength.User(0),
                 Width = SvgLength.User(width),
                 Height = SvgLength.User(height),
-                Style = _pool.Intern(new SvgStyle { Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(background)) }),
+                Style = SvgFactory.Share(new SvgStyle { Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(background)) }),
                 Class = RoleClass("background"),
             });
         }
@@ -362,7 +359,7 @@ internal sealed partial class SceneSvgBuilder
                 {
                     children.Add(new SvgGroup
                     {
-                        Style = _pool.Intern(new SvgStyle { ClipPath = SvgValue<SvgRef<SvgClipPath>>.Of(reference) }),
+                        Style = SvgFactory.Share(new SvgStyle { ClipPath = SvgValue<SvgRef<SvgClipPath>>.Of(reference) }),
                         Children = inner,
                     });
                 }

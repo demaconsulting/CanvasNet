@@ -43,7 +43,7 @@ internal sealed partial class SceneSvgBuilder
         }
 
         var font = new TextFont(item.FontFamily, item.FontSize, item.FontWeight, item.FontStyle);
-        var style = _pool.Intern(TextStyle(item, _measurer.Resolve(font), color));
+        var style = SvgFactory.Share(TextStyle(item, _measurer.Resolve(font), color));
         var limit = Math.Min(item.Limit, ScenePainter.MaxMagnitude);
         var step = TextMeasurer.LineHeight(item.FontSize, item.LineHeight);
         var baseline = item.Dy + TextMeasurer.BaselineOffset(item.Baseline, item.FontSize, item.LineHeight);

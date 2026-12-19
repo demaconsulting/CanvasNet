@@ -152,4 +152,15 @@ public sealed record SvgLoadOptions
     ///     </para>
     /// </remarks>
     public Action<SvgUnsupportedFeature>? UnsupportedFeatureHandler { get; init; }
+
+    /// <summary>
+    ///     Gets the budgets of reading the document (elements, depth, attribute length, embedded image data, path and polygon
+    ///     work), or <see langword="null"/> (the default) for the safe ceilings.
+    /// </summary>
+    /// <remarks>
+    ///     Reading never resolves a link of the document, so the policy for the pictures it links to is
+    ///     <see cref="ImageResolver"/> and the font lookup is <see cref="UseSystemFonts"/>, both applied when the document is drawn.
+    ///     A host that loads an untrusted document sets tighter budgets here; see <see cref="SvgReadOptions"/>.
+    /// </remarks>
+    public SvgReadOptions? ReadOptions { get; init; }
 }

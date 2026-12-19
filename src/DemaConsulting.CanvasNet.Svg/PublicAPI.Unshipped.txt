@@ -14,6 +14,12 @@ const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.SingularCode = "svg-bindin
 const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.UnavailableCode = "svg-binding-unavailable" -> string!
 const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.UnmatchedCode = "svg-binding-unmatched" -> string!
 const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.UnsupportedCode = "svg-binding-unsupported" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgReadOptions.DefaultMaxAttributeLength = 1000000 -> int
+const DemaConsulting.CanvasNet.Svg.SvgReadOptions.DefaultMaxDepth = 100 -> int
+const DemaConsulting.CanvasNet.Svg.SvgReadOptions.DefaultMaxDocumentCharacters = 5000000 -> int
+const DemaConsulting.CanvasNet.Svg.SvgReadOptions.DefaultMaxElements = 100000 -> int
+const DemaConsulting.CanvasNet.Svg.SvgReadOptions.DefaultMaxGeometryWork = 1000000 -> long
+const DemaConsulting.CanvasNet.Svg.SvgReadOptions.DefaultMaxImageDataCharacters = 67108864 -> long
 const DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.TextNotDrawnCode = "svg-text-not-drawn" -> string!
 const DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.TextUnsupportedCode = "svg-text-unsupported" -> string!
 DemaConsulting.CanvasNet.Svg.Model.SvgAlign
@@ -889,10 +895,6 @@ DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WordSpacing.get -> DemaConsulting.Ca
 DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WordSpacing.init -> void
 DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WritingMode.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<string!>
 DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WritingMode.init -> void
-DemaConsulting.CanvasNet.Svg.Model.SvgStylePool
-DemaConsulting.CanvasNet.Svg.Model.SvgStylePool.Count.get -> int
-DemaConsulting.CanvasNet.Svg.Model.SvgStylePool.Intern(DemaConsulting.CanvasNet.Svg.Model.SvgStyle! style) -> DemaConsulting.CanvasNet.Svg.Model.SvgStyle!
-DemaConsulting.CanvasNet.Svg.Model.SvgStylePool.SvgStylePool() -> void
 DemaConsulting.CanvasNet.Svg.Model.SvgSwitch
 DemaConsulting.CanvasNet.Svg.Model.SvgSymbol
 DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.AspectRatio.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio
@@ -1055,6 +1057,8 @@ DemaConsulting.CanvasNet.Svg.SvgLoadOptions.HintHandler.get -> System.Action<Dem
 DemaConsulting.CanvasNet.Svg.SvgLoadOptions.HintHandler.init -> void
 DemaConsulting.CanvasNet.Svg.SvgLoadOptions.ImageResolver.get -> DemaConsulting.CanvasNet.ImageSources.IImageResolver?
 DemaConsulting.CanvasNet.Svg.SvgLoadOptions.ImageResolver.init -> void
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.ReadOptions.get -> DemaConsulting.CanvasNet.Svg.SvgReadOptions?
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.ReadOptions.init -> void
 DemaConsulting.CanvasNet.Svg.SvgLoadOptions.UnsupportedFeatureHandler.get -> System.Action<DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature!>?
 DemaConsulting.CanvasNet.Svg.SvgLoadOptions.UnsupportedFeatureHandler.init -> void
 DemaConsulting.CanvasNet.Svg.SvgLoadOptions.UseSystemFonts.get -> bool
@@ -1087,6 +1091,19 @@ DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Y.get -> double?
 DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Y.init -> void
 DemaConsulting.CanvasNet.Svg.SvgPositionBinding.YAttribute.get -> string?
 DemaConsulting.CanvasNet.Svg.SvgPositionBinding.YAttribute.init -> void
+DemaConsulting.CanvasNet.Svg.SvgReadOptions
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxAttributeLength.get -> int
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxAttributeLength.init -> void
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxDepth.get -> int
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxDepth.init -> void
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxDocumentCharacters.get -> int
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxDocumentCharacters.init -> void
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxElements.get -> int
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxElements.init -> void
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxGeometryWork.get -> long
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxGeometryWork.init -> void
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxImageDataCharacters.get -> long
+DemaConsulting.CanvasNet.Svg.SvgReadOptions.MaxImageDataCharacters.init -> void
 DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature
 DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.Code.get -> string!
 DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.Code.init -> void
@@ -1128,9 +1145,9 @@ static DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.Default.get -> DemaCons
 static DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.FromKeyword(DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword keyword) -> DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift
 static DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.implicit operator DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift(DemaConsulting.CanvasNet.Svg.Model.SvgLength length) -> DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift
 static DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics.None.get -> DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics!
-static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Load(string! path) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
-static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Load(System.IO.Stream! stream) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
-static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Parse(string! svg) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Load(string! path, DemaConsulting.CanvasNet.Svg.SvgReadOptions? options = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Load(System.IO.Stream! stream, DemaConsulting.CanvasNet.Svg.SvgReadOptions? options = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Parse(string! svg, DemaConsulting.CanvasNet.Svg.SvgReadOptions? options = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Circle(double cx, double cy, double r, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgCircle!
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Document(double width, double height, params DemaConsulting.CanvasNet.Svg.Model.SvgNode![]! children) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Document(double width, double height, System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>! children) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
@@ -1145,6 +1162,7 @@ static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Polyline(System.Collections
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Rect(double x, double y, double width, double height, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null, double? rx = null, double? ry = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgRect!
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Rotate(double degrees, double cx = 0, double cy = 0) -> System.Numerics.Matrix3x2
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Scale(double sx, double sy) -> System.Numerics.Matrix3x2
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Share(DemaConsulting.CanvasNet.Svg.Model.SvgStyle! style) -> DemaConsulting.CanvasNet.Svg.Model.SvgStyle!
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Style(DemaConsulting.CanvasNet.Svg.Model.SvgPaint? fill = null, DemaConsulting.CanvasNet.Svg.Model.SvgPaint? stroke = null, double? strokeWidth = null, double? opacity = null, double? fillOpacity = null, double? strokeOpacity = null, string? fontFamily = null, double? fontSize = null, double? fontWeight = null, DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor? textAnchor = null, System.Collections.Generic.IEnumerable<double>? strokeDashArray = null, string? markerEnd = null, string? markerStart = null, string? markerMid = null, DemaConsulting.CanvasNet.Svg.Model.SvgLineCap? strokeLineCap = null, DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin? strokeLineJoin = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgStyle!
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Text(string! content, double x, double y, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgText!
 static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Translate(double x, double y) -> System.Numerics.Matrix3x2
@@ -1185,4 +1203,5 @@ static DemaConsulting.CanvasNet.Svg.SvgCodec.LoadWithFontFaces(string! path, int
 static DemaConsulting.CanvasNet.Svg.SvgCodec.LoadWithFontFaces(string! path, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts, DemaConsulting.CanvasNet.Svg.SvgLoadOptions! options) -> DemaConsulting.CanvasNet.Canvas.Surface!
 static DemaConsulting.CanvasNet.Svg.SvgCodec.LoadWithFontFaces(System.IO.Stream! stream, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts) -> DemaConsulting.CanvasNet.Canvas.Surface!
 static DemaConsulting.CanvasNet.Svg.SvgCodec.LoadWithFontFaces(System.IO.Stream! stream, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts, DemaConsulting.CanvasNet.Svg.SvgLoadOptions! options) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgReadOptions.Default.get -> DemaConsulting.CanvasNet.Svg.SvgReadOptions!
 static DemaConsulting.CanvasNet.Svg.SvgWriterOptions.Default.get -> DemaConsulting.CanvasNet.Svg.SvgWriterOptions!
