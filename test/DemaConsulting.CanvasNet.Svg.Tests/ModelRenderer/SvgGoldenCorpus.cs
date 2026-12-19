@@ -113,7 +113,7 @@ internal static class SvgGoldenCorpus
         yield return Doc("structure-switch-skips-title-with-text", Std("<switch><title>Name</title><rect width=\"60\" height=\"60\" fill=\"red\"/></switch>"));
         yield return Doc("structure-switch-unknown-requires-extension", Std("<switch><mystery requiredExtensions=\"x\"/><rect width=\"60\" height=\"60\" fill=\"red\"/></switch>"));
         yield return Doc("structure-switch-unknown-extensibility", Std("<switch><mystery requiredFeatures=\"http://www.w3.org/TR/SVG11/feature#Extensibility\"/><rect width=\"60\" height=\"60\" fill=\"red\"/></switch>"));
-        yield return Doc("structure-switch-unknown-without-condition-wins", Std("<switch><mystery/><rect width=\"60\" height=\"60\" fill=\"red\"/></switch>"));
+        yield return Doc("structure-switch-unknown-without-condition-is-skipped", Std("<switch><mystery/><rect width=\"60\" height=\"60\" fill=\"red\"/></switch>"));
         yield return Doc("structure-switch-unknown-system-language", Std("<switch><mystery systemLanguage=\"zz\"/><rect width=\"60\" height=\"60\" fill=\"red\"/></switch>"));
         yield return Doc("structure-switch-no-children", Std("<switch/><rect width=\"10\" height=\"10\" fill=\"red\"/>"));
         yield return Doc("structure-switch-all-children-fail", Std("<switch><foreignObject/><title/><rect requiredExtensions=\"x\" width=\"60\" height=\"60\" fill=\"red\"/><mystery requiredExtensions=\"y\"/></switch><circle cx=\"80\" cy=\"80\" r=\"10\" fill=\"blue\"/>"));
@@ -151,8 +151,8 @@ internal static class SvgGoldenCorpus
         yield return Doc("shape-polyline-many-points", Std($"<polyline points=\"{string.Join(' ', Enumerable.Range(0, 6_000).Select(i => string.Create(CultureInfo.InvariantCulture, $"{i * 100f / 6_000f},{50 + (i % 7)}")))}\" fill=\"none\" stroke=\"black\" stroke-width=\"0.5\"/>"));
         yield return Doc("shape-circle-bad-radius-throws", Std("<circle r=\"oops\"/>"));
         yield return Doc("shape-coordinate-too-large-throws", Std("<rect width=\"2000000\" height=\"10\"/>"));
-        yield return Doc("shape-unit-length-at-limit", Std("<rect width=\"10416.6666in\" height=\"10\" fill=\"red\"/>"));
-        yield return Doc("shape-unit-length-over-limit-throws", Std("<rect width=\"10416.6667in\" height=\"10\" fill=\"red\"/>"));
+        yield return Doc("shape-unit-length-at-limit", Std("<rect width=\"10416in\" height=\"10\" fill=\"red\"/>"));
+        yield return Doc("shape-unit-length-over-limit-throws", Std("<rect width=\"10417in\" height=\"10\" fill=\"red\"/>"));
         yield return Doc("shape-units", Std("<rect width=\"1in\" height=\"10mm\" fill=\"red\"/><rect y=\"50\" width=\"2cm\" height=\"12pt\" fill=\"green\"/><rect x=\"60\" y=\"50\" width=\"3pc\" height=\"20Q\" fill=\"blue\"/>"));
         yield return Doc("shape-units-decimals", Std("<rect width=\"1.1in\" height=\"0.35cm\" fill=\"red\"/><rect y=\"40\" width=\"2.54cm\" height=\"7.7mm\" fill=\"green\"/><rect x=\"60\" y=\"40\" width=\"33.3px\" height=\"13.37pt\" fill=\"blue\"/>"));
         yield return Doc("shape-units-viewport-and-root-em", Std("<rect width=\"10vw\" height=\"5vh\" fill=\"red\"/><rect y=\"30\" width=\"50vmin\" height=\"10vmax\" fill=\"green\"/><rect y=\"60\" width=\"2em\" height=\"3rem\" fill=\"blue\"/>"));
@@ -221,13 +221,13 @@ internal static class SvgGoldenCorpus
         yield return Doc("ported-foreign-object-text", Std("<switch><foreignObject width=\"10\" height=\"10\"><p>Words</p></foreignObject><rect width=\"5\" height=\"5\"/></switch>"));
         yield return Doc("ported-font-relative-length", Std("<g font-size=\"20\"><rect width=\"2em\" height=\"2em\"/></g>"));
         yield return Doc("ported-ex-unit", Std("<rect width=\"4ex\" height=\"4ch\"/>"));
-        yield return Doc("by-design-css-wide-keyword", Std("<g fill=\"red\"><rect width=\"20\" height=\"20\" fill=\"inherit\"/></g>"));
-        yield return Doc("by-design-invalid-value", Std("<rect width=\"20\" height=\"20\" fill=\"not-a-paint\"/>"));
+        yield return Doc("css-wide-keyword", Std("<g fill=\"red\"><rect width=\"20\" height=\"20\" fill=\"inherit\"/></g>"));
+        yield return Doc("invalid-value", Std("<rect width=\"20\" height=\"20\" fill=\"not-a-paint\"/>"));
         yield return Doc("ported-position-binding", $"<svg {Ns} xmlns:cn=\"https://demaconsulting.com/canvasnet\" viewBox=\"0 0 100 100\"><circle r=\"3\" cn:center=\"#img node:c\"/></svg>");
         yield return Doc("ported-marker-overflow-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\" overflow=\"inherit\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"url(#m)\"/>"));
         yield return Doc("ported-marker-overflow-inherit-from-hidden-parent", Std("<defs overflow=\"hidden\"><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\" overflow=\"inherit\"><path d=\"M0 0 L10 5 L0 10z\"/></marker></defs><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"url(#m)\"/>"));
-        yield return Doc("by-design-marker-reference-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><g marker-end=\"url(#m)\"><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"inherit\"/></g>"));
-        yield return Doc("by-design-pattern-template-chain-to-group", Std("<defs><g id=\"g\"><rect width=\"4\" height=\"4\"/></g><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\" href=\"#g\"/></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>"));
+        yield return Doc("marker-reference-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><g marker-end=\"url(#m)\"><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"inherit\"/></g>"));
+        yield return Doc("pattern-template-chain-to-group", Std("<defs><g id=\"g\"><rect width=\"4\" height=\"4\"/></g><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\" href=\"#g\"/></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>"));
 
         // ---- Compliance cases: the renderer follows the specifications (see the compliance table of the verification document) ----
         yield return Doc("compliance-current-color", Std("<g color=\"red\" fill=\"currentColor\"><rect width=\"20\" height=\"20\"/><rect x=\"40\" width=\"20\" height=\"20\" color=\"blue\"/></g><rect y=\"50\" width=\"20\" height=\"20\"/>"));

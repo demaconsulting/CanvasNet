@@ -1,6 +1,5 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 
 namespace DemaConsulting.CanvasNet.VegaLite;
@@ -17,16 +16,16 @@ internal sealed record VegaLiteSvgPicture(SvgDocument Document, int Width, int H
     ///     Writes the document as SVG text.
     /// </summary>
     /// <returns>The SVG text (UTF-8 content, no XML declaration), the same for the same chart and options.</returns>
-    /// <exception cref="VegaLiteRenderException">Thrown when the text is longer than <see cref="SvgLimits.MaxDocumentCharacters"/> characters, the size the SVG reader of this library accepts.</exception>
+    /// <exception cref="VegaLiteRenderException">Thrown when the text is longer than <see cref="SvgDocument.MaxDocumentCharacters"/> characters, the size the SVG reader of this library accepts.</exception>
     public string ToSvgText()
     {
-        var text = SvgWriter.WriteToString(Document);
-        if (text.Length > SvgLimits.MaxDocumentCharacters)
+        var text = Document.ToSvgString();
+        if (text.Length > SvgDocument.MaxDocumentCharacters)
         {
             throw new VegaLiteRenderException(
                 string.Create(
                     System.Globalization.CultureInfo.InvariantCulture,
-                    $"The SVG of the chart is {text.Length} characters, more than the {SvgLimits.MaxDocumentCharacters} of the size limit of an SVG document (SvgLimits.MaxDocumentCharacters); draw a smaller chart or fewer pictures."));
+                    $"The SVG of the chart is {text.Length} characters, more than the {SvgDocument.MaxDocumentCharacters} of the size limit of an SVG document (SvgDocument.MaxDocumentCharacters); draw a smaller chart or fewer pictures."));
         }
 
         return text;
@@ -43,8 +42,8 @@ internal sealed record VegaLiteSvgPicture(SvgDocument Document, int Width, int H
 ///     options does. The painted-pixel limit counts the pixels of the embedded pictures, because nothing else is painted, and the positions
 ///     of the features are not reported, because they are positions in the pixels of a surface (<see cref="VegaLiteRenderOptions.PositionHandler"/>
 ///     is not called). The background is the one of the chart (<see cref="VegaLiteRenderOptions.Background"/>, else the background of the
-///     chart, white by default), written as a rectangle under the chart. The export is internal: the typed model is not public yet, so the
-///     viewer (the <c>.svg</c> output of the tool) reaches it through <c>InternalsVisibleTo</c>.
+///     chart, white by default), written as a rectangle under the chart. The export is internal: the viewer (the <c>.svg</c> output of the tool)
+///     reaches it through <c>InternalsVisibleTo</c>, and the document it returns is the public <see cref="SvgDocument"/>.
 /// </remarks>
 public sealed partial class VegaLiteDocument
 {

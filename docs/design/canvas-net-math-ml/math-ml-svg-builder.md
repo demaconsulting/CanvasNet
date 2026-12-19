@@ -9,11 +9,11 @@ points `MathMlDocument.RenderSvg` and the record `MathMlSvgPicture` are in `Math
 
 ### Purpose
 
-`MathMlSvgBuilder` is the producer of the typed SVG document of an equation, the first producer of the internal typed
-model of the `DemaConsulting.CanvasNet.Svg` package: it writes a laid-out equation (a `MathBox` tree) as the nodes of
-an `SvgDocument` instead of pixels, so the equation can leave the library as scalable, searchable SVG. It draws exactly
-what `MathMlPainter` paints, at the same device positions, so the two outputs are one layout drawn twice. The unit's
-behavior is specified by the `CanvasNetMathMl-MathMlSvgBuilder-*` requirements in
+`MathMlSvgBuilder` is the producer of the typed SVG document of an equation, the first producer of the public SVG
+document model of the `DemaConsulting.CanvasNet.Svg` package: it writes a laid-out equation (a `MathBox` tree) as the
+nodes of an `SvgDocument` instead of pixels, so the equation can leave the library as scalable, searchable SVG. It draws
+exactly what `MathMlPainter` paints, at the same device positions, so the two outputs are one layout drawn twice. The
+unit's behavior is specified by the `CanvasNetMathMl-MathMlSvgBuilder-*` requirements in
 `docs/reqstream/canvas-net-math-ml/math-ml-svg-builder.yaml`.
 
 ### Data Model
@@ -28,7 +28,7 @@ behavior is specified by the `CanvasNetMathMl-MathMlSvgBuilder-*` requirements i
 - `BundledFontFamily` - `Noto Sans Math`, the family the equation is laid out with; every `text` names it first, then
   `STIX Two Math`, `Cambria Math`, `Latin Modern Math`, the CSS generic family `math`, and `serif`. The text is real
   text in these fonts, so its appearance in another viewer depends on the fonts installed there.
-- Styles are interned in an `SvgStylePool` per document, so equal fills and equal text styles share one instance.
+- Styles are shared through `SvgFactory.Share`, so equal fills and equal text styles share one instance.
 
 ### Key Methods
 
@@ -65,8 +65,9 @@ behind.
 The `MathMlPainter` unit (the plan, the glyph transform, the border sides, the device rectangles, the cancellation
 interval), the `MathBox` unit (the items), the `MathFont` unit (the character-to-glyph resolution that proves a glyph is
 text), and, of the Svg package, the `SvgDocumentModel` unit (the document, `SvgRoot`, `SvgText`, `SvgPath`, `SvgRect`,
-`SvgViewBox`, `SvgLength`, and `EquatableArray`) and the `SvgStyleModel` unit (`SvgStyle` and `SvgStylePool`), plus the
-core `Canvas` (`Rgba32`) and `Geometry` (`Path`) subsystems. `MathMlSvgPicture.ToSvgText` uses the `SvgWriter` unit.
+`SvgViewBox`, and `SvgLength`) and the `SvgStyleModel` unit (`SvgStyle`, shared through `SvgFactory.Share`), plus the
+core `Canvas` (`Rgba32`) and `Geometry` (`Path`) subsystems, all through the public API of the Svg package.
+`MathMlSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
 
 ### Callers
 

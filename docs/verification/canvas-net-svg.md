@@ -42,7 +42,8 @@ through the public API. Asserts the rasterized pixel at the rectangle's center e
 the source color, confirming the system's public SVG load API integrates correctly with the
 `CanvasNet` system's `Surface`/`Geometry`/`Drawing` units it depends on. Unlike the BMP/PNG/TIFF/
 JPEG system-integration scenarios in *CanvasNet System Verification* (`canvas-net.md`), there is
-no "Save" half to this round-trip: `SvgCodec` is decode/rasterize-only.
+no "Save" half to this round-trip: `SvgCodec` only rasterizes (writing SVG is the job of the document model, see the
+Typed Model section).
 
 ### Integration: Svg Load With Css Style Element Returns Expected Pixel
 
@@ -278,10 +279,13 @@ constitutes a failure.
 
 ### Typed Model: Verified Through The Model And Serialization Subsystems
 
-Verifies `CanvasNetSvg-Lib-SvgTypedModel`. The typed model and its reader and writer are internal in this step, so
-the system's public API cannot reach them and no system-level integration test can either; the requirement is
-verified entirely through its child requirements, whose scenarios are in *Model Subsystem Verification Design*
+Verifies `CanvasNetSvg-Lib-SvgTypedModel`. The typed model is public API (`SvgDocument`, `SvgFactory`, and the node
+records), and its reader and writer are reached through `SvgDocument.Parse`, `Load`, `ToSvgString`, and `Save`, its
+renderer through `Render` and `RenderOnto`; the
+requirement is verified through its child requirements, whose scenarios are in *Model Subsystem Verification Design*
 (`canvas-net-svg/model.md`) and *Serialization Subsystem Verification Design* (`canvas-net-svg/serialization.md`):
-the load, write, load round trip over the fixture corpus, the cascade resolved at load, the bounded and hardened
-read, and the reporting of dropped content. Once the renderer reads the model (the next step), the system-level
+the equality and index of the model, the public document API (build, write, read, and draw with public members only,
+and the published surface), what a load keeps beside the tree, the load, write, load round trip over the
+fixture corpus, the cascade resolved at load, the bounded and hardened
+read, and the reporting of dropped content. The renderer reads the model, so the system-level
 scenarios above exercise it through the public API.

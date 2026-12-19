@@ -122,7 +122,7 @@ lays out the diagram.
   the partial file `MermaidDocument.Svg.cs`): the same `Run` pipeline, the same `ScaledSize` or `Fit` placement, and the
   same argument checks as the two `Render` overloads, finished by `SceneSvgBuilder` instead of `ScenePainter`: they
   return a `MermaidSvgPicture(Document, Width, Height)` whose size is the size of the surface `Render` would return,
-  with `ToSvgText()` writing the document through the `SvgWriter` of the Svg package. The title of the document is the
+  with `ToSvgText()` writing the document with `SvgDocument.ToSvgString`. The title of the document is the
   accessibility title of the diagram, else its title. The reports, the strict policy, the limits of the layout, and the
   cancellation behave as for a render, because only the last step of the pipeline differs; the positions are not
   reported (they are positions in the pixels of a surface), the background is the one of the options (none by default,
@@ -206,7 +206,7 @@ lays out the diagram.
 - **CanvasNetLayout (sibling system)**: the abstract `LayoutWorkMeter` of its `Dagre` subsystem, which
   `MermaidLayoutWorkMeter` derives (through `InternalsVisibleTo`).
 - **CanvasNetSvg (sibling system)**: of the Svg package, the `SvgDocumentModel` unit (`SvgDocument`, the type of the
-  SVG export) and the `SvgWriter` unit (`MermaidSvgPicture.ToSvgText`), through `InternalsVisibleTo`.
+  SVG export, and its `ToSvgString` for `MermaidSvgPicture.ToSvgText`), through its public API.
 - **Core CanvasNet**: `Surface`, `Rgba32` (Canvas), `IImageResolver`, `IImageSource`, `IFragmentImageSource`,
   `ImageFragment`, `ImageSourceRequest`, `ImageSourceResult`, `ImageDiagnostic` (ImageSources), and `ImagePosition`
   (Positions, the type of the position handler).

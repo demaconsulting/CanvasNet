@@ -28,6 +28,13 @@ internal static class SvgKeywords
     /// <summary>The <c>font-style</c> keywords.</summary>
     public static readonly Table<SvgFontSlant> FontSlant = new("normal", "italic", "oblique");
 
+    /// <summary>The <c>font-size</c> keywords.</summary>
+    public static readonly Table<SvgFontSizeKeyword> FontSizeKeyword = new(
+        "xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large", "xxx-large", "larger", "smaller");
+
+    /// <summary>The <c>baseline-shift</c> keywords.</summary>
+    public static readonly Table<SvgBaselineShiftKeyword> BaselineShiftKeyword = new("baseline", "sub", "super");
+
     /// <summary>The <c>overflow</c> keywords.</summary>
     public static readonly Table<SvgOverflow> Overflow = new("visible", "hidden", "scroll", "auto");
 

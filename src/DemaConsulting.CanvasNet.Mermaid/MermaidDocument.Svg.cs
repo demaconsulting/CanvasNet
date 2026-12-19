@@ -1,7 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.Mermaid;
 
@@ -17,7 +16,7 @@ internal sealed record MermaidSvgPicture(SvgDocument Document, int Width, int He
     ///     Writes the document as SVG text.
     /// </summary>
     /// <returns>The SVG text (UTF-8 content, no XML declaration), the same for the same diagram and options.</returns>
-    public string ToSvgText() => SvgWriter.WriteToString(Document);
+    public string ToSvgText() => Document.ToSvgString();
 }
 
 /// <content>
@@ -29,8 +28,9 @@ internal sealed record MermaidSvgPicture(SvgDocument Document, int Width, int He
 ///     only the last step differs, so a call fails, warns, and sizes the picture exactly as the render of the same options
 ///     does; the painted-pixel limit counts the pixels of the embedded pictures, because nothing else is painted, and the
 ///     positions of the features are not reported, because they are positions in the pixels of a surface. Without a
-///     background the picture is transparent, as Mermaid's own SVG is. The export is internal: the typed model is not
-///     public yet, so the viewer (the <c>.svg</c> output of the tool) reaches it through <c>InternalsVisibleTo</c>.
+///     background the picture is transparent, as Mermaid's own SVG is. The export is internal: the viewer (the <c>.svg</c>
+///     output of the tool) reaches it through <c>InternalsVisibleTo</c>, and the document it returns is the public
+///     <see cref="SvgDocument"/>.
 /// </remarks>
 public sealed partial class MermaidDocument
 {

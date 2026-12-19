@@ -18,7 +18,7 @@ public class SvgWriterTests
     /// <param name="child">The element.</param>
     /// <returns>The document.</returns>
     private static SvgDocument Wrap(SvgNode child) =>
-        new(new SvgRoot { Children = new EquatableArray<SvgNode>([child]) });
+        new(new SvgRoot { Children = [child] });
 
     /// <summary>Proves that the output is well-formed XML in the SVG namespace with an svg root.</summary>
     [Fact]
@@ -56,9 +56,9 @@ public class SvgWriterTests
         Assert.Equal(document, reloaded);
     }
 
-    /// <summary>Proves that an orient with a unit and an image href with white space survive a write and a read.</summary>
+    /// <summary>Proves that an orient with a unit is written in degrees and an image href with white space is written trimmed, and both read back equal.</summary>
     [Fact]
-    public void SvgWriter_Write_OrientUnitAndImageHrefSource_RoundTrip()
+    public void SvgWriter_Write_OrientUnitAndImageHref_AreWrittenNormalizedAndRoundTrip()
     {
         // Arrange
         var document = SvgReader.Read(
@@ -69,8 +69,8 @@ public class SvgWriterTests
         var reloaded = SvgReader.Read(text);
 
         // Assert
-        Assert.Contains("orient=\"90deg\"", text, StringComparison.Ordinal);
-        Assert.Contains("\" data:image/png;base64,AA \"", text, StringComparison.Ordinal);
+        Assert.Contains("orient=\"90\"", text, StringComparison.Ordinal);
+        Assert.Contains("\"data:image/png;base64,AA\"", text, StringComparison.Ordinal);
         Assert.Equal(document, reloaded);
     }
 
@@ -84,7 +84,7 @@ public class SvgWriterTests
             Width = new SvgLength(10),
             Height = new SvgLength(5),
             Id = "r",
-            Class = new EquatableArray<string>(["a", "b"]),
+            Class = ["a", "b"],
             Transform = Matrix3x2.CreateTranslation(1, 2),
             Style = new SvgStyle { Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(new Rgba32(255, 0, 0, 255))) },
         };
@@ -143,7 +143,7 @@ public class SvgWriterTests
     public void SvgWriter_Write_LineBreaksInText_AreWrittenAsLineFeeds()
     {
         // Arrange
-        var document = Wrap(new SvgText { Content = new EquatableArray<SvgNode>([new SvgTextRun("a\r\nb\nc")]) });
+        var document = Wrap(new SvgText { Content = [new SvgTextRun("a\r\nb\nc")] });
 
         // Act
         var text = SvgWriter.WriteToString(document);
@@ -172,14 +172,14 @@ public class SvgWriterTests
             "sans-serif",
             "Arial",
         ];
-        var style = new SvgStyle { FontFamily = SvgValue<EquatableArray<string>>.Of(new EquatableArray<string>(names)) };
+        var style = new SvgStyle { FontFamily = SvgValue<IReadOnlyList<string>>.Of(names) };
 
         // Act
         var text = SvgWriter.WriteToString(Wrap(new SvgGroup { Style = style }));
         var reloaded = (SvgGroup)SvgReader.Read(text).Root.Children[0];
 
         // Assert: the names survive, generic families and plain identifiers stay unquoted, the rest are escaped
-        Assert.Equal(names, reloaded.Style.FontFamily.Value.ToArray());
+        Assert.Equal(names, reloaded.Style.FontFamily.Value!.ToArray());
         Assert.Contains("font-family=\"'Acme, Sans', 'It\\'s &quot;quoted&quot;', 'back\\\\slash', 'Open Sans', '123', 'inherit', 'tab\\9 name', Ünï-Code_1, serif, sans-serif, Arial\"", text, StringComparison.Ordinal);
     }
 
@@ -237,11 +237,11 @@ public class SvgWriterTests
             .Build();
 
         // Act
-        var text = SvgWriter.WriteToString(Wrap(new SvgPath { D = new SvgPathData(path) }));
+        var text = SvgWriter.WriteToString(Wrap(new SvgPath { D = SvgPathData.FromPath(path) }));
 
         // Assert
         Assert.Contains("d=\"M1 2 L3 4 Q5 6 7 8 C1 1 2 2 3 3 A5 6 30 1 0 9 9 Z M0 0\"", text, StringComparison.Ordinal);
-        Assert.Equal(new SvgPathData(path), ((SvgPath)SvgReader.Read(text).Root.Children[0]).D);
+        Assert.Equal(SvgPathData.FromPath(path), ((SvgPath)SvgReader.Read(text).Root.Children[0]).D);
     }
 
     /// <summary>Proves that indentation never alters text content, which is white space sensitive.</summary>
@@ -263,24 +263,20 @@ public class SvgWriterTests
         Assert.NotEqual(SvgWriter.WriteToString(document), text);
     }
 
-    /// <summary>Proves that tombstones, deferred faults, and producer tags are not part of the written text.</summary>
+    /// <summary>Proves that dropped elements and deferred faults are not part of the written text.</summary>
     [Fact]
-    public void SvgWriter_Write_TombstonesFaultsAndTags_AreNotWritten()
+    public void SvgWriter_Write_DroppedElementsAndFaults_AreNotWritten()
     {
         // Arrange
         var document = SvgModelTestSupport.LoadBody("<widget>x</widget><rect width=\"bad\" height=\"2\"/>");
-        var tagged = document.Root.Children.OfType<SvgRect>().Single() with { Extras = new SvgExtras(Tag: new SvgTag("secret")) };
-        var withTag = new SvgDocument(document.Root with { Children = new EquatableArray<SvgNode>([document.Root.Children[0], tagged]) });
 
         // Act
         var plain = SvgWriter.WriteToString(document);
-        var tagText = SvgWriter.WriteToString(withTag);
 
         // Assert
         Assert.DoesNotContain("widget", plain, StringComparison.Ordinal);
         Assert.DoesNotContain("bad", plain, StringComparison.Ordinal);
         Assert.Contains("height=\"2\"", plain, StringComparison.Ordinal);
-        Assert.DoesNotContain("secret", tagText, StringComparison.Ordinal);
     }
 
     /// <summary>Proves that the style properties are written as attributes with CSS-wide keywords and per-property initial keywords.</summary>
@@ -294,8 +290,8 @@ public class SvgWriterTests
             Opacity = SvgValue<float>.Initial,
             Filter = SvgValue<SvgRef<SvgFilter>>.Initial,
             LineHeight = SvgValue<SvgLength>.Initial,
-            StrokeDashArray = SvgValue<EquatableArray<SvgLength>>.Of(default),
-            FontFamily = SvgValue<EquatableArray<string>>.Of(new EquatableArray<string>(["Open Sans", "serif"])),
+            StrokeDashArray = SvgValue<IReadOnlyList<SvgLength>>.Of([]),
+            FontFamily = SvgValue<IReadOnlyList<string>>.Of(["Open Sans", "serif"]),
         };
 
         // Act
@@ -337,11 +333,16 @@ public class SvgWriterTests
         // Arrange
         var line = new SvgLine
         {
-            Extras = new SvgExtras("T", "D", new SvgConditions("e", null, "en"), null, default, new SvgPositionBindings("#i a", null, null, null)),
+            Title = "T",
+            Description = "D",
+            Conditions = new SvgConditions("e", null, "en"),
         };
+        var notes = new SvgNotes();
+        notes.Set(line, new SvgNodeNotes(Binding: new SvgPositionBindings([("x1y1", "#i a")])));
+        var document = new SvgDocument(new SvgRoot { Children = [line] }, null, notes);
 
         // Act
-        var text = SvgWriter.WriteToString(Wrap(line));
+        var text = SvgWriter.WriteToString(document);
         var xml = XDocument.Parse(text);
         var element = xml.Descendants(Svg + "line").Single();
 
@@ -351,7 +352,7 @@ public class SvgWriterTests
         Assert.Equal("e", (string?)element.Attribute("requiredExtensions"));
         Assert.Equal("#i a", (string?)element.Attribute(XNamespace.Get("https://demaconsulting.com/canvasnet") + "x1y1"));
         Assert.Equal(1, text.Split("xmlns:cn=", StringSplitOptions.None).Length - 1);
-        Assert.Equal(Wrap(line), SvgReader.Read(text));
+        Assert.Equal(document, SvgReader.Read(text));
     }
 
     /// <summary>Proves that null arguments are rejected.</summary>
@@ -373,7 +374,7 @@ public class SvgWriterTests
     {
         // Arrange
         using var stream = new MemoryStream();
-        var document = Wrap(new SvgText { Content = new EquatableArray<SvgNode>([new SvgTextRun("é€")]) });
+        var document = Wrap(new SvgText { Content = [new SvgTextRun("é€")] });
 
         // Act
         SvgWriter.Write(document, stream);
@@ -396,15 +397,15 @@ public class SvgWriterTests
             Width = new SvgLength(100),
             Height = new SvgLength(50),
             ViewBox = new SvgViewBox(0, 0, 100, 50),
-            Children = new EquatableArray<SvgNode>(
+            Children =
             [
-                new SvgPath { D = new SvgPathData(path), Style = new SvgStyle { Stroke = SvgValue<SvgPaint>.Of(new SvgPaintColor(new Rgba32(0, 0, 0, 255))) } },
+                new SvgPath { D = SvgPathData.FromPath(path), Style = new SvgStyle { Stroke = SvgValue<SvgPaint>.Of(new SvgPaintColor(new Rgba32(0, 0, 0, 255))) } },
                 new SvgText
                 {
-                    Position = new SvgTextPosition(new EquatableArray<SvgLength>([new SvgLength(5)]), default, default, default, default, null),
-                    Content = new EquatableArray<SvgNode>([new SvgTextRun("label")]),
+                    Position = new SvgTextPosition { X = [new SvgLength(5)] },
+                    Content = [new SvgTextRun("label")],
                 },
-            ]),
+            ],
         };
         var document = new SvgDocument(root);
 

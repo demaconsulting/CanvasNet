@@ -191,34 +191,8 @@ internal static class SvgValueParser
             return false;
         }
 
-        // A unit-bearing number is converted in double precision by the former element renderer, so keep the literal's double
-        double? literal = null;
-        if (unit is not (SvgUnit.None or SvgUnit.Percent) &&
-            double.TryParse(s.AsSpan(0, i), NumberStyles.Float, CultureInfo.InvariantCulture, out var exact))
-        {
-            literal = exact;
-        }
-
-        length = new SvgLength(value, unit, null, literal);
+        length = new SvgLength(value, unit);
         return true;
-    }
-
-    /// <summary>Parses a length that may also be one of the given keywords, kept as an expression.</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="keywords">The accepted keywords in lower case.</param>
-    /// <param name="length">The length, or a symbolic length holding the keyword.</param>
-    /// <returns><see langword="true"/> for a length or an accepted keyword.</returns>
-    public static bool TryParseLengthOrKeyword(string text, string[] keywords, out SvgLength length)
-    {
-        var s = text.Trim();
-        var keyword = s.ToLowerInvariant();
-        if (Array.IndexOf(keywords, keyword) >= 0)
-        {
-            length = new SvgLength(0, SvgUnit.None, keyword);
-            return true;
-        }
-
-        return TryParseLength(s, out length);
     }
 
     /// <summary>Parses a whitespace or comma separated list of lengths.</summary>
@@ -308,7 +282,7 @@ internal static class SvgValueParser
     ///     document budget before anything is allocated for them.
     /// </summary>
     /// <remarks>
-    ///     A point list has no length limit of its own: like the former element renderer, only the geometry budget bounds it.
+    ///     A point list has no length limit of its own: only the geometry budget bounds it.
     ///     The scan stops at the first malformed number, or at the point that would pass <paramref name="maxPoints"/>,
     ///     whichever comes first.
     /// </remarks>
@@ -414,13 +388,14 @@ internal static class SvgValueParser
 
     /// <summary>Parses a <c>preserveAspectRatio</c>.</summary>
     /// <param name="text">The text, <c>[defer] align [meet|slice]</c>.</param>
-    /// <param name="ratio">The value; <c>defer</c> is ignored.</param>
+    /// <param name="ratio">The value; <see cref="SvgAspectRatio.Defer"/> records a leading <c>defer</c>.</param>
     /// <returns><see langword="true"/> for a known alignment and an optional meet or slice.</returns>
     public static bool TryParseAspectRatio(string text, out SvgAspectRatio ratio)
     {
         ratio = SvgAspectRatio.Default;
         var parts = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var index = parts.Length > 0 && parts[0] == "defer" ? 1 : 0;
+        var defer = parts.Length > 0 && parts[0] == "defer";
+        var index = defer ? 1 : 0;
         if (parts.Length - index is < 1 or > 2 || !SvgKeywords.Align.TryParse(parts[index], out var align))
         {
             return false;
@@ -439,7 +414,7 @@ internal static class SvgValueParser
             }
         }
 
-        ratio = new SvgAspectRatio(align, slice);
+        ratio = new SvgAspectRatio(align, slice, defer);
         return true;
     }
 
@@ -836,7 +811,7 @@ internal static class SvgValueParser
 
     /// <summary>Parses a marker <c>orient</c>.</summary>
     /// <param name="text"><c>auto</c>, <c>auto-start-reverse</c>, or an angle with an optional <c>deg</c>, <c>grad</c>, <c>rad</c>, or <c>turn</c>.</param>
-    /// <param name="orient">The orientation; an angle with a unit is converted to degrees and marked as having one.</param>
+    /// <param name="orient">The orientation; an angle with a unit is converted to degrees.</param>
     /// <returns><see langword="true"/> for a valid value.</returns>
     public static bool TryParseOrient(string text, out SvgOrient orient)
     {
@@ -863,7 +838,7 @@ internal static class SvgValueParser
             return false;
         }
 
-        orient = new SvgOrient(SvgOrientKind.Angle, hasUnit ? angle * toDegrees : angle, hasUnit);
+        orient = new SvgOrient(SvgOrientKind.Angle, hasUnit ? angle * toDegrees : angle);
         return true;
     }
 
@@ -931,22 +906,20 @@ internal static class SvgValueParser
         return c == ')' ? -1 : 0;
     }
 
-    /// <summary>Parses path data into geometry.</summary>
+    /// <summary>Parses path data into commands.</summary>
     /// <param name="text">The <c>d</c> attribute.</param>
     /// <param name="maxWork">The most commands the caller can afford; parsing stops before the next one.</param>
-    /// <param name="path">The path; relative and shorthand commands are normalized to absolute ones.</param>
-    /// <param name="work">The number of commands parsed, for the geometry budget.</param>
+    /// <param name="data">The commands read before the end of the text or the first error, kept as written.</param>
     /// <param name="budgetExceeded"><see langword="true"/> when parsing stopped because of <paramref name="maxWork"/>.</param>
-    /// <param name="error">A description of the problem when parsing fails.</param>
+    /// <param name="error">A description of the problem when parsing fails; <see langword="null"/> otherwise.</param>
     /// <returns><see langword="true"/> when the whole text is valid path data.</returns>
-    public static bool TryParsePathData(string text, long maxWork, out Path path, out int work, out bool budgetExceeded, out string error)
+    public static bool TryParsePathData(string text, long maxWork, out SvgPathData data, out bool budgetExceeded, out string? error)
     {
         var parser = new PathParser(text, maxWork);
         var ok = parser.Parse();
-        path = ok ? parser.Result : Path.Empty;
-        work = parser.Work;
+        data = new SvgPathData(parser.Commands);
         budgetExceeded = parser.BudgetExceeded;
-        error = parser.Error;
+        error = ok ? null : parser.Error;
         return ok;
     }
 
@@ -956,33 +929,15 @@ internal static class SvgValueParser
         /// <summary>The text being parsed.</summary>
         private readonly string _s;
 
-        /// <summary>The most commands that may be executed.</summary>
+        /// <summary>The most commands that may be read.</summary>
         private readonly long _maxWork;
-
-        /// <summary>The builder collecting the geometry.</summary>
-        private readonly PathBuilder _builder = new();
 
         /// <summary>The scan position.</summary>
         private int _i;
 
-        /// <summary>The current point.</summary>
-        private Vector2 _current;
-
-        /// <summary>The start of the current subpath.</summary>
-        private Vector2 _start;
-
-        /// <summary>The previous cubic control point, for smooth curves, or <see langword="null"/>.</summary>
-        private Vector2? _lastCubic;
-
-        /// <summary>The previous quadratic control point, for smooth curves, or <see langword="null"/>.</summary>
-        private Vector2? _lastQuad;
-
-        /// <summary><see langword="true"/> after a close until the next move; a drawing command then starts a subpath.</summary>
-        private bool _closed;
-
         /// <summary>Initializes a parser over <paramref name="text"/>.</summary>
         /// <param name="text">The path data.</param>
-        /// <param name="maxWork">The most commands the parser may execute.</param>
+        /// <param name="maxWork">The most commands the parser may read.</param>
         public PathParser(string text, long maxWork)
         {
             _s = text;
@@ -992,11 +947,8 @@ internal static class SvgValueParser
         /// <summary>Gets a value indicating whether parsing stopped because <c>maxWork</c> commands were used.</summary>
         public bool BudgetExceeded { get; private set; }
 
-        /// <summary>Gets the geometry after a successful <see cref="Parse"/>.</summary>
-        public Path Result { get; private set; } = Path.Empty;
-
-        /// <summary>Gets the number of commands parsed.</summary>
-        public int Work { get; private set; }
+        /// <summary>Gets the commands read so far.</summary>
+        public List<SvgPathCommand> Commands { get; } = [];
 
         /// <summary>Gets the problem after a failed <see cref="Parse"/>.</summary>
         public string Error { get; private set; } = string.Empty;
@@ -1013,7 +965,7 @@ internal static class SvgValueParser
                 SkipSeparators(_s, ref _i);
                 if (_i >= _s.Length)
                 {
-                    break;
+                    return true;
                 }
 
                 var c = _s[_i];
@@ -1039,9 +991,8 @@ internal static class SvgValueParser
 
                 started = true;
 
-                // Stop before executing a command the document budget cannot afford, so no over-budget
-                // geometry is ever appended to the builder
-                if (Work >= _maxWork)
+                // Stop before a command the document budget cannot afford, so no over-budget geometry is ever kept
+                if (Commands.Count >= _maxWork)
                 {
                     BudgetExceeded = true;
                     return Fail("the geometry budget of the document is exhausted");
@@ -1051,148 +1002,70 @@ internal static class SvgValueParser
                 {
                     return false;
                 }
-
-                // Every command is charged, so the caller can charge the document budget with the total
-                Work++;
             }
-
-            Result = _builder.Build();
-            return true;
         }
 
-        /// <summary>Executes one command with its arguments.</summary>
+        /// <summary>Reads the arguments of one command and appends it.</summary>
         /// <param name="command">The command letter.</param>
         /// <returns><see langword="true"/> on success.</returns>
         private bool Execute(char command)
         {
             var relative = char.IsAsciiLetterLower(command);
-            var origin = relative ? _current : Vector2.Zero;
+            SvgPathCommand? read;
             switch (char.ToUpperInvariant(command))
             {
                 case 'M':
-                    return Number2(out var m) && Move(origin + m);
+                    read = Number2(out var m) ? new SvgMoveTo(m.X, m.Y, relative) : null;
+                    break;
                 case 'L':
-                    return Number2(out var l) && Line(origin + l);
+                    read = Number2(out var l) ? new SvgLineTo(l.X, l.Y, relative) : null;
+                    break;
                 case 'H':
-                    return Num(out var h) && Line(new Vector2(relative ? _current.X + h : h, _current.Y));
+                    read = Num(out var h) ? new SvgHorizontalLineTo(h, relative) : null;
+                    break;
                 case 'V':
-                    return Num(out var v) && Line(new Vector2(_current.X, relative ? _current.Y + v : v));
+                    read = Num(out var v) ? new SvgVerticalLineTo(v, relative) : null;
+                    break;
                 case 'C':
-                    return Number2(out var c1) && Number2(out var c2) && Number2(out var e) &&
-                           Cubic(origin + c1, origin + c2, origin + e);
+                    read = Number2(out var c1) && Number2(out var c2) && Number2(out var e)
+                        ? new SvgCurveTo(c1.X, c1.Y, c2.X, c2.Y, e.X, e.Y, relative)
+                        : null;
+                    break;
                 case 'S':
-                    return Number2(out var s2) && Number2(out var se) &&
-                           Cubic(_lastCubic is { } p ? (2 * _current) - p : _current, origin + s2, origin + se);
+                    read = Number2(out var s2) && Number2(out var se) ? new SvgSmoothCurveTo(s2.X, s2.Y, se.X, se.Y, relative) : null;
+                    break;
                 case 'Q':
-                    return Number2(out var q1) && Number2(out var qe) && Quad(origin + q1, origin + qe);
+                    read = Number2(out var q1) && Number2(out var qe) ? new SvgQuadraticCurveTo(q1.X, q1.Y, qe.X, qe.Y, relative) : null;
+                    break;
                 case 'T':
-                    return Number2(out var te) &&
-                           Quad(_lastQuad is { } tp ? (2 * _current) - tp : _current, origin + te);
+                    read = Number2(out var te) ? new SvgSmoothQuadraticCurveTo(te.X, te.Y, relative) : null;
+                    break;
                 case 'A':
-                    return Arc(origin);
+                    read = Arc(relative);
+                    break;
                 case 'Z':
-                    return Close();
+                    read = new SvgClosePath();
+                    break;
                 default:
                     return Fail($"unknown command '{command}'");
             }
-        }
 
-        /// <summary>Starts a subpath at <paramref name="to"/>.</summary>
-        /// <param name="to">The new current point.</param>
-        /// <returns>Always <see langword="true"/>.</returns>
-        private bool Move(Vector2 to)
-        {
-            _builder.MoveTo(to);
-            _current = _start = to;
-            _lastCubic = _lastQuad = null;
-            _closed = false;
-            return true;
-        }
-
-        /// <summary>Starts an implicit subpath after a close, as the specification requires.</summary>
-        private void ResumeAfterClose()
-        {
-            if (_closed)
-            {
-                _builder.MoveTo(_start);
-                _current = _start;
-                _closed = false;
-            }
-        }
-
-        /// <summary>Draws a line to <paramref name="to"/>.</summary>
-        /// <param name="to">The end point.</param>
-        /// <returns>Always <see langword="true"/>.</returns>
-        private bool Line(Vector2 to)
-        {
-            ResumeAfterClose();
-            _builder.LineTo(to);
-            _current = to;
-            _lastCubic = _lastQuad = null;
-            return true;
-        }
-
-        /// <summary>Draws a cubic curve.</summary>
-        /// <param name="c1">The first control point.</param>
-        /// <param name="c2">The second control point.</param>
-        /// <param name="to">The end point.</param>
-        /// <returns>Always <see langword="true"/>.</returns>
-        private bool Cubic(Vector2 c1, Vector2 c2, Vector2 to)
-        {
-            ResumeAfterClose();
-            _builder.CubicBezierTo(c1, c2, to);
-            _current = to;
-            _lastCubic = c2;
-            _lastQuad = null;
-            return true;
-        }
-
-        /// <summary>Draws a quadratic curve.</summary>
-        /// <param name="control">The control point.</param>
-        /// <param name="to">The end point.</param>
-        /// <returns>Always <see langword="true"/>.</returns>
-        private bool Quad(Vector2 control, Vector2 to)
-        {
-            ResumeAfterClose();
-            _builder.QuadraticBezierTo(control, to);
-            _current = to;
-            _lastQuad = control;
-            _lastCubic = null;
-            return true;
-        }
-
-        /// <summary>Reads and draws an elliptical arc, whose flags may be written without separators.</summary>
-        /// <param name="origin">The offset for a relative command.</param>
-        /// <returns><see langword="true"/> on success.</returns>
-        private bool Arc(Vector2 origin)
-        {
-            if (!Number2(out var radius) || !Num(out var rotation) || !Flag(out var large) || !Flag(out var sweep) ||
-                !Number2(out var end))
+            if (read is null)
             {
                 return false;
             }
 
-            ResumeAfterClose();
-            _builder.ArcTo(new Vector2(MathF.Abs(radius.X), MathF.Abs(radius.Y)), rotation, large, sweep, origin + end);
-            _current = origin + end;
-            _lastCubic = _lastQuad = null;
+            Commands.Add(read);
             return true;
         }
 
-        /// <summary>Closes the current subpath.</summary>
-        /// <returns>Always <see langword="true"/>.</returns>
-        private bool Close()
-        {
-            if (!_closed)
-            {
-                _builder.Close();
-            }
-
-            _current = _start;
-            _closed = true;
-            _lastCubic = _lastQuad = null;
-            return true;
-        }
+        /// <summary>Reads the arguments of an elliptical arc, whose flags may be written without separators.</summary>
+        /// <param name="relative">Whether the command is relative.</param>
+        /// <returns>The command, or <see langword="null"/> when the arguments are malformed.</returns>
+        private SvgArcTo? Arc(bool relative) =>
+            Number2(out var radius) && Num(out var rotation) && Flag(out var large) && Flag(out var sweep) && Number2(out var end)
+                ? new SvgArcTo(radius.X, radius.Y, rotation, large, sweep, end.X, end.Y, relative)
+                : null;
 
         /// <summary>Reads one number.</summary>
         /// <param name="value">The number.</param>

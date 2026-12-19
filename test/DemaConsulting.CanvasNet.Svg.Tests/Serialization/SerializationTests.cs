@@ -187,7 +187,7 @@ public class SerializationTests
         };
 
         // Act
-        var document = new SvgDocument(new SvgRoot { Children = new EquatableArray<SvgNode>([new SvgGroup { Style = style }]) });
+        var document = new SvgDocument(new SvgRoot { Children = [new SvgGroup { Style = style }] });
         var reloaded = (SvgGroup)SvgReader.Read(SvgWriter.WriteToString(document)).Root.Children[0];
 
         // Assert

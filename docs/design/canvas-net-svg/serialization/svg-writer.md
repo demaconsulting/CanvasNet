@@ -2,7 +2,9 @@
 
 ![Serialization Structure](CanvasNetSvgSerializationView.svg)
 
-`SvgWriter` is the third unit of the `Serialization` subsystem: it writes the typed model as standard SVG text.
+`SvgWriter` is the third unit of the `Serialization` subsystem: it writes the typed model as standard SVG text. It is
+internal; callers reach it through `SvgDocument.ToSvgString` and `SvgDocument.Save`, which take the public
+`SvgWriterOptions`.
 
 #### Purpose
 
@@ -21,11 +23,13 @@ that output can be diffed, cached, and proved lossless by reading it back.
   to the same `float` (and `0` for negative zero), lengths, lists, `viewBox`, `preserveAspectRatio`, transforms
   (`translate()`, `scale()`, or `matrix()`), colors (core `CssColor.ToCss`), paints, font families (generic keywords and
   plain identifiers unquoted, other names single-quoted with escapes, so every name reads back; a quoted name equal to a
-  generic keyword is not told apart from it), and path data (absolute commands).
+  generic keyword is not told apart from it), and path data (the commands as kept by `SvgPathData`, absolute and
+  relative as written; this is `SvgPathData.ToString`).
 
 Output order of attributes is fixed: `id`, `class`, element-specific attributes in specification order, `transform`,
 `xml:space`, the presentation properties in the order of the style model, the conditional attributes, and the
-position bindings. An attribute equal to what a reader assumes when it is absent is omitted. The `cn` namespace is
+position bindings. The position bindings come from the document's side table (a producer that builds a document has
+none). An attribute equal to what a reader assumes when it is absent is omitted. The `cn` namespace is
 declared once on the root when any binding exists. The `title` and `desc` of an element are its first children.
 
 #### Key Methods
@@ -37,8 +41,8 @@ original; the text is not the original text.
 
 ##### What is not written
 
-`SvgOpaqueElement` tombstones, deferred faults (the malformed attribute is not reproduced), the producer `Tag`, and
-the diagnostics. There is no `style` attribute and no `style` element.
+The deferred faults of the side table (the malformed attribute is not reproduced), the source lines, and the
+diagnostics. There is no `style` attribute and no `style` element, and a model has no node for what the reader dropped.
 
 #### Error Handling
 
@@ -52,7 +56,9 @@ The `Model` subsystem, `Canvas.CssColor` and `Geometry.Path` of the core package
 
 #### Callers
 
-The tests in this step; the diagram producers and the flattening of composed documents in later steps.
+`SvgDocument.ToSvgString`, `Save(Stream)`, and `Save(string)`; `SvgCodec` is not a caller (it reads and draws). The
+four diagram producers write through the document, and the `Viewer` package (flatten, splice, montage) through the
+document and its friend access.
 
 #### Thread Safety
 

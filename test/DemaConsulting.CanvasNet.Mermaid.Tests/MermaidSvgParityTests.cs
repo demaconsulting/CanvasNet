@@ -383,7 +383,7 @@ public class MermaidSvgParityTests
     /// <param name="node">The node.</param>
     /// <returns>The node and its descendants.</returns>
     private static IEnumerable<SvgNode> AllNodes(SvgNode node) =>
-        new[] { node }.Concat(node.GetChildren().SelectMany(AllNodes));
+        node.DescendantsAndSelf();
 
     /// <summary>
     ///     Validates that the corpus is not vacuous: every folder holds exactly the diagrams the theories are written for (an

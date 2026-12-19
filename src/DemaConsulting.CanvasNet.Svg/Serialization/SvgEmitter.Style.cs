@@ -33,12 +33,12 @@ internal sealed partial class SvgEmitter
         Property("stroke-linecap", s.StrokeLineCap, SvgKeywords.LineCap.ToText);
         Property("stroke-linejoin", s.StrokeLineJoin, SvgKeywords.LineJoin.ToText);
         Property("stroke-miterlimit", s.StrokeMiterLimit, SvgValueFormatter.Number);
-        Property("stroke-dasharray", s.StrokeDashArray, a => a.IsEmpty ? "none" : SvgValueFormatter.Lengths(a));
+        Property("stroke-dasharray", s.StrokeDashArray, a => a.Count == 0 ? "none" : SvgValueFormatter.Lengths(a));
         Property("stroke-dashoffset", s.StrokeDashOffset, SvgValueFormatter.Length);
 
         // Font
         Property("font-family", s.FontFamily, SvgValueFormatter.FontFamily);
-        Property("font-size", s.FontSize, SvgValueFormatter.Length);
+        Property("font-size", s.FontSize, SvgValueFormatter.FontSize);
         Property("font-weight", s.FontWeight, SvgValueFormatter.FontWeight);
         Property("font-style", s.FontStyle, SvgKeywords.FontSlant.ToText);
         Property("letter-spacing", s.LetterSpacing, SvgValueFormatter.Length, "normal");
@@ -46,7 +46,7 @@ internal sealed partial class SvgEmitter
 
         // Text
         Property("text-anchor", s.TextAnchor, SvgKeywords.TextAnchor.ToText);
-        Property("baseline-shift", s.BaselineShift, SvgValueFormatter.Length);
+        Property("baseline-shift", s.BaselineShift, SvgValueFormatter.BaselineShift);
         Property("dominant-baseline", s.DominantBaseline, Identity);
         Property("alignment-baseline", s.AlignmentBaseline, Identity);
         Property("text-decoration", s.TextDecoration, Identity);

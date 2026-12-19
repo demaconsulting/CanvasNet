@@ -144,9 +144,9 @@ internal static partial class SvgModelRenderer
                 return BuildPolyPathFromPoints(polygon.Points, closed: true);
 
             case SvgPath pathElement:
-                // The reader parsed the data once; every visit is charged what parsing it costs the former element renderer
-                scope.WorkBudget.Charge(pathElement.D.Work);
-                return pathElement.D.Path;
+                // The path data resolves to geometry once; every visit is charged its commands
+                scope.WorkBudget.Charge(pathElement.D.Count);
+                return pathElement.D.ToPath();
 
             default:
                 return new PathBuilder().Build();
@@ -164,7 +164,7 @@ internal static partial class SvgModelRenderer
         var width = ResolveStrict(rect.Width, "width", basis, PercentageAxis.Horizontal);
         var height = ResolveStrict(rect.Height, "height", basis, PercentageAxis.Vertical);
 
-        // An empty rectangle returns before its radii are read, as in the former element renderer
+        // An empty rectangle returns before its radii are read
         if (width <= 0f || height <= 0f)
         {
             return new PathBuilder().Build();

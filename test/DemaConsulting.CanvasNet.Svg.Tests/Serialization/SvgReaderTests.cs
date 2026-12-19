@@ -52,7 +52,7 @@ public partial class SvgReaderTests
         var paths = SvgModelTestSupport.All<SvgPath>(document.Root).ToList();
 
         // Assert: relative and horizontal/vertical commands become absolute lines; z closes the subpath
-        var first = paths[0].D.Path.Subpaths;
+        var first = paths[0].D.ToPath().Subpaths;
         Assert.Equal(2, first.Count);
         Assert.Equal(new Vector2(10, 10), first[0].Start);
         Assert.True(first[0].IsClosed);
@@ -67,7 +67,7 @@ public partial class SvgReaderTests
         Assert.Equal(new Vector2(18, 18), first[1].Commands[0].EndPoint);
 
         // Assert: arc flags written without separators are read, the arc is kept as an arc
-        var arc = paths[1].D.Path.Subpaths[0].Commands[0];
+        var arc = paths[1].D.ToPath().Subpaths[0].Commands[0];
         Assert.Equal(PathCommandType.ArcTo, arc.Type);
         Assert.True(arc.LargeArc);
         Assert.False(arc.Sweep);
@@ -76,7 +76,7 @@ public partial class SvgReaderTests
         // Assert: smooth curves become cubic and quadratic commands
         Assert.Equal(
             [PathCommandType.CubicBezierTo, PathCommandType.QuadraticBezierTo],
-            paths[2].D.Path.Subpaths[0].Commands.Select(c => c.Type).ToArray());
+            paths[2].D.ToPath().Subpaths[0].Commands.Select(c => c.Type).ToArray());
     }
 
     /// <summary>Proves that a command after a close without a move starts a new subpath at the closed start.</summary>
@@ -85,7 +85,7 @@ public partial class SvgReaderTests
     {
         // Arrange / Act
         var document = SvgModelTestSupport.LoadBody("<path d=\"M5 5 L10 5 Z L20 20\"/>");
-        var subpaths = SvgModelTestSupport.First<SvgPath>(document.Root)!.D.Path.Subpaths;
+        var subpaths = SvgModelTestSupport.First<SvgPath>(document.Root)!.D.ToPath().Subpaths;
 
         // Assert
         Assert.Equal(2, subpaths.Count);
@@ -150,7 +150,7 @@ public partial class SvgReaderTests
         Assert.Equal(new SvgLength(25), rect.Height);
         Assert.Equal(new SvgLength(3, SvgUnit.Q), rect.Rx);
         Assert.Equal(new SvgLength(1, SvgUnit.Vmin), rect.Ry);
-        Assert.Null(rect.Extras);
+        Assert.Null(document.Notes.Of(rect));
     }
 
     /// <summary>Proves that structure elements load with their ids, classes, space, titles, and conditions.</summary>
@@ -161,19 +161,19 @@ public partial class SvgReaderTests
         var document = SvgReader.Read(SvgModelCorpus.Documents["structure"]);
         var outer = (SvgGroup)document.Find("outer")!;
         var uses = SvgModelTestSupport.All<SvgUse>(document.Root).ToList();
-        var conditional = SvgModelTestSupport.All<SvgGroup>(document.Root).First(g => g.Extras?.Conditions is not null);
+        var conditional = SvgModelTestSupport.All<SvgGroup>(document.Root).First(g => g.Conditions is not null);
 
         // Assert
-        Assert.Equal("Document title", document.Root.Extras!.Title);
-        Assert.Equal("Document description", document.Root.Extras.Desc);
+        Assert.Equal("Document title", document.Root.Title);
+        Assert.Equal("Document description", document.Root.Description);
         Assert.Equal(["a", "b"], outer.Class.ToArray());
         Assert.Equal(SvgXmlSpace.Preserve, outer.Space);
         Assert.NotNull(outer.Transform);
         Assert.Equal("proto", uses[0].Href!.Value.Id);
         Assert.Equal("s", uses[1].Href!.Value.Id);
         Assert.Equal(new SvgLength(20), uses[1].Width);
-        Assert.Equal("f", conditional.Extras!.Conditions!.RequiredFeatures);
-        Assert.Equal("en", conditional.Extras.Conditions.SystemLanguage);
+        Assert.Equal("f", conditional.Conditions!.RequiredFeatures);
+        Assert.Equal("en", conditional.Conditions.SystemLanguage);
         Assert.IsType<SvgSymbol>(document.Find("s"));
         Assert.NotNull(SvgModelTestSupport.First<SvgNestedSvg>(document.Root));
         Assert.NotNull(SvgModelTestSupport.First<SvgAnchor>(document.Root));
@@ -210,10 +210,10 @@ public partial class SvgReaderTests
         Assert.Equal(new SvgLength(30), text.Position.Y[0]);
         Assert.Equal(new float[] { 5, 10 }, text.Position.Rotate.ToArray());
         Assert.Equal(new SvgLength(50), text.Position.TextLength);
-        Assert.Equal(["Open Sans", "serif"], text.Style.FontFamily.Value.ToArray());
+        Assert.Equal(["Open Sans", "serif"], text.Style.FontFamily.Value!.ToArray());
         Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 700), text.Style.FontWeight.Value);
         Assert.Equal(SvgValueKind.Initial, text.Style.LetterSpacing.Kind);
-        Assert.Equal("sub", text.Style.BaselineShift.Value.Expression);
+        Assert.Equal(SvgBaselineShiftKeyword.Sub, text.Style.BaselineShift.Value.Keyword);
 
         // Assert: content nodes in order, white space untouched
         Assert.Equal("Hello ", ((SvgTextRun)text.Content[0]).Raw);
@@ -260,10 +260,10 @@ public partial class SvgReaderTests
         Assert.Equal(SvgHrefKind.Data, images[0].Href!.Value.Kind);
         Assert.Equal(SvgHrefKind.External, images[1].Href!.Value.Kind);
         Assert.Equal(new SvgAspectRatio(SvgAlign.XMaxYMax, true), images[0].AspectRatio);
-        Assert.Equal("#img node:a", line.Extras!.Binding!.X1Y1);
-        Assert.Equal("#img node:b", line.Extras.Binding.X2Y2);
-        Assert.Equal("#img node:c", circle.Extras!.Binding!.Center);
-        Assert.Equal("#img node:d", text.Extras!.Binding!.Xy);
+        Assert.Equal("#img node:a", document.Notes.BindingOf(line)!.X1Y1);
+        Assert.Equal("#img node:b", document.Notes.BindingOf(line)!.X2Y2);
+        Assert.Equal("#img node:c", document.Notes.BindingOf(circle)!.Center);
+        Assert.Equal("#img node:d", document.Notes.BindingOf(text)!.Xy);
     }
 
     /// <summary>Proves that gradients, patterns, clip paths, masks, and markers load with units and templates.</summary>
@@ -298,11 +298,11 @@ public partial class SvgReaderTests
     }
 
     /// <summary>
-    ///     Proves that a marker <c>orient</c> angle may carry a unit, that the unit is converted to degrees and remembered
-    ///     (the element renderer reads such a value as 0), and that the keywords match without regard to case.
+    ///     Proves that a marker <c>orient</c> angle may carry a unit, that the unit is converted to degrees (the element
+    ///     renderer reads such a value as 0), and that the keywords match without regard to case.
     /// </summary>
     [Fact]
-    public void SvgReader_Read_MarkerOrient_ConvertsUnitsAndKeepsTheUnitFlag()
+    public void SvgReader_Read_MarkerOrient_ConvertsUnitsToDegrees()
     {
         // Arrange / Act
         var document = SvgReader.Read(
@@ -312,21 +312,19 @@ public partial class SvgReaderTests
         SvgOrient Orient(string id) => ((SvgMarker)document.Find(id)!).Orient!.Value;
 
         // Assert
-        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 90, true), Orient("a"));
-        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 90, true), Orient("b"));
+        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 90), Orient("a"));
+        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 90), Orient("b"));
         Assert.Equal(SvgOrientKind.Angle, Orient("c").Kind);
         Assert.Equal(180f, Orient("c").Degrees, 0.001f);
         Assert.Equal(180f, Orient("d").Degrees, 0.001f);
-        Assert.True(Orient("d").HasUnit);
         Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 30), Orient("e"));
-        Assert.False(Orient("e").HasUnit);
         Assert.Equal(SvgOrientKind.Auto, Orient("f").Kind);
         Assert.Equal(SvgOrientKind.AutoStartReverse, Orient("g").Kind);
     }
 
-    /// <summary>Proves that an image keeps its <c>href</c> as written beside the trimmed text its kind comes from.</summary>
+    /// <summary>Proves that an image keeps its <c>href</c> as the URL Standard's parser sees it, and none for a blank one.</summary>
     [Fact]
-    public void SvgReader_Read_ImageHref_KeepsTheTextAsWritten()
+    public void SvgReader_Read_ImageHref_KeepsTheTrimmedText()
     {
         // Arrange / Act
         var document = SvgReader.Read(
@@ -336,7 +334,6 @@ public partial class SvgReaderTests
         // Assert
         Assert.Equal(SvgHrefKind.Data, padded.Kind);
         Assert.Equal("data:image/png;base64,AA", padded.Raw);
-        Assert.Equal(" data:image/png;base64,AA ", padded.Source);
         Assert.Null(((SvgImage)document.Find("b")!).Href);
     }
 
@@ -362,12 +359,13 @@ public partial class SvgReaderTests
                 new SvgDroppedAttributes(null, "circle", 2, "z, y", 2),
                 new SvgDroppedAttributes(null, "g", 8, "role, data-a, data-b, data-c, data-d, ...", 2),
             ],
-            document.DroppedAttributes);
-        Assert.Empty(SvgReader.Read("<svg xmlns='http://www.w3.org/2000/svg' xmlns:i='urn:i' version='1.1' baseProfile='full'><rect id='a' class='b' style='fill:red' width='1' height='1'/></svg>").DroppedAttributes);
+            document.Diagnostics.DroppedAttributes);
+        Assert.Empty(SvgReader.Read("<svg xmlns='http://www.w3.org/2000/svg' xmlns:i='urn:i' version='1.1' baseProfile='full'><rect id='a' class='b' style='fill:red' width='1' height='1'/></svg>").Diagnostics.DroppedAttributes);
     }
     /// <summary>
     ///     Proves that an image keeps the <c>defer</c> keyword of its <c>preserveAspectRatio</c> and the line it was read
-    ///     from, that the writer gives the keyword back, and that the line is not part of what a document is.
+    ///     from (in the notes of the document), that the writer gives the keyword back, and that the line is not part of
+    ///     what a document is.
     /// </summary>
     [Fact]
     public void SvgReader_Read_ImageDeferAndLine_AreKeptAndWritten()
@@ -384,28 +382,13 @@ public partial class SvgReaderTests
 
         // Assert: the keyword and the line are read, the writer gives the keyword back (also on its own), and the reread
         // model is equal although its elements are all on one line
-        Assert.Equal((true, new SvgAspectRatio(SvgAlign.XMinYMid, true), 2), (a.DeferAspect, a.AspectRatio, a.SourceLine.Line));
-        Assert.Equal((false, new SvgAspectRatio(SvgAlign.XMinYMid, true), 4), (b.DeferAspect, b.AspectRatio, b.SourceLine.Line));
-        Assert.True(c.DeferAspect);
+        Assert.Equal((new SvgAspectRatio(SvgAlign.XMinYMid, true, true), 2), (a.AspectRatio, document.Notes.LineOf(a)));
+        Assert.Equal((new SvgAspectRatio(SvgAlign.XMinYMid, true), 4), (b.AspectRatio, document.Notes.LineOf(b)));
+        Assert.False(c.AspectRatio.Defer);
         Assert.Contains("preserveAspectRatio=\"defer xMinYMid slice\"", text, StringComparison.Ordinal);
-        Assert.Contains("preserveAspectRatio=\"defer xMidYMid\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("preserveAspectRatio=\"defer xMidYMid\"", text, StringComparison.Ordinal);
         Assert.Equal(document, reread);
-        Assert.Equal(1, ((SvgImage)reread.Find("a")!).SourceLine.Line);
-    }
-
-    /// <summary>Proves that a pattern records, for itself, that the reader dropped one of its child elements.</summary>
-    [Fact]
-    public void SvgReader_Read_Pattern_RecordsADroppedChildPerPattern()
-    {
-        // Arrange / Act
-        var document = SvgReader.Read(
-            "<svg xmlns='http://www.w3.org/2000/svg'><metadata/><pattern id='a'><style>x{}</style></pattern><pattern id='b'><title>t</title></pattern>" +
-            "<pattern id='c'><rect width='1' height='1'/></pattern></svg>");
-
-        // Assert
-        Assert.True(((SvgPattern)document.Find("a")!).Dropped.Any);
-        Assert.False(((SvgPattern)document.Find("b")!).Dropped.Any);
-        Assert.False(((SvgPattern)document.Find("c")!).Dropped.Any);
+        Assert.Equal(1, reread.Notes.LineOf(reread.Find("a")!));
     }
 
     /// <summary>Proves that reference-valued properties load as typed references and that none is the initial value.</summary>
@@ -530,10 +513,10 @@ public partial class SvgReaderTests
             ("stroke-linecap", "square", s => s.StrokeLineCap.Value == SvgLineCap.Square),
             ("stroke-linejoin", "miter-clip", s => s.StrokeLineJoin.Value == SvgLineJoin.MiterClip),
             ("stroke-miterlimit", "7", s => s.StrokeMiterLimit.Value.CompareTo(7f) == 0),
-            ("stroke-dasharray", "1 2 3", s => s.StrokeDashArray.Value.Count == 3),
+            ("stroke-dasharray", "1 2 3", s => s.StrokeDashArray.Value!.Count == 3),
             ("stroke-dashoffset", "5", s => s.StrokeDashOffset.Value == new SvgLength(5)),
-            ("font-family", "a, b", s => s.FontFamily.Value.Count == 2),
-            ("font-size", "medium", s => s.FontSize.Value.Expression == "medium"),
+            ("font-family", "a, b", s => s.FontFamily.Value!.Count == 2),
+            ("font-size", "medium", s => s.FontSize.Value.Keyword == SvgFontSizeKeyword.Medium),
             ("font-weight", "300", s => s.FontWeight.Value.Value.CompareTo(300f) == 0),
             ("font-style", "oblique", s => s.FontStyle.Value == SvgFontSlant.Oblique),
             ("color", "#123456", s => s.Color.Value == new Rgba32(0x12, 0x34, 0x56, 255)),
@@ -541,7 +524,7 @@ public partial class SvgReaderTests
             ("letter-spacing", "2px", s => s.LetterSpacing.Value == new SvgLength(2, SvgUnit.Px)),
             ("word-spacing", "normal", s => s.WordSpacing.Kind == SvgValueKind.Initial),
             ("text-anchor", "end", s => s.TextAnchor.Value == SvgTextAnchor.End),
-            ("baseline-shift", "super", s => s.BaselineShift.Value.Expression == "super"),
+            ("baseline-shift", "super", s => s.BaselineShift.Value.Keyword == SvgBaselineShiftKeyword.Super),
             ("dominant-baseline", "Middle", s => s.DominantBaseline.Value == "middle"),
             ("alignment-baseline", "hanging", s => s.AlignmentBaseline.Value == "hanging"),
             ("text-decoration", "underline", s => s.TextDecoration.Value == "underline"),
@@ -756,9 +739,9 @@ public partial class SvgReaderTests
         Assert.Null(((SvgSymbol)roundTrip.Find("n")!).X);
     }
 
-    /// <summary>Proves that a marker keeps an omitted preserveAspectRatio apart from an explicit default one, through a write and a read.</summary>
+    /// <summary>Proves that a marker takes the default preserveAspectRatio the specification names when it states none.</summary>
     [Fact]
-    public void SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault()
+    public void SvgReader_Read_MarkerAspectRatio_OmittedIsTheExplicitDefault()
     {
         // Arrange / Act: one marker without the attribute and one with the default value written out
         var document = SvgReader.Read(
@@ -768,28 +751,26 @@ public partial class SvgReaderTests
         var explicitDefault = (SvgMarker)document.Find("b")!;
         var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
 
-        // Assert: the two differ, and each survives a write and a read
-        Assert.Null(omitted.AspectRatio);
+        // Assert: an omitted value is the default one the specification names, and it survives a write and a read
+        Assert.Equal(SvgAspectRatio.Default, omitted.AspectRatio);
         Assert.Equal(SvgAspectRatio.Default, explicitDefault.AspectRatio);
+        Assert.Equal(omitted with { Id = "b" }, explicitDefault);
         Assert.Equal(document, roundTrip);
-        Assert.Null(((SvgMarker)roundTrip.Find("a")!).AspectRatio);
+        Assert.Equal(SvgAspectRatio.Default, ((SvgMarker)roundTrip.Find("a")!).AspectRatio);
         Assert.Equal(SvgAspectRatio.Default, ((SvgMarker)roundTrip.Find("b")!).AspectRatio);
     }
 
-    /// <summary>Proves that the reader records the length of the geometry text, and that the length is not part of equality.</summary>
+    /// <summary>Proves that the geometry text spacing is not part of what a document is: equal geometry is an equal document.</summary>
     [Fact]
-    public void SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality()
+    public void SvgReader_Read_GeometryText_SpacingDoesNotMatterForEquality()
     {
         // Arrange / Act: the same geometry written with different spacing
         var compact = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0L1 1\"/><polyline points=\"0,0 1,1\"/><polygon points=\"0 0 1 1\"/></svg>");
         var spaced = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M 0 0   L 1 1\"/><polyline points=\"0 0   1 1\"/><polygon points=\"0,0  1,1\"/></svg>");
-        var children = compact.Root.Children;
 
-        // Assert: the lengths are those of the text, and the two documents are equal all the same
-        Assert.Equal(8, ((SvgPath)children[0]).D.SourceLength);
-        Assert.Equal(7, ((SvgPolyline)children[1]).SourceLength.Characters);
-        Assert.Equal(7, ((SvgPolygon)children[2]).SourceLength.Characters);
-        Assert.Equal(13, ((SvgPath)spaced.Root.Children[0]).D.SourceLength);
+        // Assert
+        Assert.Equal(2, ((SvgPath)compact.Root.Children[0]).D.Count);
+        Assert.Equal(2, ((SvgPolyline)compact.Root.Children[1]).Points.Count);
         Assert.Equal(compact, spaced);
     }
 }

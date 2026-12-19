@@ -91,13 +91,14 @@ internal static partial class SvgModelRenderer
         var root = document.Root;
 
         // A malformed root viewBox is a strict fault: the render throws it before anything else
-        if (root.Extras?.Fault is { } fault)
+        if (document.Notes.FaultOf(root) is { } fault)
         {
             throw new InvalidDataException(fault);
         }
 
+        var rootAspect = root.AspectRatio ?? SvgAspectRatio.Default;
         var (origin, size) = ResolveViewBoxOrSize(root);
-        var fitTransform = ComputePreserveAspectRatioFit(origin, size, surface.Width, surface.Height, ToCodecAspectRatio(root.AspectRatio));
+        var fitTransform = ComputePreserveAspectRatioFit(origin, size, surface.Width, surface.Height, ToCodecAspectRatio(rootAspect));
 
         // A tiny positive viewBox can overflow the fit scale; it is rejected as a malformed viewport
         if (!IsFiniteTransform(fitTransform))
@@ -110,7 +111,7 @@ internal static partial class SvgModelRenderer
         // viewBox here, as for the intrinsic size), then the transform, then the viewport onto the surface
         if (root.Transform is { } rootTransform)
         {
-            var viewportFit = ComputePreserveAspectRatioFit(origin, size, size.X, size.Y, ToCodecAspectRatio(root.AspectRatio));
+            var viewportFit = ComputePreserveAspectRatioFit(origin, size, size.X, size.Y, ToCodecAspectRatio(rootAspect));
             fitTransform = viewportFit * rootTransform * Matrix3x2.CreateScale(surface.Width / size.X, surface.Height / size.Y);
             if (!IsFiniteTransform(fitTransform))
             {
@@ -234,11 +235,12 @@ internal static partial class SvgModelRenderer
     ///     Determines whether the root size depends on the root's font size or line height, which a style sheet rule may set:
     ///     no <c>viewBox</c>, and a <c>width</c> or <c>height</c> that resolves differently against two root fonts.
     /// </summary>
-    /// <param name="root">The root element (only its own attributes are read).</param>
+    /// <param name="document">The document (only the attributes of its root are read).</param>
     /// <returns><see langword="true"/> when a style sheet could change the size; <see langword="false"/> when a <c>viewBox</c> is present or neither length is font-relative.</returns>
-    internal static bool RootSizeDependsOnFont(SvgRoot root)
+    internal static bool RootSizeDependsOnFont(SvgDocument document)
     {
-        if (root.ViewBox is not null || root.Extras?.Fault is not null)
+        var root = document.Root;
+        if (root.ViewBox is not null || document.Notes.FaultOf(root) is not null)
         {
             return false;
         }
@@ -587,11 +589,9 @@ internal static partial class SvgModelRenderer
             node = rewritten;
         }
 
-        // Definitions and the elements the former element renderer skips are never drawn in place, and a deferred fault in
-        // them is never thrown
+        // Definitions are never drawn in place, and a deferred fault in them is never thrown
         if (IsSkipped(node))
         {
-            ReportSkippedContent(node, context);
             return;
         }
 
@@ -612,7 +612,7 @@ internal static partial class SvgModelRenderer
         // with what they inherit from it but without its transform, position, opacity, clip, mask, or filter (CSS Display 3,
         // Appendix B)
         var unboxed = IsUnboxed(element);
-        if (!unboxed && element.Extras?.Fault is { } fault)
+        if (!unboxed && context.Document.Notes.FaultOf(element) is { } fault)
         {
             throw new InvalidDataException(fault);
         }
@@ -690,25 +690,6 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>
-    ///     Reports the text of a node that is skipped when it holds any: a <c>foreignObject</c> and an element the model does
-    ///     not know are never drawn.
-    /// </summary>
-    /// <param name="node">The skipped node.</param>
-    /// <param name="context">The render context.</param>
-    private static void ReportSkippedContent(SvgNode node, Context context)
-    {
-        switch (node)
-        {
-            case SvgOpaqueElement { Name: "foreignObject" }:
-                ReportSkippedText(node, context, "HTML content of <foreignObject>");
-                break;
-            case SvgOpaqueElement opaque:
-                ReportSkippedText(node, context, $"text inside unsupported element <{opaque.Name}>");
-                break;
-        }
-    }
-
-    /// <summary>
     ///     Renders the children of a <c>g</c>, <c>a</c>, <c>symbol</c>, or <c>switch</c> directly, or as one combined unit
     ///     through the effects pipeline when the element carries its own <c>clip-path</c> or <c>mask</c>.
     /// </summary>
@@ -752,9 +733,8 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>
-    ///     Chooses the child a <c>switch</c> draws: the first one that is not a <c>foreignObject</c>, <c>title</c>,
-    ///     <c>desc</c>, or <c>metadata</c>, is not a definition, requires no extension (an unknown element keeps its
-    ///     conditional-processing attributes for this test), and does not require the <c>Extensibility</c> feature.
+    ///     Chooses the child a <c>switch</c> draws: the first one that is not a definition, requires no extension, and does
+    ///     not require the <c>Extensibility</c> feature (SVG 2, Structure, "The switch element").
     /// </summary>
     /// <param name="switchElement">The <c>switch</c>.</param>
     /// <returns>The chosen child, or <see langword="null"/> when none qualifies.</returns>
@@ -762,8 +742,8 @@ internal static partial class SvgModelRenderer
     {
         foreach (var child in switchElement.Children)
         {
-            var conditions = child.Extras?.Conditions;
-            if (child is SvgOpaqueElement { Name: "foreignObject" or "title" or "desc" or "metadata" } || IsNonRendering(child) ||
+            var conditions = (child as SvgElement)?.Conditions;
+            if (IsNonRendering(child) ||
                 !string.IsNullOrWhiteSpace(conditions?.RequiredExtensions) ||
                 conditions?.RequiredFeatures?.Contains("#Extensibility", StringComparison.Ordinal) == true)
             {

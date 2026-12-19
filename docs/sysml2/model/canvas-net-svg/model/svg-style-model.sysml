@@ -2,10 +2,13 @@ package CanvasNetSvg_SvgStyleModel {
     private import SoftwareItemMetadata::*;
 
     part def SvgStyleModel {
-        doc /* The cascade-resolved specified presentation properties of one element (43 properties: paint, stroke, font, text, effects, and colors, among them visibility and paint-order) as SvgValue (unspecified, inherit, initial, or an explicit value), the paints (none, color, paint server reference with fallback), the property enumerations, and the SvgStylePool that makes equal styles share one instance. A style is filled in by the reader through internal setters and never changed once interned. Not modeled yet by decision: color-interpolation-filters and the font shorthand. */
+        doc /* The cascade-resolved specified presentation properties of one element as a public, flat, immutable record (one SvgValue per property: paint, stroke, font, text, effects, and colors, among them visibility and paint-order) where a value is unspecified, a CSS-wide keyword (inherit, initial), currentColor, or an explicit typed value (typed font size and baseline shift, enumerations, lengths, colors), the paints (none, currentColor, color, paint server reference with fallback, built by SvgPaint.FromColor, FromServer, and Parse), and the SvgFactory.Share helper, with an internal per-load pool in the reader, that makes equal styles share one instance. List values are normalized into the immutable list so styles compare by content. The reader fills an internal mutable builder and creates the style once. Not modeled yet by decision: color-interpolation-filters and the font shorthand. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.CanvasNet.Svg/Model/SvgStyle.cs");
+            sourceFiles = (
+                "src/DemaConsulting.CanvasNet.Svg/Model/SvgStyle.cs",
+                "src/DemaConsulting.CanvasNet.Svg/Model/SvgStyleValues.cs"
+            );
             testFiles = ("test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgStyleModelTests.cs");
             designFiles = ("docs/design/canvas-net-svg/model/svg-style-model.md");
             verificationFiles = ("docs/verification/canvas-net-svg/model/svg-style-model.md");

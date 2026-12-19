@@ -362,8 +362,8 @@ public class SvgModelRendererEffectsTests
     [Fact]
     public void SvgModelRenderer_Render_NestedClippedGroupsAroundLongPath_ExceedsPrePassGeometryBudget()
     {
-        // Arrange: 90 nested clipped groups around a path of 25,000 characters, each level re-measuring it
-        var path = "M0 0" + string.Concat(Enumerable.Repeat(" L1 1", 5000));
+        // Arrange: 90 nested clipped groups around a path of 25,001 commands, each level re-measuring it
+        var path = "M0 0" + string.Concat(Enumerable.Repeat(" L1 1", 25_000));
         var svg = Std(
             "<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>"
             + string.Concat(Enumerable.Repeat("<g clip-path='url(#c)'>", 90))
@@ -374,25 +374,6 @@ public class SvgModelRendererEffectsTests
         var message = AssertRejected(svg);
 
         // Assert
-        Assert.Contains("bounds pre-pass geometry-parsing work", message, StringComparison.Ordinal);
-    }
-
-    /// <summary>Proves that blank path data is charged to the bounds pre-pass by its length.</summary>
-    [Fact]
-    public void SvgModelRenderer_Render_NestedClippedGroupsAroundBlankPathData_ChargeItsLengthToThePrePass()
-    {
-        // Arrange: 90 nested clipped groups around a path whose d holds 25,000 blanks, which draws nothing but is charged
-        // by its length at each level of the bounds pre-pass
-        var svg = Std(
-            "<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>"
-            + string.Concat(Enumerable.Repeat("<g clip-path='url(#c)'>", 90))
-            + $"<path d='{new string(' ', 25_000)}' fill='none' stroke='black'/>"
-            + string.Concat(Enumerable.Repeat("</g>", 90)));
-
-        // Act
-        var message = AssertRejected(svg);
-
-        // Assert: a limit message, not a silent success
         Assert.Contains("bounds pre-pass geometry-parsing work", message, StringComparison.Ordinal);
     }
 

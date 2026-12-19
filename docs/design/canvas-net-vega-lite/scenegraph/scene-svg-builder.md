@@ -12,7 +12,8 @@ Unit Design*). The SysML2 model names the unit `VegaLiteSceneSvgBuilder`.
 
 #### Purpose
 
-`SceneSvgBuilder` is the producer of the typed SVG document of a chart, the fourth producer of the internal typed model
+`SceneSvgBuilder` is the producer of the typed SVG document of a chart, the fourth producer of the public SVG document
+model
 of the `DemaConsulting.CanvasNet.Svg` package after the MathML, PlantUML, and Mermaid ones: it writes a scene as the
 nodes of an `SvgDocument` instead of pixels, so a chart can leave the library as scalable, searchable SVG. It draws
 exactly what `ScenePainter` paints, with the same placement and the same rules for what is drawn, and the geometry is
@@ -26,7 +27,7 @@ made by the code of the painter (`ScenePainter.SegmentsPath`, `SymbolPath`, `Arc
 - The input is the `Scene`, the `ScenePlacement` that the raster painter would use, the picture size in pixels, the
   title, the `TextMeasurer` of the render (it resolves the fonts and truncates the lines as the painter does), the
   `SceneImageSource` of the render (or null), the limit of embedded picture pixels, the report sink, and a cancellation
-  token. The builder is created for one build (`Build` is the static entry point) and holds the style pool, the clip
+  token. The builder is created for one build (`Build` is the static entry point) and holds the clip
   paths, the gradients, the pixels embedded so far, and the encoded pictures.
 - The output is an `SvgDocument` whose root `svg` is `width` by `height` user units (device pixels of the picture) with
   a matching `viewBox` and an optional `title`; its children are a `defs` with the clip paths and gradients (when there
@@ -112,9 +113,10 @@ the two outputs draw the same things), the `ArcGeometry`, `CssPaint`, and `Symbo
 painter), the `TextMeasurer` unit of the `Guides` subsystem (the fonts and the truncation), the report sink and the
 exceptions of the package, `PngCodec` of the core `Codecs` subsystem (the pictures), and, of the Svg package, the
 `SvgDocumentModel` unit (the document, `SvgRoot`, `SvgGroup`, `SvgDefs`, `SvgText`, `SvgPath`, `SvgRect`, `SvgLine`,
-`SvgCircle`, `SvgPolyline`, `SvgPolygon`, `SvgImage`, `SvgClipPath`, `SvgLinearGradient`, `SvgViewBox`, `SvgLength`, and
-`EquatableArray`) and the `SvgStyleModel` unit (`SvgStyle` and `SvgStylePool`), plus the core `Canvas` (`Rgba32`,
-`Surface`, `CssColor`) and `Geometry` (`Path`) subsystems. `VegaLiteSvgPicture.ToSvgText` uses the `SvgWriter` unit.
+`SvgCircle`, `SvgPolyline`, `SvgPolygon`, `SvgImage`, `SvgClipPath`, `SvgLinearGradient`, `SvgViewBox`, and `SvgLength`)
+and the `SvgStyleModel` unit (`SvgStyle`, shared through `SvgFactory.Share`), plus the core `Canvas` (`Rgba32`,
+`Surface`, `CssColor`) and `Geometry` (`Path`) subsystems, all through the public API of the Svg package.
+`VegaLiteSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
 
 #### Callers
 

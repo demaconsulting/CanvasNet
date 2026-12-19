@@ -422,7 +422,7 @@ is placed by the `image` aspect (translate 0,20 for the second box).
 fragments (`url(#g)`, `href="#g"`), a raster `data:` URI, and an unrelated `a` element's link are kept.
 **SvgPictureSplicer_Splice_WhatTheModelDropped_IsNotInTheGroup**: a style sheet with an `@import`, a script, `metadata`,
 a `use` of `other.svg#shape`, and a `foreignObject` are dropped when the picture is read (with findings), so the picture
-is not refused for them and the group holds no tombstone.
+is not refused for them and the group holds nothing of them.
 
 **SvgPictureSplicer_TryResolve_ReadsAbsoluteLengthsOnly** and
 **SvgPictureSplicer_TryReadBox_RequiresAbsolutePositiveSize**: the absolute units of CSS are read to user units; a

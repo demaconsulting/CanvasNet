@@ -2,7 +2,7 @@ package CanvasNetSvg_SvgFilterModel {
     private import SoftwareItemMetadata::*;
 
     part def SvgFilterModel {
-        doc /* The filter element and one sealed record per supported filter primitive (flood, Gaussian blur, offset, composite, merge, blend, color matrix, component transfer, morphology, convolve matrix, displacement map, tile, drop shadow, image, diffuse and specular lighting with distant, point, and spot light sources, and turbulence), the primitive inputs, and the specification defaults of each parameter. Immutable and thread-safe. */
+        doc /* The filter element and one public sealed record per supported filter primitive (flood, Gaussian blur, offset, composite, merge, blend, color matrix, component transfer, morphology, convolve matrix, displacement map, tile, drop shadow, image, diffuse and specular lighting with distant, point, and spot light sources, and turbulence), the primitive inputs, and the specification defaults of each parameter. List parameters are normalized into the immutable list so filters compare by content. Immutable and thread-safe. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.CanvasNet.Svg/Model/SvgFilterNodes.cs");

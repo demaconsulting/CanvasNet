@@ -4,26 +4,6 @@ using DemaConsulting.CanvasNet.Svg.Model;
 
 namespace DemaConsulting.CanvasNet.Svg.Serialization;
 
-/// <summary>Options of <see cref="SvgWriter"/>.</summary>
-internal sealed record SvgWriterOptions
-{
-    /// <summary>Gets the options a call without options uses: compact output with <c>xlink:href</c>.</summary>
-    public static SvgWriterOptions Default { get; } = new();
-
-    /// <summary>
-    ///     Gets a value indicating whether to indent the output with two spaces per level. Indentation is never
-    ///     added inside <c>text</c>, whose white space is content. Default <see langword="false"/>.
-    /// </summary>
-    public bool Indent { get; init; }
-
-    /// <summary>
-    ///     Gets a value indicating whether <c>use</c>, <c>image</c>, and <c>feImage</c> write <c>xlink:href</c>
-    ///     (widest consumer support) rather than the SVG 2 <c>href</c>. The reader accepts both. Default
-    ///     <see langword="true"/>.
-    /// </summary>
-    public bool XlinkHref { get; init; } = true;
-}
-
 /// <summary>
 ///     Writes the typed model as standard SVG text with an <see cref="XmlWriter"/>.
 /// </summary>
@@ -34,8 +14,8 @@ internal sealed record SvgWriterOptions
 ///         number formatting, canonical keyword and color spellings. The cascade is not written back: the
 ///         resolved style is emitted as presentation attributes, with no <c>style</c> attribute and no
 ///         <c>&lt;style&gt;</c> element. Round-trip fidelity is semantic, not textual: reading the output yields
-///         an equal model, but not the original text. Omitted: opaque tombstones, deferred faults (the malformed
-///         attribute is not reproduced), and the producer <c>Tag</c>.
+///         an equal model, but not the original text. Omitted: the content of elements the model does not represent, and
+///         deferred faults (the malformed attribute is not reproduced).
 ///     </para>
 ///     <para>
 ///         A document holding a non-finite number or a character XML cannot carry fails the write. The class is
@@ -65,7 +45,7 @@ internal static class SvgWriter
             CloseOutput = false,
         };
         using var xml = XmlWriter.Create(stream, settings);
-        new SvgEmitter(xml, options ?? SvgWriterOptions.Default).WriteDocument(document.Root);
+        new SvgEmitter(xml, options ?? SvgWriterOptions.Default, document.Notes).WriteDocument(document.Root);
     }
 
     /// <summary>Writes <paramref name="document"/> to a string.</summary>

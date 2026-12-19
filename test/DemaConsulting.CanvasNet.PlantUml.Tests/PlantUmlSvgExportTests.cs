@@ -1,7 +1,6 @@
 using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.PlantUml.Tests;
 
@@ -44,7 +43,7 @@ public class PlantUmlSvgExportTests
         Assert.Equal((raster.Width, raster.Height), (picture.Width, picture.Height));
         Assert.Equal((rasterTwice.Width, rasterTwice.Height), (twice.Width, twice.Height));
         Assert.Equal(new SvgViewBox(0, 0, twice.Width, twice.Height), twice.Document.Root.ViewBox);
-        Assert.Equal("Login flow", picture.Document.Root.Extras!.Title);
+        Assert.Equal("Login flow", picture.Document.Root.Title);
         Assert.Contains(Items(picture).OfType<SvgPath>(), path => path.Class.Contains("plantuml-lifeline"));
         Assert.Contains(Items(picture).OfType<SvgPath>(), path => path.Class.Contains("plantuml-message"));
         var texts = Items(picture).OfType<SvgText>().Select(t => string.Concat(t.Content.OfType<SvgTextRun>().Select(r => r.Raw))).ToList();
@@ -154,7 +153,7 @@ public class PlantUmlSvgExportTests
         // Act
         var first = document.RenderSvg(null, TestContext.Current.CancellationToken);
         var text = first.ToSvgText();
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("{http://www.w3.org/2000/svg}svg", XDocument.Parse(text).Root!.Name.ToString());

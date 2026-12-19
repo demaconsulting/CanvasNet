@@ -5,7 +5,6 @@ using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.CanvasNet.VegaLite.Guides;
 using DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
@@ -90,7 +89,7 @@ public class SceneSvgBuilderTests
     /// <param name="document">The document.</param>
     /// <returns>The children of the root group of the scene (none when the root drew nothing).</returns>
     private static List<SvgNode> Items(SvgDocument document) =>
-        [.. document.Root.Children.OfType<SvgGroup>().Single().Children.OfType<SvgGroup>().SingleOrDefault()?.Children ?? default];
+        [.. document.Root.Children.OfType<SvgGroup>().Single().Children.OfType<SvgGroup>().SingleOrDefault()?.Children ?? []];
 
     /// <summary>
     ///     Enumerates every node below some nodes, depth first.
@@ -98,7 +97,7 @@ public class SceneSvgBuilderTests
     /// <param name="nodes">The nodes.</param>
     /// <returns>The nodes and all their descendants.</returns>
     private static IEnumerable<SvgNode> Descendants(IEnumerable<SvgNode> nodes) =>
-        nodes.SelectMany(node => new[] { node }.Concat(Descendants(node.GetChildren())));
+        nodes.SelectMany(node => node.DescendantsAndSelf());
 
     /// <summary>
     ///     Gets the definitions of a document.
@@ -165,7 +164,7 @@ public class SceneSvgBuilderTests
         // Assert: a radius larger than half the smaller side is half of it, and the corners of their own are an outline
         Assert.Equal(SvgLength.User(5), Assert.IsType<SvgRect>(items[1]).Rx!.Value);
         var outline = Assert.IsType<SvgPath>(items[2]);
-        Assert.Equal(new SvgPathData(ScenePainter.RectanglePath(0, 0, 20, 10, radii)), outline.D);
+        Assert.Equal(SvgPathData.FromPath(ScenePainter.RectanglePath(0, 0, 20, 10, radii)), outline.D);
     }
 
     /// <summary>
@@ -234,9 +233,9 @@ public class SceneSvgBuilderTests
         Assert.Equal(3, polygon.Points.Count);
         Assert.Equal(new SvgPaintColor(new Rgba32(255, 0, 0, 255)), polygon.Style.Fill.Value);
         var path = Assert.IsType<SvgPath>(items[2]);
-        Assert.Equal(new SvgPathData(ScenePainter.SegmentsPath((ScenePath)scene.Root.Children[2], 1)), path.D);
-        Assert.Equal(2, path.D.Path.Subpaths.Count);
-        Assert.Equal(new Vector2(0, 0), path.D.Path.Subpaths[1].Start);
+        Assert.Equal(SvgPathData.FromPath(ScenePainter.SegmentsPath((ScenePath)scene.Root.Children[2], 1)), path.D);
+        Assert.Equal(2, path.D.ToPath().Subpaths.Count);
+        Assert.Equal(new Vector2(0, 0), path.D.ToPath().Subpaths[1].Start);
     }
 
     /// <summary>
@@ -269,15 +268,15 @@ public class SceneSvgBuilderTests
         // Assert: the four items that are drawn
         Assert.Equal(4, items.Count);
         var sector = Assert.IsType<SvgPath>(items[0]);
-        Assert.Equal(new SvgPathData(ArcGeometry.Build(10, 40, 0.5, 2, 0.02, 2)), sector.D);
+        Assert.Equal(SvgPathData.FromPath(ArcGeometry.Build(10, 40, 0.5, 2, 0.02, 2)), sector.D);
         Assert.Equal(Matrix3x2.CreateTranslation(50, 60), sector.Transform);
         var capsules = Assert.IsType<SvgPath>(items[1]);
-        Assert.Equal(new SvgPathData(ScenePainter.TrailPath((SceneTrail)scene.Root.Children[1], 1, CancellationToken.None)), capsules.D);
-        Assert.Equal(3, capsules.D.Path.Subpaths.Count);
+        Assert.Equal(SvgPathData.FromPath(ScenePainter.TrailPath((SceneTrail)scene.Root.Children[1], 1, CancellationToken.None)), capsules.D);
+        Assert.Equal(3, capsules.D.ToPath().Subpaths.Count);
         var dot = Assert.IsType<SvgCircle>(items[2]);
         Assert.Equal((SvgLength.User(30), SvgLength.User(40), SvgLength.User(4)), (dot.Cx, dot.Cy, dot.R));
         var rhombus = Assert.IsType<SvgPath>(items[3]);
-        Assert.Equal(new SvgPathData(ScenePainter.SymbolPath("diamond", 100)), rhombus.D);
+        Assert.Equal(SvgPathData.FromPath(ScenePainter.SymbolPath("diamond", 100)), rhombus.D);
         var expected = Matrix3x2.CreateRotation((float)(Math.PI / 2)) * Matrix3x2.CreateTranslation(70, 40);
         Assert.Equal(expected, rhombus.Transform);
     }
@@ -316,7 +315,7 @@ public class SceneSvgBuilderTests
         Assert.Equal((SvgLineJoin.Round, 1000f), (items[3].Style.StrokeLineJoin.Value, items[3].Style.StrokeMiterLimit.Value));
 
         // Assert: an odd pattern is repeated, with its offset in scene units, and a pattern that is not lengths is a solid stroke
-        Assert.Equal([4f, 2f, 1f, 4f, 2f, 1f], items[4].Style.StrokeDashArray.Value.Select(l => l.Value));
+        Assert.Equal([4f, 2f, 1f, 4f, 2f, 1f], items[4].Style.StrokeDashArray.Value!.Select(l => l.Value));
         Assert.Equal(SvgLength.User(1.5f), items[4].Style.StrokeDashOffset.Value);
         Assert.False(items[5].Style.StrokeDashArray.IsSpecified);
     }
@@ -337,7 +336,7 @@ public class SceneSvgBuilderTests
 
         // Assert
         Assert.False(fine.Style.StrokeDashArray.IsSpecified);
-        Assert.Equal([0.1f, 0.1f], coarse.Style.StrokeDashArray.Value.Select(l => l.Value));
+        Assert.Equal([0.1f, 0.1f], coarse.Style.StrokeDashArray.Value!.Select(l => l.Value));
     }
 
     /// <summary>
@@ -484,7 +483,7 @@ public class SceneSvgBuilderTests
         Assert.Equal(SvgXmlSpace.Preserve, first.Space);
         Assert.Equal(["vl-axis-label"], first.Class);
         Assert.Equal(new SvgPaintColor(new Rgba32(0x22, 0x22, 0x22, 128)), first.Style.Fill.Value);
-        Assert.Equal((SvgTextAnchor.Middle, SvgLength.User(10), SvgFontSlant.Italic), (first.Style.TextAnchor.Value, first.Style.FontSize.Value, first.Style.FontStyle.Value));
+        Assert.Equal((SvgTextAnchor.Middle, SvgLength.User(10), SvgFontSlant.Italic), (first.Style.TextAnchor.Value, first.Style.FontSize.Value.Length, first.Style.FontStyle.Value));
         Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 700), first.Style.FontWeight.Value);
         Assert.Equal(SceneSvgBuilder.SansFamilies, first.Style.FontFamily.Value);
         Assert.Same(first.Style, second.Style);
@@ -524,7 +523,7 @@ public class SceneSvgBuilderTests
         var items = Items(Build(scene));
 
         // Assert
-        Assert.Equal(["kept"], Assert.Single(items).GetChildren().OfType<SvgTextRun>().Select(r => r.Raw));
+        Assert.Equal(["kept"], Assert.Single(items).DescendantsAndSelf().OfType<SvgTextRun>().Select(r => r.Raw));
     }
 
     /// <summary>
@@ -672,13 +671,13 @@ public class SceneSvgBuilderTests
         // Assert: size and view box, and no title
         Assert.Equal((SvgLength.User(200), SvgLength.User(100)), (bare.Root.Width, bare.Root.Height));
         Assert.Equal(new SvgViewBox(0, 0, 200, 100), bare.Root.ViewBox);
-        Assert.Null(bare.Root.Extras);
+        Assert.Null(bare.Root.Title);
 
         // Assert: the background rectangle comes first with the size of the picture; a transparent background or one that is not a color adds nothing
         var background = Assert.IsType<SvgRect>(titled.Root.Children[0]);
         Assert.Equal((SvgLength.User(0), SvgLength.User(0), SvgLength.User(200), SvgLength.User(100)), (background.X, background.Y, background.Width, background.Height));
         Assert.Equal(new SvgPaintColor(new Rgba32(0, 0, 255, 255)), background.Style.Fill.Value);
-        Assert.Equal("The title", titled.Root.Extras!.Title);
+        Assert.Equal("The title", titled.Root.Title);
         Assert.IsType<SvgGroup>(Assert.Single(Build(transparent).Root.Children));
         Assert.IsType<SvgGroup>(Assert.Single(Build(notAColor).Root.Children));
 
@@ -703,16 +702,16 @@ public class SceneSvgBuilderTests
         // Act
         var document = Build(scene, "x\u0002y", sink);
         var items = Items(document);
-        var written = SvgWriter.WriteToString(document);
+        var written = document.ToSvgString();
 
         // Assert
-        Assert.Equal(["a\ufffdb\ufffdc"], items[0].GetChildren().OfType<SvgTextRun>().Select(r => r.Raw));
-        Assert.Equal(["\ud83d\ude00"], items[1].GetChildren().OfType<SvgTextRun>().Select(r => r.Raw));
-        Assert.Equal("x\ufffdy", document.Root.Extras!.Title);
+        Assert.Equal(["a\ufffdb\ufffdc"], items[0].DescendantsAndSelf().OfType<SvgTextRun>().Select(r => r.Raw));
+        Assert.Equal(["\ud83d\ude00"], items[1].DescendantsAndSelf().OfType<SvgTextRun>().Select(r => r.Raw));
+        Assert.Equal("x\ufffdy", document.Root.Title);
         var warnings = Warnings(sink);
         Assert.Equal(2, warnings.Count);
         Assert.All(warnings, w => Assert.StartsWith("vl-text-missing-glyph:", w, StringComparison.Ordinal));
-        Assert.Equal(document, SvgReader.Read(written));
+        Assert.Equal(document, SvgDocument.Parse(written));
     }
 
     /// <summary>
@@ -750,9 +749,9 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = Build(scene, "a & b");
-        var text = SvgWriter.WriteToString(document);
+        var text = document.ToSvgString();
         var parsed = XDocument.Parse(text);
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("{http://www.w3.org/2000/svg}svg", parsed.Root!.Name.ToString());
@@ -761,7 +760,7 @@ public class SceneSvgBuilderTests
         Assert.Contains("vl-mark-bar\ufffd", parsed.Descendants().Select(e => e.Attribute("class")?.Value ?? string.Empty), StringComparer.Ordinal);
         Assert.Equal(document, reread);
         Assert.Empty(reread.Diagnostics.Items);
-        Assert.Equal(text, SvgWriter.WriteToString(Build(scene, "a & b")));
+        Assert.Equal(text, Build(scene, "a & b").ToSvgString());
         Assert.DoesNotContain("<style", text, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", text, StringComparison.OrdinalIgnoreCase);
     }
@@ -788,7 +787,7 @@ public class SceneSvgBuilderTests
 
         // Assert
         Assert.Equal(["vl-ok"], Assert.IsType<SvgRect>(Assert.Single(items)).Class);
-        Assert.Equal(document, SvgReader.Read(SvgWriter.WriteToString(document)));
+        Assert.Equal(document, SvgDocument.Parse(document.ToSvgString()));
     }
 
     /// <summary>
@@ -924,7 +923,7 @@ public class SceneSvgBuilderTests
         // Assert
         var href = Descendants(Items(written)).OfType<SvgImage>().Single().Href!.Value.Raw;
         Assert.InRange(href.Length, 1, SceneSvgBuilder.MaxImageCharacters);
-        Assert.Contains("SvgLimits.MaxAttributeLength", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("SvgDocument.MaxAttributeLength", failure.Message, StringComparison.Ordinal);
         Assert.Contains("mark-image", failure.Message, StringComparison.Ordinal);
         Assert.Equal(location, failure.Location);
     }
@@ -952,11 +951,11 @@ public class SceneSvgBuilderTests
         Assert.Equal(3, hrefs.Count);
         Assert.Equal(hrefs[0], hrefs[2]);
         Assert.True(hrefs.Sum(h => (long)h.Length) <= SceneSvgBuilder.MaxEmbeddedCharacters);
-        Assert.Contains("SvgLimits.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("SvgDocument.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
         Assert.Equal(location, failure.Location);
         var text = new VegaLiteSvgPicture(written, 200, 100).ToSvgText();
         using var reader = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
-        Assert.Equal(3, Descendants(SvgReader.Read(reader).Root.Children).OfType<SvgImage>().Count());
+        Assert.Equal(3, Descendants(SvgDocument.Load(reader).Root.Children).OfType<SvgImage>().Count());
     }
 
     /// <summary>
@@ -968,13 +967,13 @@ public class SceneSvgBuilderTests
     {
         // Arrange: a title of more than 5 million characters is not a picture of pictures, but it is a document past the limit
         var scene = SceneOf(new SceneRect("mark-bar", 0, 0, 10, 10) { Fill = "#ff0000" });
-        var document = Build(scene, title: new string('t', SvgLimits.MaxDocumentCharacters + 1));
+        var document = Build(scene, title: new string('t', SvgDocument.MaxDocumentCharacters + 1));
         var picture = new VegaLiteSvgPicture(document, 200, 100);
 
         // Act
         var failure = Assert.Throws<VegaLiteRenderException>(picture.ToSvgText);
 
         // Assert
-        Assert.Contains("SvgLimits.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("SvgDocument.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
     }
 }

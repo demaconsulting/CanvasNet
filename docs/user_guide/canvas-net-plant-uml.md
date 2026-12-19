@@ -648,9 +648,9 @@ relationship, transition, and link. The known differences from PlantUML are:
 
 A diagram can also be written as **SVG** instead of pixels: `canvasnet render checkout.puml -o checkout.svg` (the
 extension selects it; see *Writing SVG* in the tool guide). The package builds the scene that `Render` paints into the
-internal typed SVG model, and the SVG writer of the `DemaConsulting.CanvasNet.Svg` package, which this package now
-references, writes it; the model and the export (`PlantUmlDocument.RenderSvg`) are `internal` until the public API of
-the model is decided, so the tool is the way to reach them today.
+the public SVG document model of the `DemaConsulting.CanvasNet.Svg` package (see *SVG document model* in the SVG
+package guide), which this package now references, and writes it with `SvgDocument.ToSvgString`; the export itself
+(`PlantUmlDocument.RenderSvg`) is `internal`, so the tool is the way to reach it today.
 
 - **Paths.** Every shape, line, arrowhead, and decoration that the renderer fills or strokes is a `path` with its
   geometry, `fill`, `stroke`, `stroke-width`, `stroke-miterlimit` (10, as the painter), and `stroke-dasharray` (in the

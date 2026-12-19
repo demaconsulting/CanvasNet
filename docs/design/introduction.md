@@ -121,15 +121,17 @@ software items, specifically:
   `.vsdx` file, with content-type and relationship resolution and bounded part reads, and its
   `OpcFormatException`) and the `SafeXml` unit (XML loading with no DTD processing, no external
   resolution, and a character bound)
-- **CanvasNetSvg (System)** — A separate, independently-distributed software system providing SVG (Scalable Vector
-  Graphics) rasterization, containing the unit `SvgCodec`, which decodes/rasterizes a subset of SVG vector documents
-  into a `CanvasNet.Canvas.Surface`, and three subsystems that hold the typed SVG model (issue #184): `Model` (the
-  typed, immutable, value-comparable object model of an SVG document), `Serialization` (the `SvgReader`,
-  `SvgCssCascade`, and `SvgWriter` units that load the model from SVG text and write it back as SVG), and
-  `ModelRenderer` (the `SvgModelRenderer` unit that renders the model: the one renderer of the library). All three are
-  internal; `SvgCodec` is the public facade over them. `CanvasNetSvg` depends on this `CanvasNet` system's `Canvas`,
-  `Geometry`, `Drawing`, `Fonts` (including `SystemFontCatalog`, which resolves the font of SVG text when the caller
-  registers none), `Codecs`, and `Packaging` subsystems — see *CanvasNetSvg System Design* (`canvas-net-svg.md`)
+- **CanvasNetSvg (System)** — A separate, independently-distributed software system providing a public SVG document
+  model (build, load, save, and render) and SVG (Scalable Vector Graphics) rasterization, containing the unit
+  `SvgCodec`, which rasterizes a subset of SVG vector documents into a `CanvasNet.Canvas.Surface`, and three subsystems
+  that hold the typed SVG model (issue #184): `Model` (the typed, immutable, value-comparable, spec-shaped object model
+  of an SVG document, with its construction helpers), `Serialization` (the `SvgReader`, `SvgCssCascade`, and `SvgWriter`
+  units that load the model from SVG text and write it back as SVG), and `ModelRenderer` (the `SvgModelRenderer` unit
+  that renders the model: the one renderer of the library). `Model` is public API; `Serialization` and `ModelRenderer`
+  are internal; `SvgCodec` is the public facade over the reader and the renderer. `CanvasNetSvg` depends on this
+  `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts` (including `SystemFontCatalog`, which resolves the font
+  of SVG text when the caller registers none), `Codecs`, and `Packaging` subsystems — see *CanvasNetSvg System Design*
+  (`canvas-net-svg.md`)
 - **CanvasNetPdf (System)** — A separate, independently-distributed software system providing PDF page-rendering and
   single-image extraction support, containing two units, `PdfDocument` and `PdfImageDecoder`. `PdfDocument` opens a PDF
   document through the PdfKit Shared Package (cross-references, trailer, page tree, decryption of the PDF `/Standard`
@@ -355,7 +357,7 @@ software items, specifically:
   are supported; remote data is never fetched) — see *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`) for
   the full supported/deferred boundary and its Implementation Phase Plan. `CanvasNetVegaLite` depends on the `CanvasNet`
   system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Files`, `Rendering`, and `Positions` subsystems through their
-  public API and on the `CanvasNetSvg` system's internal typed model and writer (through internal friend access) for the
+  public API and on the `CanvasNetSvg` system's public document model (`SvgDocument`, its nodes and styles) for the
   SVG export, and must never reference `CanvasNetCharts`, `CanvasNetPdf`, `CanvasNetPptx`, `CanvasNetVsdx`,
   `CanvasNetRender3D`, or `CanvasNetScad`
 - **CanvasNetLayout (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.Layout`) providing
@@ -397,7 +399,7 @@ software items, specifically:
   `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Rendering`, `ImageSources`, and `Positions` subsystems
   through their public API only, and on the `CanvasNetLayout` system's `Graphlib` and `Dagre` subsystems (the graph
   layout of its flowchart, class, state, and ER diagrams) through internal friend access, and on the `CanvasNetSvg`
-  system's internal typed model and writer (through internal friend access) for the SVG export
+  system's public document model (`SvgDocument`, its nodes and styles) for the SVG export
 - **CanvasNetPlantUml (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.PlantUml`)
   providing a static, offline renderer for the PlantUML diagram language, derived with attribution from the MIT-licensed
   distribution of PlantUML (its license text ships in the package; not affiliated with the PlantUML project). It
@@ -419,7 +421,7 @@ software items, specifically:
   the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Rendering`, `Files`, and `ImageSources` subsystems
   through their public API and on the `CanvasNetLayout` system's `Graphlib` and `Dagre` subsystems (the graph layout of
   the diagrams that PlantUML lays out with Graphviz) through internal friend access, and on the `CanvasNetSvg` system's
-  internal typed model and writer (through internal friend access) for the SVG export
+  public document model (`SvgDocument`, its nodes and styles) for the SVG export
 - **CanvasNetMathMl (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.MathMl`)
   providing a static, offline, deterministic renderer of MathML Core equations with the bundled Noto Sans Math font and
   its OpenType `MATH` table (five data tables are derived with attribution from W3C and Unicode data; their license
@@ -440,7 +442,7 @@ software items, specifically:
   and its Phase Plan. `CanvasNetMathMl` depends on the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`,
   `Packaging`, and `ImageSources` subsystems through
   their public API and, for the `MATH` table reader and the cached bundled font, through internal friend access, and on
-  the `CanvasNetSvg` system's internal typed model and writer (through internal friend access) for the SVG export
+  the `CanvasNetSvg` system's public document model (`SvgDocument`, its nodes and styles) for the SVG export
 - **CanvasNetTool (System)** — A separate software system, shipped as the `DemaConsulting.CanvasNet.Tool` dotnet
   tool package (command `canvasnet`), that lets people, scripts, and AI agents inspect, render, transform, compare,
   and compose
@@ -714,7 +716,7 @@ names carry the prefix `VegaLite` (`VegaLiteSpecModel`, `VegaLiteExpressions`, `
 system's package) and `SceneModel` already names a `CanvasNetRender3D` subsystem (and `ScenePositions` a unit of
 `CanvasNetMermaid`). It depends on the `CanvasNet` system's
 `Canvas` (`Surface`, `Rgba32`), `Geometry`, `Drawing`, `Fonts`, `Rendering`, and `Positions` subsystems through their
-public API, and on the `CanvasNetSvg` system's internal typed model and writer through internal friend access. See
+public API, and on the `CanvasNetSvg` system's public document model. See
 the Folder Layout section below and *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`).
 
 A further sibling top-level system, `CanvasNetLayout`, likewise lives in this same repository and is distributed as its
@@ -754,8 +756,8 @@ sub-folder of its own name). In the SysML2 model the subsystem `part def` names 
 the model (the design views import every system's package) and `Rendering`, `SceneModel`, `ScenePainter`, and
 `ScenePositions` are already taken. It depends on the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`,
 `Rendering`, `ImageSources`, and `Positions` subsystems through their public API, on the `CanvasNetLayout` system (its
-graph layout and work meter) through internal friend access, and on the `CanvasNetSvg` system's internal typed model and
-writer (through internal friend access) for the SVG export. See the Folder Layout section below and *CanvasNetMermaid
+graph layout and work meter) through internal friend access, and on the `CanvasNetSvg` system's public document model
+(`SvgDocument`, its nodes and styles) for the SVG export. See the Folder Layout section below and *CanvasNetMermaid
 System Design* (`canvas-net-mermaid.md`). A further sibling top-level system, `CanvasNetPlantUml`, likewise lives in
 this same repository alongside `CanvasNet` and is distributed as its own NuGet package. It is a static, offline renderer
 for the PlantUML diagram language, derived with attribution from the MIT-licensed distribution of PlantUML (the license
@@ -1059,7 +1061,7 @@ subsystems have a folder each:
 
 ```text
 src/DemaConsulting.CanvasNet.Svg/
-├── SvgCodec.cs                — Decode/rasterize-only public API entry point: a thin facade over the reader and
+├── SvgCodec.cs                — Public API entry point that rasterizes SVG: a thin facade over the reader and
 │                                the model renderer
 ├── SvgFontFace.cs              — Registered font-face (family/weight/style) data carrier
 ├── SvgFontStyle.cs             — Font-style enumeration used by `SvgFontFace`
@@ -1067,15 +1069,22 @@ src/DemaConsulting.CanvasNet.Svg/
 │                                 — Reports delivered through the load options (hints, bindings, not-drawn features)
 ├── SvgImageSource.cs           — `IImageSource` for `.svg` files, so an SVG file can be embedded in another document
 ├── SvgLoadOptions.cs           — Optional load settings (installed-font lookup on/off, `IImageResolver` for external images)
+├── SvgWriterOptions.cs         — Options of `SvgDocument.ToSvgString` and `Save` (indentation, `xlink:href`)
 ├── NamespaceDoc.cs             — Namespace-level XML documentation
-├── Model/                      — `Model` subsystem (namespace `...Svg.Model`, internal)
-│   ├── EquatableArray.cs, SvgValues.cs, SvgKeywords.cs, SvgNodes.cs, SvgDocument.cs
-│   │                             — `SvgDocumentModel` unit: value types, keyword tables, nodes, the document
-│   ├── SvgStyle.cs             — `SvgStyleModel` unit: specified values, paints, style, pool
+├── PublicAPI.Shipped.txt, PublicAPI.Unshipped.txt
+│                                 — The public API baseline checked by the PublicApiAnalyzers
+├── Model/                      — `Model` subsystem (namespace `...Svg.Model`, public)
+│   ├── SvgValues.cs, SvgKeywords.cs, SvgNodes.cs, SvgDocument.cs, SvgList.cs, SvgPathData.cs
+│   │                             — `SvgDocumentModel` unit: value types, keyword tables, nodes, the document, the
+│   │                               immutable list, typed path data
+│   ├── SvgFactory.cs, SvgPathBuilder.cs, NamespaceDoc.cs
+│   │                             — `SvgDocumentModel` unit: the construction helpers and the namespace documentation
+│   ├── SvgStyle.cs, SvgStyleValues.cs
+│   │                             — `SvgStyleModel` unit: the style record, specified values, paints, internal reader pool
 │   └── SvgFilterNodes.cs       — `SvgFilterModel` unit: the filter and its primitives
 ├── Serialization/              — `Serialization` subsystem (namespace `...Svg.Serialization`, internal)
-│   ├── SvgReader.cs, SvgRawDocument.cs, SvgBinder*.cs, SvgValueParser.cs, SvgLimits.cs
-│   │                             — `SvgReader` unit: entry point, arena, binder, parsers, budgets
+│   ├── SvgReader.cs, SvgRawDocument.cs, SvgBinder*.cs, SvgStyleBuilder.cs, SvgValueParser.cs, SvgLimits.cs
+│   │                             — `SvgReader` unit: entry point, arena, binder, style builder, parsers, budgets
 │   ├── SvgCssCascade.cs        — `SvgCssCascade` unit: style sheet parsing, matching, cascade order
 │   └── SvgWriter.cs, SvgEmitter*.cs, SvgValueFormatter.cs
 │                                 — `SvgWriter` unit: options, emitter, value formatter
@@ -1752,7 +1761,7 @@ src/DemaConsulting.CanvasNet.VegaLite/
 `CanvasNetVegaLite` uses the `CanvasNet` system (`Surface`, `Rgba32`, and `CssColor` of `Canvas`, `Path` of `Geometry`,
 `PathFiller` and `PathStroker` of `Drawing`, `TrueTypeFont` and `SystemFontCatalog` of `Fonts`, and `TextRenderer` of
 `Rendering`) through its public API, and declares it as its package dependency, with the `CanvasNetSvg` project
-reference of the `SceneSvgBuilder` unit (internal friend access); the `ScenePainter`, `ArcGeometry`, `SymbolPathParser`,
+reference of the `SceneSvgBuilder` unit (public API); the `ScenePainter`, `ArcGeometry`, `SymbolPathParser`,
 and `TextMeasurer` units use the core — see *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`).
 
 The `CanvasNetLayout` system lives in the `src/DemaConsulting.CanvasNet.Layout/` project folder (the separate

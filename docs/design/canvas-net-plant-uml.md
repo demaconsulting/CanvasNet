@@ -14,8 +14,8 @@ subgraph counts), **measures** the size it renders at, and **renders** it onto a
 buffer) at its natural size multiplied by a scale or fitted inside an exact size. Rendering is static, deterministic
 (pixel-identical surfaces on every run, thread, and platform, because only the bundled fonts are used), and offline (no
 network, no Java runtime, no Graphviz), and uses only the .NET base class library, the public API of the core
-`CanvasNet` package, the internal graph layout of the `CanvasNetLayout` package, and, for the SVG export, the internal
-typed SVG model and writer of the `CanvasNetSvg` package.
+`CanvasNet` package, the internal graph layout of the `CanvasNetLayout` package, and, for the SVG export, the public
+SVG document model of the `CanvasNetSvg` package.
 
 The goal is **fidelity to PlantUML**: a diagram must look like the picture that PlantUML draws with its default look.
 The package is therefore derived, with attribution, from the MIT-licensed distribution of PlantUML (see *Third-Party
@@ -88,7 +88,7 @@ flowchart LR
     paint --> surface[Surface]
     scene --> svg[SceneSvgBuilder]
     svg --> model[SvgDocument]
-    model --> writer[SvgWriter]
+    model --> writer[ToSvgString]
     writer --> output[SVG text]
 ```
 
@@ -112,9 +112,8 @@ flowchart LR
 - **`PlantUmlDocument.Render(...)`** (out, `Surface`) - at the natural size times the scale, or fitted into an exact
   size of 1 to `Surface.MaxDimension` on each side; the caller owns the surface.
 - **`PlantUmlDocument.RenderSvg(...)`** (internal, out, `PlantUmlSvgPicture(Document, Width, Height)`) - the same layout
-  and sizes as `Render`, written as an `SvgDocument` of the typed model (and as SVG text by `ToSvgText`) instead of onto
-  a surface; reached by the viewer for the `.svg` output of the tool through friend access, until the public API of the
-  typed model is decided.
+  and sizes as `Render`, written as an `SvgDocument` of the public SVG model (and as SVG text by `ToSvgText`) instead of
+  onto a surface; reached by the viewer for the `.svg` output of the tool through friend access.
 - **Report handlers** (out) - `PlantUmlDiagnostic` warnings and `PlantUmlUnsupportedFeature` reports, once, in order, on
   the calling thread; `PlantUmlUnsupportedFeatureException` in strict mode.
 - **`PlantUmlRenderException`** (out, exception) - a limit exceeded while laying out or painting, or a layout defect.
@@ -130,8 +129,9 @@ through internal friend access: `Graph`, `DagreLayout.Run`, and the abstract `La
 system through its public API: its `Canvas` subsystem (`Surface`, `Rgba32`, `CssColor`), `Geometry` (paths), `Drawing`
 (path filling and stroking), `Fonts` (the bundled fonts through a font resolver with no system fonts), `Rendering` (text
 measuring and text paths), `Files` (the file reference resolver and the file-access policy of the include files), and
-`ImageSources` (the image source interface). The SVG export builds the typed model of the sibling `Svg` package (its
-`SvgDocument`, `SvgGroup`, `SvgText`, `SvgPath`, and `SvgRect` nodes and its `SvgWriter`) through friend access; the
+`ImageSources` (the image source interface). The SVG export builds the public document model of the sibling `Svg`
+package (its `SvgDocument`, `SvgGroup`, `SvgText`, `SvgPath`, and `SvgRect` nodes, `SvgFactory`, and
+`SvgDocument.ToSvgString`) through its public API only, with no friend access; the
 dependency is one way (`Svg` references only the core), so there is no cycle. It has no OTS runtime dependency and
 references no other format package of the repository (not the Mermaid package, whose scene graph it does not share). See
 *CanvasNet System Design*, *CanvasNetLayout System Design*, and *CanvasNetSvg System Design* for the referenced

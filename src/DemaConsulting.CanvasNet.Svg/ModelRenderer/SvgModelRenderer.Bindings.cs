@@ -71,7 +71,7 @@ internal static partial class SvgModelRenderer
     /// <summary>Tells whether any element of the document carries a position binding.</summary>
     /// <param name="document">The document.</param>
     /// <returns><see langword="true"/> when one does.</returns>
-    private static bool HasPositionBindings(SvgDocument document) => DocumentOrder(document.Root).Any(node => node.Extras?.Binding is not null);
+    private static bool HasPositionBindings(SvgDocument document) => document.Notes.Nodes.Any(node => document.Notes.BindingOf(node) is not null);
 
     /// <summary>Enumerates a node and its descendants in document order, without recursion.</summary>
     /// <param name="root">The first node.</param>
@@ -105,22 +105,20 @@ internal static partial class SvgModelRenderer
 
         // Every attribute of the namespace of every element, in document order
         var works = new List<BindingWork>();
-        var fallbackIndex = 0;
+        var elementIndex = 0;
         foreach (var node in DocumentOrder(context.Document.Root))
         {
-            if (node.Extras?.Binding is { } binding)
+            if (context.Document.Notes.BindingOf(node) is { } binding)
             {
-                var prefix = binding.Source?.Prefix ?? "cn";
-                var index = binding.Source?.ElementIndex ?? fallbackIndex;
-                foreach (var (name, value) in binding.Source?.Attributes ?? CanonicalAttributes(binding))
+                foreach (var (name, value) in binding.Attributes)
                 {
-                    var work = new BindingWork { Element = node, Name = name, Value = value, Prefix = prefix, Index = index };
+                    var work = new BindingWork { Element = node, Name = name, Value = value, Prefix = "cn", Index = elementIndex };
                     CheckBinding(work, layout, referenced, context);
                     works.Add(work);
                 }
             }
 
-            fallbackIndex++;
+            elementIndex++;
         }
 
         // Each image is loaded once, for all the bindings that name it
@@ -135,32 +133,6 @@ internal static partial class SvgModelRenderer
             {
                 handler(ToBindingReport(work));
             }
-        }
-    }
-
-    /// <summary>Lists the binding attributes of a node that was built without a source.</summary>
-    /// <param name="binding">The bindings.</param>
-    /// <returns>The specified attributes in the canonical order.</returns>
-    private static IEnumerable<(string Name, string Value)> CanonicalAttributes(SvgPositionBindings binding)
-    {
-        if (binding.X1Y1 is { } x1y1)
-        {
-            yield return ("x1y1", x1y1);
-        }
-
-        if (binding.X2Y2 is { } x2y2)
-        {
-            yield return ("x2y2", x2y2);
-        }
-
-        if (binding.Center is { } center)
-        {
-            yield return ("center", center);
-        }
-
-        if (binding.Xy is { } xy)
-        {
-            yield return ("xy", xy);
         }
     }
 
@@ -459,8 +431,7 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        // Both coordinates are written together, rounded, before the element is painted; a coordinate is written as the
-        // text of three decimals and read back, as the attribute of the former element renderer is
+        // Both coordinates are written together, rounded to three decimals, before the element is painted
         var x = Coordinate(point.X);
         var y = Coordinate(point.Y);
         var current = context.Overrides.TryGetValue(work.Element, out var rewritten) ? rewritten : work.Element;
@@ -470,20 +441,17 @@ internal static partial class SvgModelRenderer
             SvgLine line => line with { X2 = x, Y2 = y },
             SvgCircle circle => circle with { Cx = x, Cy = y },
             SvgEllipse ellipse => ellipse with { Cx = x, Cy = y },
-            SvgText text => text with { Position = text.Position with { X = new EquatableArray<SvgLength>([x]), Y = new EquatableArray<SvgLength>([y]) } },
+            SvgText text => text with { Position = text.Position with { X = [x], Y = [y] } },
             _ => current
         };
         work.Point = point;
     }
 
-    /// <summary>Reads a coordinate back from its formatted text, as the former element renderer reads the attribute it wrote.</summary>
+    /// <summary>Reads a coordinate back from its text of three decimals, so a written-back document reads the same number.</summary>
     /// <param name="value">The rounded coordinate.</param>
     /// <returns>The length in user units.</returns>
-    private static SvgLength Coordinate(double value)
-    {
-        var text = FormatCoordinate(value);
-        return new SvgLength(float.Parse(text, System.Globalization.CultureInfo.InvariantCulture), SvgUnit.None, null, double.Parse(text, System.Globalization.CultureInfo.InvariantCulture));
-    }
+    private static SvgLength Coordinate(double value) =>
+        new(float.Parse(FormatCoordinate(value), System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>Builds the report of a binding.</summary>
     /// <param name="work">The binding.</param>

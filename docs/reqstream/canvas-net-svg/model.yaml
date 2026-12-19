@@ -1,8 +1,8 @@
 ---
 # Software Subsystem Requirements for Model
 #
-# The Model subsystem is the typed, immutable, value-comparable object model of an SVG document: the
-# SvgDocumentModel, SvgStyleModel, and SvgFilterModel units. Each requirement here links down to the unit
+# The Model subsystem is the public, typed, immutable, value-comparable, spec-shaped object model of an SVG document:
+# the SvgDocumentModel, SvgStyleModel, and SvgFilterModel units. Each requirement here links down to the unit
 # requirements that implement it.
 
 sections:
@@ -20,12 +20,51 @@ sections:
               comparing models; both need equality by content over the whole tree.
             children:
               - CanvasNetSvg-Model-SvgDocumentModel-ValueEquality
+              - CanvasNetSvg-Model-SvgDocumentModel-ImmutableLists
               - CanvasNetSvg-Model-SvgStyleModel-SpecifiedValues
               - CanvasNetSvg-Model-SvgFilterModel-PrimitiveRecords
             tests:
               - Model_Equality_IndependentlyBuiltDocuments_AreEqual
               - Model_Equality_ChangeDeepInTree_MakesDocumentsDiffer
               - Model_StyleEquality_EqualStylesInNodes_CompareEqual
+
+          - id: CanvasNetSvg-Model-PublicDocumentApi
+            title: >-
+              The Model subsystem shall be a public, non-experimental document API with which a caller, using only
+              public members, builds a document, writes it as SVG, reads it back into an equal document, and draws
+              it onto a surface, with the plumbing of the reader, the renderer, and the load side table kept
+              internal and the published surface listed in an API baseline.
+            justification: |
+              The four diagram producers and library users make SVG through the model; it has to be complete enough
+              for that and stable enough to depend on, without friend access to internals.
+            children:
+              - CanvasNetSvg-Model-SvgDocumentModel-PublicSurface
+              - CanvasNetSvg-Model-SvgDocumentModel-BuildSaveLoadRender
+              - CanvasNetSvg-Model-SvgDocumentModel-ConstructionHelpers
+              - CanvasNetSvg-Model-SvgDocumentModel-PathData
+              - CanvasNetSvg-Model-SvgDocumentModel-NumericType
+              - CanvasNetSvg-Model-SvgDocumentModel-ReadBudgets
+              - CanvasNetSvg-Model-SvgDocumentModel-AdditiveEvolution
+            tests:
+              - SvgDocument_SaveThenParse_RoundTripsABuiltDiagram
+              - SvgDocument_Render_DrawsGradientMarkerAndTransformedGroup
+              - SvgPublicSurface_ModelNamespace_IsPublishedAndNotExperimental
+              - SvgPublicSurface_Internals_StayInternal
+              - SvgDocument_Parse_OverACallerBudget_FailsNamingTheBudget
+
+          - id: CanvasNetSvg-Model-LoadSideInformation
+            title: >-
+              The Model subsystem shall keep what a load knows beyond SVG off the nodes, as findings on the
+              document and a per-document side table, so that a node holds only what SVG defines and a document is
+              equal to any document with the same content.
+            justification: |
+              Producers build nodes with no knowledge of a load, and a rewrite of a loaded document must not be
+              tripped by data SVG does not define.
+            children:
+              - CanvasNetSvg-Model-SvgDocumentModel-LoadDiagnostics
+            tests:
+              - SvgDocument_Parse_ReportsDroppedContentAsDiagnostics
+              - SvgDocument_Render_MalformedGeometryOfALoadedDocument_ThrowsWhenDrawn
 
           - id: CanvasNetSvg-Model-DocumentIndex
             title: >-

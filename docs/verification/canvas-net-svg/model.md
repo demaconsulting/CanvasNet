@@ -9,7 +9,10 @@ The subsystem is verified by `ModelTests.cs` in `test/DemaConsulting.CanvasNet.S
 documents by hand from the three units together (a gradient with stops, a filter with a merge, text with a span, a
 `use`, a style) and asserts equality, inequality, and id lookup across the whole tree. The unit tests of the three
 units (`SvgDocumentModelTests`, `SvgStyleModelTests`, `SvgFilterModelTests`) cover each unit in isolation. The
-subsystem needs no reader or writer: building the tree directly is the point.
+equality and index scenarios need no reader or writer: building the tree directly is the point. The public-API
+scenarios are the consumer's view: `SvgPublicApiTests.cs` uses only public members to build a diagram, write it, read it
+back, and draw it, and `SvgPublicSurfaceTests.cs` checks the published surface by reflection; these scenarios do use the
+reader, the writer, and the renderer, because the subsystem's public entry points call them, and nothing is mocked.
 
 ### Test Environment
 
@@ -41,3 +44,23 @@ constructed equal styles and asserts the nodes are equal although the style inst
 
 Looks up a gradient stop, a filter primitive, and a text span by id and asserts the node kinds, and resolves a typed
 filter reference and a wrongly typed one.
+
+#### CanvasNetSvg-Model-PublicDocumentApi: The Model Is A Public API That Is Enough On Its Own
+
+**Tests**: `SvgDocument_SaveThenParse_RoundTripsABuiltDiagram`,
+`SvgDocument_Render_DrawsGradientMarkerAndTransformedGroup`,
+`SvgPublicSurface_ModelNamespace_IsPublishedAndNotExperimental`, `SvgPublicSurface_Internals_StayInternal`
+
+Builds a diagram from the node records and the helpers, writes it, reads it back to an equal document that writes the
+same text, and draws a gradient, a marker, and a transformed group; asserts by reflection that the model namespace is
+public and not experimental and that the reader, the writer, the renderer, and the side table are not visible outside
+the assembly.
+
+#### CanvasNetSvg-Model-LoadSideInformation: What A Load Adds Is Beside The Tree
+
+**Tests**: `SvgDocument_Parse_ReportsDroppedContentAsDiagnostics`,
+`SvgDocument_Render_MalformedGeometryOfALoadedDocument_ThrowsWhenDrawn`
+
+Loads a document with an unknown element, a `foreignObject`, and a foreign attribute and asserts the findings with
+stable codes and lines on the document, that the nodes that were kept hold no trace of them, and that a malformed
+geometry attribute fails the draw of its node but not the load.

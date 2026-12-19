@@ -40,7 +40,7 @@ package CanvasNetViewer_SvgFlattener {
         // The copy is published all or nothing through the writer of the render operation
         dependency usesImageWriter from SvgFlattener to CanvasNetViewer_ImageWriter::ImageWriter;
 
-        // The drawing is read, edited, rendered, and written as the internal typed model of the Svg package (friend access)
+        // The drawing is read, edited, rendered, and written as the public document model of the Svg package, with friend access to its side table
         dependency usesSvgModel from SvgFlattener to CanvasNetSvg::CanvasNetSvgSystem;
     }
 }

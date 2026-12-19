@@ -1340,6 +1340,8 @@ reviews:
       - "docs/verification/canvas-net-svg/model.md"                   # subsystem verification
       - "docs/sysml2/model/canvas-net-svg/model.sysml"                # subsystem model
       - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/ModelTests.cs"  # subsystem tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgPublicApiTests.cs"  # subsystem tests (public API only)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgPublicSurfaceTests.cs"  # subsystem tests (published surface)
 
   # CanvasNetSvg-Model-SvgDocumentModel Review (one per unit)
   - id: CanvasNetSvg-Model-SvgDocumentModel
@@ -1354,12 +1356,22 @@ reviews:
       - "docs/design/canvas-net-svg/model/svg-document-model.md"            # unit design
       - "docs/verification/canvas-net-svg/model/svg-document-model.md"      # unit verification
       - "docs/sysml2/model/canvas-net-svg/model/svg-document-model.sysml"   # unit model
-      - "src/DemaConsulting.CanvasNet.Svg/Model/EquatableArray.cs"           # unit source
       - "src/DemaConsulting.CanvasNet.Svg/Model/SvgValues.cs"                # unit source
       - "src/DemaConsulting.CanvasNet.Svg/Model/SvgKeywords.cs"              # unit source
       - "src/DemaConsulting.CanvasNet.Svg/Model/SvgNodes.cs"                 # unit source
       - "src/DemaConsulting.CanvasNet.Svg/Model/SvgDocument.cs"              # unit source
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgList.cs"                  # unit source (immutable list)
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgPathData.cs"              # unit source (typed path data)
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgPathBuilder.cs"           # unit source (path builder)
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgFactory.cs"               # unit source (construction helpers)
+      - "src/DemaConsulting.CanvasNet.Svg/Model/NamespaceDoc.cs"             # unit source (namespace documentation)
+      - "src/DemaConsulting.CanvasNet.Svg/SvgReadOptions.cs"                 # unit source (read budgets)
+      - "src/DemaConsulting.CanvasNet.Svg/PublicAPI.Shipped.txt"             # public API baseline
+      - "src/DemaConsulting.CanvasNet.Svg/PublicAPI.Unshipped.txt"           # public API baseline (unreleased)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgDocumentModelTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgDocumentApiTests.cs"    # unit tests (entry points, helpers)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgPublicApiTests.cs"      # unit tests (public API only)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgPublicSurfaceTests.cs"  # unit tests (published surface)
 
   # CanvasNetSvg-Model-SvgStyleModel Review (one per unit)
   - id: CanvasNetSvg-Model-SvgStyleModel
@@ -1375,6 +1387,7 @@ reviews:
       - "docs/verification/canvas-net-svg/model/svg-style-model.md"      # unit verification
       - "docs/sysml2/model/canvas-net-svg/model/svg-style-model.sysml"   # unit model
       - "src/DemaConsulting.CanvasNet.Svg/Model/SvgStyle.cs"              # unit source
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgStyleValues.cs"        # unit source (values, paints, enumerations)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgStyleModelTests.cs"  # unit tests
 
   # CanvasNetSvg-Model-SvgFilterModel Review (one per unit)
@@ -1422,6 +1435,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgReader.cs"        # unit source (entry point)
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgRawDocument.cs"   # unit source (arena)
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgBinder*.cs"       # unit source (binder partials)
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgStyleBuilder.cs"  # unit source (style builder)
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgValueParser.cs"   # unit source (value parsers)
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgLimits.cs"        # unit source (load budgets)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgReaderTests.cs"         # unit tests
@@ -1460,7 +1474,8 @@ reviews:
       - "docs/design/canvas-net-svg/serialization/svg-writer.md"            # unit design
       - "docs/verification/canvas-net-svg/serialization/svg-writer.md"      # unit verification
       - "docs/sysml2/model/canvas-net-svg/serialization/svg-writer.sysml"   # unit model
-      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgWriter.cs"        # unit source (entry point, options)
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgWriter.cs"        # unit source (entry point)
+      - "src/DemaConsulting.CanvasNet.Svg/SvgWriterOptions.cs"               # unit source (public options)
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgEmitter*.cs"      # unit source (emitter partials)
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgValueFormatter.cs"  # unit source (value formatter)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgWriterTests.cs"  # unit tests

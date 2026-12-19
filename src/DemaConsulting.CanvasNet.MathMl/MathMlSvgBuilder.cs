@@ -51,8 +51,8 @@ internal static class MathMlSvgBuilder
     ///     then the math fonts that ship with the common systems (STIX Two Math, Cambria Math, Latin Modern Math), then
     ///     the CSS generic family <c>math</c> (which a browser maps to a math font), and last <c>serif</c>.
     /// </summary>
-    internal static readonly EquatableArray<string> Families = new(
-        [BundledFontFamily, "STIX Two Math", "Cambria Math", "Latin Modern Math", "math", "serif"]);
+    internal static readonly IReadOnlyList<string> Families =
+        [BundledFontFamily, "STIX Two Math", "Cambria Math", "Latin Modern Math", "math", "serif"];
 
     /// <summary>
     ///     Builds the SVG document of an equation.
@@ -82,11 +82,10 @@ internal static class MathMlSvgBuilder
         cancellationToken.ThrowIfCancellationRequested();
 
         var plan = MathMlPainter.Plan(root, maxPaintedGlyphs);
-        var pool = new SvgStylePool();
         var nodes = new List<SvgNode>(plan.Count + 1);
         if (background is { } fill)
         {
-            nodes.Add(Rect(0, 0, width, height, fill, pool));
+            nodes.Add(Rect(0, 0, width, height, fill));
         }
 
         var visited = 0;
@@ -100,22 +99,22 @@ internal static class MathMlSvgBuilder
             switch (item)
             {
                 case GlyphItem glyph:
-                    if (Glyph(glyph, x, y, placement, pool) is { } node)
+                    if (Glyph(glyph, x, y, placement) is { } node)
                     {
                         nodes.Add(node);
                     }
 
                     break;
                 case BackgroundItem backgroundItem:
-                    AddRect(nodes, backgroundItem.Rect.Offset(x, y), backgroundItem.Color, placement, pool);
+                    AddRect(nodes, backgroundItem.Rect.Offset(x, y), backgroundItem.Color, placement);
                     break;
                 case RuleItem rule:
-                    AddRect(nodes, rule.Rect.Offset(x, y), rule.Color, placement, pool);
+                    AddRect(nodes, rule.Rect.Offset(x, y), rule.Color, placement);
                     break;
                 case BorderItem border:
                     foreach (var side in MathMlPainter.BorderSides(border, x, y))
                     {
-                        AddRect(nodes, side, border.Color, placement, pool);
+                        AddRect(nodes, side, border.Color, placement);
                     }
 
                     break;
@@ -127,8 +126,8 @@ internal static class MathMlSvgBuilder
             Width = SvgLength.User(width),
             Height = SvgLength.User(height),
             ViewBox = new SvgViewBox(0, 0, width, height),
-            Children = new EquatableArray<SvgNode>([.. nodes]),
-            Extras = string.IsNullOrWhiteSpace(title) ? null : new SvgExtras(Title: title),
+            Children = nodes,
+            Title = string.IsNullOrWhiteSpace(title) ? null : title,
         };
         return new SvgDocument(svg);
     }
@@ -140,9 +139,8 @@ internal static class MathMlSvgBuilder
     /// <param name="x">The x of the origin of its box.</param>
     /// <param name="y">The y of the origin of its box.</param>
     /// <param name="placement">The placement.</param>
-    /// <param name="pool">The style pool of the document.</param>
     /// <returns>The node, or null for a glyph without contours.</returns>
-    private static SvgNode? Glyph(GlyphItem glyph, double x, double y, MathPlacement placement, SvgStylePool pool)
+    private static SvgNode? Glyph(GlyphItem glyph, double x, double y, MathPlacement placement)
     {
         var transform = MathMlPainter.GlyphTransform(glyph, x, y, placement);
         if (IsTextGlyph(glyph))
@@ -151,22 +149,20 @@ internal static class MathMlSvgBuilder
             var style = new SvgStyle
             {
                 Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(glyph.Color)),
-                FontFamily = SvgValue<EquatableArray<string>>.Of(Families),
-                FontSize = SvgValue<SvgLength>.Of(SvgLength.User((float)(glyph.Size * placement.Scale))),
+                FontFamily = SvgValue<IReadOnlyList<string>>.Of(Families),
+                FontSize = SvgValue<SvgFontSize>.Of(SvgLength.User((float)(glyph.Size * placement.Scale))),
                 FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, NormalWeight)),
                 FontStyle = SvgValue<SvgFontSlant>.Of(SvgFontSlant.Normal),
             };
             return new SvgText
             {
-                Style = pool.Intern(style),
-                Position = new SvgTextPosition(
-                    new EquatableArray<SvgLength>([SvgLength.User(transform.M31)]),
-                    new EquatableArray<SvgLength>([SvgLength.User(transform.M32)]),
-                    default,
-                    default,
-                    default,
-                    null),
-                Content = new EquatableArray<SvgNode>([new SvgTextRun(char.ConvertFromUtf32(glyph.CodePoint!.Value))]),
+                Style = SvgFactory.Share(style),
+                Position = new SvgTextPosition
+                {
+                    X = [SvgLength.User(transform.M31)],
+                    Y = [SvgLength.User(transform.M32)],
+                },
+                Content = [new SvgTextRun(char.ConvertFromUtf32(glyph.CodePoint!.Value))],
             };
         }
 
@@ -178,8 +174,8 @@ internal static class MathMlSvgBuilder
 
         return new SvgPath
         {
-            Style = pool.Intern(FillStyle(glyph.Color)),
-            D = new SvgPathData(outline.Transform(transform)),
+            Style = SvgFactory.Share(FillStyle(glyph.Color)),
+            D = SvgPathData.FromPath(outline.Transform(transform)),
         };
     }
 
@@ -216,12 +212,11 @@ internal static class MathMlSvgBuilder
     /// <param name="rect">The rectangle in CSS pixels relative to the math origin.</param>
     /// <param name="color">The fill color.</param>
     /// <param name="placement">The placement.</param>
-    /// <param name="pool">The style pool of the document.</param>
-    private static void AddRect(List<SvgNode> nodes, MathRect rect, Rgba32 color, MathPlacement placement, SvgStylePool pool)
+    private static void AddRect(List<SvgNode> nodes, MathRect rect, Rgba32 color, MathPlacement placement)
     {
         if (MathMlPainter.DeviceRect(rect, placement) is { } device)
         {
-            nodes.Add(Rect(device.X, device.Y, device.Width, device.Height, color, pool));
+            nodes.Add(Rect(device.X, device.Y, device.Width, device.Height, color));
         }
     }
 
@@ -233,16 +228,15 @@ internal static class MathMlSvgBuilder
     /// <param name="width">The width.</param>
     /// <param name="height">The height.</param>
     /// <param name="color">The fill color.</param>
-    /// <param name="pool">The style pool of the document.</param>
     /// <returns>The rectangle.</returns>
-    private static SvgRect Rect(float x, float y, float width, float height, Rgba32 color, SvgStylePool pool) =>
+    private static SvgRect Rect(float x, float y, float width, float height, Rgba32 color) =>
         new()
         {
             X = SvgLength.User(x),
             Y = SvgLength.User(y),
             Width = SvgLength.User(width),
             Height = SvgLength.User(height),
-            Style = pool.Intern(FillStyle(color)),
+            Style = SvgFactory.Share(FillStyle(color)),
         };
 
     /// <summary>

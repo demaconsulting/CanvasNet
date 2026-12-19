@@ -90,12 +90,13 @@ public class SvgFlattenerBindingTests
         // without the binding and the declaration
         var picture = Assert.Single(result.Replaced);
         var (x, y) = Expected(directory, picture, "B");
-        var children = SvgReader.Read(copy).Root.Children;
+        var document = SvgReader.Read(copy);
+        var children = document.Root.Children;
         Assert.Equal("pic", Assert.IsType<SvgGroup>(children[0]).Id);
         var line = Assert.IsType<SvgLine>(children[1]);
         Assert.Equal((x, y), (line.X2.Value.ToString("0.###", CultureInfo.InvariantCulture), line.Y2.Value.ToString("0.###", CultureInfo.InvariantCulture)));
         Assert.Equal((0f, 0f), (line.X1.Value, line.Y1.Value));
-        Assert.Null(line.Extras);
+        Assert.Null(document.Notes.BindingOf(line));
         Assert.DoesNotContain("flow.mmd", copy, StringComparison.Ordinal);
         Assert.DoesNotContain(prefix + ":", copy, StringComparison.Ordinal);
         Assert.Equal(SvgFlattener.VectorMode, picture.Mode);

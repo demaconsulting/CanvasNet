@@ -207,11 +207,9 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     <c>meet</c>/<c>slice</c> <c>meetOrSlice</c> values are implemented via one shared fit-transform
 ///     helper, <c>ComputePreserveAspectRatioFit</c>, also reused by a <c>symbol</c> referenced via
 ///     <c>use</c> (which establishes its own nested viewport, fitted against the symbol's own
-///     <c>viewBox</c> and <c>preserveAspectRatio</c> - new capability) and, for an explicit
-///     <c>marker</c>-own <c>preserveAspectRatio</c> attribute only, a <c>marker</c>'s own content
-///     fit against its <c>viewBox</c> (a <c>marker</c> with no explicit <c>preserveAspectRatio</c>
-///     attribute keeps its original, simpler uniform-scale-about-the-origin fit unchanged, to avoid
-///     double-counting a centering offset against its own <c>refX</c>/<c>refY</c> anchoring).
+///     <c>viewBox</c> and <c>preserveAspectRatio</c> - new capability) and a <c>marker</c>'s own
+///     content fit against its <c>viewBox</c> (<c>xMidYMid meet</c> when the marker states no
+///     <c>preserveAspectRatio</c>, as SVG defines).
 ///     </para>
 ///     <para>
 ///     <b>Length units and percentage-based geometry.</b> Every <c>&lt;length&gt;</c> - a
@@ -597,9 +595,8 @@ public static class SvgCodec
         // type) must release the surface that was allocated above
         try
         {
-            // The one render path: the reader builds the typed model, the model renderer draws it
-            var document = SvgReader.Read(stream);
-            SvgModelRenderer.RenderOnto(document, surface, options, diagnostics, fonts);
+            // The one render path: the reader builds the typed model, and the document draws itself
+            SvgReader.Read(stream, SvgReadLimits.From(options?.ReadOptions)).RenderOntoCore(surface, options, diagnostics, fonts);
         }
         catch
         {
@@ -822,13 +819,13 @@ public static class SvgCodec
 
         // The header read: the root start-tag alone, plus the body only for a font-relative size, through the same
         // reader and the same size resolution that Load uses
-        var root = SvgReader.ReadRoot(stream);
-        if (root.Extras?.Fault is { } fault)
+        var header = SvgReader.ReadHeader(stream);
+        if (header.Notes.FaultOf(header.Root) is { } fault)
         {
             throw new InvalidDataException(fault);
         }
 
-        var (_, size) = SvgModelRenderer.ResolveViewBoxOrSize(root);
+        var (_, size) = SvgModelRenderer.ResolveViewBoxOrSize(header.Root);
 
         // Clamp each resolved dimension to a valid Int32 range in double precision *before*
         // casting to int: int.MaxValue (2147483647) is not exactly representable as a float

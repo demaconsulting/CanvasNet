@@ -11,7 +11,7 @@
     <Version>0.0.0</Version>
     <Authors>DEMA Consulting</Authors>
     <Company>DEMA Consulting</Company>
-    <Description>DemaConsulting.CanvasNet.Svg provides a decode/rasterize-only SVG codec for the CanvasNet canvas-based drawing and rendering API.</Description>
+    <Description>DemaConsulting.CanvasNet.Svg provides a public SVG document model (build, load, save, and render) and an SVG codec that rasterizes SVG for the CanvasNet canvas-based drawing and rendering API.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/demaconsulting/CanvasNet</PackageProjectUrl>
     <RepositoryUrl>https://github.com/demaconsulting/CanvasNet</RepositoryUrl>
@@ -35,6 +35,11 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
+
+    <!-- The Load, Save, and Path helpers are overload sets of the same shape (stream or path or text) that each default the
+         same trailing arguments to null; RS0026 and RS0027 guard against ambiguity when optional parameters are added to
+         an overload later, which the public API baseline already guards: every signature change is a visible edit of it -->
+    <NoWarn>$(NoWarn);RS0026;RS0027</NoWarn>
 
     <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack'; the
          shared SbomMark properties are in ..\Directory.Build.props. -->
@@ -60,6 +65,17 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <!-- The public API baseline: a public member that is not listed in PublicAPI.Unshipped.txt (or in PublicAPI.Shipped.txt
+         once released) fails the build, so a public API change is always a deliberate edit of the baseline -->
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
   </ItemGroup>
 
   <!-- Project References -->
@@ -69,16 +85,9 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Svg.Tests" />
-    <!-- The typed model stays internal until the producers settle the public API: MathMl, Mermaid, PlantUml and VegaLite
-         produce it, Viewer reads and writes it for the .svg output, and their tests check the result -->
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.MathMl" />
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.MathMl.Tests" />
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Mermaid" />
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Mermaid.Tests" />
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.PlantUml" />
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.PlantUml.Tests" />
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.VegaLite" />
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.VegaLite.Tests" />
+    <!-- The producers (MathMl, Mermaid, PlantUml, VegaLite) and their tests use the public document model only. The Viewer
+         rewrites documents (flatten, splice, montage), which needs what the model keeps internal: the load side table
+         (deferred faults, source lines, position bindings), the load limits, and the style pool. -->
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer.Tests" />
   </ItemGroup>

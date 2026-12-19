@@ -56,15 +56,16 @@ public static partial class SvgFlattener
     /// </summary>
     /// <param name="node">The node.</param>
     /// <param name="map">Maps a child; it returns the child itself to leave it as it is.</param>
+    /// <param name="notes">The side information of the copy; a node that is copied keeps its notes.</param>
     /// <returns>The node itself when no child changed; otherwise a copy with the mapped children.</returns>
-    private static SvgNode MapChildren(SvgNode node, Func<SvgNode, SvgNode> map)
+    private static SvgNode MapChildren(SvgNode node, Func<SvgNode, SvgNode> map, SvgNotes notes)
     {
         switch (node)
         {
             case SvgContainer container:
-                return MapAll(container.Children, map) is { } containerChildren ? container with { Children = containerChildren } : node;
+                return MapAll(container.Children, map) is { } containerChildren ? notes.Carry(node, container with { Children = containerChildren }) : node;
             case SvgPattern pattern:
-                return MapAll(pattern.Children, map) is { } patternChildren ? pattern with { Children = patternChildren } : node;
+                return MapAll(pattern.Children, map) is { } patternChildren ? notes.Carry(node, pattern with { Children = patternChildren }) : node;
             default:
                 return node;
         }
@@ -76,7 +77,7 @@ public static partial class SvgFlattener
     /// <param name="nodes">The nodes.</param>
     /// <param name="map">Maps a node; it returns the node itself to leave it as it is.</param>
     /// <returns>The mapped list, or <see langword="null"/> when no node changed.</returns>
-    private static EquatableArray<SvgNode>? MapAll(EquatableArray<SvgNode> nodes, Func<SvgNode, SvgNode> map)
+    private static IReadOnlyList<SvgNode>? MapAll(IReadOnlyList<SvgNode> nodes, Func<SvgNode, SvgNode> map)
     {
         SvgNode[]? result = null;
         for (var i = 0; i < nodes.Count; i++)
@@ -97,7 +98,7 @@ public static partial class SvgFlattener
             }
         }
 
-        return result is null ? null : new EquatableArray<SvgNode>(result);
+        return result;
     }
 
     /// <summary>
@@ -121,20 +122,21 @@ public static partial class SvgFlattener
         }
 
         var size = baseBytes;
+        var notes = document.Notes.Clone();
         SvgNode Replace(SvgNode node)
         {
             if (node is SvgImage { Href: { Raw.Length: > 0 } href } image && uris.TryGetValue(href.Raw, out var uri))
             {
-                size += StrictUtf8.GetByteCount(uri) - StrictUtf8.GetByteCount(href.Source);
+                size += StrictUtf8.GetByteCount(uri) - StrictUtf8.GetByteCount(href.Raw);
                 CheckSize(size, maxBytes);
-                return image with { Href = SvgHref.Parse(uri) };
+                return notes.Carry(image, image with { Href = SvgHref.Parse(uri) });
             }
 
-            return MapChildren(node, Replace);
+            return MapChildren(node, Replace, notes);
         }
 
         var root = (SvgRoot)Replace(document.Root);
-        return ReferenceEquals(root, document.Root) ? document : new SvgDocument(root, document.Diagnostics);
+        return ReferenceEquals(root, document.Root) ? document : new SvgDocument(root, document.Diagnostics, notes);
     }
 
     /// <summary>
@@ -231,6 +233,16 @@ public static partial class SvgFlattener
         private readonly Dictionary<int, List<SvgPositionBinding>> _baked = [];
 
         /// <summary>
+        ///     The index of each node of the drawing in document order, the root being 0: how a resolved binding names its element.
+        /// </summary>
+        private readonly Dictionary<SvgNode, int> _indexes = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>
+        ///     The side information of the copy: that of the drawing, with the nodes that are copied or spliced.
+        /// </summary>
+        private readonly SvgNotes _docNotes;
+
+        /// <summary>
         ///     The size of each spliced picture by link.
         /// </summary>
         private readonly Dictionary<string, SvgPictureSplicer.SpliceSize> _sizes = new(StringComparer.Ordinal);
@@ -302,6 +314,16 @@ public static partial class SvgFlattener
             _rebase = Path.GetRelativePath(_outputFolder, _inputFolder) != ".";
             _maxBytes = request.MaxOutputBytes;
             _bytes = baseBytes;
+            _docNotes = host.Notes.Clone();
+            if (bindings.Any(b => b.IsResolved))
+            {
+                var index = 0;
+                foreach (var node in InDocumentOrder(host.Root))
+                {
+                    _indexes[node] = index++;
+                }
+            }
+
             foreach (var binding in bindings.Where(b => b.IsResolved))
             {
                 if (!_baked.TryGetValue(binding.ElementIndex, out var list))
@@ -323,7 +345,7 @@ public static partial class SvgFlattener
         {
             _elements = SvgPictureSplicer.Measure(_host).Elements;
             var root = (SvgRoot)Edit(_host.Root, 1);
-            var document = ReferenceEquals(root, _host.Root) ? _host : new SvgDocument(root, _host.Diagnostics);
+            var document = ReferenceEquals(root, _host.Root) ? _host : new SvgDocument(root, _host.Diagnostics, _docNotes);
             return new Composed(document, _replaced, _rebased, _inlined, _notes);
         }
 
@@ -336,7 +358,7 @@ public static partial class SvgFlattener
         private SvgNode Edit(SvgNode node, int depth)
         {
             var current = Bake(node);
-            return current is SvgImage image ? EditImage(image, depth) : MapChildren(current, child => Edit(child, depth + 1));
+            return current is SvgImage image ? EditImage(image, depth) : MapChildren(current, child => Edit(child, depth + 1), _docNotes);
         }
 
         /// <summary>
@@ -357,7 +379,7 @@ public static partial class SvgFlattener
         /// <param name="newHref">The new link.</param>
         private void ChargeLink(SvgImage image, string newHref)
         {
-            Charge(StrictUtf8.GetByteCount(newHref) - StrictUtf8.GetByteCount(image.Href?.Source ?? string.Empty));
+            Charge(StrictUtf8.GetByteCount(newHref) - StrictUtf8.GetByteCount(image.Href?.Raw ?? string.Empty));
         }
 
         /// <summary>
@@ -385,7 +407,7 @@ public static partial class SvgFlattener
             {
                 ChargeLink(image, file.DataUri);
                 CountInlined(_inlined, file, href);
-                return image with { Href = SvgHref.Parse(file.DataUri) };
+                return _docNotes.Carry(image, image with { Href = SvgHref.Parse(file.DataUri) });
             }
 
             if (_rebase && RebaseLink(href, _inputFolder, _outputFolder) is { } moved)
@@ -396,7 +418,7 @@ public static partial class SvgFlattener
                     _rebased.Add(new RebasedLink(href, moved));
                 }
 
-                return image with { Href = SvgHref.Parse(moved) };
+                return _docNotes.Carry(image, image with { Href = SvgHref.Parse(moved) });
             }
 
             return image;
@@ -428,7 +450,7 @@ public static partial class SvgFlattener
                     _notes.Add(FallbackNote(href, failure ?? "the element cannot be replaced", "it was embedded as a PNG picture"));
                 }
 
-                return image with { Href = SvgHref.Parse(capture.DataUri) };
+                return _docNotes.Carry(image, image with { Href = SvgHref.Parse(capture.DataUri) });
             }
 
             _notes.Add(FallbackNote(href, failure ?? "the element cannot be replaced", "it was left as a link"));
@@ -477,7 +499,7 @@ public static partial class SvgFlattener
 
                 // The size is counted before the picture is copied
                 Charge(picture.Bytes);
-                group = SvgPictureSplicer.Splice(picture.Document, image, box, NextIdPrefix());
+                group = SvgPictureSplicer.Splice(picture.Document, image, box, NextIdPrefix(), _docNotes);
                 _elements += size.Elements + 3;
                 return true;
             }
@@ -513,29 +535,23 @@ public static partial class SvgFlattener
         /// <returns>The element itself when it has no resolved binding.</returns>
         private SvgNode Bake(SvgNode node)
         {
-            if (node.Extras?.Binding is not { Source: { } source } binding || !_baked.TryGetValue(source.ElementIndex, out var reports))
+            if (_host.Notes.Of(node) is not { Binding: { } binding } notes || !_indexes.TryGetValue(node, out var index)
+                || !_baked.TryGetValue(index, out var reports))
             {
                 return node;
             }
 
             // The coordinates take the numbers the binding resolved to, as the renderer writes them before it paints
             var current = node;
+            SvgPositionBindings? rest = binding;
             foreach (var report in reports)
             {
                 current = Place(current, report);
-                binding = report.Attribute switch
-                {
-                    "x1y1" => binding with { X1Y1 = null },
-                    "x2y2" => binding with { X2Y2 = null },
-                    "center" => binding with { Center = null },
-                    _ => binding with { Xy = null }
-                };
+                rest = rest?.Without(report.Attribute);
             }
 
-            // What is left of the bindings no longer says where it was read from
-            var rest = new SvgPositionBindings(binding.X1Y1, binding.X2Y2, binding.Center, binding.Xy);
-            var extras = current.Extras! with { Binding = rest.X1Y1 is null && rest.X2Y2 is null && rest.Center is null && rest.Xy is null ? null : rest };
-            return current with { Extras = extras == new SvgExtras() ? null : extras };
+            _docNotes.Set(current, notes with { Binding = rest });
+            return current;
         }
 
         /// <summary>
@@ -554,7 +570,7 @@ public static partial class SvgFlattener
                 SvgLine line => line with { X2 = x, Y2 = y },
                 SvgCircle circle => circle with { Cx = x, Cy = y },
                 SvgEllipse ellipse => ellipse with { Cx = x, Cy = y },
-                SvgText text => text with { Position = text.Position with { X = new EquatableArray<SvgLength>([x]), Y = new EquatableArray<SvgLength>([y]) } },
+                SvgText text => text with { Position = text.Position with { X = [x], Y = [y] } },
                 _ => node
             };
         }
@@ -564,10 +580,7 @@ public static partial class SvgFlattener
         /// </summary>
         /// <param name="value">The coordinate.</param>
         /// <returns>The length.</returns>
-        private static SvgLength Coordinate(double value)
-        {
-            var text = value.ToString("0.###", CultureInfo.InvariantCulture);
-            return new SvgLength(float.Parse(text, CultureInfo.InvariantCulture), SvgUnit.None, null, double.Parse(text, CultureInfo.InvariantCulture));
-        }
+        private static SvgLength Coordinate(double value) =>
+            new(float.Parse(value.ToString("0.###", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture));
     }
 }

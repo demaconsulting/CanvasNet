@@ -299,7 +299,7 @@ internal sealed class SvgCssCascade
             if (close < 0)
             {
                 // An unterminated body is dropped, but the rules after it still apply: scanning resumes at the
-                // selector token that sits directly before the next opening brace, as the former element renderer does
+                // selector token that sits directly before the next opening brace
                 var nested = text.IndexOf('{', open + 1);
                 if (nested < 0)
                 {

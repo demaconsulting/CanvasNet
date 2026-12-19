@@ -89,11 +89,7 @@ internal sealed partial class SceneSvgBuilder
         }
 
         var href = EncodePng(picture, width, height);
-        var style = new SvgStyle();
-        if (item.Opacity < 1)
-        {
-            style.Opacity = SvgValue<float>.Of((float)item.Opacity);
-        }
+        var style = item.Opacity < 1 ? new SvgStyle { Opacity = (float)item.Opacity } : SvgStyle.Empty;
 
         // The picture fills the box the painter fills: the device box snapped outward to whole pixels, in the units of the
         // enclosing group, so the picture is drawn at the pixels of the raster output
@@ -105,7 +101,7 @@ internal sealed partial class SceneSvgBuilder
             Height = SvgLength.User((float)(height / placement.Scale)),
             AspectRatio = new SvgAspectRatio(SvgAlign.None, false),
             Href = SvgHref.Parse(href),
-            Style = _pool.Intern(style),
+            Style = SvgFactory.Share(style),
             Class = RoleClass(item.Role),
         });
     }

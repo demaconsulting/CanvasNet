@@ -1,8 +1,9 @@
 ---
 # Software Unit Requirements for SvgDocumentModel
 #
-# These requirements describe the design-level behavior of the SvgDocumentModel unit: the node records, the value
-# types, and the document with its id index.
+# These requirements describe the design-level behavior of the SvgDocumentModel unit: the public document model (the
+# node records, the value types, the typed path data, and the document with its id index and its load, save, and
+# render entry points) and the helpers that build it.
 
 sections:
   - title: CanvasNetSvg Requirements
@@ -14,35 +15,49 @@ sections:
               - id: CanvasNetSvg-Model-SvgDocumentModel-ValueEquality
                 title: >-
                   The SvgDocumentModel unit shall represent an SVG document as immutable records whose equality is
-                  structural: child lists, number lists, and path geometry compare by content, a copy made with a
-                  `with` expression changes only the copy, and the producer tag never affects equality.
+                  structural: child lists, number lists, and path commands compare by content, and a copy made with a
+                  `with` expression changes only the copy.
                 justification: |
                   A load, write, load round trip is proved by comparing models; that needs equality by content
-                  (the array and path types of the platform compare by reference) and immutability so a shared
-                  document cannot change under a reader.
+                  (the array types of the platform compare by reference) and immutability so a shared document
+                  cannot change under a reader.
                 tests:
-                  - EquatableArray_Equals_SameElements_AreEqualWithSameHash
-                  - EquatableArray_Empty_DefaultAndEmptyArray_AreEqual
-                  - EquatableArray_Access_ExposesElementsInOrder
-                  - SvgPathData_Equals_SameGeometry_AreEqualAndDifferentAreNot
+                  - SvgList_Equals_SameElements_AreEqualWithSameHash
+                  - SvgPathData_Equals_SameCommands_AreEqualAndDifferentAreNot
                   - SvgPathData_Equals_CurvesArcsAndClose_CompareEveryField
                   - SvgNode_With_ChangesCopyOnly_AndEqualContentIsEqual
-                  - SvgTag_Equals_IgnoresValue
-                  - SvgOpaqueElement_Equals_ComparesNameAndTextLength
+                  - SvgNode_With_LeavesTheOriginalUnchanged_AndEqualContentIsEqual
                   - SvgValues_Defaults_AreSpecDefaults
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-ImmutableLists
+                title: >-
+                  The SvgDocumentModel unit shall expose every list of a node as a read-only list that is a copy of
+                  what the caller supplied, so that a list the caller keeps and changes later never changes the node,
+                  an absent list is the empty list, and two lists with the same elements are equal and hash equally.
+                justification: |
+                  A document is shared between a producer, the renderer, and the writer; a list that aliased the
+                  caller's array could change under them, and a list that compared by reference would make a
+                  round-trip comparison of documents fail.
+                tests:
+                  - SvgList_Empty_NullAndEmptyInput_AreTheSharedEmptyList
+                  - SvgList_Access_ExposesElementsInOrder_AndListPropertiesCompareByContent
+                  - SvgContainer_Children_CompareByContentAndAreCopiedFromTheCaller
 
               - id: CanvasNetSvg-Model-SvgDocumentModel-IdIndex
                 title: >-
                   The SvgDocumentModel unit shall index a document's nodes by id once at construction, the first
-                  node of an id winning, and shall resolve a typed reference to its node or to null when the
-                  reference dangles or names a node of another kind; document equality shall compare the root
-                  only.
+                  node of an id winning, shall resolve a typed reference to its node or to null when the reference
+                  dangles or names a node of another kind, shall enumerate the nodes in document order and find the
+                  parent of a node without overflowing the stack on a deep tree; document equality shall compare the
+                  root only.
                 justification: |
                   References between nodes are by id because cycles are legal input, and the renderer tolerates a
                   dangling or mistyped reference; the diagnostics describe how a document was read, not what it is.
                 tests:
                   - SvgDocument_FindAndResolve_FirstIdWinsAndWrongTypeIsNull
                   - SvgDocument_Equals_ComparesRootNotDiagnostics
+                  - SvgDocument_Descendants_VisitsInDocumentOrder_AndFindsParents
+                  - SvgNode_DescendantsAndSelf_DeepTree_DoesNotOverflowTheStack
 
               - id: CanvasNetSvg-Model-SvgDocumentModel-HrefClassification
                 title: >-
@@ -53,3 +68,142 @@ sections:
                   only has to say what kind of reference it holds.
                 tests:
                   - SvgHref_Parse_ClassifiesFragmentDataAndExternal
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-PublicSurface
+                title: >-
+                  The SvgDocumentModel unit shall publish the document model (the document, the node records, the
+                  values, the typed path data, the style, and the construction helpers) as a public API of immutable
+                  record types that is not marked experimental, shall keep the reader, the binder, the
+                  renderer, the writer's emitter, the style pool, and the load side table internal, and shall list the
+                  published surface in an API baseline that the build checks.
+                justification: |
+                  The four diagram producers and library users build SVG with this model, so it must be a stable,
+                  deliberate API; an accidental public member, or an implementation type that leaks, would become a
+                  compatibility burden, and the baseline makes every change of the surface a visible edit.
+                tests:
+                  - SvgPublicSurface_ModelNamespace_IsPublishedAndNotExperimental
+                  - SvgPublicSurface_Internals_StayInternal
+                  - SvgPublicSurface_ModelTypes_AreImmutableValues
+                  - SvgPublicSurface_NodeTypes_AreSealedOrAbstractRecords
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-BuildSaveLoadRender
+                title: >-
+                  The SvgDocumentModel unit shall let a caller who uses only public members build a document from
+                  the node records and helpers, write it as SVG text, to a stream, or to a file, read it back from
+                  text, a stream, or a file into an equal document, and draw it, loaded or built, onto a new or an
+                  existing surface with the same pixels, failing a malformed document or an invalid surface size with
+                  the documented exceptions.
+                justification: |
+                  A model that can only be read cannot be produced, and one that cannot be drawn must go through a
+                  second library; the whole path from construction to pixels has to work from the public surface
+                  alone, or the producers would need friend access to it.
+                tests:
+                  - SvgDocument_SaveThenParse_RoundTripsABuiltDiagram
+                  - SvgDocument_SaveThenParse_KeepsPathCommands
+                  - SvgDocument_Render_DrawsGradientMarkerAndTransformedGroup
+                  - SvgDocument_Render_LoadedDocumentDrawsTheSamePixelsAsTheBuiltOne
+                  - SvgDocument_Parse_MalformedDocument_Throws
+                  - SvgDocument_SaveAndLoad_RoundTripsTextStreamAndFile
+                  - SvgDocument_Load_InvalidInput_Throws
+                  - SvgDocument_Render_DrawsTheDocumentFittedToTheSurface
+                  - SvgDocument_RenderOnto_KeepsExistingPixelsUnderTheDrawing
+                  - SvgDocument_Render_InvalidSize_Throws
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-ConstructionHelpers
+                title: >-
+                  The SvgDocumentModel unit shall provide helpers that build a document without writing every
+                  record: a factory for the common nodes, styles, and transforms that specifies only what it is
+                  given, a path builder with one method per path command, a paint parser, a conversion of a number to
+                  a length in user units, and a shared-style helper that gives equal styles one shared instance.
+                justification: |
+                  Producers make documents of 100,000 marks; building each from records by hand is verbose and error
+                  prone, and sharing one style between equal marks keeps such a document small.
+                tests:
+                  - SvgFactory_Document_SizesRootAndViewBox
+                  - SvgFactory_Style_SpecifiesOnlyGivenProperties
+                  - SvgFactory_Transforms_ComposeLikeTheSvgTransformList
+                  - SvgLength_ImplicitConversion_FromDouble_IsUserUnits
+                  - SvgPaint_Parse_ReadsEachKindOfPaint
+                  - SvgPathBuilder_Build_KeepsTheCommandsAsWritten
+                  - SvgFactory_Share_EqualStyles_ShareOneInstance
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-ReadBudgets
+                title: >-
+                  The SvgDocumentModel unit shall let a caller bound a load through every public load entry point
+                  (text, stream, and file) with budgets for the document characters, the embedded image data, the
+                  elements, the nesting depth, the length of an attribute, and the geometry work, shall default each
+                  to a safe ceiling and refuse a budget that is not between 1 and that ceiling, and shall fail a
+                  document over a budget with an InvalidDataException that names the budget, the same way on every
+                  call and entry point.
+                justification: |
+                  A host that reads an untrusted document through the public API must be able to bound the memory and
+                  time of the read without reaching for the codec; budgets that can only be tightened keep a mistaken
+                  option from removing the protection.
+                tests:
+                  - SvgDocument_Parse_OverACallerBudget_FailsNamingTheBudget
+                  - SvgReadOptions_Budgets_CanOnlyBeTightened_AndTheCodecHonorsThem
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-AdditiveEvolution
+                title: >-
+                  The SvgDocumentModel unit shall drop an unknown, unsupported, or foreign element at load with a
+                  finding rather than model it, shall type every child of a node as the abstract node base, and shall
+                  offer no exhaustive-switch helper, so that a node kind that preserves such content can be added
+                  later without a breaking change.
+                justification: |
+                  Preserving unknown content is a plausible later feature; a public surface that closed the set of node
+                  kinds would make it a breaking change for every consumer.
+                tests:
+                  - SvgReader_Read_UnknownElement_DroppedWithDiagnostic
+                  - SvgPublicSurface_NodeTypes_AreSealedOrAbstractRecords
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-LoadDiagnostics
+                title: >-
+                  The SvgDocumentModel unit shall report what a load did not carry as findings of the document
+                  (stable codes, the element, and the line) and shall keep the deferred error of a malformed
+                  attribute, the source line of an image, and the position bindings of an element outside the nodes,
+                  so that a node holds only what SVG defines and a malformed attribute fails only when the node is
+                  drawn.
+                justification: |
+                  A producer builds nodes with no knowledge of any load, and two documents with the same content
+                  must be equal however they came about; what a load adds belongs beside the tree, where a caller
+                  who wants it can read it and a rewrite that does not need it cannot trip over it.
+                tests:
+                  - SvgDocument_Parse_ReportsDroppedContentAsDiagnostics
+                  - SvgDocument_Render_MalformedGeometryOfALoadedDocument_ThrowsWhenDrawn
+                  - SvgDocument_Equals_ComparesRootNotDiagnostics
+                  - SvgReader_Read_MalformedGeometry_IsDeferredFaultNotException
+                  - SvgReader_Read_ImageDeferAndLine_AreKeptAndWritten
+                  - SvgReader_Read_ImageAndBindings_KeepHrefClassAndRawBindings
+                  - SvgReader_Read_UnknownElement_DroppedWithDiagnostic
+                  - SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-PathData
+                title: >-
+                  The SvgDocumentModel unit shall keep path data as a list of typed commands exactly as written,
+                  relative and shorthand commands included, so that it reads back and writes out unchanged, and shall
+                  convert it to the absolute geometry of the canvas, resolving relative, smooth, and arc commands.
+                justification: |
+                  A round trip must not rewrite an author's path, and a producer that draws a path needs the same
+                  geometry the renderer draws.
+                tests:
+                  - SvgPathData_Equals_SameCommands_AreEqualAndDifferentAreNot
+                  - SvgPathData_Equals_CurvesArcsAndClose_CompareEveryField
+                  - SvgPathData_ToPath_ResolvesRelativeAndShorthandCommands
+                  - SvgPathBuilder_Build_KeepsTheCommandsAsWritten
+                  - SvgDocument_SaveThenParse_KeepsPathCommands
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-NumericType
+                title: >-
+                  The SvgDocumentModel unit shall hold every number of the model as a single-precision float, the
+                  type of the canvas pipeline, and shall accept double-precision numbers in its helpers and in the
+                  conversion to a length, narrowing each once, while the conversion of units and the comparison with
+                  the magnitude limit are done in double precision from the number the model holds.
+                justification: |
+                  One number type avoids a conversion at every step between the model and the canvas and keeps a
+                  document of 100,000 marks compact; narrowing once and computing limits in double precision keeps
+                  the behavior at the boundary of a limit exact for the number the model holds.
+                tests:
+                  - SvgLength_ImplicitConversion_FromDouble_IsUserUnits
+                  - SvgFactory_Style_SpecifiesOnlyGivenProperties
+                  - SvgFactory_Document_SizesRootAndViewBox
+                  - SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_AcceptsAndRejectsExactly

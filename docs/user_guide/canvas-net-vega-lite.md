@@ -3686,8 +3686,8 @@ describe the language that is implemented.
 
 The chart can also leave as SVG instead of pixels. The `canvasnet` tool writes it for an output named `.svg` or for
 `--format svg` (`canvasnet render chart.vl.json -o chart.svg`, see the tool guide); the package does the drawing through
-the internal typed SVG model of the `DemaConsulting.CanvasNet.Svg` package, which the package therefore references (the
-public API of both packages is unchanged, and the model is not public). The entry point is internal: the SVG is written
+the public SVG document model of the `DemaConsulting.CanvasNet.Svg` package (see *SVG document model* in the SVG
+package guide), which the package therefore references. The entry point is internal: the SVG is written
 by the `canvasnet` tool and the Viewer package, not by `VegaLiteDocument`.
 
 - **What is written.** The marks of the chart, in the units of the chart inside one group whose `transform` is the

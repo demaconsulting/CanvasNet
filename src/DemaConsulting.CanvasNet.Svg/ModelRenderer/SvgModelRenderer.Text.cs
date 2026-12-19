@@ -121,7 +121,7 @@ internal static partial class SvgModelRenderer
 
     /// <summary>Counts the characters of the character data of a text and everything inside it.</summary>
     /// <param name="node">The <c>text</c>.</param>
-    /// <returns>The number of UTF-16 code units, the same count the former element renderer charges.</returns>
+    /// <returns>The number of UTF-16 code units.</returns>
     private static int CountTextCharacters(SvgNode node)
     {
         var total = 0;
@@ -134,9 +134,6 @@ internal static partial class SvgModelRenderer
             {
                 case SvgTextRun run:
                     total += run.Raw.Length;
-                    break;
-                case SvgOpaqueElement opaque:
-                    total += opaque.TextLength;
                     break;
                 default:
                     foreach (var child in current.GetChildren())
@@ -152,7 +149,7 @@ internal static partial class SvgModelRenderer
     }
     /// <summary>Enumerates the character data of a node and its descendants in document order, for quoting in a report.</summary>
     /// <param name="node">The node.</param>
-    /// <returns>The runs' characters, and the collapsed sample of each dropped element.</returns>
+    /// <returns>The runs' characters.</returns>
     private static IEnumerable<string> QuotedPieces(SvgNode node)
     {
         var stack = new Stack<SvgNode>();
@@ -164,9 +161,6 @@ internal static partial class SvgModelRenderer
             {
                 case SvgTextRun run:
                     yield return run.Raw;
-                    break;
-                case SvgOpaqueElement opaque:
-                    yield return opaque.Sample;
                     break;
                 default:
                     foreach (var child in current.GetChildren().Reverse())
@@ -216,7 +210,6 @@ internal static partial class SvgModelRenderer
         SvgLinearGradient => "linearGradient",
         SvgRadialGradient => "radialGradient",
         SvgFilter => "filter",
-        SvgOpaqueElement opaque => opaque.Name,
         _ => node.GetType().Name
     };
 
@@ -235,7 +228,7 @@ internal static partial class SvgModelRenderer
         while (stack.Count > 0)
         {
             var current = stack.Pop();
-            if (current is SvgText || current is SvgOpaqueElement { HoldsText: true })
+            if (current is SvgText)
             {
                 return true;
             }
@@ -260,12 +253,8 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        // A foreignObject holds text when it has any character other than white space; any other element when a text
-        // element is inside it
-        var holdsText = node is SvgOpaqueElement { Name: "foreignObject" } foreign
-            ? foreign.Sample.Length > 0
-            : node is SvgText || HoldsTextElement(node);
-        if (holdsText)
+        // An element holds text when it is a text element or has one inside
+        if (HoldsTextElement(node))
         {
             collector.Add(SvgUnsupportedFeature.TextNotDrawnCode, reason, node, () => DescribeNode(node));
         }
@@ -357,7 +346,7 @@ internal static partial class SvgModelRenderer
     /// <exception cref="InvalidDataException">Thrown when the elements nest too deeply.</exception>
     private static void CollectTextContent(
         SvgElement element,
-        EquatableArray<SvgNode> nodes,
+        IReadOnlyList<SvgNode> nodes,
         ModelTextSpan span,
         ModelTextContent content,
         int depth)
@@ -398,14 +387,6 @@ internal static partial class SvgModelRenderer
                     if (content.Collector is not null && HasVisibleCharacters(textPath))
                     {
                         content.Report(SvgUnsupportedFeature.TextNotDrawnCode, "textPath");
-                    }
-
-                    break;
-
-                case SvgOpaqueElement opaque:
-                    if (content.Collector is not null && opaque.Sample.Length > 0)
-                    {
-                        content.Report(SvgUnsupportedFeature.TextNotDrawnCode, $"<{opaque.Name}> inside text");
                     }
 
                     break;
@@ -473,30 +454,27 @@ internal static partial class SvgModelRenderer
             return 0f;
         }
 
-        var length = specified.Value;
-        if (length.Expression is { } keyword)
+        var shift = specified.Value;
+        if (shift.Keyword is { } keyword)
         {
-            if (keyword.Equals("baseline", StringComparison.OrdinalIgnoreCase))
+            if (keyword == SvgBaselineShiftKeyword.Baseline)
             {
                 return 0f;
             }
 
-            var super = keyword.Equals("super", StringComparison.OrdinalIgnoreCase);
-            if (super || keyword.Equals("sub", StringComparison.OrdinalIgnoreCase))
+            if (state.Basis.FontSize <= 0f || !float.IsFinite(state.Basis.FontSize))
             {
-                if (!(state.Basis.FontSize > 0f) || !float.IsFinite(state.Basis.FontSize))
-                {
-                    return 0f;
-                }
-
-                var font = ResolveSpanFont(state);
-                var metrics = Rendering.TextRenderer.MeasureText(string.Empty, font, state.Basis.FontSize);
-                var half = (metrics.Ascent + metrics.Descent) / 2f;
-                return super ? half : -half;
+                // NaN fails the finiteness test, so it returns here too: the same result as the original negated comparison
+                return 0f;
             }
+
+            var font = ResolveSpanFont(state);
+            var metrics = Rendering.TextRenderer.MeasureText(string.Empty, font, state.Basis.FontSize);
+            var half = (metrics.Ascent + metrics.Descent) / 2f;
+            return keyword == SvgBaselineShiftKeyword.Super ? half : -half;
         }
 
-        if (TryResolveSvgLength(length, state.Basis, PercentageAxis.FontSize, out var value, out _))
+        if (TryResolveSvgLength(shift.Length, state.Basis, PercentageAxis.FontSize, out var value, out _))
         {
             return value;
         }
@@ -540,7 +518,7 @@ internal static partial class SvgModelRenderer
     /// <param name="strict"><see langword="true"/> when an entry that is not a valid length is a fault.</param>
     private static void ReadPositionList(
         ModelPositioned element,
-        EquatableArray<SvgLength> list,
+        IReadOnlyList<SvgLength> list,
         string name,
         PercentageAxis axis,
         float?[] values,
@@ -630,7 +608,7 @@ internal static partial class SvgModelRenderer
         }
     }
 
-    /// <summary>Writes a specified keyword property back as the text the former element renderer would read.</summary>
+    /// <summary>Writes a specified keyword property back as the text the text resolver reads.</summary>
     /// <param name="value">The specified value.</param>
     /// <returns>The keyword, <c>inherit</c>, <c>initial</c>, or <see langword="null"/> when nothing was specified.</returns>
     private static string? KeywordText(SvgValue<string> value) => value.Kind switch

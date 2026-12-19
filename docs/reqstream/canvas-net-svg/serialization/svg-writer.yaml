@@ -30,9 +30,9 @@ sections:
                 title: >-
                   The SvgWriter unit shall write the same model as the same text every time, with a fixed attribute
                   order, numbers as the shortest text that reads back to the same value, transforms as translate, scale,
-                  or matrix, absolute path commands, per-property initial keywords, and font families quoted and escaped
-                  so every name reads back, and colors that keep their alpha, omitting every attribute equal to its
-                  default.
+                  or matrix, path commands as the model keeps them, per-property initial keywords, and font families
+                  quoted and escaped so every name reads back, and colors that keep their alpha, omitting every
+                  attribute equal to its default.
                 justification: |
                   Deterministic output can be diffed and cached, and exact number text is what makes the round trip
                   lossless.
@@ -49,14 +49,14 @@ sections:
               - id: CanvasNetSvg-Serialization-SvgWriter-ContentFidelity
                 title: >-
                   The SvgWriter unit shall never alter the content of text when it indents, shall not write
-                  tombstones, deferred faults, or producer tags, and shall write a model built by hand, with no
+                  deferred faults or anything the reader dropped, and shall write a model built by hand, with no
                   reader involved, so that it reads back equal.
                 justification: |
                   White space in text is content; the producers of the next steps build models directly and rely on
                   the writer.
                 tests:
                   - SvgWriter_Write_IndentOption_DoesNotAlterTextContent
-                  - SvgWriter_Write_TombstonesFaultsAndTags_AreNotWritten
+                  - SvgWriter_Write_DroppedElementsAndFaults_AreNotWritten
                   - SvgWriter_Write_LineBreaksInText_AreWrittenAsLineFeeds
                   - SvgWriter_Write_ProgrammaticModel_ReadsBackEqual
 

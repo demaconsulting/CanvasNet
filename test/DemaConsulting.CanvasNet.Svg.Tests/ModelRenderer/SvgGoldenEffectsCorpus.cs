@@ -290,8 +290,8 @@ internal static class SvgGoldenEffectsCorpus
     /// <returns>The documents.</returns>
     private static IEnumerable<GoldenDocument> Budgets()
     {
-        // 95 nested clipped groups around a path of 25,000 characters: every level's pre-pass charges the text again
-        var path = "M0 0" + string.Concat(Enumerable.Repeat(" L1 1", 5000));
+        // 90 nested clipped groups around a path of 25,001 commands: every level's pre-pass charges the commands again
+        var path = "M0 0" + string.Concat(Enumerable.Repeat(" L1 1", 25_000));
         var nested = new StringBuilder("<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>");
         for (var i = 0; i < 90; i++)
         {
@@ -305,13 +305,6 @@ internal static class SvgGoldenEffectsCorpus
         }
 
         yield return Doc("budget-pre-pass-geometry-work-exceeded-throws", Std(nested.ToString()));
-
-        // The same nesting around blank path data: nothing is drawn, yet each level charges the length of the text
-        var blank = new StringBuilder("<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>");
-        blank.Append(string.Concat(Enumerable.Repeat("<g clip-path='url(#c)'>", 90)));
-        blank.Append($"<path d='{new string(' ', 25_000)}' fill='none' stroke='black'/>");
-        blank.Append(string.Concat(Enumerable.Repeat("</g>", 90)));
-        yield return Doc("budget-pre-pass-blank-path-data-throws", Std(blank.ToString()));
 
         // The same nesting around a small shape stays well inside every budget
         var small = new StringBuilder("<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>");

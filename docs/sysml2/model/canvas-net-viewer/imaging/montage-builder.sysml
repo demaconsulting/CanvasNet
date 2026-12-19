@@ -31,7 +31,7 @@ package CanvasNetViewer_MontageBuilder {
         // A vector cell is spliced by the splicer of the flatten, and an SVG file is flattened self-contained for it
         dependency usesSvgFlattener from MontageBuilder to CanvasNetViewer_SvgFlattener::SvgFlattener;
 
-        // The SVG sheet is built and written as the internal typed model of the Svg package (friend access)
+        // The SVG sheet is built and written as the public document model of the Svg package, with friend access to its side table
         dependency usesSvgModel from MontageBuilder to CanvasNetSvg::CanvasNetSvgSystem;
     }
 }

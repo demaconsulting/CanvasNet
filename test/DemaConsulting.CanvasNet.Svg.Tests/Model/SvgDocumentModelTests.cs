@@ -16,60 +16,57 @@ public class SvgDocumentModelTests
     /// <returns>The path.</returns>
     private static Path Line(float x) => new PathBuilder().MoveTo(Vector2.Zero).LineTo(new Vector2(x, 1)).Build();
 
-    /// <summary>Proves that equatable arrays with the same elements are equal and hash alike.</summary>
+    /// <summary>Proves that lists with the same elements are equal and hash alike.</summary>
     [Fact]
-    public void EquatableArray_Equals_SameElements_AreEqualWithSameHash()
+    public void SvgList_Equals_SameElements_AreEqualWithSameHash()
     {
-        // Arrange: two distinct arrays with the same content, and one that differs
-        var a = new EquatableArray<int>([1, 2, 3]);
-        var b = new EquatableArray<int>([1, 2, 3]);
-        var c = new EquatableArray<int>([1, 2, 4]);
+        // Arrange: two distinct lists with the same content, and one that differs
+        var a = SvgList<int>.From([1, 2, 3]);
+        var b = SvgList<int>.From([1, 2, 3]);
+        var c = SvgList<int>.From([1, 2, 4]);
 
         // Act / Assert
         Assert.Equal(a, b);
-        Assert.True(a == b);
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
         Assert.NotEqual(a, c);
-        Assert.True(a != c);
     }
 
-    /// <summary>Proves that the default array and an empty array are the same empty value.</summary>
+    /// <summary>Proves that no list, an empty list, and the shared empty list are the same empty value.</summary>
     [Fact]
-    public void EquatableArray_Empty_DefaultAndEmptyArray_AreEqual()
+    public void SvgList_Empty_NullAndEmptyInput_AreTheSharedEmptyList()
     {
-        // Arrange
-        var fromDefault = default(EquatableArray<string>);
-        var fromEmpty = new EquatableArray<string>([]);
+        // Act
+        var fromNull = SvgList<string>.From(null);
+        var fromEmpty = SvgList<string>.From([]);
 
-        // Act / Assert
-        Assert.Equal(fromDefault, fromEmpty);
-        Assert.True(fromDefault.IsEmpty);
+        // Assert
+        Assert.Same(SvgList<string>.Empty, fromNull);
+        Assert.Same(SvgList<string>.Empty, fromEmpty);
         Assert.Empty(fromEmpty);
-        Assert.True(fromEmpty.IsEmpty);
-        Assert.Throws<ArgumentNullException>(() => new EquatableArray<string>(null!));
     }
 
-    /// <summary>Proves that the indexer, enumerator, and span expose the elements in order.</summary>
+    /// <summary>Proves that the indexer and span expose the elements in order and that a list property compares by content.</summary>
     [Fact]
-    public void EquatableArray_Access_ExposesElementsInOrder()
+    public void SvgList_Access_ExposesElementsInOrder_AndListPropertiesCompareByContent()
     {
         // Arrange
-        var array = EquatableArray<string>.From(["a", "b"]);
+        var list = SvgList<string>.From(["a", "b"]);
 
         // Act / Assert
-        Assert.Equal("b", array[1]);
-        Assert.Equal(["a", "b"], array.ToArray());
-        Assert.Equal(2, array.AsSpan().Length);
+        Assert.Equal("b", list[1]);
+        Assert.Equal(["a", "b"], list.ToArray());
+        Assert.Equal(2, list.AsSpan().Length);
+        Assert.Equal(new SvgRect { Class = new List<string> { "a", "b" } }, new SvgRect { Class = new[] { "a", "b" } });
     }
 
-    /// <summary>Proves that path data compares by geometry, not by reference.</summary>
+    /// <summary>Proves that path data compares by command, not by reference.</summary>
     [Fact]
-    public void SvgPathData_Equals_SameGeometry_AreEqualAndDifferentAreNot()
+    public void SvgPathData_Equals_SameCommands_AreEqualAndDifferentAreNot()
     {
-        // Arrange: two builds of the same geometry and one different
-        var a = new SvgPathData(Line(5));
-        var b = new SvgPathData(Line(5));
-        var c = new SvgPathData(Line(6));
+        // Arrange: two builds of the same commands and one different
+        var a = SvgPathData.FromPath(Line(5));
+        var b = SvgPathData.FromPath(Line(5));
+        var c = SvgPathData.FromPath(Line(6));
 
         // Act / Assert
         Assert.Equal(a, b);
@@ -77,6 +74,7 @@ public class SvgDocumentModelTests
         Assert.NotEqual(a, c);
         Assert.NotEqual(a, SvgPathData.Empty);
         Assert.False(a.Equals(null));
+        Assert.Throws<ArgumentNullException>(() => SvgPathData.FromPath(null!));
         Assert.Throws<ArgumentNullException>(() => new SvgPathData(null!));
     }
 
@@ -95,9 +93,29 @@ public class SvgDocumentModelTests
         }
 
         // Act / Assert
-        Assert.Equal(new SvgPathData(Build(true, true)), new SvgPathData(Build(true, true)));
-        Assert.NotEqual(new SvgPathData(Build(true, true)), new SvgPathData(Build(false, true)));
-        Assert.NotEqual(new SvgPathData(Build(true, true)), new SvgPathData(Build(true, false)));
+        Assert.Equal(SvgPathData.FromPath(Build(true, true)), SvgPathData.FromPath(Build(true, true)));
+        Assert.NotEqual(SvgPathData.FromPath(Build(true, true)), SvgPathData.FromPath(Build(false, true)));
+        Assert.NotEqual(SvgPathData.FromPath(Build(true, true)), SvgPathData.FromPath(Build(true, false)));
+    }
+
+    /// <summary>Proves that path data keeps the commands as written and resolves them to absolute geometry.</summary>
+    [Fact]
+    public void SvgPathData_ToPath_ResolvesRelativeAndShorthandCommands()
+    {
+        // Arrange: relative moves and lines, a horizontal and a vertical line, and a close, as written
+        var data = SvgPathData.Parse("m 10 10 l 5 0 h 5 v 5 z");
+
+        // Act
+        var path = data.ToPath();
+
+        // Assert: the commands read back as written; the geometry is absolute
+        Assert.Equal("m10 10 l5 0 h5 v5 Z", data.ToString());
+        Assert.Equal(5, data.Count);
+        Assert.True(data[0].IsRelative);
+        Assert.Single(path.Subpaths);
+        Assert.Equal(new Vector2(10, 10), path.Subpaths[0].Start);
+        Assert.Equal(new Vector2(20, 15), path.Subpaths[0].Commands[2].EndPoint);
+        Assert.True(path.Subpaths[0].IsClosed);
     }
 
     /// <summary>Proves that node records with the same content are equal and a with-copy leaves the original unchanged.</summary>
@@ -105,8 +123,8 @@ public class SvgDocumentModelTests
     public void SvgNode_With_ChangesCopyOnly_AndEqualContentIsEqual()
     {
         // Arrange
-        var original = new SvgRect { Id = "r", Width = new SvgLength(10), Class = new EquatableArray<string>(["a"]) };
-        var same = new SvgRect { Id = "r", Width = new SvgLength(10), Class = new EquatableArray<string>(["a"]) };
+        var original = new SvgRect { Id = "r", Width = new SvgLength(10), Class = ["a"] };
+        var same = new SvgRect { Id = "r", Width = new SvgLength(10), Class = ["a"] };
 
         // Act
         var changed = original with { Width = new SvgLength(20) };
@@ -118,20 +136,16 @@ public class SvgDocumentModelTests
         Assert.Equal(20, changed.Width.Value);
     }
 
-    /// <summary>Proves that the producer tag is ignored by equality.</summary>
+    /// <summary>Proves that an href keeps the text the URL Standard's parser sees.</summary>
     [Fact]
-    public void SvgTag_Equals_IgnoresValue()
+    public void SvgHref_Parse_ClassifiesFragmentDataAndExternal()
     {
-        // Arrange
-        var a = new SvgGroup { Extras = new SvgExtras(Tag: new SvgTag("one")) };
-        var b = new SvgGroup { Extras = new SvgExtras(Tag: new SvgTag(42)) };
-
         // Act / Assert
-        Assert.Equal(a, b);
-        Assert.Equal(a.GetHashCode(), b.GetHashCode());
-        Assert.Equal("one", a.Extras.Tag.Value);
+        Assert.Equal(SvgHrefKind.Fragment, SvgHref.Parse(" #a ").Kind);
+        Assert.Equal("#a", SvgHref.Parse(" #a ").Raw);
+        Assert.Equal(SvgHrefKind.Data, SvgHref.Parse("DATA:image/png;base64,AA").Kind);
+        Assert.Equal(SvgHrefKind.External, SvgHref.Parse("pic.png").Kind);
     }
-
     /// <summary>Proves that the id index returns the first node of an id and resolves typed references tolerantly.</summary>
     [Fact]
     public void SvgDocument_FindAndResolve_FirstIdWinsAndWrongTypeIsNull()
@@ -139,8 +153,8 @@ public class SvgDocumentModelTests
         // Arrange: two nodes share the id "dup"; the first is a rect
         var first = new SvgRect { Id = "dup" };
         var second = new SvgCircle { Id = "dup" };
-        var group = new SvgGroup { Id = "g", Children = new EquatableArray<SvgNode>([first, new SvgGroup { Children = new EquatableArray<SvgNode>([second]) }]) };
-        var document = new SvgDocument(new SvgRoot { Children = new EquatableArray<SvgNode>([group]) });
+        var group = new SvgGroup { Id = "g", Children = [first, new SvgGroup { Children = [second] }] };
+        var document = new SvgDocument(new SvgRoot { Children = [group] });
 
         // Act / Assert
         Assert.Same(first, document.Find("dup"));
@@ -158,7 +172,7 @@ public class SvgDocumentModelTests
         var plain = new SvgDocument(root);
         var withFindings = new SvgDocument(
             root,
-            new SvgDiagnostics(new EquatableArray<SvgDiagnostic>([new SvgDiagnostic("svg-test", "m", null, 1)]), false));
+            new SvgDiagnostics([new SvgDiagnostic("svg-test", "m", null, 1)], false));
 
         // Act / Assert
         Assert.Equal(plain, withFindings);
@@ -166,27 +180,6 @@ public class SvgDocumentModelTests
         Assert.NotEqual(plain, new SvgDocument(new SvgRoot { Id = "y" }));
         Assert.False(plain.Equals((object?)null));
         Assert.Throws<ArgumentNullException>(() => new SvgDocument(null!));
-    }
-
-    /// <summary>Proves that href values are classified as fragment, data, or external.</summary>
-    [Fact]
-    public void SvgHref_Parse_ClassifiesFragmentDataAndExternal()
-    {
-        // Act / Assert
-        Assert.Equal(SvgHrefKind.Fragment, SvgHref.Parse(" #a ").Kind);
-        Assert.Equal("#a", SvgHref.Parse(" #a ").Raw);
-        Assert.Equal(" #a ", SvgHref.Parse(" #a ").Source);
-        Assert.Equal(SvgHrefKind.Data, SvgHref.Parse("DATA:image/png;base64,AA").Kind);
-        Assert.Equal(SvgHrefKind.External, SvgHref.Parse("pic.png").Kind);
-    }
-
-    /// <summary>Proves that opaque tombstones compare by name and text length.</summary>
-    [Fact]
-    public void SvgOpaqueElement_Equals_ComparesNameAndTextLength()
-    {
-        // Act / Assert
-        Assert.Equal(new SvgOpaqueElement("foreignObject", 3), new SvgOpaqueElement("foreignObject", 3));
-        Assert.NotEqual(new SvgOpaqueElement("foreignObject", 3), new SvgOpaqueElement("foreignObject", 4));
     }
 
     /// <summary>Proves that the default aspect ratio is xMidYMid meet and that lengths keep their unit.</summary>
@@ -197,6 +190,7 @@ public class SvgDocumentModelTests
         Assert.Equal(new SvgAspectRatio(SvgAlign.XMidYMid, false), SvgAspectRatio.Default);
         Assert.Equal(SvgLength.User(2), new SvgLength(2, SvgUnit.None));
         Assert.NotEqual(new SvgLength(2, SvgUnit.Px), new SvgLength(2, SvgUnit.Pt));
-        Assert.Equal(new SvgRoot().AspectRatio, SvgAspectRatio.Default);
+        Assert.Null(new SvgRoot().AspectRatio);
+        Assert.Equal(SvgAspectRatio.Default, new SvgMarker().AspectRatio);
     }
 }

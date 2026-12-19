@@ -68,14 +68,13 @@ are replaced by their contents without their transform, position, or effects: `I
 either value draws nothing at all; also as the element a `use` instantiates, whose ancestors' `display` never reaches
 it, in the bounds pre-pass, and as a clip path child). The node's style is applied to the state and its transform
 composed with the parent's; a composed transform that is not finite skips the subtree. `g`, `a`, and `symbol` draw their
-children one level deeper; `switch` draws its first child that is not a `foreignObject`, `title`, `desc`, or `metadata`
-(kept by the reader as opaque tombstones), not a definition, requires no extension, and does not require
-`#Extensibility` (a tombstone keeps its conditional-processing attributes for this test, so an unknown element that
-requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted. A
+children one level deeper; `switch` draws its first child that is not a definition, requires no extension, and does
+not require `#Extensibility` (the reader drops `foreignObject`, `title`, `desc`, `metadata`, and unknown elements, so a
+`switch` skips an unknown element and draws the next child, as a browser does); `use` re-renders its target; a shape
+is built and painted. A
 `text` is laid out and painted as described under *Text*; the stops of a gradient draw nothing; an `image`, a shape, and
-the containers are drawn as described below. A skipped node that holds text (a `foreignObject`, an
-unknown element), a subtree under a transform that is not finite, and a `switch` with no drawable child are reported as
-text that is not drawn.
+the containers are drawn as described below. A subtree under a transform that is not finite and a `switch` with no
+drawable child are reported as text that is not drawn.
 
 ##### ApplyStyle(parent, element, isRoot)
 
@@ -199,11 +198,12 @@ tile into the region with the shared `SampleTileIntoRegion` before compositing w
 `RenderMarkers` builds the vertices with the shared `BuildMarkerVertices`, picks the start, mid, or end reference per
 vertex, and calls `RenderOneMarker`, which throws at 32 levels of `marker`, resolves the marker's lengths (`markerWidth`
 and `markerHeight` default to 3), skips a degenerate instance, computes the content transform and the viewport with the
-shared `TryComputeMarkerInstanceTransform` (an omitted `preserveAspectRatio` is a plain scale, a written one the full
-fit), starts the content cascade from the marker element (the content takes the opacity of the shape that is not applied
-by a layer yet), and draws the children directly when `overflow` is `visible`
-or `auto` (or `initial`) or when the content bounds fit the viewport (measured once per marker and viewport size), else
-through the shared clip plan: a layer covering the viewport, the antialiased viewport coverage, and a composite.
+shared `TryComputeMarkerInstanceTransform` (an omitted `preserveAspectRatio` is the specification default,
+`xMidYMid meet`, so the content is fitted like any other viewBox), starts the content cascade from the marker element
+(the content takes the opacity of the shape that is not applied by a layer yet), and draws the children directly when
+`overflow` is `visible` or `auto` (or `initial`) or when the content bounds fit the viewport (measured once per marker
+and viewport size), else through the shared clip plan: a layer covering the viewport, the antialiased viewport coverage,
+and a composite.
 
 ##### Images
 
@@ -244,9 +244,9 @@ The shared collector records, per code, the first element, the distinct elements
 reports `textPath`, an element dropped inside the text, `rotate`, `textLength`, a vertical writing mode,
 `direction: rtl`, `dominant-baseline`, `alignment-baseline`, `text-decoration`, `baseline-shift` it cannot use, a
 negative font size, a glyph no font has, coordinates beyond the supported range, and the skipped content listed under
-*RenderNode*. The properties of the ancestors of the text are read from the parent map. The reader keeps a dropped
-element inside text as a tombstone with its character count, the start of its text, and whether it holds a `text`, which
-is all a report quotes.
+*RenderNode*. The properties of the ancestors of the text are read from the parent map. An element the reader dropped
+(a `foreignObject`, an unknown element, an element inside text) is not in the model, so its text is not reported here;
+the reader's finding on the document's diagnostics is the record of it.
 
 ##### Filters
 
@@ -269,8 +269,9 @@ directly and not referenced, a single text position, an external image, a resolv
 is loaded once through the resolver for the union of its selectors and kept for the painter, and each selector is
 matched by the shared `MatchBindingPoint`. A resolved binding records a copy of the element with the rounded coordinates
 (read back from their three-decimal text), which the walk and the
-pre-pass use in its place; every binding is reported through the handler with the shared report builder. The reader
-keeps the prefix, the element index, and every attribute of the namespace of each element, outside equality.
+pre-pass use in its place; every binding is reported through the handler with the shared report builder. The bindings
+are read from the side table of the document; a binding's element index is the 0-based index of the node in the model's
+document order (the root is 0), and its attribute prefix is always `cn`.
 
 ##### Nested svg
 
@@ -320,12 +321,13 @@ it.
 
 ##### Unit-bearing lengths
 
-A length with a unit is converted in double precision by the shared `SvgCodec` resolver, from the double the literal
-was written with. The model stores the number as a `float` for the producers' sake, which rounds a valid literal near
-the 1,000,000 user unit magnitude limit over it (`10416.6666in` is 999,999.9936 px, but its float is `10416.667in`),
-so the reader keeps the literal's double in `SvgLength.Literal`, which feeds only this conversion and the wording of an
-error message and takes no part in equality. A length built in code without it falls back to the double recovered from
-the float's shortest round-trip text, which is the literal itself whenever it has at most seven significant digits.
+A length with a unit is converted in double precision by the shared `SvgCodec` resolver. The model stores the number as
+a `float` (the type of the canvas pipeline), which can round a valid literal near the 1,000,000 user unit magnitude
+limit over it (`10416.6666in` is 999,999.9936 px, but its float is `10416.667in`), so the renderer widens the float
+through its shortest round-trip text, which is the literal itself whenever it has at most seven significant digits,
+converts and compares against the limit in `double`, and narrows once. There is no second number on the model for the
+original literal, so a literal of more than seven significant digits that lies within one float step of the limit can
+be refused.
 
 #### Error Handling
 
@@ -345,7 +347,8 @@ design), and the core `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Positions`, and
 
 #### Callers
 
-`SvgCodec` (every load, through `RenderOnto`) and the tests.
+`SvgDocument.Render` and `SvgDocument.RenderOnto` (the public entry points), `SvgCodec` (every load, through the same
+`RenderOnto` path), and the tests.
 
 #### Thread Safety
 

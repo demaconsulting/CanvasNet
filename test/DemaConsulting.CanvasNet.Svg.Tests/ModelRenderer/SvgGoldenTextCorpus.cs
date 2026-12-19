@@ -105,7 +105,7 @@ internal static class SvgGoldenTextCorpus
         yield return Doc(P, "root-font-size-percent-is-not-a-length", $"<svg {Ns} font-size='50%' width='10em' height='8em'><rect width='20' height='20' fill='red'/></svg>");
         yield return Doc(P, "line-height-units", Std("<g font-size='10' style='line-height: 2'><rect width='2lh' height='1lh' fill='red'/></g>", "style='line-height: 1.5'"));
         yield return Doc(P, "rlh-units", Std("<rect width='2rlh' height='3rlh' fill='red'/>", "style='line-height: 20px'"));
-        yield return Doc(P, "line-height-attribute-differs-by-design", Std("<g font-size='10' line-height='2'><rect width='2lh' height='1lh' fill='red'/></g>"));
+        yield return Doc(P, "line-height-attribute-is-not-a-property", Std("<g font-size='10' line-height='2'><rect width='2lh' height='1lh' fill='red'/></g>"));
         yield return Doc(P, "font-size-in-clip-and-mask-content-restarts", Std("<defs><clipPath id='c'><rect width='4em' height='4em'/></clipPath></defs><g font-size='5'><rect width='100' height='100' fill='red' clip-path='url(#c)'/></g>"));
         yield return Doc(P, "font-size-unit-forms", Std("<g><text x='2' y='20' font-size='14pt'>pt</text><text x='2' y='45' font-size='1cm'>cm</text><text x='2' y='70' font-size='12'>none</text></g>"));
     }

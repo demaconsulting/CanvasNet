@@ -43,12 +43,12 @@ internal static partial class SvgPictureSplicer
             StrokeLineCap = Pin(root.StrokeLineCap, SvgValue<SvgLineCap>.Of(SvgLineCap.Butt)),
             StrokeLineJoin = Pin(root.StrokeLineJoin, SvgValue<SvgLineJoin>.Of(SvgLineJoin.Miter)),
             StrokeMiterLimit = Pin(root.StrokeMiterLimit, SvgValue<float>.Of(4)),
-            StrokeDashArray = Pin(root.StrokeDashArray, SvgValue<EquatableArray<SvgLength>>.Of(EquatableArray<SvgLength>.Empty)),
+            StrokeDashArray = Pin(root.StrokeDashArray, SvgValue<IReadOnlyList<SvgLength>>.Of([])),
             StrokeDashOffset = Pin(root.StrokeDashOffset, SvgValue<SvgLength>.Of(SvgLength.User(0))),
 
             // Font
-            FontFamily = Pin(root.FontFamily, SvgValue<EquatableArray<string>>.Initial),
-            FontSize = Pin(root.FontSize, SvgValue<SvgLength>.Initial),
+            FontFamily = Pin(root.FontFamily, SvgValue<IReadOnlyList<string>>.Initial),
+            FontSize = Pin(root.FontSize, SvgValue<SvgFontSize>.Initial),
             FontWeight = Pin(root.FontWeight, SvgValue<SvgFontWeight>.Initial),
             FontStyle = Pin(root.FontStyle, SvgValue<SvgFontSlant>.Initial),
             LineHeight = Pin(root.LineHeight, SvgValue<SvgLength>.Initial),

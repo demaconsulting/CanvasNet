@@ -75,7 +75,7 @@ editors do. The unit's behavior is specified by the `CanvasNetPlantUml-PlantUmlD
   `PlantUmlDocument.Svg.cs`) - the same `Run` pipeline, the same `ScaledSize` or `Fit` placement, the same background
   rule, and the same argument checks as the two `Render` overloads, finished by `SceneSvgBuilder` instead of
   `ScenePainter`: they return a `PlantUmlSvgPicture(Document, Width, Height)` whose size is the size of the surface
-  `Render` would return, with `ToSvgText()` writing the document through the `SvgWriter` of the Svg package. The
+  `Render` would return, with `ToSvgText()` writing the document with `SvgDocument.ToSvgString`. The
   reports, the strict policy, the limits of the layout, and the cancellation behave as for a render, because only the
   last step of the pipeline differs; the painted-pixel limit does not apply, because nothing is painted.
 - `Run` - creates the sink (capped by `MaxDiagnostics`, strict per the options) and the context with a new
@@ -109,8 +109,8 @@ a request without content throws `InvalidOperationException` and a picture over 
 The unit uses the `Preprocessor` and `DiagramDetector` units of the Syntax subsystem, the `TextLayout`, `SceneModel`,
 `ScenePainter`, and `SceneSvgBuilder` units of the Scenegraph subsystem, and the core `Canvas` (`Surface`, `Rgba32`),
 `Files` (`FileAccessPolicy`), and `ImageSources` (`IImageSource`, `ImageSourceRequest`, `ImageSourceResult`,
-`ImageSourceDiagnostic`) subsystems, and, of the Svg package, the `SvgDocumentModel` and `SvgWriter` units (the document
-type and the text of the SVG export).
+`ImageSourceDiagnostic`) subsystems, and, of the Svg package, the `SvgDocumentModel` unit (the document
+type and, through `SvgDocument.ToSvgString`, the text of the SVG export), through its public API.
 
 ### Callers
 

@@ -15,12 +15,13 @@ sections:
                 title: >-
                   The SvgReader unit shall load an SVG document from a stream or a string into typed nodes: the
                   structure, shape, text, image, gradient, pattern, clip path, mask, marker, and filter elements with
-                  their typed lengths, units, transforms composed into one matrix, view boxes, path data normalized to
-                  absolute commands, references, hrefs, titles, conditions, and position bindings, and keeping what the
-                  model renderer needs: whether a marker's preserveAspectRatio was written, the length of the text of a
-                  points list or path data, and, for an image, the defer keyword of its preserveAspectRatio and the line
-                  it was read from, for the root its transform and whether its preserveAspectRatio was stated (the
-                  default included), and listing the attributes it did not use on the elements it kept, grouped by
+                  their typed lengths, units, transforms composed into one matrix, view boxes, path data as typed
+                  commands kept as written (which convert to absolute geometry), references, hrefs, titles, conditions,
+                  and position bindings, keeping what the model renderer needs outside the nodes (the source line of an
+                  image and the position bindings, in the side table of the document), the defer keyword of an
+                  image's preserveAspectRatio, and for the root its transform and whether its preserveAspectRatio was
+                  stated (the default included), treating an omitted preserveAspectRatio of a marker as the default
+                  value, and listing the attributes it did not use on the elements it kept, grouped by
                   namespace and element name with a count, some names, and the first line.
                 justification: |
                   The model is only useful if every construct the renderer supports arrives in it typed, so that no
@@ -47,8 +48,8 @@ sections:
                   - SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber
                   - SvgReader_Read_RootWithoutNamespace_IsAccepted
                   - SvgReader_Read_FontFamily_IsQuoteAndEscapeAware
-                  - SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault
-                  - SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality
+                  - SvgReader_Read_MarkerAspectRatio_OmittedIsTheExplicitDefault
+                  - SvgReader_Read_GeometryText_SpacingDoesNotMatterForEquality
 
               - id: CanvasNetSvg-Serialization-SvgReader-TextPath
                 title: >-
@@ -127,7 +128,7 @@ sections:
                   - SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData
                   - SvgReader_Read_NumberListOverLimit_IsDeferredFault
                   - SvgReader_Read_PointsBeyondNumberListLimit_LoadUpToTheGeometryBudget
-                  - SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry
+                  - SvgValueParser_TryParsePathData_OverBudget_StopsBeforeKeepingMoreCommands
                   - SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
                   - SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint
                   - SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
@@ -181,15 +182,14 @@ sections:
                   The SvgReader unit shall not preserve content the model does not represent: an unknown element, an
                   element in another namespace, and a known element in the wrong parent or in an element that takes no
                   such child shall be dropped with a stable finding wherever it occurs, a foreignObject, a metadata,
-                  script, or animation element, and an unknown element shall be dropped with a stable finding (a
-                  foreignObject or unknown element leaving a tombstone that counts its text; title, desc, and style
+                  script, or animation element, and an unknown element shall be dropped with a stable finding (the
+                  model keeps no placeholder for them; title, desc, and style
                   are consumed without loss and are not findings), a use href that is not a same-document fragment
                   shall be dropped with a finding, and findings shall be capped at 1,000 with a truncation flag.
                 justification: |
-                  A closed typed model cannot carry arbitrary XML; the findings tell the caller what was lost, and the
-                  tombstone keeps the unsupported-text reports of the renderer possible.
+                  A closed typed model cannot carry arbitrary XML; the findings tell the caller what was lost.
                 tests:
-                  - SvgReader_Read_UnknownElement_DroppedWithDiagnosticAndTombstone
+                  - SvgReader_Read_UnknownElement_DroppedWithDiagnostic
                   - SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly
                   - SvgReader_Read_MisplacedAndIgnoredElements_AreDroppedAsDocumented
                   - SvgReader_Read_UnsupportedElementsInContainers_AreReported

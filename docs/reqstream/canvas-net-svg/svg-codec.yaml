@@ -601,15 +601,15 @@ sections:
             title: >-
               The SvgCodec class shall report, through SvgLoadOptions.UnsupportedFeatureHandler after
               painting, at most once per code with the number of elements and the first one named,
-              svg-text-not-drawn for text it does not draw (textPath content, an unknown element
-              inside a text, text inside a foreignObject, an unknown element, or a
+              svg-text-not-drawn for text it does not draw (textPath content, a
               switch without a drawable child, text with a negative font-size, under a non-finite
               transform, or with coordinates beyond the supported range) and svg-text-unsupported
               for text drawn without a feature it uses (rotate, textLength, a vertical
               writing-mode, direction rtl, dominant-baseline,
               alignment-baseline, text-decoration, an unsupported baseline-shift, or a character no
               font covers), and no other code; it shall cover all drawn content, report nothing for content
-              that is not drawn by design, skip the checks when no handler is set, and never change the
+              that is not drawn by design (including the text of a foreignObject or an unknown element, which the
+              load drops with a finding of its own), skip the checks when no handler is set, and never change the
               pixels or fail the render.
             justification: |
               Text that silently disappears or loses its layout is the hardest rendering defect
@@ -619,7 +619,7 @@ sections:
             tests:
               - SvgCodec_UnsupportedFeatureHandler_TextPath_ReportsTextNotDrawn
               - SvgCodec_UnsupportedFeatureHandler_RotateTextLengthAndWritingMode_ReportsOneUnsupportedWithEveryFeature
-              - SvgCodec_UnsupportedFeatureHandler_TextInForeignObjectAndUnknownElement_ReportsTextNotDrawn
+              - SvgCodec_UnsupportedFeatureHandler_TextInDroppedElements_ReportsNothing
               - SvgCodec_UnsupportedFeatureHandler_NegativeFontSizeAndHugeTransform_ReportsTextNotDrawn
               - SvgCodec_UnsupportedFeatureHandler_MissingGlyph_ReportsUnsupportedWithTheCodePoint
               - SvgCodec_UnsupportedFeatureHandler_SeveralElements_ReportsOnceWithTheCount

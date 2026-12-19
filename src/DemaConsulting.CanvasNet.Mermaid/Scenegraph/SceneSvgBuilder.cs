@@ -73,22 +73,19 @@ internal sealed partial class SceneSvgBuilder
     ///     then the fonts with its metrics that ship with the common systems (Arial, Helvetica), then the CSS generic
     ///     family.
     /// </summary>
-    internal static readonly EquatableArray<string> SansFamilies = new(["Liberation Sans", "Arial", "Helvetica", "sans-serif"]);
+    internal static readonly IReadOnlyList<string> SansFamilies = ["Liberation Sans", "Arial", "Helvetica", "sans-serif"];
 
     /// <summary>
     ///     The font families of the serif face: the bundled Liberation Serif, Times New Roman, Times, and the CSS generic
     ///     family.
     /// </summary>
-    internal static readonly EquatableArray<string> SerifFamilies = new(["Liberation Serif", "Times New Roman", "Times", "serif"]);
+    internal static readonly IReadOnlyList<string> SerifFamilies = ["Liberation Serif", "Times New Roman", "Times", "serif"];
 
     /// <summary>
     ///     The font families of the monospace face: the bundled Liberation Mono, Courier New, Courier, and the CSS generic
     ///     family.
     /// </summary>
-    internal static readonly EquatableArray<string> MonospaceFamilies = new(["Liberation Mono", "Courier New", "Courier", "monospace"]);
-
-    /// <summary>The pool that interns the styles of the document.</summary>
-    private readonly SvgStylePool _pool = new();
+    internal static readonly IReadOnlyList<string> MonospaceFamilies = ["Liberation Mono", "Courier New", "Courier", "monospace"];
 
     /// <summary>The filters of the drop shadows by what makes them equal.</summary>
     private readonly Dictionary<ShadowKey, SvgFilter> _filters = [];
@@ -136,7 +133,7 @@ internal sealed partial class SceneSvgBuilder
     /// </summary>
     /// <param name="family">The family of the resolved face (<see cref="ResolvedFont.Family"/>).</param>
     /// <returns>The families in order of preference, ending with a CSS generic family.</returns>
-    public static EquatableArray<string> Families(string family) =>
+    public static IReadOnlyList<string> Families(string family) =>
         family switch
         {
             "Liberation Mono" => MonospaceFamilies,
@@ -198,7 +195,7 @@ internal sealed partial class SceneSvgBuilder
         var nodes = new List<SvgNode>(3);
         if (_filterNodes.Count > 0)
         {
-            nodes.Add(new SvgDefs { Children = new EquatableArray<SvgNode>([.. _filterNodes]) });
+            nodes.Add(new SvgDefs { Children = _filterNodes });
         }
 
         if (background is { A: > 0 } fill)
@@ -209,14 +206,14 @@ internal sealed partial class SceneSvgBuilder
                 Y = SvgLength.User(0),
                 Width = SvgLength.User(width),
                 Height = SvgLength.User(height),
-                Style = _pool.Intern(FillStyle(fill)),
+                Style = SvgFactory.Share(FillStyle(fill)),
             });
         }
 
         nodes.Add(new SvgGroup
         {
             Transform = PlacementTransform(placement),
-            Children = new EquatableArray<SvgNode>([.. content]),
+            Children = content,
         });
 
         // The title is text too: a character that XML cannot carry is replaced and reported as in a text line
@@ -234,8 +231,8 @@ internal sealed partial class SceneSvgBuilder
             Width = SvgLength.User(width),
             Height = SvgLength.User(height),
             ViewBox = new SvgViewBox(0, 0, width, height),
-            Children = new EquatableArray<SvgNode>([.. nodes]),
-            Extras = string.IsNullOrWhiteSpace(safeTitle) ? null : new SvgExtras(Title: safeTitle),
+            Children = nodes,
+            Title = string.IsNullOrWhiteSpace(safeTitle) ? null : safeTitle,
         };
         return new SvgDocument(svg);
     }
@@ -314,7 +311,7 @@ internal sealed partial class SceneSvgBuilder
         nodes.Add(new SvgGroup
         {
             Transform = group is { OffsetX: 0, OffsetY: 0 } ? null : Matrix3x2.CreateTranslation((float)group.OffsetX, (float)group.OffsetY),
-            Children = new EquatableArray<SvgNode>([.. children]),
+            Children = children,
             Class = RoleClass(group.Role),
         });
     }
@@ -352,34 +349,33 @@ internal sealed partial class SceneSvgBuilder
         };
         if (fill is not null && item.FillRule == FillRule.EvenOdd)
         {
-            style.FillRule = SvgValue<SvgFillRule>.Of(SvgFillRule.EvenOdd);
+            style = style with { FillRule = SvgFillRule.EvenOdd };
         }
 
         if (stroke is not null)
         {
-            ApplyStroke(style, stroke);
+            style = ApplyStroke(style, stroke);
 
             // The painter draws a pattern that is too fine or would make too many dashes solid, so the SVG does too
             if (stroke.Dash is { Count: > 0 } dash && ScenePainter.DashFor(stroke, placement.Scale, item.Segments, out var deviceOffset) is not null)
             {
-                style.StrokeDashArray = SvgValue<EquatableArray<SvgLength>>.Of(
-                    new EquatableArray<SvgLength>([.. dash.Select(d => SvgLength.User((float)d))]));
+                style = style with { StrokeDashArray = SvgValue<IReadOnlyList<SvgLength>>.Of([.. dash.Select(d => SvgLength.User((float)d))]) };
                 if (deviceOffset != 0)
                 {
-                    style.StrokeDashOffset = SvgValue<SvgLength>.Of(SvgLength.User((float)(deviceOffset / placement.Scale)));
+                    style = style with { StrokeDashOffset = SvgLength.User((float)(deviceOffset / placement.Scale)) };
                 }
             }
         }
 
         if (item.Shadow is { } shadow && ShadowFilter(shadow, bounds, stroke, placement) is { } filter)
         {
-            style.Filter = SvgValue<SvgRef<SvgFilter>>.Of(filter);
+            style = style with { Filter = filter };
         }
 
         nodes.Add(new SvgPath
         {
-            Style = _pool.Intern(style),
-            D = new SvgPathData(geometry),
+            Style = SvgFactory.Share(style),
+            D = SvgPathData.FromPath(geometry),
             Class = RoleClass(item.Role),
         });
     }
@@ -390,19 +386,25 @@ internal sealed partial class SceneSvgBuilder
     /// </summary>
     /// <param name="style">The style being built.</param>
     /// <param name="stroke">The stroke.</param>
-    private static void ApplyStroke(SvgStyle style, SceneStroke stroke)
+    /// <returns>The style with the stroke properties.</returns>
+    private static SvgStyle ApplyStroke(SvgStyle style, SceneStroke stroke)
     {
-        style.Stroke = SvgValue<SvgPaint>.Of(new SvgPaintColor(stroke.Color));
-        style.StrokeWidth = SvgValue<SvgLength>.Of(SvgLength.User((float)stroke.Width));
+        style = style with
+        {
+            Stroke = SvgValue<SvgPaint>.Of(new SvgPaintColor(stroke.Color)),
+            StrokeWidth = SvgLength.User((float)stroke.Width),
+        };
         if (stroke.Cap != LineCap.Butt)
         {
-            style.StrokeLineCap = SvgValue<SvgLineCap>.Of(stroke.Cap == LineCap.Round ? SvgLineCap.Round : SvgLineCap.Square);
+            style = style with { StrokeLineCap = stroke.Cap == LineCap.Round ? SvgLineCap.Round : SvgLineCap.Square };
         }
 
         if (stroke.Join != LineJoin.Miter)
         {
-            style.StrokeLineJoin = SvgValue<SvgLineJoin>.Of(stroke.Join == LineJoin.Round ? SvgLineJoin.Round : SvgLineJoin.Bevel);
+            style = style with { StrokeLineJoin = stroke.Join == LineJoin.Round ? SvgLineJoin.Round : SvgLineJoin.Bevel };
         }
+
+        return style;
     }
 
     /// <summary>
@@ -418,8 +420,8 @@ internal sealed partial class SceneSvgBuilder
     /// </summary>
     /// <param name="role">The role of the item.</param>
     /// <returns>One class name.</returns>
-    private static EquatableArray<string> RoleClass(string role) =>
-        new(["mermaid-" + XmlSafeText(string.Concat(role.Select(c => char.IsWhiteSpace(c) ? '-' : c))).Text]);
+    private static IReadOnlyList<string> RoleClass(string role) =>
+        ["mermaid-" + XmlSafeText(string.Concat(role.Select(c => char.IsWhiteSpace(c) ? '-' : c))).Text];
 
     /// <summary>
     ///     Replaces the characters that XML cannot carry.

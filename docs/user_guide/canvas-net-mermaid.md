@@ -7,7 +7,7 @@
 `MermaidDocument` (namespace `DemaConsulting.CanvasNet.Mermaid`) is distributed via the separate
 `DemaConsulting.CanvasNet.Mermaid` NuGet package, whose dependencies are the core `DemaConsulting.CanvasNet` package,
 the shared graph layout `DemaConsulting.CanvasNet.Layout` (installed with it; it has no public API), and the
-`DemaConsulting.CanvasNet.Svg` package (the typed SVG model of the SVG export; installed with it) - see the
+`DemaConsulting.CanvasNet.Svg` package (the SVG document model of the SVG export; installed with it) - see the
 Installation section of the project README. It reads diagrams written in the Mermaid v11 text
 language and draws them as **static pictures** with Mermaid's own layout: a flowchart, a class diagram, a state
 diagram, and an entity relationship diagram are laid out by a port of the dagre layout that Mermaid uses, a sequence
@@ -1235,9 +1235,9 @@ libraries; the names are used only to describe the language that is implemented.
 
 A diagram of any drawn type can also be written as **SVG** instead of pixels: `canvasnet render flow.mmd -o flow.svg`
 (the extension selects it; see *Writing SVG* in the tool guide). The package builds the scene that `Render` paints into
-the internal typed SVG model, and the SVG writer of the `DemaConsulting.CanvasNet.Svg` package, which this package now
-references, writes it; the model and the export (`MermaidDocument.RenderSvg`) are `internal` until the public API of the
-model is decided, so the tool is the way to reach them today.
+the public SVG document model of the `DemaConsulting.CanvasNet.Svg` package (see *SVG document model* in the SVG
+package guide), which this package now references, and writes it with `SvgDocument.ToSvgString`; the export itself
+(`MermaidDocument.RenderSvg`) is `internal`, so the tool is the way to reach it today.
 
 - **Paths.** Every shape, edge, and marker that the renderer fills or strokes is a `path` with its geometry, `fill`,
   `fill-rule` (when even-odd), `stroke`, `stroke-width`, `stroke-linecap` and `stroke-linejoin` (where they are not the

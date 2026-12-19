@@ -524,7 +524,7 @@ internal static partial class SvgModelRenderer
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the geometry budget.</param>
     /// <remarks>
-    ///     As in the former element renderer, only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
+    ///     Only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
     ///     <c>path</c>, and <c>text</c> children draw the clip, at most <see cref="MaxClipPathShapesPerClipPath"/> of them; a
     ///     <c>line</c>, a group, a <c>use</c>, and a clip of its own on a child have no effect. A child with <c>visibility</c>
     ///     hidden (or a run of a text that is) adds nothing to the clip. Each child establishes its
@@ -587,7 +587,7 @@ internal static partial class SvgModelRenderer
             return null;
         }
 
-        if (child.Extras?.Fault is { } fault)
+        if (context.Document.Notes.FaultOf(child) is { } fault)
         {
             throw new InvalidDataException(fault);
         }
@@ -870,7 +870,7 @@ internal static partial class SvgModelRenderer
         }
 
         var unboxed = IsUnboxed(element);
-        if (!unboxed && element.Extras?.Fault is { } fault)
+        if (!unboxed && context.Document.Notes.FaultOf(element) is { } fault)
         {
             throw new InvalidDataException(fault);
         }
@@ -909,15 +909,15 @@ internal static partial class SvgModelRenderer
                 return WithVisibility(ShapeBoundsRespectingOwnFilter(element, BuildShapePath((SvgShape)element, state, scope), state, transform, context, scope.MarkerDepth), state);
 
             case SvgPolyline polyline:
-                context.BoundsBudget.ChargeGeometry(polyline.SourceLength.Characters);
+                context.BoundsBudget.ChargeGeometry(polyline.Points.Count);
                 return ShapeAndMarkerBounds(polyline, BuildShapePath(polyline, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgPolygon polygon:
-                context.BoundsBudget.ChargeGeometry(polygon.SourceLength.Characters);
+                context.BoundsBudget.ChargeGeometry(polygon.Points.Count);
                 return ShapeAndMarkerBounds(polygon, BuildShapePath(polygon, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgPath path:
-                context.BoundsBudget.ChargeGeometry(path.D.SourceLength);
+                context.BoundsBudget.ChargeGeometry(path.D.Count);
                 return ShapeAndMarkerBounds(path, BuildShapePath(path, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgLine line:
@@ -1104,7 +1104,7 @@ internal static partial class SvgModelRenderer
     /// <returns>The transformed bounds, or <see langword="null"/> when nothing paints.</returns>
     /// <remarks>
     ///     A filter with no primitive never changes the output, and a region that is far beyond the coordinate bound is
-    ///     certain to be rejected at paint time, so both keep the raw bounds, as the former element renderer does.
+    ///     certain to be rejected at paint time, so both keep the raw bounds.
     /// </remarks>
     private static SubtreeBounds? ApplyOwnFilterToLocalBounds(SvgFilter filter, SubtreeBounds localBounds, Matrix3x2 transform, ModelState state)
     {

@@ -7,7 +7,6 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Tests.Scenegraph;
 
@@ -161,7 +160,7 @@ public class SceneSvgBuilderTests
         Assert.Equal(SvgValueKind.Unspecified, path.Style.StrokeLineJoin.Kind);
         Assert.Equal(SvgValueKind.Unspecified, path.Style.StrokeMiterLimit.Kind);
         Assert.Equal(SvgValueKind.Unspecified, path.Style.StrokeDashArray.Kind);
-        Assert.Equal(new SvgPathData(Scene.ToPath(segments, 1, 0, 0)), path.D);
+        Assert.Equal(SvgPathData.FromPath(Scene.ToPath(segments, 1, 0, 0)), path.D);
         Assert.Equal(["mermaid-node"], path.Class.ToArray());
     }
 
@@ -184,7 +183,7 @@ public class SceneSvgBuilderTests
         // Assert
         var edge = Assert.IsType<SvgPath>(items[0]);
         Assert.Equal(SvgPaintNone.Instance, edge.Style.Fill.Value);
-        Assert.Equal([SvgLength.User(5), SvgLength.User(3)], edge.Style.StrokeDashArray.Value.ToArray());
+        Assert.Equal([SvgLength.User(5), SvgLength.User(3)], edge.Style.StrokeDashArray.Value!.ToArray());
         Assert.Equal(SvgLength.User(1.5f), edge.Style.StrokeDashOffset.Value);
         Assert.Equal(SvgLineCap.Round, edge.Style.StrokeLineCap.Value);
         Assert.Equal(SvgLineJoin.Bevel, edge.Style.StrokeLineJoin.Value);
@@ -250,14 +249,14 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = SceneSvgBuilder.Build(scene, placement, 110, 60, new Rgba32(255, 255, 255, 255), null, Fonts, long.MaxValue, new MermaidReportSink(10, false), token);
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(SvgWriter.WriteToString(document)));
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToSvgString()));
         using var fromSvg = MermaidSvgParityTests.LoadSvg(stream, 110, 60);
         var painter = new ScenePainter(Fonts) { FlattenTolerance = MermaidSvgParityTests.SvgRendererFlattenTolerance };
         using var raster = painter.Paint(scene, 110, 60, placement, new Rgba32(255, 255, 255, 255), token);
 
         // Assert: the dash array is the scene's, the group carries the scale, and the pictures agree
         var path = Assert.IsType<SvgPath>(Assert.Single(Items(document)));
-        Assert.Equal([SvgLength.User(5), SvgLength.User(3)], path.Style.StrokeDashArray.Value.ToArray());
+        Assert.Equal([SvgLength.User(5), SvgLength.User(3)], path.Style.StrokeDashArray.Value!.ToArray());
         Assert.Equal(2.5f, document.Root.Children.OfType<SvgGroup>().Single().Transform!.Value.M11);
         MermaidSvgParityTests.AssertParity(raster, fromSvg, "dashed line at scale 2.5");
     }
@@ -318,7 +317,7 @@ public class SceneSvgBuilderTests
         Assert.Equal(SvgXmlSpace.Preserve, middle.Space);
         Assert.Equal(SvgTextAnchor.Middle, middle.Style.TextAnchor.Value);
         Assert.Equal(new SvgPaintColor(Blue), middle.Style.Fill.Value);
-        Assert.Equal(SvgLength.User(14), middle.Style.FontSize.Value);
+        Assert.Equal(SvgLength.User(14), middle.Style.FontSize.Value.Length);
         Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 700), middle.Style.FontWeight.Value);
         Assert.Equal(SvgFontSlant.Italic, middle.Style.FontStyle.Value);
         Assert.Equal(["mermaid-label"], middle.Class.ToArray());
@@ -359,7 +358,7 @@ public class SceneSvgBuilderTests
             Assert.Equal(starts[line] + Advance(runs[0]) + Advance(runs[1]), spans[2].Position.X.Single().Value, 3);
             Assert.All(spans, s => Assert.Equal([SvgLength.User(20 * (line + 1))], s.Position.Y.ToArray()));
             Assert.Equal([Black, Red, Blue], spans.Select(s => ((SvgPaintColor)s.Style.Fill.Value!).Color));
-            Assert.Equal(SvgSceneFonts.Monospace, spans[1].Style.FontFamily.Value.ToArray());
+            Assert.Equal(SvgSceneFonts.Monospace, spans[1].Style.FontFamily.Value!.ToArray());
             Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 700), spans[1].Style.FontWeight.Value);
             Assert.Equal(SvgXmlSpace.Preserve, text.Space);
         }
@@ -390,7 +389,7 @@ public class SceneSvgBuilderTests
         var bar = Assert.IsType<SvgPath>(items[1]);
         var face = Fonts.Resolve(font.Family, false, false, out _);
         var expected = ScenePainter.UnderlineBar(face, 20, 5 + Advance(ghost), 30, Advance(under));
-        Assert.Equal(new SvgPathData(expected), bar.D);
+        Assert.Equal(SvgPathData.FromPath(expected), bar.D);
         Assert.Equal(new SvgPaintColor(Black), bar.Style.Fill.Value);
         Assert.Equal(2, items.Count);
     }
@@ -493,8 +492,8 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = Build(scene);
-        var chains = Items(document).OfType<SvgText>().Select(t => t.Style.FontFamily.Value.ToArray()).ToList();
-        var written = SvgWriter.WriteToString(document);
+        var chains = Items(document).OfType<SvgText>().Select(t => t.Style.FontFamily.Value!.ToArray()).ToList();
+        var written = document.ToSvgString();
 
         // Assert
         Assert.Equal(SvgSceneFonts.Sans, chains[0]);
@@ -687,14 +686,14 @@ public class SceneSvgBuilderTests
         // Assert: size and view box
         Assert.Equal((SvgLength.User(100), SvgLength.User(50)), (plain.Root.Width, plain.Root.Height));
         Assert.Equal(new SvgViewBox(0, 0, 100, 50), plain.Root.ViewBox);
-        Assert.Null(plain.Root.Extras);
+        Assert.Null(plain.Root.Title);
 
         // Assert: the background rectangle comes first with the size of the picture, the title is kept, a transparent
         // background adds nothing
         var background = Assert.IsType<SvgRect>(colored.Root.Children[0]);
         Assert.Equal((SvgLength.User(0), SvgLength.User(0), SvgLength.User(100), SvgLength.User(50)), (background.X, background.Y, background.Width, background.Height));
         Assert.Equal(new SvgPaintColor(Blue), background.Style.Fill.Value);
-        Assert.Equal("The title", colored.Root.Extras!.Title);
+        Assert.Equal("The title", colored.Root.Title);
         Assert.IsType<SvgGroup>(Assert.Single(transparent.Root.Children));
 
         // Assert: the identity placement has no transform, another one is the matrix of the placement
@@ -715,11 +714,11 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = Build(SceneOf(), title: "a\u0001b\ud800c", sink: sink);
-        var text = SvgWriter.WriteToString(document);
+        var text = document.ToSvgString();
         sink.Deliver(warnings.Add, null);
 
         // Assert
-        Assert.Equal("a\ufffdb\ufffdc", document.Root.Extras!.Title);
+        Assert.Equal("a\ufffdb\ufffdc", document.Root.Title);
         Assert.Contains("a\ufffdb\ufffdc", text, StringComparison.Ordinal);
         Assert.Equal(MermaidDiagnosticCodes.TextMissingGlyph, Assert.Single(warnings).Code);
     }
@@ -742,14 +741,14 @@ public class SceneSvgBuilderTests
         // Act
         var document = Build(scene, sink: sink);
         var items = Items(document);
-        var written = SvgWriter.WriteToString(document);
+        var written = document.ToSvgString();
         sink.Deliver(warnings.Add, null);
 
         // Assert
         Assert.Equal(["a\ufffdb\ufffdc"], Runs((SvgText)items[0]));
         Assert.Equal(["\ud83d\ude00"], Runs((SvgText)items[1]));
         Assert.Equal(MermaidDiagnosticCodes.TextMissingGlyph, Assert.Single(warnings).Code);
-        Assert.Equal(document, SvgReader.Read(written));
+        Assert.Equal(document, SvgDocument.Parse(written));
     }
 
     /// <summary>
@@ -774,9 +773,9 @@ public class SceneSvgBuilderTests
         var document = Build(scene, Blue, "a & b");
 
         // Act
-        var text = SvgWriter.WriteToString(document);
+        var text = document.ToSvgString();
         var parsed = XDocument.Parse(text);
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("{http://www.w3.org/2000/svg}svg", parsed.Root!.Name.ToString());
@@ -784,7 +783,7 @@ public class SceneSvgBuilderTests
         Assert.Equal("a & b", parsed.Root.Elements().First(element => element.Name.LocalName == "title").Value);
         Assert.Equal(document, reread);
         Assert.Empty(reread.Diagnostics.Items);
-        Assert.Equal(text, SvgWriter.WriteToString(Build(scene, Blue, "a & b")));
+        Assert.Equal(text, Build(scene, Blue, "a & b").ToSvgString());
         Assert.DoesNotContain("<style", text, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", text, StringComparison.OrdinalIgnoreCase);
     }

@@ -62,8 +62,8 @@ Func<string, bool>?)`; and `SceneSvgBuilder.Build(Scene, ScenePlacement, int, in
 MermaidReportSink, CancellationToken)` and `SceneSvgBuilder.Families`.
 
 **Consumed**: the public `MermaidLocation`, `MermaidRenderException`, `MermaidDiagnosticCodes`, `MermaidLimits`, and
-`MermaidRenderOptions` (its `PositionHandler` and `PositionKindFilter`) of the system's public API; the internal typed
-model and writer of the Svg package (`SvgDocument`, its nodes, styles, and filters, through friend access); and the core
+`MermaidRenderOptions` (its `PositionHandler` and `PositionKindFilter`) of the system's public API; the public SVG
+document model of the Svg package (`SvgDocument`, its nodes, styles, and filters, through its public API); and the core
 `CanvasNet` public API: `Surface` and `Rgba32` (`Canvas`), `PathFiller`, `PathStroker`, `StrokeStyle`, `FillRule`,
 `LineCap`, and `LineJoin` (`Drawing`), `Path`, `PathBuilder`, `BezierFlattening`, and `SvgArcConverter` (`Geometry`),
 `FontResolver`, `FontResolverOptions`, and `TrueTypeFont` (`Fonts`), `TextRenderer` (`Rendering`), and `ImagePosition`,

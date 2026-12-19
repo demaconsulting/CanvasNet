@@ -1,7 +1,8 @@
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>How a filter primitive names its input.</summary>
-internal enum SvgFilterInputKind
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgFilterInputKind
 {
     /// <summary>The attribute is absent: the previous primitive's result (or the source graphic for the first).</summary>
     Previous,
@@ -19,10 +20,11 @@ internal enum SvgFilterInputKind
 /// <summary>A filter primitive input (<c>in</c> or <c>in2</c>).</summary>
 /// <param name="Kind">How the input is named.</param>
 /// <param name="Name">The result name when <paramref name="Kind"/> is <see cref="SvgFilterInputKind.Named"/>.</param>
-internal readonly record struct SvgFilterInput(SvgFilterInputKind Kind, string? Name);
+public readonly record struct SvgFilterInput(SvgFilterInputKind Kind, string? Name);
 
 /// <summary>An <c>feComposite</c> operator.</summary>
-internal enum SvgCompositeOperator
+/// <remarks>New members may be added if the Filter Effects specification adds operators, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgCompositeOperator
 {
     /// <summary><c>over</c>.</summary>
     Over,
@@ -44,7 +46,8 @@ internal enum SvgCompositeOperator
 }
 
 /// <summary>An <c>feBlend</c> mode.</summary>
-internal enum SvgBlendMode
+/// <remarks>The keyword set follows CSS Compositing, which may grow: new members may be added, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgBlendMode
 {
     /// <summary><c>normal</c>.</summary>
     Normal,
@@ -96,7 +99,8 @@ internal enum SvgBlendMode
 }
 
 /// <summary>An <c>feColorMatrix</c> type.</summary>
-internal enum SvgColorMatrixType
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgColorMatrixType
 {
     /// <summary><c>matrix</c>, twenty values.</summary>
     Matrix,
@@ -112,7 +116,8 @@ internal enum SvgColorMatrixType
 }
 
 /// <summary>A transfer function type of <c>feFuncR</c>, <c>feFuncG</c>, <c>feFuncB</c>, and <c>feFuncA</c>.</summary>
-internal enum SvgFuncType
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgFuncType
 {
     /// <summary><c>identity</c>.</summary>
     Identity,
@@ -131,7 +136,8 @@ internal enum SvgFuncType
 }
 
 /// <summary>A color channel.</summary>
-internal enum SvgChannel
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgChannel
 {
     /// <summary>Red (<c>R</c>).</summary>
     R,
@@ -147,7 +153,8 @@ internal enum SvgChannel
 }
 
 /// <summary>An <c>feMorphology</c> operator.</summary>
-internal enum SvgMorphologyOperator
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgMorphologyOperator
 {
     /// <summary><c>erode</c>.</summary>
     Erode,
@@ -157,7 +164,8 @@ internal enum SvgMorphologyOperator
 }
 
 /// <summary>An <c>edgeMode</c> of <c>feConvolveMatrix</c>.</summary>
-internal enum SvgEdgeMode
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgEdgeMode
 {
     /// <summary><c>duplicate</c>.</summary>
     Duplicate,
@@ -170,7 +178,8 @@ internal enum SvgEdgeMode
 }
 
 /// <summary>The lighting model of an <c>feDiffuseLighting</c> or <c>feSpecularLighting</c>.</summary>
-internal enum SvgLightingKind
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgLightingKind
 {
     /// <summary><c>feDiffuseLighting</c>.</summary>
     Diffuse,
@@ -180,7 +189,8 @@ internal enum SvgLightingKind
 }
 
 /// <summary>The <c>type</c> of an <c>feTurbulence</c>.</summary>
-internal enum SvgTurbulenceType
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgTurbulenceType
 {
     /// <summary><c>turbulence</c>.</summary>
     Turbulence,
@@ -190,18 +200,24 @@ internal enum SvgTurbulenceType
 }
 
 /// <summary>A light source child of a lighting primitive.</summary>
-internal abstract record SvgLightSource : SvgNode;
+public abstract record SvgLightSource : SvgNode
+{
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgLightSource()
+    {
+    }
+}
 
 /// <summary>An <c>feDistantLight</c>.</summary>
 /// <param name="Azimuth">The azimuth in degrees.</param>
 /// <param name="Elevation">The elevation in degrees.</param>
-internal sealed record SvgDistantLight(float Azimuth, float Elevation) : SvgLightSource;
+public sealed record SvgDistantLight(float Azimuth, float Elevation) : SvgLightSource;
 
 /// <summary>An <c>fePointLight</c>.</summary>
 /// <param name="X">The x position.</param>
 /// <param name="Y">The y position.</param>
 /// <param name="Z">The z position.</param>
-internal sealed record SvgPointLight(float X, float Y, float Z) : SvgLightSource;
+public sealed record SvgPointLight(float X, float Y, float Z) : SvgLightSource;
 
 /// <summary>An <c>feSpotLight</c>.</summary>
 /// <param name="X">The x position.</param>
@@ -212,7 +228,7 @@ internal sealed record SvgPointLight(float X, float Y, float Z) : SvgLightSource
 /// <param name="PointsAtZ">The z of the target point.</param>
 /// <param name="SpecularExponent">The focus exponent.</param>
 /// <param name="LimitingConeAngle">The cone limit in degrees, or <see langword="null"/>.</param>
-internal sealed record SvgSpotLight(
+public sealed record SvgSpotLight(
     float X,
     float Y,
     float Z,
@@ -223,8 +239,13 @@ internal sealed record SvgSpotLight(
     float? LimitingConeAngle) : SvgLightSource;
 
 /// <summary>The base of every filter primitive; each <c>fe*</c> element has its own sealed record.</summary>
-internal abstract record SvgFilterPrimitive : SvgElement
+public abstract record SvgFilterPrimitive : SvgElement
 {
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgFilterPrimitive()
+    {
+    }
+
     /// <summary>Gets the <c>in</c> input.</summary>
     public SvgFilterInput In { get; init; }
 
@@ -245,10 +266,10 @@ internal abstract record SvgFilterPrimitive : SvgElement
 }
 
 /// <summary>An <c>feFlood</c>; the color and opacity are the <c>flood-color</c> and <c>flood-opacity</c> style.</summary>
-internal sealed record SvgFeFlood : SvgFilterPrimitive;
+public sealed record SvgFeFlood : SvgFilterPrimitive;
 
 /// <summary>An <c>feGaussianBlur</c>.</summary>
-internal sealed record SvgFeGaussianBlur : SvgFilterPrimitive
+public sealed record SvgFeGaussianBlur : SvgFilterPrimitive
 {
     /// <summary>Gets the horizontal standard deviation.</summary>
     public float StdDeviationX { get; init; }
@@ -258,7 +279,7 @@ internal sealed record SvgFeGaussianBlur : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feOffset</c>.</summary>
-internal sealed record SvgFeOffset : SvgFilterPrimitive
+public sealed record SvgFeOffset : SvgFilterPrimitive
 {
     /// <summary>Gets the horizontal offset.</summary>
     public float Dx { get; init; }
@@ -268,7 +289,7 @@ internal sealed record SvgFeOffset : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feComposite</c>.</summary>
-internal sealed record SvgFeComposite : SvgFilterPrimitive
+public sealed record SvgFeComposite : SvgFilterPrimitive
 {
     /// <summary>Gets the <c>in2</c> input.</summary>
     public SvgFilterInput In2 { get; init; }
@@ -291,20 +312,20 @@ internal sealed record SvgFeComposite : SvgFilterPrimitive
 
 /// <summary>An <c>feMergeNode</c>.</summary>
 /// <param name="In">The merged input.</param>
-internal sealed record SvgFeMergeNode(SvgFilterInput In) : SvgNode;
+public sealed record SvgFeMergeNode(SvgFilterInput In) : SvgNode;
 
 /// <summary>An <c>feMerge</c>.</summary>
-internal sealed record SvgFeMerge : SvgFilterPrimitive
+public sealed record SvgFeMerge : SvgFilterPrimitive
 {
     /// <summary>Gets the merged inputs, bottom to top.</summary>
-    public EquatableArray<SvgFeMergeNode> Nodes { get; init; }
+    public IReadOnlyList<SvgFeMergeNode> Nodes { get; init => field = SvgList<SvgFeMergeNode>.From(value); } = SvgList<SvgFeMergeNode>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Nodes;
 }
 
 /// <summary>An <c>feBlend</c>.</summary>
-internal sealed record SvgFeBlend : SvgFilterPrimitive
+public sealed record SvgFeBlend : SvgFilterPrimitive
 {
     /// <summary>Gets the <c>in2</c> input.</summary>
     public SvgFilterInput In2 { get; init; }
@@ -314,36 +335,45 @@ internal sealed record SvgFeBlend : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feColorMatrix</c>.</summary>
-internal sealed record SvgFeColorMatrix : SvgFilterPrimitive
+public sealed record SvgFeColorMatrix : SvgFilterPrimitive
 {
     /// <summary>Gets the <c>type</c>.</summary>
     public SvgColorMatrixType Type { get; init; }
 
     /// <summary>Gets the <c>values</c>.</summary>
-    public EquatableArray<float> Values { get; init; }
+    public IReadOnlyList<float> Values { get; init => field = SvgList<float>.From(value); } = SvgList<float>.Empty;
 }
 
 /// <summary>One <c>feFuncR</c>, <c>feFuncG</c>, <c>feFuncB</c>, or <c>feFuncA</c> transfer function.</summary>
-/// <param name="Channel">The channel the function transfers.</param>
-/// <param name="Type">The function type.</param>
-/// <param name="TableValues">The <c>tableValues</c> list.</param>
-/// <param name="Slope">The <c>slope</c>.</param>
-/// <param name="Intercept">The <c>intercept</c>.</param>
-/// <param name="Amplitude">The <c>amplitude</c>.</param>
-/// <param name="Exponent">The <c>exponent</c>.</param>
-/// <param name="Offset">The <c>offset</c>.</param>
-internal sealed record SvgFeFunc(
-    SvgChannel Channel,
-    SvgFuncType Type,
-    EquatableArray<float> TableValues,
-    float Slope,
-    float Intercept,
-    float Amplitude,
-    float Exponent,
-    float Offset) : SvgNode;
+public sealed record SvgFeFunc : SvgNode
+{
+    /// <summary>Gets the channel the function transfers.</summary>
+    public SvgChannel Channel { get; init; }
+
+    /// <summary>Gets the function <c>type</c>.</summary>
+    public SvgFuncType Type { get; init; }
+
+    /// <summary>Gets the <c>tableValues</c> list.</summary>
+    public IReadOnlyList<float> TableValues { get; init => field = SvgList<float>.From(value); } = SvgList<float>.Empty;
+
+    /// <summary>Gets the <c>slope</c>; the default is 1.</summary>
+    public float Slope { get; init; } = 1;
+
+    /// <summary>Gets the <c>intercept</c>; the default is 0.</summary>
+    public float Intercept { get; init; }
+
+    /// <summary>Gets the <c>amplitude</c>; the default is 1.</summary>
+    public float Amplitude { get; init; } = 1;
+
+    /// <summary>Gets the <c>exponent</c>; the default is 1.</summary>
+    public float Exponent { get; init; } = 1;
+
+    /// <summary>Gets the <c>offset</c>; the default is 0.</summary>
+    public float Offset { get; init; }
+}
 
 /// <summary>An <c>feComponentTransfer</c>.</summary>
-internal sealed record SvgFeComponentTransfer : SvgFilterPrimitive
+public sealed record SvgFeComponentTransfer : SvgFilterPrimitive
 {
     /// <summary>Gets the red function, or <see langword="null"/>.</summary>
     public SvgFeFunc? FuncR { get; init; }
@@ -363,7 +393,7 @@ internal sealed record SvgFeComponentTransfer : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feMorphology</c>.</summary>
-internal sealed record SvgFeMorphology : SvgFilterPrimitive
+public sealed record SvgFeMorphology : SvgFilterPrimitive
 {
     /// <summary>Gets the <c>operator</c>.</summary>
     public SvgMorphologyOperator Operator { get; init; }
@@ -376,7 +406,7 @@ internal sealed record SvgFeMorphology : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feConvolveMatrix</c>.</summary>
-internal sealed record SvgFeConvolveMatrix : SvgFilterPrimitive
+public sealed record SvgFeConvolveMatrix : SvgFilterPrimitive
 {
     /// <summary>Gets the horizontal <c>order</c>.</summary>
     public int OrderX { get; init; } = 3;
@@ -385,7 +415,7 @@ internal sealed record SvgFeConvolveMatrix : SvgFilterPrimitive
     public int? OrderY { get; init; }
 
     /// <summary>Gets the <c>kernelMatrix</c>.</summary>
-    public EquatableArray<float> KernelMatrix { get; init; }
+    public IReadOnlyList<float> KernelMatrix { get; init => field = SvgList<float>.From(value); } = SvgList<float>.Empty;
 
     /// <summary>Gets the <c>divisor</c>, or <see langword="null"/> for the sum of the kernel.</summary>
     public float? Divisor { get; init; }
@@ -407,7 +437,7 @@ internal sealed record SvgFeConvolveMatrix : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feDisplacementMap</c>.</summary>
-internal sealed record SvgFeDisplacementMap : SvgFilterPrimitive
+public sealed record SvgFeDisplacementMap : SvgFilterPrimitive
 {
     /// <summary>Gets the <c>in2</c> input.</summary>
     public SvgFilterInput In2 { get; init; }
@@ -423,10 +453,10 @@ internal sealed record SvgFeDisplacementMap : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feTile</c>.</summary>
-internal sealed record SvgFeTile : SvgFilterPrimitive;
+public sealed record SvgFeTile : SvgFilterPrimitive;
 
 /// <summary>An <c>feDropShadow</c>; the color and opacity are the <c>flood-color</c> and <c>flood-opacity</c> style.</summary>
-internal sealed record SvgFeDropShadow : SvgFilterPrimitive
+public sealed record SvgFeDropShadow : SvgFilterPrimitive
 {
     /// <summary>Gets the horizontal offset.</summary>
     public float Dx { get; init; } = 2;
@@ -442,7 +472,7 @@ internal sealed record SvgFeDropShadow : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feImage</c>.</summary>
-internal sealed record SvgFeImage : SvgFilterPrimitive
+public sealed record SvgFeImage : SvgFilterPrimitive
 {
     /// <summary>Gets the <c>href</c>, or <see langword="null"/>.</summary>
     public SvgHref? Href { get; init; }
@@ -452,7 +482,7 @@ internal sealed record SvgFeImage : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feDiffuseLighting</c> or <c>feSpecularLighting</c>; the color is the <c>lighting-color</c> style.</summary>
-internal sealed record SvgFeLighting : SvgFilterPrimitive
+public sealed record SvgFeLighting : SvgFilterPrimitive
 {
     /// <summary>Gets whether the lighting is diffuse or specular.</summary>
     public SvgLightingKind Kind { get; init; }
@@ -474,7 +504,7 @@ internal sealed record SvgFeLighting : SvgFilterPrimitive
 }
 
 /// <summary>An <c>feTurbulence</c>.</summary>
-internal sealed record SvgFeTurbulence : SvgFilterPrimitive
+public sealed record SvgFeTurbulence : SvgFilterPrimitive
 {
     /// <summary>Gets the horizontal <c>baseFrequency</c>.</summary>
     public float BaseFrequencyX { get; init; }
@@ -496,7 +526,7 @@ internal sealed record SvgFeTurbulence : SvgFilterPrimitive
 }
 
 /// <summary>A <c>filter</c> element.</summary>
-internal sealed record SvgFilter : SvgElement
+public sealed record SvgFilter : SvgElement
 {
     /// <summary>Gets the <c>filterUnits</c>, or <see langword="null"/>.</summary>
     public SvgUnits? Units { get; init; }
@@ -517,7 +547,7 @@ internal sealed record SvgFilter : SvgElement
     public SvgLength? Height { get; init; }
 
     /// <summary>Gets the primitives in document order.</summary>
-    public EquatableArray<SvgFilterPrimitive> Primitives { get; init; }
+    public IReadOnlyList<SvgFilterPrimitive> Primitives { get; init => field = SvgList<SvgFilterPrimitive>.From(value); } = SvgList<SvgFilterPrimitive>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Primitives;

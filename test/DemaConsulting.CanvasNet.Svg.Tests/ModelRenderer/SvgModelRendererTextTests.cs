@@ -109,9 +109,9 @@ public class SvgModelRendererTextTests
         }
     }
 
-    /// <summary>Proves that the text a foreignObject and an unknown element hold is reported, as it is not drawn, and that the text of a nested svg is drawn and not reported.</summary>
+    /// <summary>Proves that the text a foreignObject and an unknown element hold is not reported, as those elements are dropped when the document is loaded, and that the text of a nested svg is drawn.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_SkippedContentHoldingText_IsReported()
+    public void SvgModelRenderer_Render_DroppedElementsHoldingText_ReportNothing()
     {
         // Arrange
         var svg = Std("<foreignObject width='5' height='5'>Words  here</foreignObject><svg width='9' height='9'><text>In</text></svg><widget><text>Deep</text></widget>");
@@ -122,9 +122,7 @@ public class SvgModelRendererTextTests
         // Assert
         using (model)
         {
-            Assert.Single(modelReports);
-            Assert.Equal(("svg-text-not-drawn", 2, "text is not drawn: HTML content of <foreignObject>, text inside unsupported element <widget> (2 elements; first: <foreignObject> 'Words here')"), (modelReports[0].Code, modelReports[0].Count, modelReports[0].Message));
-            Assert.Contains("foreignObject", modelReports[0].Message, StringComparison.Ordinal);
+            Assert.Empty(modelReports);
         }
     }
 
@@ -176,9 +174,9 @@ public class SvgModelRendererTextTests
         Assert.Equal(SvgFontSlant.Normal, second.FontStyle.Value);
     }
 
-    /// <summary>Proves that an <c>a</c> inside text is kept as a span, and a dropped element leaves a tombstone with its text.</summary>
+    /// <summary>Proves that an <c>a</c> inside text is kept as a span, and an unexpected element is dropped with a finding.</summary>
     [Fact]
-    public void SvgReader_Read_TextContent_KeepsAnchorsAndTombstonesWithTheirText()
+    public void SvgReader_Read_TextContent_KeepsAnchorsAndDropsUnexpectedElements()
     {
         // Arrange
         var document = SvgReader.Read($"<svg {Ns}><text>go <a fill='red'>there</a><widget>  two   words </widget></text></svg>");
@@ -187,46 +185,46 @@ public class SvgModelRendererTextTests
         var text = (SvgText)document.Root.Children[0];
 
         // Assert
+        Assert.Equal(2, text.Content.Count);
         var anchor = Assert.IsType<SvgTspan>(text.Content[1]);
         Assert.True(anchor.Anchor);
-        var tombstone = Assert.IsType<SvgOpaqueElement>(text.Content[2]);
-        Assert.Equal("widget", tombstone.Name);
-        Assert.Equal("two words ", tombstone.Sample);
-        Assert.Equal(14, tombstone.TextLength);
+        Assert.Contains(document.Diagnostics.Items, item => item.Code == "svg-unexpected-element" && item.Message.Contains("widget"));
     }
 
-    /// <summary>Proves that the reader keeps where the binding attributes were written, without it making two documents differ.</summary>
+    /// <summary>Proves that the reader keeps the binding attributes in the notes of the document, not on the node.</summary>
     [Fact]
-    public void SvgReader_Read_PositionBinding_KeepsItsSourceOutOfEquality()
+    public void SvgReader_Read_PositionBinding_IsKeptInTheNotesOfTheDocument()
     {
         // Arrange
         var first = SvgReader.Read($"<svg {Ns} xmlns:q='https://demaconsulting.com/canvasnet'><title>t</title><circle q:center='#i node:a' q:foo='x' r='1'/></svg>");
         var second = SvgReader.Read($"<svg {Ns} xmlns:cn='https://demaconsulting.com/canvasnet'><circle cn:center='#i node:a' r='1'/></svg>");
 
         // Act
-        var binding = first.Root.Children[0].Extras!.Binding!;
+        var binding = first.Notes.BindingOf(first.Root.Children[0])!;
 
-        // Assert: the prefix, the element index, and every attribute of the namespace are kept; equality ignores them
-        Assert.Equal("q", binding.Source!.Prefix);
-        Assert.Equal(2, binding.Source.ElementIndex);
-        Assert.Equal([("center", "#i node:a"), ("foo", "x")], binding.Source.Attributes);
-        Assert.Equal(binding, second.Root.Children[0].Extras!.Binding);
+        // Assert: every attribute of the namespace is kept, whatever the prefix; equality of the nodes ignores them
+        Assert.Equal([("center", "#i node:a"), ("foo", "x")], binding.Attributes);
+        Assert.Equal(binding.Center, second.Notes.BindingOf(second.Root.Children[0])!.Center);
+        Assert.Equal(first.Root.Children[0], second.Root.Children[0]);
     }
 
     /// <summary>
-    ///     Proves that the reader reports a style-sheet flood color apart from a plain attribute, and that a
+    ///     Proves that the reader takes a flood color from the style sheet as from an attribute without a finding, and that a
     ///     <c>line-height</c> attribute is ignored: <c>line-height</c> is a CSS property but not a presentation attribute
     ///     (SVG 2, Styling), so only a style sheet or the <c>style</c> attribute sets it.
     /// </summary>
     [Fact]
-    public void SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReportedAndIgnoredAsTheSpecSays()
+    public void SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReadAndIgnoredAsTheSpecSays()
     {
         // Arrange / Act
         var document = SvgReader.Read($"<svg {Ns} line-height='2'><filter id='f'><feFlood style='flood-color: red'/><feFlood flood-color='blue'/></filter></svg>");
         var fromStyle = SvgReader.Read($"<svg {Ns} style='line-height: 2'/>");
+        var floods = ((SvgFilter)document.Find("f")!).Primitives.Cast<SvgFeFlood>().ToList();
 
-        // Assert: one finding for the style sheet color, none for the plain attribute or for the line-height attribute
-        Assert.Equal(["svg-filter-color-style"], document.Diagnostics.Items.Select(i => i.Code));
+        // Assert: both colors are read and there is no finding; the line-height attribute is ignored
+        Assert.Equal(SvgValueKind.Value, floods[0].Style.FloodColor.Kind);
+        Assert.Equal(SvgValueKind.Value, floods[1].Style.FloodColor.Kind);
+        Assert.Empty(document.Diagnostics.Items);
         Assert.False(document.Root.Style.LineHeight.IsSpecified);
         Assert.True(fromStyle.Root.Style.LineHeight.IsSpecified);
     }

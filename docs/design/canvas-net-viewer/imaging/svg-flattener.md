@@ -219,23 +219,22 @@ it holds a `clipPath` of the visible region (the viewBox as placed, within the v
 and a group that clips to it and holds the content group, which maps the picture with one transform: the viewBox into
 the viewport (`width` and `height`, with the root `preserveAspectRatio`), then the viewport into the box (the
 `preserveAspectRatio` of the element, `xMidYMid meet` by default; when the element's value starts with `defer`
-(`SvgImage.DeferAspect`, which the reader and the writer keep because the aspect ratio value has no place for it), the
-`preserveAspectRatio` of the picture's own root applies when the root states one (`SvgRoot.AspectRatioSpecified`, so a
-root that states the default explicitly counts), and the value after the keyword otherwise). A `transform` on the root
-of the model of the picture, as the reader binds it, lies between the two (SVG 2): the content's transform is the
-viewBox into the viewport, then the root transform, then the placement, and the picture is then clipped to the box only,
-so the copy draws the file as the renderer draws it alone. The model of the picture is not changed (it is immutable);
-the children of its root, except the tombstones of what the model dropped, are rewritten as they are copied
-(**IdMapper**): every `id` is prefixed (`cnv{n}-`, with an `n` for which no id of the drawing starts with the prefix:
-the **Composer** collects the ids of the model of the drawing once, which the reader has decoded, so an id written with
-character references, `cnv&#49;-x`, counts as `cnv1-x`) and every reference to one is rewritten, all of them typed in
-the model: the `fill` and `stroke` paint servers, `clip-path`, `mask`, `filter`, and the markers of a style; the `href`
-of a `use`, a `textPath`, a gradient, a pattern, an `image`, and an `feImage` that names an element; and the `#id` of a
-position binding; two copies of one picture get two prefixes. The classes are prefixed too. The clip path the splice
-adds takes an id the picture does not use (`cnv1-clip`, else `cnv1-clip1`, and so on). The copy must stay a drawing the
-SVG reader accepts, so a splice that would make it deeper than `SvgLimits.MaxDepth` or give it more than
-`SvgLimits.MaxElements` is refused (`SpliceException`) and falls back like any other. The picture is charged to the
-pixel budget of the resolver as its placement size (`LoaderImageSource`), as a raster picture is.
+(`SvgAspectRatio.Defer`), the `preserveAspectRatio` of the picture's own root applies when the root states one
+(`SvgRoot.AspectRatio` is not `null`, so a root that states the default explicitly counts), and the value after the
+keyword otherwise). A `transform` on the root of the model of the picture, as the reader binds it, lies between the two
+(SVG 2): the content's transform is the viewBox into the viewport, then the root transform, then the placement, and the
+picture is then clipped to the box only, so the copy draws the file as the renderer draws it alone. The model of the
+picture is not changed (it is immutable); the children of its root are rewritten as they are copied (**IdMapper**):
+every `id` is prefixed (`cnv{n}-`, with an `n` for which no id of the drawing starts with the prefix: the **Composer**
+collects the ids of the model of the drawing once, which the reader has decoded, so an id written with character
+references, `cnv&#49;-x`, counts as `cnv1-x`) and every reference to one is rewritten, all of them typed in the model:
+the `fill` and `stroke` paint servers, `clip-path`, `mask`, `filter`, and the markers of a style; the `href` of a `use`,
+a `textPath`, a gradient, a pattern, an `image`, and an `feImage` that names an element; and the `#id` of a position
+binding; two copies of one picture get two prefixes. The classes are prefixed too. The clip path the splice adds takes
+an id the picture does not use (`cnv1-clip`, else `cnv1-clip1`, and so on). The copy must stay a drawing the SVG reader
+accepts, so a splice that would make it deeper than `SvgLimits.MaxDepth` or give it more than `SvgLimits.MaxElements` is
+refused (`SpliceException`) and falls back like any other. The picture is charged to the pixel budget of the resolver as
+its placement size (`LoaderImageSource`), as a raster picture is.
 
 **Nothing outside the document.** A spliced picture refers to nothing outside the drawing that holds it, so a reader of
 the copy loads nothing it was not shown. `SvgPictureSplicer.CheckSelfContained` refuses (with a `SpliceException` naming
@@ -371,7 +370,8 @@ there. `SourceNotes` holds every note for the strict policy.
 #### Position Bindings
 
 The composition (`SvgFlattener.Compose.cs`) bakes the position bindings of the drawing (`cn:x2y2="#image selector"` and
-the others). The model keeps them on the element (`SvgExtras.Binding`, with where they were read from). The pictures are
+the others). The model keeps them in the side table of the document, by node (`SvgNotes`, reached through friend
+access), not on the element. The pictures are
 drawn once: the recording resolver also implements `IImagePositionResolver`, so during detection it records, per link,
 the union of the selectors the bindings ask for (at most `PositionSelection.MaxSelectors`), and `DrawRecorded` draws a
 link with selectors through `ResolveWithPositions` and keeps the positions in its `Capture` (with the selectors and the
@@ -384,15 +384,16 @@ second time.
 
 With the strict option, a binding that was not resolved is `svg-binding-failed` after the check of the links that were
 not drawn, before anything is written. **Composer.Bake** finds the element of each resolved binding by the index the
-reader recorded (`SvgBindingSource.ElementIndex`: the number of elements before it in document order, dropped elements
-counted, the number the renderer's report names), writes the two numbers into its coordinates (`x1`/`y1` or `x2`/`y2`
-of a `line`, `cx`/`cy` of a `circle` or an `ellipse`, `x` and `y` of a `text`, rounded to three decimals as the
-binding reports them), and removes the binding from the element (and its `Extras` when nothing else is left); the
-writer declares the CanvasNet namespace only while an element still has a binding. `FlattenResult.ResolvedBindings`
-and `UnresolvedBindings` count the bindings of the drawing; each unresolved one keeps its attribute and numbers and is a
-warning in `Diagnostics`; and `Flattened` is true when a link was replaced or a binding was baked. A nested SVG file is
-replaced as one picture with its own bindings drawn into it (by the loader); one kept as a link is not rewritten.
-Requirement: `CanvasNetViewer-Imaging-SvgFlattener-Bindings`.
+reader recorded (`SvgPositionBinding.ElementIndex`: the 0-based index of the node in the model's document order, the
+root being 0, the number the renderer's report names), writes the two numbers into its coordinates (`x1`/`y1` or
+`x2`/`y2` of a `line`, `cx`/`cy` of a `circle` or an `ellipse`, `x` and `y` of a `text`, rounded to three decimals as
+the binding reports them), and removes the binding from the element's notes (a rewrite that replaces a node carries the
+notes of the original to the copy through `SvgNotes.Set`); the writer declares the CanvasNet namespace only while an
+element still has a binding. `FlattenResult.ResolvedBindings` and `UnresolvedBindings` count the bindings of the
+drawing; each unresolved one keeps its attribute and numbers and is a warning in `Diagnostics`; and `Flattened` is true
+when a link was replaced or a binding was baked. A nested SVG file is replaced as one picture with its own bindings
+drawn into it (by the loader); one kept as a link is not rewritten. Requirement:
+`CanvasNetViewer-Imaging-SvgFlattener-Bindings`.
 
 #### Error Handling
 
@@ -410,8 +411,9 @@ through `SourceLoader.Read`, with the message `'holder' embeds 'href': ...`). `A
   `KindOfName`), `Read` (the mapping of library exceptions), `FindOptionProblem` (the scale), `CanWriteSvg` and
   `LoadSvgOutput` (the SVG of a picture, through `LoaderImageSource` and the `VectorSink`), and `SvgModelNotes`.
 - **ImageWriter** - `CheckTarget`, `StagedOutput`, and `PublishAll`.
-- **CanvasNetSvg** - the typed model (`SvgDocument` and its nodes, `SvgStyle`, `SvgLimits`), `SvgReader` and `SvgWriter`
-  (the only reading and writing of a drawing), and `SvgModelRenderer` with `SvgLoadOptions.ImageResolver` and
+- **CanvasNetSvg** - the public document model (`SvgDocument` and its nodes, `SvgStyle`) and, through friend access,
+  the side table (`SvgNotes`), `SvgLimits`, `SvgReader` and `SvgWriter` (the only reading and writing of a drawing),
+  and `SvgModelRenderer` with `SvgLoadOptions.ImageResolver` and
   `BindingHandler` (the one renderer, which finds the placements and resolves the bindings).
 - **CanvasNet core library** - `FolderImageResolver` (with its internal static `ToReferencePath`, `DescribeFailure`,
   `DescribeDenial`, and `DescribeUnknownFormat`, shared so that the notes of the embedding are those of the resolver),

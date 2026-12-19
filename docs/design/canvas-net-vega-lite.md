@@ -410,10 +410,11 @@ the core `Surface` and `Rgba32`. The dependency is modeled in the SysML2 model a
 records dependencies at the system level only, as for every other satellite system). No `InternalsVisibleTo` entry was
 added for the system: the `Files` subsystem is public core API.
 
-`CanvasNetVegaLite` also references the `DemaConsulting.CanvasNet.Svg` package (a project reference, with
-`InternalsVisibleTo` from the Svg project to the VegaLite project): the `SceneSvgBuilder` unit of the `Scenegraph`
-subsystem builds the SVG export with its internal typed model and writer. The Svg package references only the core
-library, so the dependency has no cycle, and the public API of both packages is unchanged.
+`CanvasNetVegaLite` also references the `DemaConsulting.CanvasNet.Svg` package (a project reference): the
+`SceneSvgBuilder` unit of the `Scenegraph`
+subsystem builds the SVG export with the public SVG document model (`SvgDocument`, the nodes, `SvgFactory`, and
+`SvgDocument.ToSvgString`), through its public API only (no friend access). The Svg package references only the core
+library, so the dependency has no cycle, and the public API of this package is unchanged.
 
 **`CanvasNetVegaLite` must never reference `DemaConsulting.CanvasNet.Charts`, `DemaConsulting.CanvasNet.Pdf`,
 `DemaConsulting.CanvasNet.Pptx`, `DemaConsulting.CanvasNet.Vsdx`, `DemaConsulting.CanvasNet.Render3D`, or
@@ -868,7 +869,7 @@ into the surface, centered (a chart without area is not scaled); and the paintin
 - **Quality**: Zero warnings, full test coverage, complete documentation
 - **Portability**: Compatible across supported .NET platforms
 - **Dependency direction**: `CanvasNetVegaLite` must never reference `CanvasNetCharts`, `CanvasNetPdf`, `CanvasNetPptx`,
-  `CanvasNetVsdx`, `CanvasNetRender3D`, or `CanvasNetScad`; it references `CanvasNetSvg` only for the internal typed
+  `CanvasNetVsdx`, `CanvasNetRender3D`, or `CanvasNetScad`; it references `CanvasNetSvg` only for the public document
   model of the SVG export (see Dependencies above)
 - **Static rendering**: A chart is a still picture. Interaction (events, bindings, tooltips, links, cursors,
   accessibility annotations) has no meaning and is either ignored without a report (`tooltip`, `href`, `description`,

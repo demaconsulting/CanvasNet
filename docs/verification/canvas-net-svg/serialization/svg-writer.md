@@ -52,11 +52,11 @@ words read back unchanged.
 ##### CanvasNetSvg-Serialization-SvgWriter-ContentFidelity: Content Is Never Altered
 
 **Tests**: `SvgWriter_Write_IndentOption_DoesNotAlterTextContent`,
-`SvgWriter_Write_TombstonesFaultsAndTags_AreNotWritten`, `SvgWriter_Write_LineBreaksInText_AreWrittenAsLineFeeds`,
+`SvgWriter_Write_DroppedElementsAndFaults_AreNotWritten`, `SvgWriter_Write_LineBreaksInText_AreWrittenAsLineFeeds`,
 `SvgWriter_Write_ProgrammaticModel_ReadsBackEqual`
 
-Asserts an indented document keeps a text run's white space byte for byte and reads back equal; asserts a tombstone, a
-faulted attribute value, and a tag value do not appear in the text; asserts a carriage return and line feed in text are
+Asserts an indented document keeps a text run's white space byte for byte and reads back equal; asserts a dropped
+element and a faulted attribute value do not appear in the text; asserts a carriage return and line feed in text are
 written as one line feed; builds a model by hand with no reader and asserts it reads back equal.
 
 ##### CanvasNetSvg-Serialization-SvgWriter-Errors: Bad Input Fails Loudly

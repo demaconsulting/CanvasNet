@@ -16,7 +16,9 @@ Round-trip fidelity is semantic, not textual: loading the written text yields a 
 the text differs from the original (the cascade becomes attributes, relative path commands become absolute, white
 space between elements is normalized). Content the model does not represent is dropped with a finding, not kept.
 
-The subsystem is internal in this step and is not used by `SvgCodec`.
+The subsystem is internal, except `SvgWriterOptions`, which the public `SvgDocument.ToSvgString` and `SvgDocument.Save`
+take; the public entry points of `SvgDocument` call the reader and the writer, and `SvgCodec` reads through the reader
+too.
 
 ### Units
 
@@ -43,13 +45,15 @@ built by a producer can be written without any reading code.
 
 **Error classes of the reader.** A document is failed (`InvalidDataException` naming the limit) only when it is not
 well-formed, declares a DTD, has a root other than `svg`, or exceeds a budget. A malformed attribute never fails the
-load: a *strict* one (geometry, `d`, `points`, `transform`, the root `viewBox`) is stored as a deferred fault on its
-node because the renderer today throws only for elements it reaches, a *tolerant* one (root size, paint servers,
+load: a *strict* one (geometry, `d`, `points`, `transform`, the root `viewBox`) is kept as a deferred fault of its node
+in the side table of the document (not on the node) because the renderer throws only for elements it reaches, a
+*tolerant* one (root size, paint servers,
 filters, markers, text lists) falls back to its default with an `svg-invalid-value` finding, and an invalid
 presentation value is dropped with the same finding so the next lower cascade tier applies.
 
-**Findings.** Codes are stable and prefixed `svg-`: `svg-unknown-element`, `svg-foreign-namespace`,
-`svg-unexpected-element`, `svg-invalid-value`, `svg-unsupported-href`, and `svg-deferred-error`.
+**Findings.** Codes are stable and prefixed `svg-`: `svg-unknown-element`, `svg-unsupported-element`,
+`svg-foreign-namespace`, `svg-unexpected-element`, `svg-invalid-value`, `svg-unsupported-href`, and
+`svg-deferred-error`. They are the document's public `Diagnostics`, not data of the nodes.
 
 **Intentional deviations from the renderer.** Elements outside the SVG namespace are dropped (the renderer matches
 local names only); `flood-color`, `flood-opacity`, and `lighting-color` honor the CSS cascade (the renderer reads them

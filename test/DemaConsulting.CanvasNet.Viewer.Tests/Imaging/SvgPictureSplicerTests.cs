@@ -49,7 +49,7 @@ public class SvgPictureSplicerTests
     /// <returns>The group that replaces the element.</returns>
     private static SvgGroup Splice(SvgDocument picture, SpliceBox box, string hostAttributes = "", string prefix = "p-")
     {
-        return SvgPictureSplicer.Splice(picture, Host(hostAttributes), box, prefix);
+        return SvgPictureSplicer.Splice(picture, Host(hostAttributes), box, prefix, new SvgNotes());
     }
 
     /// <summary>
@@ -237,8 +237,8 @@ public class SvgPictureSplicerTests
         Assert.Contains("'50%'", Assert.Throws<SpliceException>(() => Splice(Picture("width='50%' height='10'"), box)).Message, StringComparison.Ordinal);
         Assert.Contains("'2em'", Assert.Throws<SpliceException>(() => Splice(Picture("height='2em' width='3'"), box)).Message, StringComparison.Ordinal);
         Assert.Contains("no usable size", Assert.Throws<SpliceException>(() => Splice(Picture("viewBox='0 0 1 1'"), new SpliceBox(0, 0, 0, 5))).Message, StringComparison.Ordinal);
-        Assert.Throws<ArgumentNullException>(() => SvgPictureSplicer.Splice(null!, Host(), box, "p-"));
-        Assert.Throws<ArgumentNullException>(() => SvgPictureSplicer.Splice(Picture("viewBox='0 0 1 1'"), null!, box, "p-"));
+        Assert.Throws<ArgumentNullException>(() => SvgPictureSplicer.Splice(null!, Host(), box, "p-", new SvgNotes()));
+        Assert.Throws<ArgumentNullException>(() => SvgPictureSplicer.Splice(Picture("viewBox='0 0 1 1'"), null!, box, "p-", new SvgNotes()));
         Assert.Throws<ArgumentException>(() => Splice(Picture("viewBox='0 0 1 1'"), box, prefix: string.Empty));
     }
 
@@ -441,14 +441,14 @@ public class SvgPictureSplicerTests
             + "<image id='pic' href='#other' width='5' height='5'/><line cn:x2y2='#pic node:A' x2='1' y2='1'/></svg>");
 
         // Act
-        var group = Splice(picture, new SpliceBox(0, 0, 10, 10));
+        var notes = new SvgNotes();
+        var group = SvgPictureSplicer.Splice(picture, Host(), new SpliceBox(0, 0, 10, 10), "p-", notes);
 
         // Assert
         var content = InnerOf(group).Children;
         var image = Assert.IsType<SvgImage>(content[0]);
         Assert.Equal("#p-other", image.Href!.Value.Raw);
-        Assert.Equal("#p-pic node:A", content[1].Extras!.Binding!.X2Y2);
-        Assert.Null(content[1].Extras!.Binding!.Source);
+        Assert.Equal("#p-pic node:A", notes.BindingOf(content[1])!.X2Y2);
     }
 
     /// <summary>
@@ -519,7 +519,7 @@ public class SvgPictureSplicerTests
         // Assert: the root's own values, and the initial values for the rest
         Assert.Equal(SvgValue<SvgPaint>.Of(new SvgPaintColor(new DemaConsulting.CanvasNet.Canvas.Rgba32(255, 0, 0, 255))).Value, style.Fill.Value);
         Assert.Equal(3f, style.StrokeWidth.Value.Value);
-        Assert.Equal(20f, style.FontSize.Value.Value);
+        Assert.Equal(20f, style.FontSize.Value.Length.Value);
         Assert.Equal(SvgPaintNone.Instance, style.Stroke.Value);
         Assert.Equal(SvgValueKind.Initial, style.Opacity.Kind);
         Assert.Equal(SvgDisplay.None, style.Display.Value);
@@ -562,7 +562,7 @@ public class SvgPictureSplicerTests
             + "systemLanguage='en' href='p.mmd' x='1' y='2' width='3' height='4' preserveAspectRatio='none'><title>T</title></image></svg>").Root.Children.Single();
 
         // Act
-        var group = SvgPictureSplicer.Splice(Picture("viewBox='0 0 10 10'"), host, new SpliceBox(1, 2, 3, 4), "p-");
+        var group = SvgPictureSplicer.Splice(Picture("viewBox='0 0 10 10'"), host, new SpliceBox(1, 2, 3, 4), "p-", new SvgNotes());
 
         // Assert
         Assert.Equal("i", group.Id);
@@ -571,8 +571,8 @@ public class SvgPictureSplicerTests
         Assert.Equal(.5f, group.Style.Opacity.Value);
         Assert.Equal("c", group.Style.ClipPath.Value.Id);
         Assert.Equal(SvgValueKind.Unspecified, group.Style.ImageRendering.Kind);
-        Assert.Equal("T", group.Extras!.Title);
-        Assert.Equal("en", group.Extras.Conditions!.SystemLanguage);
+        Assert.Equal("T", group.Title);
+        Assert.Equal("en", group.Conditions!.SystemLanguage);
         Assert.Equal(2, group.Children.Count);
     }
 
@@ -589,8 +589,8 @@ public class SvgPictureSplicerTests
         var before = (picture.Root, host);
 
         // Act
-        var once = SvgPictureSplicer.Splice(picture, host, new SpliceBox(0, 0, 10, 10), "p-");
-        var twice = SvgPictureSplicer.Splice(picture, host, new SpliceBox(0, 0, 10, 10), "p-");
+        var once = SvgPictureSplicer.Splice(picture, host, new SpliceBox(0, 0, 10, 10), "p-", new SvgNotes());
+        var twice = SvgPictureSplicer.Splice(picture, host, new SpliceBox(0, 0, 10, 10), "p-", new SvgNotes());
 
         // Assert
         Assert.Equal(before, (picture.Root, host));
@@ -640,7 +640,7 @@ public class SvgPictureSplicerTests
     [Theory]
     [InlineData("defer xMaxYMax slice", "preserveAspectRatio='xMinYMin meet'", new double[] { 10, 20, 2, 2, 10, 20, 200, 100 })]
     [InlineData("defer xMaxYMax slice", "", new double[] { -190, 20, 4, 4, 10, 20, 200, 200 })]
-    [InlineData("defer", "preserveAspectRatio='xMaxYMax meet'", new double[] { 10, 120, 2, 2, 10, 120, 200, 100 })]
+    [InlineData("defer xMidYMid", "preserveAspectRatio='xMaxYMax meet'", new double[] { 10, 120, 2, 2, 10, 120, 200, 100 })]
     [InlineData("defer xMaxYMax slice", "preserveAspectRatio='xMidYMid meet'", new double[] { 10, 70, 2, 2, 10, 70, 200, 100 })]
     [InlineData("xMaxYMax slice", "preserveAspectRatio='xMinYMin meet'", new double[] { -190, 20, 4, 4, 10, 20, 200, 200 })]
     public void SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture(string imageAspect, string rootAspect, double[] expected)
@@ -700,7 +700,6 @@ public class SvgPictureSplicerTests
 
         // Assert: the picture's findings were reported by the reader, and what is left is the use without a link and the rect
         Assert.NotEmpty(picture.Diagnostics.Items);
-        Assert.DoesNotContain(All(group), node => node is SvgOpaqueElement);
         Assert.Contains(All(group), node => node is SvgRect { Width.Value: 5 });
     }
 

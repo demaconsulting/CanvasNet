@@ -81,7 +81,7 @@ public static partial class MontageBuilder
     ///     The font families of a label: the bundled Liberation Sans, then the fonts with its metrics that ship with the
     ///     common systems, as the producers of diagrams write their sans-serif text.
     /// </summary>
-    internal static readonly EquatableArray<string> LabelFamilies = new(["Liberation Sans", "Arial", "Helvetica", "sans-serif"]);
+    internal static readonly IReadOnlyList<string> LabelFamilies = ["Liberation Sans", "Arial", "Helvetica", "sans-serif"];
 
     /// <summary>
     ///     The SVG of a picture that is spliced into a cell.
@@ -282,10 +282,9 @@ public static partial class MontageBuilder
             viewBox = new SvgViewBox(0, 0, (float)declared.Item1, (float)declared.Item2);
         }
 
-        return new SvgDocument(
-            root with { Width = SvgLength.User(width), Height = SvgLength.User(height), ViewBox = viewBox },
-            document.Diagnostics,
-            document.DroppedAttributes);
+        var notes = document.Notes.Clone();
+        var fitted = notes.Carry(root, root with { Width = SvgLength.User(width), Height = SvgLength.User(height), ViewBox = viewBox });
+        return new SvgDocument(fitted, document.Diagnostics, notes);
     }
 
     /// <summary>
@@ -303,6 +302,9 @@ public static partial class MontageBuilder
 
         /// <summary>The children of the root, in order.</summary>
         private readonly List<SvgNode> _nodes = [];
+
+        /// <summary>The side information of the spliced pictures' nodes.</summary>
+        private readonly SvgNotes _notes = new();
 
         /// <summary>The size in bytes the sheet is charged so far.</summary>
         private long _bytes;
@@ -366,7 +368,7 @@ public static partial class MontageBuilder
             var host = new SvgImage
             {
                 AspectRatio = _request.Sheet.Fit == FitMode.Stretch ? new SvgAspectRatio(SvgAlign.None, false) : SvgAspectRatio.Default,
-                Extras = new SvgExtras(Title: Clean(label))
+                Title = Clean(label)
             };
             var box = new SpliceBox(x, y, _layout.CellWidth, _layout.CellHeight);
             try
@@ -374,7 +376,7 @@ public static partial class MontageBuilder
                 // The size is counted before the picture is copied
                 var data = Math.Min(size.DataCharacters, picture.Bytes);
                 Charge(picture.Bytes - data, data);
-                _nodes.Add(SvgPictureSplicer.Splice(picture.Document, host, box, string.Create(CultureInfo.InvariantCulture, $"cell{index + 1}-")));
+                _nodes.Add(SvgPictureSplicer.Splice(picture.Document, host, box, string.Create(CultureInfo.InvariantCulture, $"cell{index + 1}-"), _notes));
             }
             catch (SpliceException ex)
             {
@@ -423,7 +425,7 @@ public static partial class MontageBuilder
                 Height = SvgLength.User(_layout.CellHeight),
                 AspectRatio = new SvgAspectRatio(SvgAlign.None, false),
                 Href = SvgHref.Parse(uri),
-                Extras = new SvgExtras(Title: Clean(label))
+                Title = Clean(label)
             });
             _elements += 2;
         }
@@ -447,19 +449,17 @@ public static partial class MontageBuilder
                 Style = new SvgStyle
                 {
                     Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(placement.Color)),
-                    FontFamily = SvgValue<EquatableArray<string>>.Of(LabelFamilies),
-                    FontSize = SvgValue<SvgLength>.Of(SvgLength.User(ContactSheet.LabelFontSize)),
+                    FontFamily = SvgValue<IReadOnlyList<string>>.Of(LabelFamilies),
+                    FontSize = SvgValue<SvgFontSize>.Of(SvgLength.User(ContactSheet.LabelFontSize)),
                     TextAnchor = SvgValue<SvgTextAnchor>.Of(SvgTextAnchor.Middle)
                 },
                 Space = SvgXmlSpace.Preserve,
-                Position = new SvgTextPosition(
-                    new EquatableArray<SvgLength>([SvgLength.User(placement.X)]),
-                    new EquatableArray<SvgLength>([SvgLength.User(placement.Baseline)]),
-                    default,
-                    default,
-                    default,
-                    null),
-                Content = new EquatableArray<SvgNode>([new SvgTextRun(Clean(placement.Text))])
+                Position = new SvgTextPosition
+                {
+                    X = [SvgLength.User(placement.X)],
+                    Y = [SvgLength.User(placement.Baseline)],
+                },
+                Content = [new SvgTextRun(Clean(placement.Text))]
             });
             _elements++;
         }
@@ -479,9 +479,9 @@ public static partial class MontageBuilder
                 Width = SvgLength.User(_layout.Width),
                 Height = SvgLength.User(_layout.Height),
                 ViewBox = new SvgViewBox(0, 0, _layout.Width, _layout.Height),
-                Children = new EquatableArray<SvgNode>([.. _nodes])
+                Children = _nodes
             };
-            var document = new SvgDocument(root);
+            var document = new SvgDocument(root, null, _notes);
             string text;
             try
             {

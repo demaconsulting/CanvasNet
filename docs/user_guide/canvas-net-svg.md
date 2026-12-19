@@ -9,13 +9,14 @@
 see the Installation section of the project README.
 
 The `SvgCodec` static class decodes and rasterizes a common real-world subset of SVG documents into a `Surface` of
-caller-chosen pixel dimensions. `SvgCodec` is decode-only: there is no `Save`. It supports basic shapes (`rect`,
-`circle`, `ellipse`, `line`, `polyline`, `polygon`, `path`), grouping (`g`) with cascading presentation attributes,
-`transform` functions, linear/radial gradients (including `xlink:href`/`href` template inheritance), `use` references,
-`marker` elements (referenced via `marker-start`/`marker-mid`/`marker-end`, with `markerWidth`/ `markerHeight`,
-`refX`/`refY`, `markerUnits`, `orient`, and an optional `viewBox`; as in SVG 2 and browsers, the `marker-end` of a
-closed path or a `polygon` is drawn at its first point, oriented by bisecting the closing and the first segment, and the
-marker content is clipped to its `markerWidth` by `markerHeight` viewport unless the marker sets `overflow="visible"` or
+caller-chosen pixel dimensions. `SvgCodec` only decodes: it has no `Save` (to build, change, or write SVG, use the
+document model described under *SVG document model* below). It supports basic shapes (`rect`, `circle`, `ellipse`,
+`line`, `polyline`, `polygon`, `path`), grouping (`g`) with cascading presentation attributes, `transform` functions,
+linear/radial gradients (including `xlink:href`/`href` template inheritance), `use` references, `marker` elements
+(referenced via `marker-start`/`marker-mid`/`marker-end`, with `markerWidth`/ `markerHeight`, `refX`/`refY`,
+`markerUnits`, `orient`, and an optional `viewBox`; as in SVG 2 and browsers, the `marker-end` of a closed path or a
+`polygon` is drawn at its first point, oriented by bisecting the closing and the first segment, and the marker content
+is clipped to its `markerWidth` by `markerHeight` viewport unless the marker sets `overflow="visible"` or
 `overflow="auto"`), `filter` elements (referenced via the `filter` presentation attribute on any directly renderable
 shape or `text` element, or on a `g`/`symbol` reference/`use` element - applied to the whole referenced subtree as a
 single unit - with `x`/`y`/`width`/`height` filter-region attributes, `filterUnits`, `primitiveUnits` (under
@@ -71,8 +72,9 @@ findings of the load: writing a drawing as SVG lists them as unsupported notes, 
 error with `--strict`). The `transform` of the outermost `svg` (SVG 2) maps its viewport: the viewBox into the viewport
 (which has the size of the viewBox), then the transform, then the viewport onto the picture, with the origin at the top
 left of the viewport. Well-formed but out-of-scope constructs (`animate`/SMIL, `foreignObject`, and any element inside a
-`filter` that is not a filter primitive) are skipped/dropped so the rest of the document still renders (text that is
-skipped this way is reported, see *Unsupported Features* below); malformed/unparseable input throws
+`filter` that is not a filter primitive) are skipped/dropped so the rest of the document still renders (an element that
+is dropped when the document is read gets a finding on `SvgDocument.Diagnostics`, see *SVG document model* below; text
+that is skipped while drawing is reported, see *Unsupported Features* below); malformed/unparseable input throws
 `InvalidDataException`; for a document that is not well-formed XML the message names the line and column of the error
 (and says that `--` is not allowed inside an XML comment when that is the cause).
 
@@ -639,9 +641,9 @@ set. Content drawn through `use`, `marker`, `pattern`, `mask`, and `clipPath` re
 (inside `defs`, or a `switch` child that is not chosen) does not.
 
 - `svg-text-not-drawn` (`SvgUnsupportedFeature.TextNotDrawnCode`): text that is not drawn at all - text on a `textPath`,
-  an unknown element inside a `text`, the HTML of a `foreignObject`, a `text` inside an unknown element, or a `switch`
-  without a drawable child, text with a negative `font-size`, text under a transform that overflows, and text whose
-  coordinates are beyond the supported range.
+  a `switch` without a drawable child, text with a negative `font-size`, text under a transform that overflows, and text
+  whose coordinates are beyond the supported range. The text of a `foreignObject` or of an unknown element is not
+  reported here: the load drops those elements with a finding of their own.
 - `svg-text-unsupported` (`SvgUnsupportedFeature.TextUnsupportedCode`): text drawn without a feature it uses - `rotate`,
   `textLength`, a vertical `writing-mode`, `direction: rtl`, `dominant-baseline`,
   `alignment-baseline`, `text-decoration`, an unsupported `baseline-shift`, and a character that no font has a glyph
@@ -805,6 +807,150 @@ fallback (no raster `r:embed`/`r:link`, only `<a:extLst>/<a:ext>` wrapping an
 referenced SVG's own intrinsic size - no extra caller code is required beyond calling
 `PptxDocument.Render` itself.
 
+### SVG document model
+
+The `DemaConsulting.CanvasNet.Svg.Model` namespace of the same package is a public, typed, immutable model of an SVG
+document: a tree of records that follow the SVG elements and attributes (`SvgDocument`, `SvgRoot`, `SvgGroup`,
+`SvgRect`, `SvgCircle`, `SvgPath`, `SvgText`, `SvgImage`, `SvgLinearGradient`, `SvgPattern`, `SvgClipPath`, `SvgMask`,
+`SvgMarker`, `SvgFilter` with its primitives, and the rest). Use it to build a drawing in code, to write it as SVG, to
+read an SVG file into something you can inspect or change, and to draw it. `SvgCodec` is the one-call way to
+rasterize a file; the document model is the way to make, change, and save SVG. Both draw through the same renderer, so
+a document looks the same either way. The four diagram packages (`MathMl`, `Mermaid`, `PlantUml`, and `VegaLite`) build
+their SVG export with this model through its public API.
+
+#### Loading, Saving, and Rendering
+
+- `SvgDocument.Parse(string)` reads a document from SVG text.
+- `SvgDocument.Load(Stream)` and `SvgDocument.Load(string path)` read a document from a stream (left open) or a file.
+- `document.ToSvgString(SvgWriterOptions?)` writes the document as SVG text, without an XML declaration.
+- `document.Save(Stream, options?)` and `document.Save(path, options?)` write UTF-8 without a byte order mark.
+- `document.Render(width, height, options?, fonts?)` draws the document onto a new `Surface` of that size; you dispose
+  the surface.
+- `document.RenderOnto(surface, options?, fonts?)` draws the document onto an existing surface, over its pixels.
+- `document.Descendants()` enumerates every node in document order, `document.Find(id)` finds a node by id,
+  `document.Resolve<T>(reference)` follows a typed reference (`null` when it dangles or names another kind of node), and
+  `document.ParentOf(node)` finds the parent of a node of the document.
+
+A load is hardened and budgeted: it never resolves a DTD or an external resource, and it throws `InvalidDataException`
+for a document that is not well-formed XML, declares a DTD, has a root other than `svg`, or exceeds a budget. Every
+overload takes an optional `SvgReadOptions` (`SvgDocument.Parse(text, options)`, `Load(stream, options)`, and
+`Load(path, options)`), and `SvgLoadOptions.ReadOptions` gives the same budgets to `SvgCodec`. Without options the safe
+ceilings apply: `MaxDocumentCharacters` (5,000,000 characters in all), `MaxImageDataCharacters` (embedded `data:` image
+text), `MaxElements` (100,000), `MaxDepth` (100), `MaxAttributeLength` (1,000,000 characters in one attribute), and
+`MaxGeometryWork` (1,000,000 path commands and points). A host that reads an untrusted document sets tighter values:
+`new SvgReadOptions { MaxElements = 5_000, MaxImageDataCharacters = 1_000_000 }`. A budget can only be tightened, so a
+value of zero or above the ceiling throws `ArgumentOutOfRangeException`, and a document over a budget fails the same
+way every time, with a message that names the budget. A load never fetches a linked picture: the policy for those is
+`SvgLoadOptions.ImageResolver` (and `UseSystemFonts` for fonts), applied when the document is drawn. `Render` and
+`RenderOnto` take the `SvgLoadOptions` and the font faces of `SvgCodec` and apply the same render budgets.
+`SvgWriterOptions` has `Indent`
+(two spaces per level, never inside `text`, whose white space is content) and `XlinkHref` (write `xlink:href`, the
+default, or the SVG 2 `href`).
+
+The text that is written is deterministic and means the same as the document, but it is not the text of a file the
+document was read from: the CSS cascade is resolved into presentation attributes, so the output has no `style` attribute
+and no `style` element, and relative path commands keep the form they were written in. Reading the written text gives a
+document that is equal to the one that was written.
+
+#### Numbers
+
+Every number of the model is a `float`: the lengths, the view box, the path commands, the points, the gradient stop
+offsets, the opacities, and the transforms (`Matrix3x2`). It is the type of the canvas (`Vector2`, `Matrix3x2`, and
+`Geometry.Path`), so a document is drawn without converting, and a chart with 100,000 marks stays compact. The writer
+writes the shortest text that reads back to the same `float`, so a number never changes in a round trip. The renderer
+converts units and compares limits in `double` and narrows once. You can pass a `double` wherever you give a number to a
+helper (`SvgFactory`, `SvgPathBuilder`) and to a length (`Width = 200`, `Rx = 2.5`): it is narrowed once. An `SvgLength`
+is a number with a unit (`SvgUnit`: `Px`, `Pt`, `Mm`, `Em`, `Percent`, and the rest); for a CSS math function (`calc()`,
+`min()`, `max()`, `clamp()`) it holds the text of the expression, which the renderer evaluates when it draws. The
+expression is kept as written and is not parsed into a tree.
+
+#### Building a Document
+
+A node is an immutable record: set its properties with an object initializer, and give a list as a collection
+expression (`Children = [a, b]`). `SvgFactory` makes the common nodes with `double` arguments: `Document`, `Group`,
+`Rect`, `Circle`, `Ellipse`, `Line`, `Polyline`, `Polygon`, `Path`, `Text`, `Use`, and `Style`, and the transforms
+`Translate`, `Scale`, and `Rotate`. `SvgFactory.Style` specifies only the properties you name: `fill`, `stroke`,
+`strokeWidth`, `opacity`, `fillOpacity`, `strokeOpacity`, `fontFamily`, `fontSize`, `fontWeight`, `textAnchor`,
+`strokeDashArray`, `markerStart`, `markerMid`, `markerEnd`, `strokeLineCap`, and `strokeLineJoin`. For any other
+property, build an `SvgStyle` (a flat record with one `SvgValue<T>` per property) directly. A paint is made with
+`SvgPaint.None`, `SvgPaint.CurrentColor`, `SvgPaint.FromColor(color)`, `SvgPaint.FromServer(id, fallback)` for a
+gradient or a pattern, or `SvgPaint.Parse("#336699")` for CSS text. Path data is a typed list of commands
+(`SvgMoveTo`, `SvgLineTo`, `SvgCurveTo`, `SvgArcTo`, `SvgClosePath`, and the others, each with `IsRelative`): build it
+with `SvgPathBuilder` (one method for each command), or read it with `SvgPathData.Parse("M0 0 L10 10 Z")`. The commands
+stay as written, so a path reads back and writes out unchanged; `ToPath()` converts them to the absolute
+`Geometry.Path` of the canvas. A producer that makes many nodes with the same style passes each style through
+`SvgFactory.Share(style)`, which returns one shared instance for equal styles (`SvgFactory.Style` already does); a style
+is plain data, so sharing is an optimization and never changes what a node means.
+
+A reference between nodes is an id: `SvgPaint.FromServer("sky")`, `markerEnd: "arrow"`, and `new SvgUse { Href =
+new SvgRef<SvgNode>("shape") }`. Put the referenced node (a gradient, a pattern, a marker, a filter, a clip path) in an
+`SvgDefs`, or anywhere else in the document, and give it that `Id`. Example 15 builds a complete diagram.
+
+```csharp
+using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.CanvasNet.Svg.Model;
+
+var document = SvgFactory.Document(
+    200,
+    100,
+    SvgFactory.Rect(10, 10, 80, 40, SvgFactory.Style(fill: SvgPaint.Parse("#336699"), stroke: SvgPaint.None)),
+    SvgFactory.Text("Hello", 20, 80, SvgFactory.Style(fontSize: 16)));
+
+document.Save("hello.svg");
+using var surface = document.Render(400, 200);
+PngCodec.Save(surface, "hello.png");
+```
+
+#### Load Findings
+
+A load never fails because the model cannot carry something; it reports it on `document.Diagnostics`. Each
+`SvgDiagnostic` has a stable `Code`, a `Message`, the local `Element` name, and the 1-based `Line`. The codes are
+`svg-unknown-element`, `svg-unsupported-element` (a known element the model does not represent, such as `foreignObject`,
+metadata, script, and animation), `svg-foreign-namespace`, `svg-unexpected-element` (an element in the wrong parent),
+`svg-invalid-value`, `svg-unsupported-href`, and `svg-deferred-error`. At most `SvgDiagnostics.MaxItems` (1,000)
+findings are kept, and `Truncated` says when more were found. `Diagnostics.DroppedAttributes` lists, grouped by
+namespace and element name, the attributes the model did not use. A geometry attribute that cannot be read (`d`,
+`points`, a length) does not fail the load: the element keeps a deferred error, and `Render` throws
+`InvalidDataException` with its text only when it reaches that element, so an unused definition never fails a render.
+The findings are not part of what a document is: two documents with the same content are equal even when one was read
+from a file and the other was built.
+
+```csharp
+var loaded = SvgDocument.Parse(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><foreignObject/><rect width='5' height='5'/></svg>");
+foreach (var finding in loaded.Diagnostics.Items)
+{
+    Console.WriteLine($"{finding.Code} (line {finding.Line}): {finding.Message}");
+}
+```
+
+#### Immutability and Changing a Document
+
+Nodes, styles, values, and documents are immutable, and a list you pass is copied, so a list you keep and change later
+never changes the node. Change a node with a `with` expression, which gives a new node:
+`rect with { Id = "bar", Style = rect.Style with { Fill = SvgPaint.None } }`. To change a node inside a document, build
+a new root that holds the new node and make a new `SvgDocument` from it (`new SvgDocument(root)`). Two nodes (or
+documents) with the same content are equal, and they hash equally, so a model can be compared with `Equals`:
+`document.Equals(SvgDocument.Parse(document.ToSvgString()))` is `true`. A document can be shared between threads.
+
+#### What Is Not Modeled
+
+The model carries what the renderer can draw and the writer can write. `foreignObject`, `metadata`, `script`, the
+animation elements, elements of another namespace, and unknown elements are dropped when a document is read (each with a
+finding, see *Load Findings*), so they are not in the model and cannot be written; their children go with them. A
+version of CanvasNet may later keep such content as a node of a new kind (an `SvgUnknownElement` that derives from
+`SvgNode`) without a breaking change, so write code that does not assume the set of node kinds is closed: the children
+of a node are `SvgNode`, handle an unfamiliar kind by skipping it or by reporting it, and keep a default case in a
+`switch` over node types. The same holds for the enumerations that mirror a specification's keyword set (`SvgUnit`,
+`SvgBlendMode`, `SvgCompositeOperator`, and the other `Svg...` enumerations): a later version may add members, so give a
+`switch` over one a default case. The model has no exhaustive-switch or visitor helper, so adding a kind never breaks
+code that compiles against it. There is no `style` element or `style` attribute: the
+cascade is resolved into the specified values of each element. A `textPath` is modeled so that it round-trips, but it is
+not drawn yet (the unsupported-feature handler reports it). The `title`, `desc`, and conditional-processing attributes
+of an element are properties of the element (`Title`, `Description`, `Conditions`). CanvasNet's own position-binding
+attributes (`cn:x2y2` and the others, see *Position Bindings*) are not nodes or properties; a load keeps them beside the
+tree for the renderer and the `canvasnet` tool.
+
 ## Examples
 
 ### Example 14: Decoding and Rasterizing an SVG Document
@@ -827,8 +973,91 @@ using var probeStream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
 var info = SvgCodec.GetInfo(probeStream);
 Console.WriteLine($"{info.Width}x{info.Height}"); // Output: 100x100
 
-// Rasterize the document into a caller-chosen 64x64 surface (SvgCodec is decode-only).
+// Rasterize the document into a caller-chosen 64x64 surface (SvgCodec has no Save).
 using var loadStream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
 using var surfaceSvg = SvgCodec.Load(loadStream, 64, 64);
 Console.WriteLine(surfaceSvg[32, 32].A); // Output: 255 (well inside the filled rectangle)
+```
+
+### Example 15: Building, Writing, and Rendering an SVG Document
+
+This builds a small diagram with the public document model: a gradient band, a group that is moved with a transform and
+holds a box, a label, and a triangle made with the path builder, and an arrow that ends in a marker. It writes the
+diagram as SVG, reads the text back to prove that nothing was lost, and draws the document onto a surface.
+
+```csharp
+using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.CanvasNet.Svg;
+using DemaConsulting.CanvasNet.Svg.Model;
+
+var blue = new Rgba32(0x33, 0x66, 0x99, 255);
+var red = new Rgba32(0xC0, 0x39, 0x2B, 255);
+var ink = new Rgba32(0x22, 0x22, 0x22, 255);
+var white = new Rgba32(255, 255, 255, 255);
+
+// Definitions: a gradient and an arrowhead, which the drawing refers to by id.
+var gradient = new SvgLinearGradient
+{
+    Id = "sky",
+    Stops =
+    [
+        new SvgStop { Offset = 0, Style = new SvgStyle { StopColor = blue } },
+        new SvgStop { Offset = 1, Style = new SvgStyle { StopColor = red } },
+    ],
+};
+var arrowhead = new SvgMarker
+{
+    Id = "arrow",
+    MarkerWidth = 6,
+    MarkerHeight = 6,
+    RefX = 5,
+    RefY = 3,
+    MarkerUnits = SvgMarkerUnits.UserSpaceOnUse,
+    Orient = new SvgOrient(SvgOrientKind.Auto, 0),
+    Children = [SvgFactory.Path("M0 0 L6 3 L0 6 Z", SvgFactory.Style(fill: SvgPaint.FromColor(ink)))],
+};
+
+// A node: a group moved to (50, 60) that holds a box, a label, and a triangle.
+var node = SvgFactory.Group(
+    SvgFactory.Rect(
+        -30,
+        -15,
+        60,
+        30,
+        SvgFactory.Style(fill: SvgPaint.FromColor(white), stroke: SvgPaint.FromColor(ink), strokeWidth: 1.5),
+        rx: 4,
+        ry: 4),
+    SvgFactory.Text("Node", 0, 4, SvgFactory.Style(fontFamily: "sans-serif", fontSize: 12, textAnchor: SvgTextAnchor.Middle)),
+    SvgFactory.Path(
+        new SvgPathBuilder().MoveTo(-6, 22).LineTo(6, 22).LineTo(0, 30).Close().Build(),
+        SvgFactory.Style(fill: SvgPaint.FromColor(ink)))) with
+{
+    Id = "node",
+    Transform = SvgFactory.Translate(50, 60),
+};
+
+// The document: a 200 by 100 drawing with the band, the node, and a line that ends in the arrowhead.
+var document = SvgFactory.Document(
+    200,
+    100,
+    new SvgDefs { Children = [gradient, arrowhead] },
+    SvgFactory.Rect(0, 0, 200, 16, SvgFactory.Style(fill: SvgPaint.FromServer("sky"))),
+    node,
+    SvgFactory.Line(85, 60, 180, 60, SvgFactory.Style(stroke: SvgPaint.FromColor(ink), strokeWidth: 2, markerEnd: "arrow")));
+
+// Write it as SVG text and to a file.
+var svg = document.ToSvgString(new SvgWriterOptions { Indent = true });
+document.Save("diagram.svg");
+
+// Read the text back: the model is equal, and a document that is built has no findings.
+var reloaded = SvgDocument.Parse(svg);
+Console.WriteLine(reloaded.Equals(document));        // Output: True
+Console.WriteLine(reloaded.Diagnostics.Items.Count); // Output: 0
+Console.WriteLine(reloaded.Find("node") is SvgGroup); // Output: True
+
+// Draw it at twice its size and save the picture.
+using var surface = document.Render(400, 200);
+PngCodec.Save(surface, "diagram.png");
+Console.WriteLine(surface[10, 8].A);                 // Output: 255 (the gradient band at the top)
 ```

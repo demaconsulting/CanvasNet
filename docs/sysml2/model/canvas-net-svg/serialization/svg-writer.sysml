@@ -2,11 +2,12 @@ package CanvasNetSvg_SvgWriter {
     private import SoftwareItemMetadata::*;
 
     part def SvgWriter {
-        doc /* Writes the typed model as standard SVG text through an XmlWriter (UTF-8 without a byte order mark or XML declaration), deterministically: fixed attribute order, numbers as the shortest text that reads back to the same float, transforms as translate, scale or matrix, absolute path commands, colors through the core CssColor, the resolved style as presentation attributes (no style attribute or element), attributes equal to their defaults omitted, and indentation that never touches text content. Tombstones, deferred faults and producer tags are not written. Fails with InvalidOperationException for a non-finite number. Stateless and thread-safe. */
+        doc /* Writes the typed model as standard SVG text through an XmlWriter (UTF-8 without a byte order mark or XML declaration), deterministically: fixed attribute order, numbers as the shortest text that reads back to the same float, transforms as translate, scale or matrix, path commands as the model keeps them, colors through the core CssColor, the resolved style as presentation attributes (no style attribute or element), attributes equal to their defaults omitted, and indentation that never touches text content. The public SvgWriterOptions (indentation, xlink:href) select the output. Deferred faults and anything the reader dropped are not written. Fails with InvalidOperationException for a non-finite number. Internal, reached through SvgDocument.ToSvgString and Save. Stateless and thread-safe. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgWriter.cs",
+                "src/DemaConsulting.CanvasNet.Svg/SvgWriterOptions.cs",
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgEmitter.cs",
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgEmitter.Style.cs",
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgEmitter.Filters.cs",

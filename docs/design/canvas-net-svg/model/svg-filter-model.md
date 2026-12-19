@@ -2,8 +2,8 @@
 
 ![Model Structure](CanvasNetSvgModelView.svg)
 
-`SvgFilterModel` is the third unit of the `Model` subsystem: the `filter` element and one typed record per filter
-primitive.
+`SvgFilterModel` is the third unit of the `Model` subsystem: the `filter` element and one typed, public record per
+filter primitive.
 
 #### Purpose
 
@@ -26,6 +26,13 @@ modeled now.
 - **Defaults.** A property that has a default in the specification carries it in the record (for example
   `SvgFeConvolveMatrix.OrderX` is 3, `SvgFeDropShadow.Dx` is 2), and the writer omits an attribute equal to its
   default.
+- **Lists and equality.** The list properties (`Primitives`, the merge `Nodes`, the transfer `TableValues`, the
+  convolution `KernelMatrix`, and the color-matrix `Values`) are `IReadOnlyList<T>` normalized into the internal
+  immutable list on `init`, so two filters with the same content are equal, as for every node of the model. Every
+  number is a `float`.
+- **Public record shape.** The records are public, sealed, and immutable, with `init` properties, so a producer builds
+  a filter with an object initializer (`new SvgFilter { Id = "shadow", Primitives = [...] }`) and the closed
+  `SvgFilterPrimitive` base cannot be extended outside the assembly.
 
 #### Key Methods
 
@@ -39,13 +46,13 @@ None: the unit holds data. A malformed filter attribute is dropped to its defaul
 
 #### Dependencies
 
-`SvgElement`, `SvgNode`, `SvgLength`, `SvgHref`, `SvgAspectRatio`, `SvgUnits`, and `EquatableArray<T>` of
+`SvgElement`, `SvgNode`, `SvgLength`, `SvgHref`, `SvgAspectRatio`, `SvgUnits`, and the internal `SvgList<T>` of
 `SvgDocumentModel`.
 
 #### Callers
 
-`SvgReader` (binds each `fe*` element to its record) and `SvgWriter` (writes each record back); the renderer in the
-next step.
+`SvgReader` (binds each `fe*` element to its record), `SvgWriter` (writes each record back), the renderer, and the
+producers that build filters (`VegaLite`, `Mermaid`, `PlantUml`, and `MathMl`) through the public records.
 
 #### Thread Safety
 

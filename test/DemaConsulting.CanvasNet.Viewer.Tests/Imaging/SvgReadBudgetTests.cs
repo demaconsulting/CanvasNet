@@ -23,7 +23,7 @@ public class SvgReadBudgetTests
 
     /// <summary>
     ///     Test that the characters of embedded image data are the values of the data URIs of <c>image</c> and <c>feImage</c>
-    ///     elements, as they are written (an <c>image</c> as read, an <c>feImage</c> trimmed), at any depth, and no other link.
+    ///     elements, as they are written (trimmed, as the URL Standard's parser sees them), at any depth, and no other link.
     /// </summary>
     [Fact]
     public void SvgReadBudget_ImageDataCharacters_CountsTheDataUrisOfImagesAndFilterImages()
@@ -40,8 +40,8 @@ public class SvgReadBudgetTests
         var characters = SvgReadBudget.ImageDataCharacters(document);
         var size = SvgPictureSplicer.Measure(document);
 
-        // Assert: the image as written keeps its white space, the filter image does not
-        Assert.Equal(first.Length + spaced.Length + filterImage.Length, characters);
+        // Assert: the white space around a value is not part of the link
+        Assert.Equal(first.Length + spaced.Trim().Length + filterImage.Length, characters);
         Assert.Equal(characters, size.DataCharacters);
     }
 

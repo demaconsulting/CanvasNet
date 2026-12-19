@@ -70,16 +70,16 @@ internal sealed partial class SceneSvgBuilder
                 Y = SvgLength.User(key.Y),
                 Width = SvgLength.User(key.Width),
                 Height = SvgLength.User(key.Height),
-                Primitives = new EquatableArray<SvgFilterPrimitive>(
+                Primitives =
                 [
                     new SvgFeDropShadow
                     {
                         Dx = key.Dx,
                         Dy = key.Dy,
                         StdDeviationX = key.Sigma,
-                        Style = _pool.Intern(flood),
+                        Style = SvgFactory.Share(flood),
                     },
-                ]),
+                ],
             };
             _filters.Add(key, filter);
             _filterNodes.Add(filter);

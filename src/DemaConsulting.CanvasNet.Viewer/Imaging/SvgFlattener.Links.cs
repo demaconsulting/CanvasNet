@@ -38,7 +38,7 @@ public static partial class SvgFlattener
         {
             if (node is SvgImage { Href: { Raw.Length: > 0 } href } image)
             {
-                links.Add(new ImageLink(href.Raw, image.SourceLine.Line));
+                links.Add(new ImageLink(href.Raw, document.Notes.LineOf(image)));
             }
         }
 
@@ -135,7 +135,7 @@ public static partial class SvgFlattener
     /// <returns><see langword="true"/> when at least one element has one.</returns>
     private static bool HasBindings(SvgDocument document)
     {
-        return InDocumentOrder(document.Root).Any(node => node.Extras?.Binding is not null);
+        return document.Notes.Nodes.Any(node => document.Notes.BindingOf(node) is not null);
     }
 
     /// <summary>

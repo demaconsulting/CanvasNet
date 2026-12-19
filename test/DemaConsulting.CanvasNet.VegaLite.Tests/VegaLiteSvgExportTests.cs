@@ -80,7 +80,7 @@ public class VegaLiteSvgExportTests
     /// <param name="nodes">The nodes.</param>
     /// <returns>The nodes and all their descendants.</returns>
     private static IEnumerable<SvgNode> Descendants(IEnumerable<SvgNode> nodes) =>
-        nodes.SelectMany(node => new[] { node }.Concat(Descendants(node.GetChildren())));
+        nodes.SelectMany(node => node.DescendantsAndSelf());
 
     /// <summary>
     ///     Gets the characters of the text nodes of a picture.
@@ -111,7 +111,7 @@ public class VegaLiteSvgExportTests
         Assert.Equal((raster.Width, raster.Height), (picture.Width, picture.Height));
         Assert.Equal((rasterTwice.Width, rasterTwice.Height), (twice.Width, twice.Height));
         Assert.Equal(new SvgViewBox(0, 0, twice.Width, twice.Height), twice.Document.Root.ViewBox);
-        Assert.Equal("Crates sold", picture.Document.Root.Extras!.Title);
+        Assert.Equal("Crates sold", picture.Document.Root.Title);
         Assert.Equal(2f, twice.Document.Root.Children.OfType<SvgGroup>().Single().Transform!.Value.M11);
         var nodes = Nodes(picture);
         Assert.Equal(2, nodes.OfType<SvgRect>().Count(r => r.Class.Contains("vl-mark-bar")));
@@ -344,7 +344,7 @@ public class VegaLiteSvgExportTests
         var written = picture.ToSvgText();
 
         // Assert
-        Assert.Equal("a\ufffdb", picture.Document.Root.Extras!.Title);
+        Assert.Equal("a\ufffdb", picture.Document.Root.Title);
         Assert.Contains("x\ufffdy", Texts(picture));
         Assert.Contains(warnings, w => w.StartsWith("vl-text-missing-glyph:", StringComparison.Ordinal) && w.Contains("SVG cannot carry", StringComparison.Ordinal));
         Assert.NotNull(XDocument.Parse(written).Root);

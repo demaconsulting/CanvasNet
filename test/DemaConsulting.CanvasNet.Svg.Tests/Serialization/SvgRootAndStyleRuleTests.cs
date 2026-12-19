@@ -50,7 +50,7 @@ public class SvgRootAndStyleRuleTests
         Assert.Equal(1f, MathF.Abs(document.Root.Transform.Value.M12), 3);
         Assert.Contains("transform=\"", text, StringComparison.Ordinal);
         Assert.Equal(document, reread);
-        Assert.Empty(document.DroppedAttributes);
+        Assert.Empty(document.Diagnostics.DroppedAttributes);
     }
 
     /// <summary>
@@ -90,8 +90,8 @@ public class SvgRootAndStyleRuleTests
 
         // Assert
         Assert.Equal(
-            [(false, SvgAspectRatio.Default), (true, SvgAspectRatio.Default), (true, new SvgAspectRatio(SvgAlign.XMinYMin, true)), (false, SvgAspectRatio.Default)],
-            new[] { none, explicitDefault, other, invalid }.Select(d => (d.Root.AspectRatioSpecified, d.Root.AspectRatio)));
+            [null, SvgAspectRatio.Default, new SvgAspectRatio(SvgAlign.XMinYMin, true), null],
+            new[] { none, explicitDefault, other, invalid }.Select(d => d.Root.AspectRatio));
         Assert.Contains("preserveAspectRatio=\"xMidYMid\"", text, StringComparison.Ordinal);
         Assert.Equal(explicitDefault, SvgReader.Read(text));
         Assert.NotEqual(none, explicitDefault);

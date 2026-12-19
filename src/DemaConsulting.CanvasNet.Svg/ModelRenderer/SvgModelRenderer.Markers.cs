@@ -192,8 +192,7 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>
-    ///     Computes the content transform and the viewport of one marker instance from the typed marker, sharing the placement
-    ///     math with the former element renderer.
+    ///     Computes the content transform and the viewport of one marker instance from the typed marker.
     /// </summary>
     /// <param name="marker">The marker.</param>
     /// <param name="placement">The vertex placement.</param>
@@ -252,7 +251,7 @@ internal static partial class SvgModelRenderer
             unitsScale,
             angleDegrees,
             viewBox,
-            marker.AspectRatio is { } ratio ? ToCodecAspectRatio(ratio) : null,
+            ToCodecAspectRatio(marker.AspectRatio),
             placement.Position,
             shapeTransform,
             out contentTransform,

@@ -1,10 +1,8 @@
-using DemaConsulting.CanvasNet.Geometry;
-using Path = DemaConsulting.CanvasNet.Geometry.Path;
-
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>The unit of an <see cref="SvgLength"/>.</summary>
-internal enum SvgUnit
+/// <remarks>The units follow CSS Values, which may grow: new members may be added, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgUnit
 {
     /// <summary>A bare number, in user units.</summary>
     None,
@@ -73,33 +71,24 @@ internal enum SvgUnit
 ///     <c>calc()</c>, <c>min()</c>, <c>max()</c>, or <c>clamp()</c> expression, or a keyword such as
 ///     <c>medium</c> (<c>font-size</c>) or <c>sub</c> (<c>baseline-shift</c>) where a property allows one. The
 ///     expression text is kept verbatim (trimmed) and the number and unit are then unused.
+///     The number is a <see cref="float"/>, the type of the canvas pipeline; a <see cref="double"/> converts implicitly
+///     (<c>Width = 200</c>) and is narrowed once, while the renderer converts units and compares limits in
+///     <see cref="double"/>.
 /// </remarks>
 /// <param name="Value">The number; unused when <paramref name="Expression"/> is set.</param>
 /// <param name="Unit">The unit; unused when <paramref name="Expression"/> is set.</param>
 /// <param name="Expression">The symbolic form, or <see langword="null"/> for a plain number and unit.</param>
-/// <param name="Literal">
-///     The number as written, in double precision, when the reader parsed it from a unit-bearing literal (the
-///     single-precision <paramref name="Value"/> can lose digits); <see langword="null"/> otherwise. It only feeds the
-///     unit conversion (so <c>10416.6666in</c> resolves exactly as the former element renderer does) and does not take part in
-///     equality, so a document read back from its own output still equals the original.
-/// </param>
-internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null, double? Literal = null)
+public readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null)
 {
-    /// <summary>Compares two lengths by value, unit, and expression; the <see cref="Literal"/> precision is ignored.</summary>
-    /// <param name="other">The other length.</param>
-    /// <returns><see langword="true"/> when the lengths are the same specified value.</returns>
-    public bool Equals(SvgLength other) =>
-        EqualityComparer<float>.Default.Equals(Value, other.Value) && Unit == other.Unit &&
-        string.Equals(Expression, other.Expression, StringComparison.Ordinal);
-
-    /// <summary>Gets a hash code consistent with <see cref="Equals(SvgLength)"/>.</summary>
-    /// <returns>The hash code.</returns>
-    public override int GetHashCode() => HashCode.Combine(Value, Unit, Expression);
-
     /// <summary>Creates a length in user units.</summary>
     /// <param name="value">The number.</param>
     /// <returns>The length.</returns>
     public static SvgLength User(float value) => new(value);
+
+    /// <summary>Converts a number to a length in user units, narrowing it to <see cref="float"/>.</summary>
+    /// <param name="value">The number.</param>
+    /// <returns>The length.</returns>
+    public static implicit operator SvgLength(double value) => new((float)value);
 }
 
 /// <summary>A <c>viewBox</c>: the user-space rectangle that is fitted to the viewport.</summary>
@@ -107,10 +96,11 @@ internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.No
 /// <param name="Y">The top edge.</param>
 /// <param name="Width">The width; positive.</param>
 /// <param name="Height">The height; positive.</param>
-internal readonly record struct SvgViewBox(float X, float Y, float Width, float Height);
+public readonly record struct SvgViewBox(float X, float Y, float Width, float Height);
 
 /// <summary>The alignment part of a <c>preserveAspectRatio</c> value.</summary>
-internal enum SvgAlign
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgAlign
 {
     /// <summary>Scale each axis independently (<c>none</c>).</summary>
     None,
@@ -146,14 +136,19 @@ internal enum SvgAlign
 /// <summary>A <c>preserveAspectRatio</c> value; the default is <c>xMidYMid meet</c>.</summary>
 /// <param name="Align">How the viewBox is aligned within the viewport.</param>
 /// <param name="Slice"><see langword="true"/> for <c>slice</c>; <see langword="false"/> for <c>meet</c>.</param>
-internal readonly record struct SvgAspectRatio(SvgAlign Align, bool Slice)
+/// <param name="Defer">
+///     <see langword="true"/> when the value began with <c>defer</c> (SVG 1.1, 5.4): for an <c>image</c> that shows an SVG
+///     document with an aspect ratio of its own, that one applies instead.
+/// </param>
+public readonly record struct SvgAspectRatio(SvgAlign Align, bool Slice, bool Defer = false)
 {
     /// <summary>Gets the default, <c>xMidYMid meet</c>.</summary>
     public static SvgAspectRatio Default => new(SvgAlign.XMidYMid, false);
 }
 
 /// <summary>A coordinate system selector for gradients, patterns, clip paths, masks, and filters.</summary>
-internal enum SvgUnits
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgUnits
 {
     /// <summary>The coordinate system in place when the element is referenced (<c>userSpaceOnUse</c>).</summary>
     UserSpaceOnUse,
@@ -163,7 +158,8 @@ internal enum SvgUnits
 }
 
 /// <summary>An <c>xml:space</c> value.</summary>
-internal enum SvgXmlSpace
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgXmlSpace
 {
     /// <summary>Collapse white space (<c>default</c>).</summary>
     Default,
@@ -182,12 +178,13 @@ internal enum SvgXmlSpace
 /// <typeparam name="T">The kind of element the reference is expected to name.</typeparam>
 /// <param name="Id">The id, without the <c>#</c>.</param>
 #pragma warning disable S2326 // T is a deliberate phantom type: it records what the reference is expected to name
-internal readonly record struct SvgRef<T>(string Id)
+public readonly record struct SvgRef<T>(string Id)
     where T : SvgNode;
 #pragma warning restore S2326
 
 /// <summary>How an <c>href</c> reaches its target.</summary>
-internal enum SvgHrefKind
+/// <remarks>New members may be added in a later version, so a <c>switch</c> over it needs a default case.</remarks>
+public enum SvgHrefKind
 {
     /// <summary>A same-document fragment (<c>#id</c>).</summary>
     Fragment,
@@ -205,8 +202,7 @@ internal enum SvgHrefKind
 ///     every tab and newline removed, which is what the classification looks at and what a data URI is decoded from.
 /// </param>
 /// <param name="Kind">The classification of <paramref name="Raw"/>.</param>
-/// <param name="Source">The attribute text exactly as written.</param>
-internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind, string Source)
+public readonly record struct SvgHref(string Raw, SvgHrefKind Kind)
 {
     /// <summary>Classifies and wraps an <c>href</c> value.</summary>
     /// <param name="raw">The attribute text.</param>
@@ -231,216 +227,6 @@ internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind, string Sou
             kind = SvgHrefKind.Data;
         }
 
-        return new SvgHref(trimmed, kind, raw);
+        return new SvgHref(trimmed, kind);
     }
-}
-
-/// <summary>
-///     Whether the reader dropped a child element of a node that the former element renderer still counts as one (a <c>style</c>,
-///     a <c>metadata</c>, a script, or an element of another namespace), which decides where it looks for a pattern's tile
-///     content.
-/// </summary>
-/// <remarks>Ignored by equality, like <see cref="SvgSourceLength"/>, because a write drops the same elements.</remarks>
-/// <param name="Any">Whether such a child was dropped.</param>
-internal readonly record struct SvgDroppedChildren(bool Any)
-{
-    /// <summary>Always equal: dropped elements are not part of a node's value.</summary>
-    /// <param name="other">The other flag.</param>
-    /// <returns>Always <see langword="true"/>.</returns>
-    public bool Equals(SvgDroppedChildren other) => true;
-
-    /// <inheritdoc/>
-    public override int GetHashCode() => 0;
-}
-
-/// <summary>
-///     The 1-based line an element was read from, kept for the elements a report about a link names (<c>image</c>).
-/// </summary>
-/// <remarks>Ignored by equality, like <see cref="SvgTag"/>, because where an element was written is not part of its value; zero for a model that was not read from text.</remarks>
-/// <param name="Line">The 1-based line, or 0 when unknown.</param>
-internal readonly record struct SvgSourceLine(int Line)
-{
-    /// <summary>Always equal: the line of an element is not part of its value.</summary>
-    /// <param name="other">The other line.</param>
-    /// <returns>Always <see langword="true"/>.</returns>
-    public bool Equals(SvgSourceLine other) => true;
-
-    /// <inheritdoc/>
-    public override int GetHashCode() => 0;
-}
-
-/// <summary>
-///     The number of characters of the text a geometry attribute (<c>points</c> or <c>d</c>) was read from, which is what a
-///     bounds pre-pass charges to its cumulative geometry budget each time it re-measures the shape.
-/// </summary>
-/// <remarks>Ignored by equality, like <see cref="SvgTag"/>, because two spellings of one geometry are equal; zero for a model that was not read from text.</remarks>
-/// <param name="Characters">The character count.</param>
-internal readonly record struct SvgSourceLength(int Characters)
-{
-    /// <summary>Always equal: the length of the text is not part of a node's value.</summary>
-    /// <param name="other">The other length.</param>
-    /// <returns>Always <see langword="true"/>.</returns>
-    public bool Equals(SvgSourceLength other) => true;
-
-    /// <inheritdoc/>
-    public override int GetHashCode() => 0;
-}
-
-/// <summary>
-///     The geometry of a <c>path</c> element, held as the core <see cref="Geometry.Path"/> with structural equality.
-/// </summary>
-/// <remarks>
-///     The core path has reference equality, so this wrapper compares the subpaths command by command. Relative
-///     and shorthand commands are normalized to absolute <c>L</c>, <c>Q</c>, <c>C</c>, and <c>A</c> by the
-///     reader. The wrapper is immutable and thread-safe.
-/// </remarks>
-internal sealed class SvgPathData : IEquatable<SvgPathData>
-{
-    /// <summary>Initializes a new instance over <paramref name="path"/>.</summary>
-    /// <param name="path">The geometry; must not be null.</param>
-    /// <param name="work">
-    ///     The number of path commands (argument groups) the <c>d</c> text executed, which is what the geometry budget
-    ///     charges for a visit; or a negative number to derive it from <paramref name="path"/>.
-    /// </param>
-    /// <param name="sourceLength">The number of characters of the <c>d</c> text that was parsed; zero for geometry that was not read from text.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
-    public SvgPathData(Path path, int work = -1, int sourceLength = 0)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        Path = path;
-        Work = work >= 0 ? work : CountCommands(path);
-        SourceLength = sourceLength;
-    }
-
-    /// <summary>Gets the empty path data.</summary>
-    public static SvgPathData Empty { get; } = new(Path.Empty);
-
-    /// <summary>Gets the geometry.</summary>
-    public Path Path { get; }
-
-    /// <summary>
-    ///     Gets the number of characters of the <c>d</c> text that was parsed, which a bounds pre-pass charges to its
-    ///     cumulative geometry budget each time it re-measures the path. Like <see cref="Work"/>, it is not part of equality.
-    /// </summary>
-    public int SourceLength { get; }
-
-    /// <summary>
-    ///     Gets the geometry work of the path: the commands its text executed, charged against the render-time geometry
-    ///     budget each time the path is drawn. It is not part of equality, because two spellings of one geometry are
-    ///     equal.
-    /// </summary>
-    public int Work { get; }
-
-    /// <summary>Counts the commands of a path as the nearest equivalent of the commands that produced it.</summary>
-    /// <param name="path">The geometry.</param>
-    /// <returns>One per subpath start, one per drawing command, and one per closed subpath.</returns>
-    private static int CountCommands(Path path)
-    {
-        var count = 0;
-        foreach (var subpath in path.Subpaths)
-        {
-            count += 1 + subpath.Commands.Count + (subpath.IsClosed ? 1 : 0);
-        }
-
-        return count;
-    }
-
-    /// <inheritdoc/>
-    public bool Equals(SvgPathData? other)
-    {
-        // Compare subpath by subpath, then command by command, on every field a command carries
-        if (other is null)
-        {
-            return false;
-        }
-
-        if (ReferenceEquals(this, other))
-        {
-            return true;
-        }
-
-        var left = Path.Subpaths;
-        var right = other.Path.Subpaths;
-        if (left.Count != right.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < left.Count; i++)
-        {
-            if (!SubpathEquals(left[i], right[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public override bool Equals(object? obj) => obj is SvgPathData other && Equals(other);
-
-    /// <inheritdoc/>
-    public override int GetHashCode()
-    {
-        // Hash the structure the equality compares: start points, closed flags, command kinds and end points
-        var hash = new HashCode();
-        foreach (var subpath in Path.Subpaths)
-        {
-            hash.Add(subpath.Start);
-            hash.Add(subpath.IsClosed);
-            foreach (var command in subpath.Commands)
-            {
-                hash.Add(command.Type);
-                hash.Add(command.EndPoint);
-            }
-        }
-
-        return hash.ToHashCode();
-    }
-
-    /// <summary>Compares two subpaths field by field.</summary>
-    /// <param name="a">The first subpath.</param>
-    /// <param name="b">The second subpath.</param>
-    /// <returns><see langword="true"/> when start, closed flag, and every command match.</returns>
-    private static bool SubpathEquals(Subpath a, Subpath b)
-    {
-        if (!a.Start.Equals(b.Start) || a.IsClosed != b.IsClosed || a.Commands.Count != b.Commands.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < a.Commands.Count; i++)
-        {
-            var x = a.Commands[i];
-            var y = b.Commands[i];
-            if (x.Type != y.Type || !x.EndPoint.Equals(y.EndPoint) || !x.Control1.Equals(y.Control1) ||
-                !x.Control2.Equals(y.Control2) || !x.Radius.Equals(y.Radius) ||
-                x.RotationDegrees.CompareTo(y.RotationDegrees) != 0 || x.LargeArc != y.LargeArc || x.Sweep != y.Sweep)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-}
-
-/// <summary>
-///     An opaque producer annotation carried on a node, ignored by equality and by the writer.
-/// </summary>
-/// <remarks>
-///     Diagram producers attach their scene role or position tag here so later passes can find it again. Two
-///     tags always compare equal so the annotation never makes two otherwise equal models differ.
-/// </remarks>
-/// <param name="Value">The annotation, or <see langword="null"/>.</param>
-internal readonly record struct SvgTag(object? Value)
-{
-    /// <summary>Always equal: a tag is not part of a node's value.</summary>
-    /// <param name="other">The other tag.</param>
-    /// <returns>Always <see langword="true"/>.</returns>
-    public bool Equals(SvgTag other) => true;
-
-    /// <inheritdoc/>
-    public override int GetHashCode() => 0;
 }
