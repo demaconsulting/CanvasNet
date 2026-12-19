@@ -5554,16 +5554,18 @@ public class PdfDocumentTests
         using var document = PdfDocument.Open(stream);
         using var surface = document.Render(0, 100, 100, Transparent);
 
-        // Assert: the paint after the openers is drawn, and the issues are syntax issues without a limit code
+        // Assert: the paint after the openers is drawn, and PdfKit reports exactly one issue that it stopped
+        // attempting containers, a syntax issue that carries none of the three codes this unit fails closed on
         Assert.Equal(new Canvas.Rgba32(0, 255, 0, 255), surface[50, 50]);
-        Assert.Contains(
+        var stopped = Assert.Single(
             document.ContentIssues,
-            issue => issue.Kind == DemaConsulting.PdfKit.PdfContentIssueKind.SyntaxError
-                && issue.Message.Contains("arrays or dictionaries are malformed", StringComparison.Ordinal));
+            issue => issue.Message.Contains("arrays or dictionaries are malformed", StringComparison.Ordinal));
+        Assert.Equal(DemaConsulting.PdfKit.PdfContentIssueKind.SyntaxError, stopped.Kind);
         Assert.DoesNotContain(
             document.ContentIssues,
             issue => issue.Code is DemaConsulting.PdfKit.PdfErrorCodes.LimitExceeded
-                or DemaConsulting.PdfKit.PdfErrorCodes.LimitDecodedSize);
+                or DemaConsulting.PdfKit.PdfErrorCodes.LimitDecodedSize
+                or DemaConsulting.PdfKit.PdfErrorCodes.LimitNestingDepth);
     }
 
     /// <summary>Proves that <c>cs</c> accepts the three device color-space names and resets the fill color to black.</summary>
