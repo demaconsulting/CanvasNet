@@ -190,7 +190,13 @@ public enum SvgTurbulenceType
 }
 
 /// <summary>A light source child of a lighting primitive.</summary>
-public abstract record SvgLightSource : SvgNode;
+public abstract record SvgLightSource : SvgNode
+{
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgLightSource()
+    {
+    }
+}
 
 /// <summary>An <c>feDistantLight</c>.</summary>
 /// <param name="Azimuth">The azimuth in degrees.</param>
@@ -225,6 +231,11 @@ public sealed record SvgSpotLight(
 /// <summary>The base of every filter primitive; each <c>fe*</c> element has its own sealed record.</summary>
 public abstract record SvgFilterPrimitive : SvgElement
 {
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgFilterPrimitive()
+    {
+    }
+
     /// <summary>Gets the <c>in</c> input.</summary>
     public SvgFilterInput In { get; init; }
 

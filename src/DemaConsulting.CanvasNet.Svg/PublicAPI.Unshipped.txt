@@ -650,9 +650,7 @@ DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.SvgPathBuilder() -> void
 DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.VerticalLineTo(double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
 DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand
 DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.IsRelative.get -> bool
-DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.IsRelative.init -> void
 DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.Letter.get -> char
-DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.SvgPathCommand(bool IsRelative) -> void
 DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
 DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.ArcTo = 8 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
 DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.ClosePath = 9 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind

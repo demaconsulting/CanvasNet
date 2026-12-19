@@ -116,6 +116,11 @@ public abstract record SvgNode
 /// <summary>A node that carries style, a transform, and <c>xml:space</c>.</summary>
 public abstract record SvgElement : SvgNode
 {
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgElement()
+    {
+    }
+
     /// <summary>Gets the interned, cascade-resolved style.</summary>
     public SvgStyle Style { get; init; } = SvgStyle.Empty;
 
@@ -138,6 +143,11 @@ public abstract record SvgElement : SvgNode
 /// <summary>An element with child nodes.</summary>
 public abstract record SvgContainer : SvgElement
 {
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgContainer()
+    {
+    }
+
     /// <summary>Gets the children in document order.</summary>
     public IReadOnlyList<SvgNode> Children { get; init => field = SvgList<SvgNode>.From(value); } = SvgList<SvgNode>.Empty;
 
@@ -241,7 +251,13 @@ public sealed record SvgUse : SvgElement
 }
 
 /// <summary>A basic shape or path.</summary>
-public abstract record SvgShape : SvgElement;
+public abstract record SvgShape : SvgElement
+{
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgShape()
+    {
+    }
+}
 
 /// <summary>A <c>rect</c>.</summary>
 public sealed record SvgRect : SvgShape
@@ -431,7 +447,13 @@ public sealed record SvgImage : SvgElement
 }
 
 /// <summary>A paint server: a gradient or a pattern.</summary>
-public abstract record SvgPaintServer : SvgElement;
+public abstract record SvgPaintServer : SvgElement
+{
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgPaintServer()
+    {
+    }
+}
 
 /// <summary>A gradient spread method.</summary>
 public enum SvgSpread
@@ -456,6 +478,11 @@ public sealed record SvgStop : SvgElement
 /// <summary>The part a linear or radial gradient shares.</summary>
 public abstract record SvgGradient : SvgPaintServer
 {
+    /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
+    private protected SvgGradient()
+    {
+    }
+
     /// <summary>Gets the <c>gradientUnits</c>, or <see langword="null"/> to inherit from the template.</summary>
     public SvgUnits? Units { get; init; }
 

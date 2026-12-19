@@ -43,10 +43,17 @@ public enum SvgPathCommandKind
 /// <remarks>
 ///     The commands are kept as written, so the path data reads back and writes out as the author wrote them; use
 ///     <see cref="SvgPathData.ToPath"/> to get the absolute geometry. A command is an immutable value with value equality.
+///     The set of commands is closed: only the records of this namespace derive from it.
 /// </remarks>
-/// <param name="IsRelative"><see langword="true"/> for a lower case command, whose coordinates are relative to the current point.</param>
-public abstract record SvgPathCommand(bool IsRelative)
+public abstract record SvgPathCommand
 {
+    /// <summary>Initializes a new instance; the hierarchy is closed to this assembly.</summary>
+    /// <param name="isRelative"><see langword="true"/> for a lower case command.</param>
+    private protected SvgPathCommand(bool isRelative) => IsRelative = isRelative;
+
+    /// <summary>Gets a value indicating whether the command is relative: a lower case letter, whose coordinates are relative to the current point.</summary>
+    public bool IsRelative { get; }
+
     /// <summary>Gets the kind of the command.</summary>
     public abstract SvgPathCommandKind Kind { get; }
 
