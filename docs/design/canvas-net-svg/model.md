@@ -16,8 +16,13 @@ each presentation property, with the CSS cascade already resolved by the reader;
 `style` attribute, so a document is self-contained and can be spliced into another. Inheritance, percentages, and
 every unit that needs render context are resolved by the renderer, never stored.
 
-The subsystem is internal in this step: nothing in it is public API. It is published after two producers use it
-and its property set is frozen.
+The subsystem is public API: `SvgDocument` (with its `SvgFactory` and `SvgPathBuilder` helpers), the node records, the
+styles, and the values are the document model that callers build, load, save, and render, and that the producers
+(`MathMl`, `PlantUml`, `Mermaid`, `VegaLite`) make. Only the plumbing stays `internal`: the immutable list behind the
+list properties (`SvgList<T>`), the keyword tables (`SvgKeywords`), and the load side table (`SvgNotes`, `SvgNodeNotes`,
+`SvgPositionBindings`). Every number of the model is a `float`, the type of the canvas pipeline (`Vector2`, `Matrix3x2`,
+`Geometry.Path`); the helpers take `double` and narrow once. The public API is guarded by a baseline
+(`PublicAPI.Unshipped.txt`), so a change of it is a deliberate edit.
 
 ### Units
 
@@ -32,9 +37,11 @@ and its property set is frozen.
 
 ### Interfaces
 
-The subsystem exposes only `internal` types, consumed by the `Serialization` subsystem (which builds and walks them)
-and, in later steps, by the renderer and the producers. It consumes the core `Geometry.Path` (path geometry),
-`Canvas.Rgba32` (colors), and `System.Numerics.Matrix3x2` and `Vector2`.
+The subsystem exposes the node records, styles, values, `SvgDocument`, `SvgFactory`, `SvgPathBuilder`, and
+`SvgStylePool` as public types (the entry points of `SvgDocument` are `Parse`, `Load`, `ToSvgString`, `Save`, `Render`,
+`RenderOnto`, and `Descendants`) and keeps the plumbing `internal`; it is consumed by the `Serialization` subsystem
+(which builds and walks it), by the renderer, and by the producers. It consumes the core `Geometry.Path` (path
+geometry), `Canvas.Rgba32` (colors), and `System.Numerics.Matrix3x2` and `Vector2`.
 
 ### Design
 

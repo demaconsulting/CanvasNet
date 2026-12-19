@@ -607,7 +607,7 @@ internal static partial class SvgModelRenderer
         }
     }
 
-    /// <summary>Writes a specified keyword property back as the text the former element renderer would read.</summary>
+    /// <summary>Writes a specified keyword property back as the text the text resolver reads.</summary>
     /// <param name="value">The specified value.</param>
     /// <returns>The keyword, <c>inherit</c>, <c>initial</c>, or <see langword="null"/> when nothing was specified.</returns>
     private static string? KeywordText(SvgValue<string> value) => value.Kind switch

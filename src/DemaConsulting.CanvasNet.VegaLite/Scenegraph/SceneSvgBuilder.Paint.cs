@@ -135,7 +135,8 @@ internal sealed partial class SceneSvgBuilder
             return true;
         }
 
-        var key = new GradientKey(start, end, SvgList<SvgStop>.From(stops));
+        // The gradient holds its stops in a list that compares by content, which is what makes two gradients equal
+        var key = new GradientKey(start, end, new SvgLinearGradient { Stops = stops }.Stops);
         if (!_gradients.TryGetValue(key, out var server))
         {
             server = new SvgLinearGradient

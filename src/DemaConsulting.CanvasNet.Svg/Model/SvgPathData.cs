@@ -6,7 +6,7 @@ using Path = DemaConsulting.CanvasNet.Geometry.Path;
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>The kind of a path data command (SVG 2, Paths, "The grammar for path data").</summary>
-internal enum SvgPathCommandKind
+public enum SvgPathCommandKind
 {
     /// <summary><c>M</c> or <c>m</c>: start a new subpath.</summary>
     MoveTo,
@@ -45,7 +45,7 @@ internal enum SvgPathCommandKind
 ///     <see cref="SvgPathData.ToPath"/> to get the absolute geometry. A command is an immutable value with value equality.
 /// </remarks>
 /// <param name="IsRelative"><see langword="true"/> for a lower case command, whose coordinates are relative to the current point.</param>
-internal abstract record SvgPathCommand(bool IsRelative)
+public abstract record SvgPathCommand(bool IsRelative)
 {
     /// <summary>Gets the kind of the command.</summary>
     public abstract SvgPathCommandKind Kind { get; }
@@ -81,7 +81,7 @@ internal abstract record SvgPathCommand(bool IsRelative)
 /// <param name="X">The x coordinate.</param>
 /// <param name="Y">The y coordinate.</param>
 /// <param name="IsRelative">Whether the coordinates are relative.</param>
-internal sealed record SvgMoveTo(float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgMoveTo(float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.MoveTo;
@@ -94,7 +94,7 @@ internal sealed record SvgMoveTo(float X, float Y, bool IsRelative = false) : Sv
 /// <param name="X">The x coordinate of the end point.</param>
 /// <param name="Y">The y coordinate of the end point.</param>
 /// <param name="IsRelative">Whether the coordinates are relative.</param>
-internal sealed record SvgLineTo(float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgLineTo(float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.LineTo;
@@ -106,7 +106,7 @@ internal sealed record SvgLineTo(float X, float Y, bool IsRelative = false) : Sv
 /// <summary>A horizontal line-to (<c>H</c>, <c>h</c>).</summary>
 /// <param name="X">The x coordinate of the end point.</param>
 /// <param name="IsRelative">Whether the coordinate is relative.</param>
-internal sealed record SvgHorizontalLineTo(float X, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgHorizontalLineTo(float X, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.HorizontalLineTo;
@@ -118,7 +118,7 @@ internal sealed record SvgHorizontalLineTo(float X, bool IsRelative = false) : S
 /// <summary>A vertical line-to (<c>V</c>, <c>v</c>).</summary>
 /// <param name="Y">The y coordinate of the end point.</param>
 /// <param name="IsRelative">Whether the coordinate is relative.</param>
-internal sealed record SvgVerticalLineTo(float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgVerticalLineTo(float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.VerticalLineTo;
@@ -135,7 +135,7 @@ internal sealed record SvgVerticalLineTo(float Y, bool IsRelative = false) : Svg
 /// <param name="X">The x coordinate of the end point.</param>
 /// <param name="Y">The y coordinate of the end point.</param>
 /// <param name="IsRelative">Whether the coordinates are relative.</param>
-internal sealed record SvgCurveTo(float X1, float Y1, float X2, float Y2, float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgCurveTo(float X1, float Y1, float X2, float Y2, float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.CurveTo;
@@ -150,7 +150,7 @@ internal sealed record SvgCurveTo(float X1, float Y1, float X2, float Y2, float 
 /// <param name="X">The x coordinate of the end point.</param>
 /// <param name="Y">The y coordinate of the end point.</param>
 /// <param name="IsRelative">Whether the coordinates are relative.</param>
-internal sealed record SvgSmoothCurveTo(float X2, float Y2, float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgSmoothCurveTo(float X2, float Y2, float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.SmoothCurveTo;
@@ -165,7 +165,7 @@ internal sealed record SvgSmoothCurveTo(float X2, float Y2, float X, float Y, bo
 /// <param name="X">The x coordinate of the end point.</param>
 /// <param name="Y">The y coordinate of the end point.</param>
 /// <param name="IsRelative">Whether the coordinates are relative.</param>
-internal sealed record SvgQuadraticCurveTo(float X1, float Y1, float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgQuadraticCurveTo(float X1, float Y1, float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.QuadraticCurveTo;
@@ -178,7 +178,7 @@ internal sealed record SvgQuadraticCurveTo(float X1, float Y1, float X, float Y,
 /// <param name="X">The x coordinate of the end point.</param>
 /// <param name="Y">The y coordinate of the end point.</param>
 /// <param name="IsRelative">Whether the coordinates are relative.</param>
-internal sealed record SvgSmoothQuadraticCurveTo(float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgSmoothQuadraticCurveTo(float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.SmoothQuadraticCurveTo;
@@ -196,7 +196,7 @@ internal sealed record SvgSmoothQuadraticCurveTo(float X, float Y, bool IsRelati
 /// <param name="X">The x coordinate of the end point.</param>
 /// <param name="Y">The y coordinate of the end point.</param>
 /// <param name="IsRelative">Whether the end point is relative.</param>
-internal sealed record SvgArcTo(float Rx, float Ry, float XAxisRotation, bool LargeArc, bool Sweep, float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
+public sealed record SvgArcTo(float Rx, float Ry, float XAxisRotation, bool LargeArc, bool Sweep, float X, float Y, bool IsRelative = false) : SvgPathCommand(IsRelative)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.ArcTo;
@@ -206,7 +206,7 @@ internal sealed record SvgArcTo(float Rx, float Ry, float XAxisRotation, bool La
 }
 
 /// <summary>A close-path (<c>Z</c>, <c>z</c>); the two spellings mean the same, so there is no relative form.</summary>
-internal sealed record SvgClosePath() : SvgPathCommand(false)
+public sealed record SvgClosePath() : SvgPathCommand(false)
 {
     /// <inheritdoc/>
     public override SvgPathCommandKind Kind => SvgPathCommandKind.ClosePath;
@@ -229,7 +229,7 @@ internal sealed record SvgClosePath() : SvgPathCommand(false)
 ///         Two path data are equal when their commands are equal. The class is immutable and thread-safe.
 ///     </para>
 /// </remarks>
-internal sealed class SvgPathData : IReadOnlyList<SvgPathCommand>, IEquatable<SvgPathData>
+public sealed class SvgPathData : IReadOnlyList<SvgPathCommand>, IEquatable<SvgPathData>
 {
     /// <summary>The commands.</summary>
     private readonly SvgPathCommand[] _commands;

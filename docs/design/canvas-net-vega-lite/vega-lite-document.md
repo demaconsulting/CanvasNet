@@ -528,7 +528,7 @@ the stage stopped before it reported its end. The whole pipeline runs on the cal
 - **`Marks` subsystem** - `MarkBuilder`
 - **`Scenegraph` subsystem** - `Scene`, `SceneItem`, `SceneBudget`, `ScenePainter`, `ScenePlacement`, `ScenePositions`,
   `ScenePositionTag`, `SceneMarkContext`, `SceneImageSource`, and `SceneSvgBuilder` (the SVG export)
-- **`Svg` package (internal friend access)** - `SvgDocument`, `SvgWriter` (the export; see *SceneSvgBuilder Unit
+- **`Svg` package (public API)** - `SvgDocument` and its `ToSvgString` writer (the export; see *SceneSvgBuilder Unit
   Design*)
 - **Core `CanvasNet`** - `Surface`, `Rgba32`, and `CssColor` (`ToCss` turns the caller's `Background` option into the
   scene's string), and `ImagePosition` (the type of the position handler) (public API); see *CanvasNetVegaLite System

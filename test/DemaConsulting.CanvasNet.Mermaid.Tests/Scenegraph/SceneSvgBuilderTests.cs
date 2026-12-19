@@ -7,7 +7,6 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Tests.Scenegraph;
 
@@ -250,7 +249,7 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = SceneSvgBuilder.Build(scene, placement, 110, 60, new Rgba32(255, 255, 255, 255), null, Fonts, long.MaxValue, new MermaidReportSink(10, false), token);
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(SvgWriter.WriteToString(document)));
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToSvgString()));
         using var fromSvg = MermaidSvgParityTests.LoadSvg(stream, 110, 60);
         var painter = new ScenePainter(Fonts) { FlattenTolerance = MermaidSvgParityTests.SvgRendererFlattenTolerance };
         using var raster = painter.Paint(scene, 110, 60, placement, new Rgba32(255, 255, 255, 255), token);
@@ -494,7 +493,7 @@ public class SceneSvgBuilderTests
         // Act
         var document = Build(scene);
         var chains = Items(document).OfType<SvgText>().Select(t => t.Style.FontFamily.Value!.ToArray()).ToList();
-        var written = SvgWriter.WriteToString(document);
+        var written = document.ToSvgString();
 
         // Assert
         Assert.Equal(SvgSceneFonts.Sans, chains[0]);
@@ -715,7 +714,7 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = Build(SceneOf(), title: "a\u0001b\ud800c", sink: sink);
-        var text = SvgWriter.WriteToString(document);
+        var text = document.ToSvgString();
         sink.Deliver(warnings.Add, null);
 
         // Assert
@@ -742,14 +741,14 @@ public class SceneSvgBuilderTests
         // Act
         var document = Build(scene, sink: sink);
         var items = Items(document);
-        var written = SvgWriter.WriteToString(document);
+        var written = document.ToSvgString();
         sink.Deliver(warnings.Add, null);
 
         // Assert
         Assert.Equal(["a\ufffdb\ufffdc"], Runs((SvgText)items[0]));
         Assert.Equal(["\ud83d\ude00"], Runs((SvgText)items[1]));
         Assert.Equal(MermaidDiagnosticCodes.TextMissingGlyph, Assert.Single(warnings).Code);
-        Assert.Equal(document, SvgReader.Read(written));
+        Assert.Equal(document, SvgDocument.Parse(written));
     }
 
     /// <summary>
@@ -774,9 +773,9 @@ public class SceneSvgBuilderTests
         var document = Build(scene, Blue, "a & b");
 
         // Act
-        var text = SvgWriter.WriteToString(document);
+        var text = document.ToSvgString();
         var parsed = XDocument.Parse(text);
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("{http://www.w3.org/2000/svg}svg", parsed.Root!.Name.ToString());
@@ -784,7 +783,7 @@ public class SceneSvgBuilderTests
         Assert.Equal("a & b", parsed.Root.Elements().First(element => element.Name.LocalName == "title").Value);
         Assert.Equal(document, reread);
         Assert.Empty(reread.Diagnostics.Items);
-        Assert.Equal(text, SvgWriter.WriteToString(Build(scene, Blue, "a & b")));
+        Assert.Equal(text, Build(scene, Blue, "a & b").ToSvgString());
         Assert.DoesNotContain("<style", text, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", text, StringComparison.OrdinalIgnoreCase);
     }

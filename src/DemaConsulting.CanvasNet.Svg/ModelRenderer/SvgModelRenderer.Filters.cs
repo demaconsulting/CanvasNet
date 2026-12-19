@@ -506,7 +506,7 @@ internal static partial class SvgModelRenderer
                 function.Exponent,
                 function.Offset);
 
-    /// <summary>Writes a composite operator as the former element renderer reads it.</summary>
+    /// <summary>Writes a composite operator as the text resolver reads it.</summary>
     /// <param name="op">The operator.</param>
     /// <returns>The lower-case keyword.</returns>
     private static string CompositeOperatorText(SvgCompositeOperator op) => op switch
@@ -519,7 +519,7 @@ internal static partial class SvgModelRenderer
         _ => "over"
     };
 
-    /// <summary>Writes a color matrix type as the former element renderer reads it.</summary>
+    /// <summary>Writes a color matrix type as the text resolver reads it.</summary>
     /// <param name="type">The type.</param>
     /// <returns>The keyword.</returns>
     private static string ColorMatrixTypeText(SvgColorMatrixType type) => type switch

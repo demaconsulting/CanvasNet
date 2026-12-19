@@ -3,7 +3,7 @@ using DemaConsulting.CanvasNet.Canvas;
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>How an <see cref="SvgValue{T}"/> was specified.</summary>
-internal enum SvgValueKind
+public enum SvgValueKind
 {
     /// <summary>Nothing was specified; the property inherits or takes its initial value as it defines.</summary>
     Unspecified,
@@ -32,7 +32,7 @@ internal enum SvgValueKind
 /// <typeparam name="T">The value type.</typeparam>
 /// <param name="Kind">How the property was specified.</param>
 /// <param name="Value">The value when <paramref name="Kind"/> is <see cref="SvgValueKind.Value"/>.</param>
-internal readonly record struct SvgValue<T>(SvgValueKind Kind, T? Value)
+public readonly record struct SvgValue<T>(SvgValueKind Kind, T? Value)
 {
     /// <summary>Gets a value indicating whether anything was specified.</summary>
     public bool IsSpecified => Kind != SvgValueKind.Unspecified;
@@ -58,7 +58,7 @@ internal readonly record struct SvgValue<T>(SvgValueKind Kind, T? Value)
 }
 
 /// <summary>A <c>fill</c> or <c>stroke</c> paint.</summary>
-internal abstract record SvgPaint
+public abstract record SvgPaint
 {
     /// <summary>Prevents derivation outside the model, keeping the hierarchy closed.</summary>
     private protected SvgPaint()
@@ -82,17 +82,46 @@ internal abstract record SvgPaint
     /// <returns>The paint.</returns>
     public static SvgPaint FromServer(string id, SvgPaint? fallback = null) =>
         new SvgPaintReference(new SvgRef<SvgPaintServer>(id), fallback);
+
+    /// <summary>Parses a CSS paint.</summary>
+    /// <param name="css">
+    ///     The text: <c>none</c>, <c>currentColor</c>, a color (<c>#rrggbb</c>, <c>rgb()</c>, a name), or a <c>url(#id)</c> with
+    ///     an optional fallback.
+    /// </param>
+    /// <returns>The paint.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="css"/> is null.</exception>
+    /// <exception cref="FormatException">Thrown when the text is not a valid paint.</exception>
+    public static SvgPaint Parse(string css)
+    {
+        ArgumentNullException.ThrowIfNull(css);
+        return TryParse(css, out var paint) ? paint : throw new FormatException($"'{css}' is not a valid SVG paint.");
+    }
+
+    /// <summary>Parses a CSS paint, as <see cref="Parse"/> does, without throwing.</summary>
+    /// <param name="css">The text, or <see langword="null"/>.</param>
+    /// <param name="paint">The paint; <see cref="None"/> when the text is not valid.</param>
+    /// <returns><see langword="true"/> when the text is a valid paint.</returns>
+    public static bool TryParse(string? css, out SvgPaint paint)
+    {
+        if (css is null)
+        {
+            paint = None;
+            return false;
+        }
+
+        return Serialization.SvgValueParser.TryParsePaint(css, out paint);
+    }
 }
 
 /// <summary>The <c>none</c> paint.</summary>
-internal sealed record SvgPaintNone : SvgPaint
+public sealed record SvgPaintNone : SvgPaint
 {
     /// <summary>Gets the shared instance.</summary>
     public static SvgPaintNone Instance { get; } = new();
 }
 
 /// <summary>The <c>currentColor</c> paint: the <c>color</c> of the element that is painted (CSS Color 4).</summary>
-internal sealed record SvgPaintCurrentColor : SvgPaint
+public sealed record SvgPaintCurrentColor : SvgPaint
 {
     /// <summary>Gets the shared instance.</summary>
     public static SvgPaintCurrentColor Instance { get; } = new();
@@ -100,7 +129,7 @@ internal sealed record SvgPaintCurrentColor : SvgPaint
 
 /// <summary>A solid color paint.</summary>
 /// <param name="Color">The color, with alpha.</param>
-internal sealed record SvgPaintColor(Rgba32 Color) : SvgPaint;
+public sealed record SvgPaintColor(Rgba32 Color) : SvgPaint;
 
 /// <summary>A reference to a paint server (gradient or pattern) with an optional fallback.</summary>
 /// <param name="Server">The referenced paint server; empty for a reference to another document.</param>
@@ -110,10 +139,10 @@ internal sealed record SvgPaintColor(Rgba32 Color) : SvgPaint;
 ///     the fallback is used (SVG 2, Painting: an invalid reference uses the fallback). <see langword="null"/> for a
 ///     reference to an element of this document.
 /// </param>
-internal sealed record SvgPaintReference(SvgRef<SvgPaintServer> Server, SvgPaint? Fallback, string? ExternalUrl = null) : SvgPaint;
+public sealed record SvgPaintReference(SvgRef<SvgPaintServer> Server, SvgPaint? Fallback, string? ExternalUrl = null) : SvgPaint;
 
 /// <summary>The rule that decides which areas are inside a shape.</summary>
-internal enum SvgFillRule
+public enum SvgFillRule
 {
     /// <summary><c>nonzero</c>.</summary>
     NonZero,
@@ -123,7 +152,7 @@ internal enum SvgFillRule
 }
 
 /// <summary>The shape at the end of an open stroke.</summary>
-internal enum SvgLineCap
+public enum SvgLineCap
 {
     /// <summary><c>butt</c>.</summary>
     Butt,
@@ -136,7 +165,7 @@ internal enum SvgLineCap
 }
 
 /// <summary>The shape at a stroke corner.</summary>
-internal enum SvgLineJoin
+public enum SvgLineJoin
 {
     /// <summary><c>miter</c>.</summary>
     Miter,
@@ -155,7 +184,7 @@ internal enum SvgLineJoin
 }
 
 /// <summary>How text is anchored to its x position.</summary>
-internal enum SvgTextAnchor
+public enum SvgTextAnchor
 {
     /// <summary><c>start</c>.</summary>
     Start,
@@ -168,7 +197,7 @@ internal enum SvgTextAnchor
 }
 
 /// <summary>A <c>font-style</c> value; named to avoid the public <c>SvgFontStyle</c> of the codec.</summary>
-internal enum SvgFontSlant
+public enum SvgFontSlant
 {
     /// <summary><c>normal</c>.</summary>
     Normal,
@@ -181,7 +210,7 @@ internal enum SvgFontSlant
 }
 
 /// <summary>An <c>overflow</c> value.</summary>
-internal enum SvgOverflow
+public enum SvgOverflow
 {
     /// <summary><c>visible</c>.</summary>
     Visible,
@@ -197,7 +226,7 @@ internal enum SvgOverflow
 }
 
 /// <summary>A <c>display</c> value, reduced to what decides whether an element is rendered.</summary>
-internal enum SvgDisplay
+public enum SvgDisplay
 {
     /// <summary>Any value other than <c>none</c> and <c>contents</c>: the element is rendered.</summary>
     Inline,
@@ -213,7 +242,7 @@ internal enum SvgDisplay
 }
 
 /// <summary>A <c>visibility</c> value (CSS 2.1, 11.2).</summary>
-internal enum SvgVisibility
+public enum SvgVisibility
 {
     /// <summary><c>visible</c>: the element is painted.</summary>
     Visible,
@@ -230,7 +259,7 @@ internal enum SvgVisibility
 ///     text are painted. The keywords that are left out follow in the default order (fill, stroke, markers), so the
 ///     property has six values, named by their resulting order.
 /// </summary>
-internal enum SvgPaintOrder
+public enum SvgPaintOrder
 {
     /// <summary><c>normal</c> (and <c>fill stroke markers</c>): the fill, then the stroke, then the markers.</summary>
     Normal,
@@ -252,7 +281,7 @@ internal enum SvgPaintOrder
 }
 
 /// <summary>An <c>image-rendering</c> value.</summary>
-internal enum SvgImageRendering
+public enum SvgImageRendering
 {
     /// <summary><c>auto</c>.</summary>
     Auto,
@@ -277,7 +306,7 @@ internal enum SvgImageRendering
 }
 
 /// <summary>The kind of a <see cref="SvgFontWeight"/>.</summary>
-internal enum SvgFontWeightKind
+public enum SvgFontWeightKind
 {
     /// <summary>A number from 1 to 1000 (the keywords <c>normal</c> and <c>bold</c> are 400 and 700).</summary>
     Number,
@@ -292,7 +321,7 @@ internal enum SvgFontWeightKind
 /// <summary>A <c>font-weight</c> value.</summary>
 /// <param name="Kind">Whether the weight is a number or relative.</param>
 /// <param name="Value">The number when <paramref name="Kind"/> is <see cref="SvgFontWeightKind.Number"/>.</param>
-internal readonly record struct SvgFontWeight(SvgFontWeightKind Kind, float Value)
+public readonly record struct SvgFontWeight(SvgFontWeightKind Kind, float Value)
 {
     /// <summary>Gets the weight <c>normal</c>, 400.</summary>
     public static SvgFontWeight Normal => new(SvgFontWeightKind.Number, 400);
@@ -302,7 +331,7 @@ internal readonly record struct SvgFontWeight(SvgFontWeightKind Kind, float Valu
 }
 
 /// <summary>A <c>font-size</c> keyword (CSS Fonts 4).</summary>
-internal enum SvgFontSizeKeyword
+public enum SvgFontSizeKeyword
 {
     /// <summary><c>xx-small</c>.</summary>
     XxSmall,
@@ -338,7 +367,7 @@ internal enum SvgFontSizeKeyword
 /// <summary>A <c>font-size</c> value: a length, or one of the keywords.</summary>
 /// <param name="Length">The length when the value is not a keyword.</param>
 /// <param name="Keyword">The keyword, or <see langword="null"/> when the value is a length.</param>
-internal readonly record struct SvgFontSize(SvgLength Length, SvgFontSizeKeyword? Keyword = null)
+public readonly record struct SvgFontSize(SvgLength Length, SvgFontSizeKeyword? Keyword = null)
 {
     /// <summary>Creates a font size from a keyword.</summary>
     /// <param name="keyword">The keyword.</param>
@@ -352,7 +381,7 @@ internal readonly record struct SvgFontSize(SvgLength Length, SvgFontSizeKeyword
 }
 
 /// <summary>A <c>baseline-shift</c> keyword (CSS Inline Layout 3).</summary>
-internal enum SvgBaselineShiftKeyword
+public enum SvgBaselineShiftKeyword
 {
     /// <summary><c>baseline</c>: no shift.</summary>
     Baseline,
@@ -367,7 +396,7 @@ internal enum SvgBaselineShiftKeyword
 /// <summary>A <c>baseline-shift</c> value: a length (a percentage is of the line height), or one of the keywords.</summary>
 /// <param name="Length">The length when the value is not a keyword.</param>
 /// <param name="Keyword">The keyword, or <see langword="null"/> when the value is a length.</param>
-internal readonly record struct SvgBaselineShift(SvgLength Length, SvgBaselineShiftKeyword? Keyword = null)
+public readonly record struct SvgBaselineShift(SvgLength Length, SvgBaselineShiftKeyword? Keyword = null)
 {
     /// <summary>Creates a baseline shift from a keyword.</summary>
     /// <param name="keyword">The keyword.</param>

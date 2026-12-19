@@ -278,10 +278,10 @@ constitutes a failure.
 
 ### Typed Model: Verified Through The Model And Serialization Subsystems
 
-Verifies `CanvasNetSvg-Lib-SvgTypedModel`. The typed model and its reader and writer are internal in this step, so
-the system's public API cannot reach them and no system-level integration test can either; the requirement is
-verified entirely through its child requirements, whose scenarios are in *Model Subsystem Verification Design*
+Verifies `CanvasNetSvg-Lib-SvgTypedModel`. The typed model is public API (`SvgDocument`, `SvgFactory`, and the node
+records), and its reader and writer are reached through `SvgDocument.Parse`, `Load`, `ToSvgString`, and `Save`; the
+requirement is verified through its child requirements, whose scenarios are in *Model Subsystem Verification Design*
 (`canvas-net-svg/model.md`) and *Serialization Subsystem Verification Design* (`canvas-net-svg/serialization.md`):
 the load, write, load round trip over the fixture corpus, the cascade resolved at load, the bounded and hardened
-read, and the reporting of dropped content. Once the renderer reads the model (the next step), the system-level
+read, and the reporting of dropped content. The renderer reads the model, so the system-level
 scenarios above exercise it through the public API.

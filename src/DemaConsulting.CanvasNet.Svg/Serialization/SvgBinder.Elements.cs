@@ -657,7 +657,7 @@ internal sealed partial class SvgBinder
         return WithCommon(text, ReadCommon(index, ref fault, transform: true));
     }
 
-    /// <summary>Binds a <c>tspan</c>, or an <c>a</c> inside text, which the former element renderer lays out as a <c>tspan</c>.</summary>
+    /// <summary>Binds a <c>tspan</c>, or an <c>a</c> inside text, which is laid out as a <c>tspan</c>.</summary>
     /// <param name="index">The element.</param>
     /// <param name="anchor"><see langword="true"/> for an <c>a</c>.</param>
     /// <returns>The span.</returns>

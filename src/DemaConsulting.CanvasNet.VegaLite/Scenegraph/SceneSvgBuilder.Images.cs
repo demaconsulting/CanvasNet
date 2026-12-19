@@ -2,7 +2,6 @@ using System.Globalization;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 
@@ -28,8 +27,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 ///     <para>
 ///         <b>Size limits.</b> An embedded picture is also bounded by what the SVG reader accepts, so the file this builder writes can be
 ///         read back: one picture may be at most <see cref="MaxImageCharacters"/> characters as a data URI (the longest attribute,
-///         <c>SvgLimits.MaxAttributeLength</c>), and all the copies of all pictures together at most <see cref="MaxEmbeddedCharacters"/>
-///         (<c>SvgLimits.MaxDocumentCharacters</c>). Each is a deterministic <see cref="VegaLiteRenderException"/> that names the limit and the
+///         <c>SvgDocument.MaxAttributeLength</c>), and all the copies of all pictures together at most <see cref="MaxEmbeddedCharacters"/>
+///         (<c>SvgDocument.MaxDocumentCharacters</c>). Each is a deterministic <see cref="VegaLiteRenderException"/> that names the limit and the
 ///         item; the whole document is checked against the same total when it is written (<see cref="VegaLiteSvgPicture.ToSvgText"/>).
 ///     </para>
 ///     <para>
@@ -42,10 +41,10 @@ namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 internal sealed partial class SceneSvgBuilder
 {
     /// <summary>The most characters of one picture as a data URI: the longest attribute the SVG reader accepts.</summary>
-    internal const int MaxImageCharacters = SvgLimits.MaxAttributeLength;
+    internal const int MaxImageCharacters = SvgDocument.MaxAttributeLength;
 
     /// <summary>The most characters the data URIs of all the images of a document may have together: the size limit of an SVG document.</summary>
-    internal const int MaxEmbeddedCharacters = SvgLimits.MaxDocumentCharacters;
+    internal const int MaxEmbeddedCharacters = SvgDocument.MaxDocumentCharacters;
 
     /// <summary>
     ///     Adds the <c>image</c> of a picture item, when the painter would draw it.
@@ -98,7 +97,7 @@ internal sealed partial class SceneSvgBuilder
                 throw new VegaLiteRenderException(
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"The picture of the '{item.Role}' item is {href.Length} characters as an embedded PNG, more than the {MaxImageCharacters} of one SVG attribute (the limit of the SVG format, SvgLimits.MaxAttributeLength): it was not written; use a smaller or simpler picture."),
+                        $"The picture of the '{item.Role}' item is {href.Length} characters as an embedded PNG, more than the {MaxImageCharacters} of one SVG attribute (the limit of the SVG format, SvgDocument.MaxAttributeLength): it was not written; use a smaller or simpler picture."),
                     item.Source.IsKnown ? item.Source : location);
             }
 
@@ -112,7 +111,7 @@ internal sealed partial class SceneSvgBuilder
             throw new VegaLiteRenderException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The embedded pictures of the chart pass {MaxEmbeddedCharacters} characters (the size limit of an SVG document, SvgLimits.MaxDocumentCharacters): the '{item.Role}' item was not written; draw fewer or smaller pictures."),
+                    $"The embedded pictures of the chart pass {MaxEmbeddedCharacters} characters (the size limit of an SVG document, SvgDocument.MaxDocumentCharacters): the '{item.Role}' item was not written; draw fewer or smaller pictures."),
                 item.Source.IsKnown ? item.Source : location);
         }
 

@@ -1,0 +1,1190 @@
+#nullable enable
+abstract DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+abstract DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+const DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics.MaxItems = 1000 -> int
+const DemaConsulting.CanvasNet.Svg.Model.SvgDocument.MaxAttributeLength = 1000000 -> int
+const DemaConsulting.CanvasNet.Svg.Model.SvgDocument.MaxDocumentCharacters = 5000000 -> int
+const DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.NoteCode = "svg-dropped-attributes" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgHint.ArrowheadShapeCode = "svg-arrowhead-shape" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.AmbiguousCode = "svg-binding-ambiguous" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.ImageMissingCode = "svg-binding-image-missing" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.MalformedCode = "svg-binding-malformed" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Namespace = "https://demaconsulting.com/canvasnet" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.SingularCode = "svg-binding-singular" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.UnavailableCode = "svg-binding-unavailable" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.UnmatchedCode = "svg-binding-unmatched" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgPositionBinding.UnsupportedCode = "svg-binding-unsupported" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.TextNotDrawnCode = "svg-text-not-drawn" -> string!
+const DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.TextUnsupportedCode = "svg-text-unsupported" -> string!
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.None = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMaxYMax = 9 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMaxYMid = 6 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMaxYMin = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMidYMax = 8 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMidYMid = 5 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMidYMin = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMinYMax = 7 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMinYMid = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAlign.XMinYMin = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAnchor
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.LargeArc.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.LargeArc.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Rx.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Rx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Ry.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Ry.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.SvgArcTo(float Rx, float Ry, float XAxisRotation, bool LargeArc, bool Sweep, float X, float Y, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Sweep.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Sweep.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.XAxisRotation.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.XAxisRotation.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.Align.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAlign
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.Align.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.Defer.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.Defer.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.Slice.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.Slice.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.SvgAspectRatio() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.SvgAspectRatio(DemaConsulting.CanvasNet.Svg.Model.SvgAlign Align, bool Slice, bool Defer = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.Keyword.get -> DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword?
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.Keyword.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.Length.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.Length.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.SvgBaselineShift() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.SvgBaselineShift(DemaConsulting.CanvasNet.Svg.Model.SvgLength Length, DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword? Keyword = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword.Baseline = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword.Sub = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword.Super = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Color = 14 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.ColorBurn = 7 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.ColorDodge = 6 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Darken = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Difference = 10 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Exclusion = 11 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.HardLight = 8 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Hue = 12 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Lighten = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Luminosity = 15 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Multiply = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Normal = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Overlay = 5 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Saturation = 13 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.Screen = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode.SoftLight = 9 -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgChannel
+DemaConsulting.CanvasNet.Svg.Model.SvgChannel.A = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgChannel
+DemaConsulting.CanvasNet.Svg.Model.SvgChannel.B = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgChannel
+DemaConsulting.CanvasNet.Svg.Model.SvgChannel.G = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgChannel
+DemaConsulting.CanvasNet.Svg.Model.SvgChannel.R = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgChannel
+DemaConsulting.CanvasNet.Svg.Model.SvgCircle
+DemaConsulting.CanvasNet.Svg.Model.SvgCircle.Cx.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgCircle.Cx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCircle.Cy.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgCircle.Cy.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCircle.R.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgCircle.R.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgClipPath
+DemaConsulting.CanvasNet.Svg.Model.SvgClipPath.Units.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgClipPath.Units.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgClosePath
+DemaConsulting.CanvasNet.Svg.Model.SvgClosePath.SvgClosePath() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType
+DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType.HueRotate = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType
+DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType.LuminanceToAlpha = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType
+DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType.Matrix = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType
+DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType.Saturate = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType
+DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator.Arithmetic = 5 -> DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator.Atop = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator.In = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator.Out = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator.Over = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator.Xor = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgConditions
+DemaConsulting.CanvasNet.Svg.Model.SvgConditions.RequiredExtensions.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgConditions.RequiredExtensions.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgConditions.RequiredFeatures.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgConditions.RequiredFeatures.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgConditions.SvgConditions(string? RequiredExtensions, string? RequiredFeatures, string? SystemLanguage) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgConditions.SystemLanguage.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgConditions.SystemLanguage.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgContainer
+DemaConsulting.CanvasNet.Svg.Model.SvgContainer.Children.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgContainer.Children.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.SvgCurveTo(float X1, float Y1, float X2, float Y2, float X, float Y, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.X1.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.X1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.X2.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.X2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.Y1.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.Y1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.Y2.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.Y2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDefs
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.Code.get -> string!
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.Code.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.Element.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.Element.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.Line.get -> int
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.Line.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.Message.get -> string!
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.Message.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic.SvgDiagnostic(string! Code, string! Message, string? Element, int Line) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics.DroppedAttributes.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics.Items.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics.SvgDiagnostics(System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostic!>? items, bool truncated, System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes!>? droppedAttributes = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics.Truncated.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgDisplay
+DemaConsulting.CanvasNet.Svg.Model.SvgDisplay.Contents = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgDisplay
+DemaConsulting.CanvasNet.Svg.Model.SvgDisplay.Inline = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgDisplay
+DemaConsulting.CanvasNet.Svg.Model.SvgDisplay.None = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgDisplay
+DemaConsulting.CanvasNet.Svg.Model.SvgDistantLight
+DemaConsulting.CanvasNet.Svg.Model.SvgDistantLight.Azimuth.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgDistantLight.Azimuth.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDistantLight.Elevation.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgDistantLight.Elevation.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDistantLight.SvgDistantLight(float Azimuth, float Elevation) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Descendants() -> System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Diagnostics.get -> DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics!
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Equals(DemaConsulting.CanvasNet.Svg.Model.SvgDocument? other) -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Find(string! id) -> DemaConsulting.CanvasNet.Svg.Model.SvgNode?
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.ParentOf(DemaConsulting.CanvasNet.Svg.Model.SvgNode! node) -> DemaConsulting.CanvasNet.Svg.Model.SvgNode?
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Render(int width, int height, DemaConsulting.CanvasNet.Svg.SvgLoadOptions? options = null, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.RenderOnto(DemaConsulting.CanvasNet.Canvas.Surface! surface, DemaConsulting.CanvasNet.Svg.SvgLoadOptions? options = null, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Resolve<T>(DemaConsulting.CanvasNet.Svg.Model.SvgRef<T!> reference) -> T?
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Root.get -> DemaConsulting.CanvasNet.Svg.Model.SvgRoot!
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Save(string! path, DemaConsulting.CanvasNet.Svg.SvgWriterOptions? options = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Save(System.IO.Stream! stream, DemaConsulting.CanvasNet.Svg.SvgWriterOptions? options = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.SvgDocument(DemaConsulting.CanvasNet.Svg.Model.SvgRoot! root, DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics? diagnostics = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDocument.ToSvgString(DemaConsulting.CanvasNet.Svg.SvgWriterOptions? options = null) -> string!
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Count.get -> int
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Count.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Element.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Element.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Line.get -> int
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Line.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Names.get -> string!
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Names.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Namespace.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.Namespace.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgDroppedAttributes.SvgDroppedAttributes(string? Namespace, string? Element, int Count, string! Names, int Line) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgEdgeMode
+DemaConsulting.CanvasNet.Svg.Model.SvgEdgeMode.Duplicate = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgEdgeMode
+DemaConsulting.CanvasNet.Svg.Model.SvgEdgeMode.None = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgEdgeMode
+DemaConsulting.CanvasNet.Svg.Model.SvgEdgeMode.Wrap = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgEdgeMode
+DemaConsulting.CanvasNet.Svg.Model.SvgElement
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Conditions.get -> DemaConsulting.CanvasNet.Svg.Model.SvgConditions?
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Conditions.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Description.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Description.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Space.get -> DemaConsulting.CanvasNet.Svg.Model.SvgXmlSpace?
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Space.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Style.get -> DemaConsulting.CanvasNet.Svg.Model.SvgStyle!
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Style.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Title.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Title.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Transform.get -> System.Numerics.Matrix3x2?
+DemaConsulting.CanvasNet.Svg.Model.SvgElement.Transform.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse.Cx.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse.Cx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse.Cy.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse.Cy.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse.Rx.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse.Rx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse.Ry.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgEllipse.Ry.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFactory
+DemaConsulting.CanvasNet.Svg.Model.SvgFeBlend
+DemaConsulting.CanvasNet.Svg.Model.SvgFeBlend.In2.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput
+DemaConsulting.CanvasNet.Svg.Model.SvgFeBlend.In2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeBlend.Mode.get -> DemaConsulting.CanvasNet.Svg.Model.SvgBlendMode
+DemaConsulting.CanvasNet.Svg.Model.SvgFeBlend.Mode.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeColorMatrix
+DemaConsulting.CanvasNet.Svg.Model.SvgFeColorMatrix.Type.get -> DemaConsulting.CanvasNet.Svg.Model.SvgColorMatrixType
+DemaConsulting.CanvasNet.Svg.Model.SvgFeColorMatrix.Type.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeColorMatrix.Values.get -> System.Collections.Generic.IReadOnlyList<float>!
+DemaConsulting.CanvasNet.Svg.Model.SvgFeColorMatrix.Values.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer.FuncA.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer.FuncA.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer.FuncB.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer.FuncB.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer.FuncG.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer.FuncG.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer.FuncR.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComponentTransfer.FuncR.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.In2.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.In2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.K1.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.K1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.K2.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.K2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.K3.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.K3.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.K4.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.K4.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.Operator.get -> DemaConsulting.CanvasNet.Svg.Model.SvgCompositeOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgFeComposite.Operator.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.Bias.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.Bias.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.Divisor.get -> float?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.Divisor.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.EdgeMode.get -> DemaConsulting.CanvasNet.Svg.Model.SvgEdgeMode
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.EdgeMode.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.KernelMatrix.get -> System.Collections.Generic.IReadOnlyList<float>!
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.KernelMatrix.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.OrderX.get -> int
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.OrderX.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.OrderY.get -> int?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.OrderY.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.PreserveAlpha.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.PreserveAlpha.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.TargetX.get -> int?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.TargetX.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.TargetY.get -> int?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeConvolveMatrix.TargetY.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap.In2.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap.In2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap.Scale.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap.Scale.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap.XChannel.get -> DemaConsulting.CanvasNet.Svg.Model.SvgChannel
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap.XChannel.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap.YChannel.get -> DemaConsulting.CanvasNet.Svg.Model.SvgChannel
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDisplacementMap.YChannel.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow.Dx.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow.Dx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow.Dy.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow.Dy.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow.StdDeviationX.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow.StdDeviationX.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow.StdDeviationY.get -> float?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeDropShadow.StdDeviationY.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFlood
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Amplitude.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Amplitude.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Channel.get -> DemaConsulting.CanvasNet.Svg.Model.SvgChannel
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Channel.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Exponent.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Exponent.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Intercept.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Intercept.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Offset.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Offset.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Slope.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Slope.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.TableValues.get -> System.Collections.Generic.IReadOnlyList<float>!
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.TableValues.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Type.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFuncType
+DemaConsulting.CanvasNet.Svg.Model.SvgFeFunc.Type.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeGaussianBlur
+DemaConsulting.CanvasNet.Svg.Model.SvgFeGaussianBlur.StdDeviationX.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeGaussianBlur.StdDeviationX.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeGaussianBlur.StdDeviationY.get -> float?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeGaussianBlur.StdDeviationY.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeImage
+DemaConsulting.CanvasNet.Svg.Model.SvgFeImage.AspectRatio.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio
+DemaConsulting.CanvasNet.Svg.Model.SvgFeImage.AspectRatio.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeImage.Href.get -> DemaConsulting.CanvasNet.Svg.Model.SvgHref?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeImage.Href.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.Constant.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.Constant.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLightingKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.Kind.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.Light.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLightSource?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.Light.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.SpecularExponent.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.SpecularExponent.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.SurfaceScale.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeLighting.SurfaceScale.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMerge
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMerge.Nodes.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgFeMergeNode!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMerge.Nodes.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMergeNode
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMergeNode.In.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMergeNode.In.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMergeNode.SvgFeMergeNode(DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput In) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMorphology
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMorphology.Operator.get -> DemaConsulting.CanvasNet.Svg.Model.SvgMorphologyOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMorphology.Operator.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMorphology.RadiusX.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMorphology.RadiusX.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMorphology.RadiusY.get -> float?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeMorphology.RadiusY.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeOffset
+DemaConsulting.CanvasNet.Svg.Model.SvgFeOffset.Dx.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeOffset.Dx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeOffset.Dy.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeOffset.Dy.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTile
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.BaseFrequencyX.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.BaseFrequencyX.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.BaseFrequencyY.get -> float?
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.BaseFrequencyY.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.NumOctaves.get -> int
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.NumOctaves.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.Seed.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.Seed.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.StitchTiles.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.StitchTiles.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.Type.get -> DemaConsulting.CanvasNet.Svg.Model.SvgTurbulenceType
+DemaConsulting.CanvasNet.Svg.Model.SvgFeTurbulence.Type.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFillRule
+DemaConsulting.CanvasNet.Svg.Model.SvgFillRule.EvenOdd = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgFillRule
+DemaConsulting.CanvasNet.Svg.Model.SvgFillRule.NonZero = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgFillRule
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Primitives.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Primitives.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.PrimitiveUnits.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.PrimitiveUnits.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Units.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Units.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilter.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput.Kind.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput.Name.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput.Name.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput.SvgFilterInput() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput.SvgFilterInput(DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind Kind, string? Name) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind.Named = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind.Previous = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind.SourceAlpha = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind.SourceGraphic = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInputKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.In.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFilterInput
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.In.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.Result.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.Result.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgFilterPrimitive.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSize
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSize.Keyword.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword?
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSize.Keyword.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSize.Length.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSize.Length.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSize.SvgFontSize() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSize.SvgFontSize(DemaConsulting.CanvasNet.Svg.Model.SvgLength Length, DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword? Keyword = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.Large = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.Larger = 8 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.Medium = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.Small = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.Smaller = 9 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.XLarge = 5 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.XSmall = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.XxLarge = 6 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.XxSmall = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword.XxxLarge = 7 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSlant
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSlant.Italic = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSlant
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSlant.Normal = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSlant
+DemaConsulting.CanvasNet.Svg.Model.SvgFontSlant.Oblique = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSlant
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight.Kind.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight.SvgFontWeight() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight.SvgFontWeight(DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind Kind, float Value) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight.Value.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight.Value.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind.Bolder = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind.Lighter = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind.Number = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgFontWeightKind
+DemaConsulting.CanvasNet.Svg.Model.SvgFuncType
+DemaConsulting.CanvasNet.Svg.Model.SvgFuncType.Discrete = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgFuncType
+DemaConsulting.CanvasNet.Svg.Model.SvgFuncType.Gamma = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgFuncType
+DemaConsulting.CanvasNet.Svg.Model.SvgFuncType.Identity = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgFuncType
+DemaConsulting.CanvasNet.Svg.Model.SvgFuncType.Linear = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgFuncType
+DemaConsulting.CanvasNet.Svg.Model.SvgFuncType.Table = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgFuncType
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.GradientTransform.get -> System.Numerics.Matrix3x2?
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.GradientTransform.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.Spread.get -> DemaConsulting.CanvasNet.Svg.Model.SvgSpread?
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.Spread.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.Stops.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgStop!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.Stops.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.Template.get -> DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgGradient!>?
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.Template.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.Units.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgGradient.Units.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgGroup
+DemaConsulting.CanvasNet.Svg.Model.SvgHorizontalLineTo
+DemaConsulting.CanvasNet.Svg.Model.SvgHorizontalLineTo.SvgHorizontalLineTo(float X, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgHorizontalLineTo.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgHorizontalLineTo.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgHref
+DemaConsulting.CanvasNet.Svg.Model.SvgHref.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind
+DemaConsulting.CanvasNet.Svg.Model.SvgHref.Kind.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgHref.Raw.get -> string!
+DemaConsulting.CanvasNet.Svg.Model.SvgHref.Raw.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgHref.SvgHref() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgHref.SvgHref(string! Raw, DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind Kind) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind
+DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind.Data = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind
+DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind.External = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind
+DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind.Fragment = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgHrefKind
+DemaConsulting.CanvasNet.Svg.Model.SvgImage
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.AspectRatio.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.AspectRatio.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.Href.get -> DemaConsulting.CanvasNet.Svg.Model.SvgHref?
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.Href.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgImage.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering
+DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering.Auto = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering
+DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering.CrispEdges = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering
+DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering.HighQuality = 6 -> DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering
+DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering.OptimizeQuality = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering
+DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering.OptimizeSpeed = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering
+DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering.Pixelated = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering
+DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering.Smooth = 5 -> DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering
+DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgLength.Expression.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgLength.Expression.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLength.SvgLength() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLength.SvgLength(float Value, DemaConsulting.CanvasNet.Svg.Model.SvgUnit Unit = DemaConsulting.CanvasNet.Svg.Model.SvgUnit.None, string? Expression = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLength.Unit.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgLength.Unit.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLength.Value.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgLength.Value.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLightingKind
+DemaConsulting.CanvasNet.Svg.Model.SvgLightingKind.Diffuse = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgLightingKind
+DemaConsulting.CanvasNet.Svg.Model.SvgLightingKind.Specular = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgLightingKind
+DemaConsulting.CanvasNet.Svg.Model.SvgLightSource
+DemaConsulting.CanvasNet.Svg.Model.SvgLine
+DemaConsulting.CanvasNet.Svg.Model.SvgLine.X1.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgLine.X1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLine.X2.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgLine.X2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLine.Y1.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgLine.Y1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLine.Y2.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgLine.Y2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient.X1.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient.X1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient.X2.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient.X2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient.Y1.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient.Y1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient.Y2.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgLinearGradient.Y2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLineCap
+DemaConsulting.CanvasNet.Svg.Model.SvgLineCap.Butt = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgLineCap
+DemaConsulting.CanvasNet.Svg.Model.SvgLineCap.Round = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgLineCap
+DemaConsulting.CanvasNet.Svg.Model.SvgLineCap.Square = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgLineCap
+DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin
+DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin.Arcs = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin
+DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin.Bevel = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin
+DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin.Miter = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin
+DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin.MiterClip = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin
+DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin.Round = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin
+DemaConsulting.CanvasNet.Svg.Model.SvgLineTo
+DemaConsulting.CanvasNet.Svg.Model.SvgLineTo.SvgLineTo(float X, float Y, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLineTo.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgLineTo.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgLineTo.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgLineTo.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.AspectRatio.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.AspectRatio.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.MarkerHeight.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.MarkerHeight.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.MarkerUnits.get -> DemaConsulting.CanvasNet.Svg.Model.SvgMarkerUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.MarkerUnits.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.MarkerWidth.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.MarkerWidth.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.Orient.get -> DemaConsulting.CanvasNet.Svg.Model.SvgOrient?
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.Orient.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.RefX.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.RefX.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.RefY.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.RefY.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.ViewBox.get -> DemaConsulting.CanvasNet.Svg.Model.SvgViewBox?
+DemaConsulting.CanvasNet.Svg.Model.SvgMarker.ViewBox.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMarkerUnits
+DemaConsulting.CanvasNet.Svg.Model.SvgMarkerUnits.StrokeWidth = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgMarkerUnits
+DemaConsulting.CanvasNet.Svg.Model.SvgMarkerUnits.UserSpaceOnUse = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgMarkerUnits
+DemaConsulting.CanvasNet.Svg.Model.SvgMask
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.ContentUnits.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.ContentUnits.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.Units.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.Units.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgMask.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMorphologyOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgMorphologyOperator.Dilate = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgMorphologyOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgMorphologyOperator.Erode = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgMorphologyOperator
+DemaConsulting.CanvasNet.Svg.Model.SvgMoveTo
+DemaConsulting.CanvasNet.Svg.Model.SvgMoveTo.SvgMoveTo(float X, float Y, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMoveTo.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgMoveTo.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgMoveTo.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgMoveTo.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.AspectRatio.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.AspectRatio.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.ViewBox.get -> DemaConsulting.CanvasNet.Svg.Model.SvgViewBox?
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.ViewBox.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgNestedSvg.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgNode
+DemaConsulting.CanvasNet.Svg.Model.SvgNode.Class.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgNode.Class.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgNode.DescendantsAndSelf() -> System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgNode.Id.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgNode.Id.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgOrient
+DemaConsulting.CanvasNet.Svg.Model.SvgOrient.Degrees.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgOrient.Degrees.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgOrient.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind
+DemaConsulting.CanvasNet.Svg.Model.SvgOrient.Kind.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgOrient.SvgOrient() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgOrient.SvgOrient(DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind Kind, float Degrees) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind
+DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind.Angle = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind
+DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind.Auto = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind
+DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind.AutoStartReverse = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgOrientKind
+DemaConsulting.CanvasNet.Svg.Model.SvgOverflow
+DemaConsulting.CanvasNet.Svg.Model.SvgOverflow.Auto = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgOverflow
+DemaConsulting.CanvasNet.Svg.Model.SvgOverflow.Hidden = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgOverflow
+DemaConsulting.CanvasNet.Svg.Model.SvgOverflow.Scroll = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgOverflow
+DemaConsulting.CanvasNet.Svg.Model.SvgOverflow.Visible = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgOverflow
+DemaConsulting.CanvasNet.Svg.Model.SvgPaint
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintColor
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintColor.Color.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintColor.Color.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintColor.SvgPaintColor(DemaConsulting.CanvasNet.Canvas.Rgba32 Color) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintCurrentColor
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintNone
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder.FillMarkersStroke = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder.MarkersFillStroke = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder.MarkersStrokeFill = 5 -> DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder.Normal = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder.StrokeFillMarkers = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder.StrokeMarkersFill = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintReference
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintReference.ExternalUrl.get -> string?
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintReference.ExternalUrl.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintReference.Fallback.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPaint?
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintReference.Fallback.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintReference.Server.get -> DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgPaintServer!>
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintReference.Server.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintReference.SvgPaintReference(DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgPaintServer!> Server, DemaConsulting.CanvasNet.Svg.Model.SvgPaint? Fallback, string? ExternalUrl = null) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPaintServer
+DemaConsulting.CanvasNet.Svg.Model.SvgPath
+DemaConsulting.CanvasNet.Svg.Model.SvgPath.D.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathData!
+DemaConsulting.CanvasNet.Svg.Model.SvgPath.D.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.ArcTo(double rx, double ry, double rotation, bool largeArc, bool sweep, double x, double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.Build() -> DemaConsulting.CanvasNet.Svg.Model.SvgPathData!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.Close() -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.CurveTo(double x1, double y1, double x2, double y2, double x, double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.HorizontalLineTo(double x, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.LineTo(double x, double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.MoveTo(double x, double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.QuadraticCurveTo(double x1, double y1, double x, double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.SmoothCurveTo(double x2, double y2, double x, double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.SmoothQuadraticCurveTo(double x, double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.SvgPathBuilder() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder.VerticalLineTo(double y, bool relative = false) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathBuilder!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.IsRelative.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.IsRelative.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.Letter.get -> char
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand.SvgPathCommand(bool IsRelative) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.ArcTo = 8 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.ClosePath = 9 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.CurveTo = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.HorizontalLineTo = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.LineTo = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.MoveTo = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.QuadraticCurveTo = 6 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.SmoothCurveTo = 5 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.SmoothQuadraticCurveTo = 7 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind.VerticalLineTo = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+DemaConsulting.CanvasNet.Svg.Model.SvgPathData
+DemaConsulting.CanvasNet.Svg.Model.SvgPathData.Count.get -> int
+DemaConsulting.CanvasNet.Svg.Model.SvgPathData.Equals(DemaConsulting.CanvasNet.Svg.Model.SvgPathData? other) -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgPathData.GetEnumerator() -> System.Collections.Generic.IEnumerator<DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathData.SvgPathData(System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand!>! commands) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPathData.this[int index].get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommand!
+DemaConsulting.CanvasNet.Svg.Model.SvgPathData.ToPath() -> DemaConsulting.CanvasNet.Geometry.Path!
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.AspectRatio.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.AspectRatio.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Children.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Children.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.ContentUnits.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.ContentUnits.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.PatternTransform.get -> System.Numerics.Matrix3x2?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.PatternTransform.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Template.get -> DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgPattern!>?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Template.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Units.get -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Units.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.ViewBox.get -> DemaConsulting.CanvasNet.Svg.Model.SvgViewBox?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.ViewBox.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgPattern.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPointLight
+DemaConsulting.CanvasNet.Svg.Model.SvgPointLight.SvgPointLight(float X, float Y, float Z) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPointLight.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgPointLight.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPointLight.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgPointLight.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPointLight.Z.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgPointLight.Z.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPolygon
+DemaConsulting.CanvasNet.Svg.Model.SvgPolygon.Points.get -> System.Collections.Generic.IReadOnlyList<System.Numerics.Vector2>!
+DemaConsulting.CanvasNet.Svg.Model.SvgPolygon.Points.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgPolyline
+DemaConsulting.CanvasNet.Svg.Model.SvgPolyline.Points.get -> System.Collections.Generic.IReadOnlyList<System.Numerics.Vector2>!
+DemaConsulting.CanvasNet.Svg.Model.SvgPolyline.Points.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.SvgQuadraticCurveTo(float X1, float Y1, float X, float Y, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.X1.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.X1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.Y1.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.Y1.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Cx.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Cx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Cy.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Cy.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Fr.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Fr.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Fx.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Fx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Fy.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.Fy.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.R.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRadialGradient.R.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRect
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Rx.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Rx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Ry.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Ry.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgRect.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRef<T>
+DemaConsulting.CanvasNet.Svg.Model.SvgRef<T>.Id.get -> string!
+DemaConsulting.CanvasNet.Svg.Model.SvgRef<T>.Id.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRef<T>.SvgRef() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRef<T>.SvgRef(string! Id) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot.AspectRatio.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio?
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot.AspectRatio.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot.ViewBox.get -> DemaConsulting.CanvasNet.Svg.Model.SvgViewBox?
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot.ViewBox.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgRoot.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgShape
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.SvgSmoothCurveTo(float X2, float Y2, float X, float Y, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.X2.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.X2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.Y2.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.Y2.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothQuadraticCurveTo
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothQuadraticCurveTo.SvgSmoothQuadraticCurveTo(float X, float Y, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothQuadraticCurveTo.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothQuadraticCurveTo.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothQuadraticCurveTo.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSmoothQuadraticCurveTo.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.LimitingConeAngle.get -> float?
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.LimitingConeAngle.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.PointsAtX.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.PointsAtX.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.PointsAtY.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.PointsAtY.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.PointsAtZ.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.PointsAtZ.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.SpecularExponent.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.SpecularExponent.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.SvgSpotLight(float X, float Y, float Z, float PointsAtX, float PointsAtY, float PointsAtZ, float SpecularExponent, float? LimitingConeAngle) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.Z.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgSpotLight.Z.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSpread
+DemaConsulting.CanvasNet.Svg.Model.SvgSpread.Pad = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgSpread
+DemaConsulting.CanvasNet.Svg.Model.SvgSpread.Reflect = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgSpread
+DemaConsulting.CanvasNet.Svg.Model.SvgSpread.Repeat = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgSpread
+DemaConsulting.CanvasNet.Svg.Model.SvgStop
+DemaConsulting.CanvasNet.Svg.Model.SvgStop.Offset.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgStop.Offset.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.AlignmentBaseline.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<string!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.AlignmentBaseline.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.BaselineShift.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.BaselineShift.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.ClipPath.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgClipPath!>>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.ClipPath.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.ClipRule.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgFillRule>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.ClipRule.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Color.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Canvas.Rgba32>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Color.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Direction.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<string!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Direction.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Display.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgDisplay>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Display.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.DominantBaseline.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<string!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.DominantBaseline.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Fill.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgPaint!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Fill.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FillOpacity.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<float>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FillOpacity.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FillRule.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgFillRule>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FillRule.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Filter.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgFilter!>>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Filter.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FloodColor.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Canvas.Rgba32>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FloodColor.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FloodOpacity.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<float>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FloodOpacity.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FontFamily.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<System.Collections.Generic.IReadOnlyList<string!>!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FontFamily.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FontSize.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgFontSize>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FontSize.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FontStyle.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgFontSlant>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FontStyle.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FontWeight.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.FontWeight.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.ImageRendering.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgImageRendering>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.ImageRendering.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.LetterSpacing.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgLength>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.LetterSpacing.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.LightingColor.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Canvas.Rgba32>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.LightingColor.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.LineHeight.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgLength>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.LineHeight.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.MarkerEnd.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgMarker!>>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.MarkerEnd.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.MarkerMid.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgMarker!>>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.MarkerMid.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.MarkerStart.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgMarker!>>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.MarkerStart.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Mask.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgMask!>>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Mask.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Opacity.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<float>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Opacity.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Overflow.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgOverflow>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Overflow.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.PaintOrder.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgPaintOrder>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.PaintOrder.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StopColor.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Canvas.Rgba32>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StopColor.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StopOpacity.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<float>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StopOpacity.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Stroke.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgPaint!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Stroke.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeDashArray.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgLength>!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeDashArray.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeDashOffset.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgLength>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeDashOffset.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeLineCap.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgLineCap>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeLineCap.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeLineJoin.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeLineJoin.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeMiterLimit.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<float>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeMiterLimit.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeOpacity.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<float>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeOpacity.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeWidth.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgLength>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.StrokeWidth.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.TextAnchor.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.TextAnchor.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.TextDecoration.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<string!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.TextDecoration.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Visibility.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgVisibility>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Visibility.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WhiteSpace.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<string!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WhiteSpace.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WordSpacing.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<DemaConsulting.CanvasNet.Svg.Model.SvgLength>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WordSpacing.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WritingMode.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<string!>
+DemaConsulting.CanvasNet.Svg.Model.SvgStyle.WritingMode.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgStylePool
+DemaConsulting.CanvasNet.Svg.Model.SvgStylePool.Count.get -> int
+DemaConsulting.CanvasNet.Svg.Model.SvgStylePool.Intern(DemaConsulting.CanvasNet.Svg.Model.SvgStyle! style) -> DemaConsulting.CanvasNet.Svg.Model.SvgStyle!
+DemaConsulting.CanvasNet.Svg.Model.SvgStylePool.SvgStylePool() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSwitch
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.AspectRatio.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.AspectRatio.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.ViewBox.get -> DemaConsulting.CanvasNet.Svg.Model.SvgViewBox?
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.ViewBox.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgSymbol.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgText
+DemaConsulting.CanvasNet.Svg.Model.SvgText.Content.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgText.Content.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgText.Position.get -> DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition!
+DemaConsulting.CanvasNet.Svg.Model.SvgText.Position.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor
+DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor.End = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor
+DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor.Middle = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor
+DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor.Start = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath.Content.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath.Content.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath.Href.get -> DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgPath!>?
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath.Href.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath.Position.get -> DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition!
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath.Position.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath.StartOffset.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPath.StartOffset.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Dx.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgLength>!
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Dx.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Dy.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgLength>!
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Dy.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Rotate.get -> System.Collections.Generic.IReadOnlyList<float>!
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Rotate.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.TextLength.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.TextLength.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.X.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgLength>!
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Y.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgLength>!
+DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextRun
+DemaConsulting.CanvasNet.Svg.Model.SvgTextRun.Raw.get -> string!
+DemaConsulting.CanvasNet.Svg.Model.SvgTextRun.Raw.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTextRun.SvgTextRun(string! Raw) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTspan
+DemaConsulting.CanvasNet.Svg.Model.SvgTspan.Anchor.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgTspan.Anchor.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTspan.Content.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>!
+DemaConsulting.CanvasNet.Svg.Model.SvgTspan.Content.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTspan.Position.get -> DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition!
+DemaConsulting.CanvasNet.Svg.Model.SvgTspan.Position.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgTurbulenceType
+DemaConsulting.CanvasNet.Svg.Model.SvgTurbulenceType.FractalNoise = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgTurbulenceType
+DemaConsulting.CanvasNet.Svg.Model.SvgTurbulenceType.Turbulence = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgTurbulenceType
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Ch = 10 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Cm = 5 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Em = 8 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Ex = 9 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.In = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Lh = 12 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Mm = 6 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.None = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Pc = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Percent = 18 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Pt = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Px = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Q = 7 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Rem = 11 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Rlh = 13 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Vh = 15 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Vmax = 17 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Vmin = 16 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnit.Vw = 14 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnit
+DemaConsulting.CanvasNet.Svg.Model.SvgUnits
+DemaConsulting.CanvasNet.Svg.Model.SvgUnits.ObjectBoundingBox = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits
+DemaConsulting.CanvasNet.Svg.Model.SvgUnits.UserSpaceOnUse = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgUnits
+DemaConsulting.CanvasNet.Svg.Model.SvgUse
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.Height.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.Href.get -> DemaConsulting.CanvasNet.Svg.Model.SvgRef<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>?
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.Href.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.Width.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength?
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.X.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.Y.get -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+DemaConsulting.CanvasNet.Svg.Model.SvgUse.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>
+DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.IsSpecified.get -> bool
+DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValueKind
+DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.Kind.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.SvgValue() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.SvgValue(DemaConsulting.CanvasNet.Svg.Model.SvgValueKind Kind, T? Value) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.Value.get -> T?
+DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.Value.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgValueKind
+DemaConsulting.CanvasNet.Svg.Model.SvgValueKind.CurrentColor = 4 -> DemaConsulting.CanvasNet.Svg.Model.SvgValueKind
+DemaConsulting.CanvasNet.Svg.Model.SvgValueKind.Inherit = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgValueKind
+DemaConsulting.CanvasNet.Svg.Model.SvgValueKind.Initial = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgValueKind
+DemaConsulting.CanvasNet.Svg.Model.SvgValueKind.Unspecified = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgValueKind
+DemaConsulting.CanvasNet.Svg.Model.SvgValueKind.Value = 3 -> DemaConsulting.CanvasNet.Svg.Model.SvgValueKind
+DemaConsulting.CanvasNet.Svg.Model.SvgVerticalLineTo
+DemaConsulting.CanvasNet.Svg.Model.SvgVerticalLineTo.SvgVerticalLineTo(float Y, bool IsRelative = false) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgVerticalLineTo.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgVerticalLineTo.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.Height.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.Height.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.SvgViewBox() -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.SvgViewBox(float X, float Y, float Width, float Height) -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.Width.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.Width.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.X.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.X.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.Y.get -> float
+DemaConsulting.CanvasNet.Svg.Model.SvgViewBox.Y.init -> void
+DemaConsulting.CanvasNet.Svg.Model.SvgVisibility
+DemaConsulting.CanvasNet.Svg.Model.SvgVisibility.Collapse = 2 -> DemaConsulting.CanvasNet.Svg.Model.SvgVisibility
+DemaConsulting.CanvasNet.Svg.Model.SvgVisibility.Hidden = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgVisibility
+DemaConsulting.CanvasNet.Svg.Model.SvgVisibility.Visible = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgVisibility
+DemaConsulting.CanvasNet.Svg.Model.SvgXmlSpace
+DemaConsulting.CanvasNet.Svg.Model.SvgXmlSpace.Default = 0 -> DemaConsulting.CanvasNet.Svg.Model.SvgXmlSpace
+DemaConsulting.CanvasNet.Svg.Model.SvgXmlSpace.Preserve = 1 -> DemaConsulting.CanvasNet.Svg.Model.SvgXmlSpace
+DemaConsulting.CanvasNet.Svg.SvgCodec
+DemaConsulting.CanvasNet.Svg.SvgFontFace
+DemaConsulting.CanvasNet.Svg.SvgFontFace.Font.get -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont!
+DemaConsulting.CanvasNet.Svg.SvgFontFace.Font.init -> void
+DemaConsulting.CanvasNet.Svg.SvgFontFace.Style.get -> DemaConsulting.CanvasNet.Svg.SvgFontStyle
+DemaConsulting.CanvasNet.Svg.SvgFontFace.Style.init -> void
+DemaConsulting.CanvasNet.Svg.SvgFontFace.SvgFontFace() -> void
+DemaConsulting.CanvasNet.Svg.SvgFontFace.SvgFontFace(DemaConsulting.CanvasNet.Fonts.TrueTypeFont! Font, int Weight = 400, DemaConsulting.CanvasNet.Svg.SvgFontStyle Style = DemaConsulting.CanvasNet.Svg.SvgFontStyle.Normal) -> void
+DemaConsulting.CanvasNet.Svg.SvgFontFace.Weight.get -> int
+DemaConsulting.CanvasNet.Svg.SvgFontFace.Weight.init -> void
+DemaConsulting.CanvasNet.Svg.SvgFontStyle
+DemaConsulting.CanvasNet.Svg.SvgFontStyle.Italic = 1 -> DemaConsulting.CanvasNet.Svg.SvgFontStyle
+DemaConsulting.CanvasNet.Svg.SvgFontStyle.Normal = 0 -> DemaConsulting.CanvasNet.Svg.SvgFontStyle
+DemaConsulting.CanvasNet.Svg.SvgHint
+DemaConsulting.CanvasNet.Svg.SvgHint.Code.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgHint.Code.init -> void
+DemaConsulting.CanvasNet.Svg.SvgHint.Count.get -> int
+DemaConsulting.CanvasNet.Svg.SvgHint.Count.init -> void
+DemaConsulting.CanvasNet.Svg.SvgHint.Message.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgHint.Message.init -> void
+DemaConsulting.CanvasNet.Svg.SvgImageSource
+DemaConsulting.CanvasNet.Svg.SvgImageSource.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Svg.SvgImageSource.Name.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgImageSource.Render(DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest! request) -> DemaConsulting.CanvasNet.ImageSources.ImageSourceResult!
+DemaConsulting.CanvasNet.Svg.SvgImageSource.Schemes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Svg.SvgImageSource.SvgImageSource() -> void
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.BindingHandler.get -> System.Action<DemaConsulting.CanvasNet.Svg.SvgPositionBinding!>?
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.BindingHandler.init -> void
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.HintHandler.get -> System.Action<DemaConsulting.CanvasNet.Svg.SvgHint!>?
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.HintHandler.init -> void
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.ImageResolver.get -> DemaConsulting.CanvasNet.ImageSources.IImageResolver?
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.ImageResolver.init -> void
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.UnsupportedFeatureHandler.get -> System.Action<DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature!>?
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.UnsupportedFeatureHandler.init -> void
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.UseSystemFonts.get -> bool
+DemaConsulting.CanvasNet.Svg.SvgLoadOptions.UseSystemFonts.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Attribute.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Attribute.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Code.get -> string?
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Code.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Element.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Element.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.ElementId.get -> string?
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.ElementId.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.ElementIndex.get -> int
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.ElementIndex.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.ImageId.get -> string?
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.ImageId.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.IsResolved.get -> bool
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Message.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Message.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Selector.get -> string?
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Selector.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Value.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Value.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.X.get -> double?
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.X.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.XAttribute.get -> string?
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.XAttribute.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Y.get -> double?
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.Y.init -> void
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.YAttribute.get -> string?
+DemaConsulting.CanvasNet.Svg.SvgPositionBinding.YAttribute.init -> void
+DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature
+DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.Code.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.Code.init -> void
+DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.Count.get -> int
+DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.Count.init -> void
+DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.Message.get -> string!
+DemaConsulting.CanvasNet.Svg.SvgUnsupportedFeature.Message.init -> void
+DemaConsulting.CanvasNet.Svg.SvgWriterOptions
+DemaConsulting.CanvasNet.Svg.SvgWriterOptions.Indent.get -> bool
+DemaConsulting.CanvasNet.Svg.SvgWriterOptions.Indent.init -> void
+DemaConsulting.CanvasNet.Svg.SvgWriterOptions.XlinkHref.get -> bool
+DemaConsulting.CanvasNet.Svg.SvgWriterOptions.XlinkHref.init -> void
+override DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgArcTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgClosePath.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgClosePath.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgCurveTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Equals(object? obj) -> bool
+override DemaConsulting.CanvasNet.Svg.Model.SvgDocument.GetHashCode() -> int
+override DemaConsulting.CanvasNet.Svg.Model.SvgHorizontalLineTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgHorizontalLineTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgLineTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgLineTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgMoveTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgMoveTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgPathData.Equals(object? obj) -> bool
+override DemaConsulting.CanvasNet.Svg.Model.SvgPathData.GetHashCode() -> int
+override DemaConsulting.CanvasNet.Svg.Model.SvgPathData.ToString() -> string!
+override DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgQuadraticCurveTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgSmoothCurveTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgSmoothQuadraticCurveTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgSmoothQuadraticCurveTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+override DemaConsulting.CanvasNet.Svg.Model.SvgVerticalLineTo.GetArguments() -> System.Collections.Generic.IReadOnlyList<float>!
+override DemaConsulting.CanvasNet.Svg.Model.SvgVerticalLineTo.Kind.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathCommandKind
+static DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio.Default.get -> DemaConsulting.CanvasNet.Svg.Model.SvgAspectRatio
+static DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.FromKeyword(DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShiftKeyword keyword) -> DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift
+static DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift.implicit operator DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift(DemaConsulting.CanvasNet.Svg.Model.SvgLength length) -> DemaConsulting.CanvasNet.Svg.Model.SvgBaselineShift
+static DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics.None.get -> DemaConsulting.CanvasNet.Svg.Model.SvgDiagnostics!
+static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Load(string! path) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Load(System.IO.Stream! stream) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+static DemaConsulting.CanvasNet.Svg.Model.SvgDocument.Parse(string! svg) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Circle(double cx, double cy, double r, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgCircle!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Document(double width, double height, params DemaConsulting.CanvasNet.Svg.Model.SvgNode![]! children) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Document(double width, double height, System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>! children) -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Ellipse(double cx, double cy, double rx, double ry, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgEllipse!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Group(params DemaConsulting.CanvasNet.Svg.Model.SvgNode![]! children) -> DemaConsulting.CanvasNet.Svg.Model.SvgGroup!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Group(System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Svg.Model.SvgNode!>! children) -> DemaConsulting.CanvasNet.Svg.Model.SvgGroup!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Line(double x1, double y1, double x2, double y2, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgLine!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Path(DemaConsulting.CanvasNet.Svg.Model.SvgPathData! d, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgPath!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Path(string! d, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgPath!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Polygon(System.Collections.Generic.IEnumerable<System.Numerics.Vector2>! points, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgPolygon!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Polyline(System.Collections.Generic.IEnumerable<System.Numerics.Vector2>! points, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgPolyline!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Rect(double x, double y, double width, double height, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null, double? rx = null, double? ry = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgRect!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Rotate(double degrees, double cx = 0, double cy = 0) -> System.Numerics.Matrix3x2
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Scale(double sx, double sy) -> System.Numerics.Matrix3x2
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Style(DemaConsulting.CanvasNet.Svg.Model.SvgPaint? fill = null, DemaConsulting.CanvasNet.Svg.Model.SvgPaint? stroke = null, double? strokeWidth = null, double? opacity = null, double? fillOpacity = null, double? strokeOpacity = null, string? fontFamily = null, double? fontSize = null, double? fontWeight = null, DemaConsulting.CanvasNet.Svg.Model.SvgTextAnchor? textAnchor = null, System.Collections.Generic.IEnumerable<double>? strokeDashArray = null, string? markerEnd = null, string? markerStart = null, string? markerMid = null, DemaConsulting.CanvasNet.Svg.Model.SvgLineCap? strokeLineCap = null, DemaConsulting.CanvasNet.Svg.Model.SvgLineJoin? strokeLineJoin = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgStyle!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Text(string! content, double x, double y, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgText!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Translate(double x, double y) -> System.Numerics.Matrix3x2
+static DemaConsulting.CanvasNet.Svg.Model.SvgFactory.Use(string! id, double x = 0, double y = 0, DemaConsulting.CanvasNet.Svg.Model.SvgStyle? style = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgUse!
+static DemaConsulting.CanvasNet.Svg.Model.SvgFontSize.FromKeyword(DemaConsulting.CanvasNet.Svg.Model.SvgFontSizeKeyword keyword) -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSize
+static DemaConsulting.CanvasNet.Svg.Model.SvgFontSize.implicit operator DemaConsulting.CanvasNet.Svg.Model.SvgFontSize(DemaConsulting.CanvasNet.Svg.Model.SvgLength length) -> DemaConsulting.CanvasNet.Svg.Model.SvgFontSize
+static DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight.Bold.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight
+static DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight.Normal.get -> DemaConsulting.CanvasNet.Svg.Model.SvgFontWeight
+static DemaConsulting.CanvasNet.Svg.Model.SvgHref.Parse(string! raw) -> DemaConsulting.CanvasNet.Svg.Model.SvgHref
+static DemaConsulting.CanvasNet.Svg.Model.SvgLength.implicit operator DemaConsulting.CanvasNet.Svg.Model.SvgLength(double value) -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+static DemaConsulting.CanvasNet.Svg.Model.SvgLength.User(float value) -> DemaConsulting.CanvasNet.Svg.Model.SvgLength
+static DemaConsulting.CanvasNet.Svg.Model.SvgPaint.CurrentColor.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPaint!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPaint.FromColor(DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> DemaConsulting.CanvasNet.Svg.Model.SvgPaint!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPaint.FromServer(string! id, DemaConsulting.CanvasNet.Svg.Model.SvgPaint? fallback = null) -> DemaConsulting.CanvasNet.Svg.Model.SvgPaint!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPaint.None.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPaint!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPaint.Parse(string! css) -> DemaConsulting.CanvasNet.Svg.Model.SvgPaint!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPaint.TryParse(string? css, out DemaConsulting.CanvasNet.Svg.Model.SvgPaint! paint) -> bool
+static DemaConsulting.CanvasNet.Svg.Model.SvgPaintCurrentColor.Instance.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPaintCurrentColor!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPaintNone.Instance.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPaintNone!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPathData.Empty.get -> DemaConsulting.CanvasNet.Svg.Model.SvgPathData!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPathData.FromPath(DemaConsulting.CanvasNet.Geometry.Path! path) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathData!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPathData.Parse(string! text) -> DemaConsulting.CanvasNet.Svg.Model.SvgPathData!
+static DemaConsulting.CanvasNet.Svg.Model.SvgPathData.TryParse(string! text, out DemaConsulting.CanvasNet.Svg.Model.SvgPathData! data, out string? error) -> bool
+static DemaConsulting.CanvasNet.Svg.Model.SvgStyle.Empty.get -> DemaConsulting.CanvasNet.Svg.Model.SvgStyle!
+static DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition.Empty.get -> DemaConsulting.CanvasNet.Svg.Model.SvgTextPosition!
+static DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.CurrentColor.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>
+static DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.implicit operator DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>(T value) -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>
+static DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.Inherit.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>
+static DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.Initial.get -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>
+static DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>.Of(T value) -> DemaConsulting.CanvasNet.Svg.Model.SvgValue<T>
+static DemaConsulting.CanvasNet.Svg.SvgCodec.GetInfo(string! path) -> DemaConsulting.CanvasNet.Codecs.ImageInfo
+static DemaConsulting.CanvasNet.Svg.SvgCodec.GetInfo(System.IO.Stream! stream) -> DemaConsulting.CanvasNet.Codecs.ImageInfo
+static DemaConsulting.CanvasNet.Svg.SvgCodec.Load(string! path, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, DemaConsulting.CanvasNet.Fonts.TrueTypeFont!>? fonts = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgCodec.Load(string! path, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, DemaConsulting.CanvasNet.Fonts.TrueTypeFont!>? fonts, DemaConsulting.CanvasNet.Svg.SvgLoadOptions! options) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgCodec.Load(System.IO.Stream! stream, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, DemaConsulting.CanvasNet.Fonts.TrueTypeFont!>? fonts = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgCodec.Load(System.IO.Stream! stream, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, DemaConsulting.CanvasNet.Fonts.TrueTypeFont!>? fonts, DemaConsulting.CanvasNet.Svg.SvgLoadOptions! options) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgCodec.LoadWithFontFaces(string! path, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgCodec.LoadWithFontFaces(string! path, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts, DemaConsulting.CanvasNet.Svg.SvgLoadOptions! options) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgCodec.LoadWithFontFaces(System.IO.Stream! stream, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgCodec.LoadWithFontFaces(System.IO.Stream! stream, int width, int height, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Svg.SvgFontFace>!>? fonts, DemaConsulting.CanvasNet.Svg.SvgLoadOptions! options) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Svg.SvgWriterOptions.Default.get -> DemaConsulting.CanvasNet.Svg.SvgWriterOptions!

@@ -282,7 +282,7 @@ internal static class SvgValueParser
     ///     document budget before anything is allocated for them.
     /// </summary>
     /// <remarks>
-    ///     A point list has no length limit of its own: like the former element renderer, only the geometry budget bounds it.
+    ///     A point list has no length limit of its own: only the geometry budget bounds it.
     ///     The scan stops at the first malformed number, or at the point that would pass <paramref name="maxPoints"/>,
     ///     whichever comes first.
     /// </remarks>

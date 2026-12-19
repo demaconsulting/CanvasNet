@@ -221,13 +221,13 @@ internal static class SvgGoldenCorpus
         yield return Doc("ported-foreign-object-text", Std("<switch><foreignObject width=\"10\" height=\"10\"><p>Words</p></foreignObject><rect width=\"5\" height=\"5\"/></switch>"));
         yield return Doc("ported-font-relative-length", Std("<g font-size=\"20\"><rect width=\"2em\" height=\"2em\"/></g>"));
         yield return Doc("ported-ex-unit", Std("<rect width=\"4ex\" height=\"4ch\"/>"));
-        yield return Doc("by-design-css-wide-keyword", Std("<g fill=\"red\"><rect width=\"20\" height=\"20\" fill=\"inherit\"/></g>"));
-        yield return Doc("by-design-invalid-value", Std("<rect width=\"20\" height=\"20\" fill=\"not-a-paint\"/>"));
+        yield return Doc("css-wide-keyword", Std("<g fill=\"red\"><rect width=\"20\" height=\"20\" fill=\"inherit\"/></g>"));
+        yield return Doc("invalid-value", Std("<rect width=\"20\" height=\"20\" fill=\"not-a-paint\"/>"));
         yield return Doc("ported-position-binding", $"<svg {Ns} xmlns:cn=\"https://demaconsulting.com/canvasnet\" viewBox=\"0 0 100 100\"><circle r=\"3\" cn:center=\"#img node:c\"/></svg>");
         yield return Doc("ported-marker-overflow-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\" overflow=\"inherit\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"url(#m)\"/>"));
         yield return Doc("ported-marker-overflow-inherit-from-hidden-parent", Std("<defs overflow=\"hidden\"><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\" overflow=\"inherit\"><path d=\"M0 0 L10 5 L0 10z\"/></marker></defs><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"url(#m)\"/>"));
-        yield return Doc("by-design-marker-reference-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><g marker-end=\"url(#m)\"><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"inherit\"/></g>"));
-        yield return Doc("by-design-pattern-template-chain-to-group", Std("<defs><g id=\"g\"><rect width=\"4\" height=\"4\"/></g><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\" href=\"#g\"/></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>"));
+        yield return Doc("marker-reference-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><g marker-end=\"url(#m)\"><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"inherit\"/></g>"));
+        yield return Doc("pattern-template-chain-to-group", Std("<defs><g id=\"g\"><rect width=\"4\" height=\"4\"/></g><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\" href=\"#g\"/></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>"));
 
         // ---- Compliance cases: the renderer follows the specifications (see the compliance table of the verification document) ----
         yield return Doc("compliance-current-color", Std("<g color=\"red\" fill=\"currentColor\"><rect width=\"20\" height=\"20\"/><rect x=\"40\" width=\"20\" height=\"20\" color=\"blue\"/></g><rect y=\"50\" width=\"20\" height=\"20\"/>"));

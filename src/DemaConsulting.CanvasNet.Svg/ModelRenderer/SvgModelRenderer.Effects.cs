@@ -524,7 +524,7 @@ internal static partial class SvgModelRenderer
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the geometry budget.</param>
     /// <remarks>
-    ///     As in the former element renderer, only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
+    ///     Only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
     ///     <c>path</c>, and <c>text</c> children draw the clip, at most <see cref="MaxClipPathShapesPerClipPath"/> of them; a
     ///     <c>line</c>, a group, a <c>use</c>, and a clip of its own on a child have no effect. A child with <c>visibility</c>
     ///     hidden (or a run of a text that is) adds nothing to the clip. Each child establishes its
@@ -1104,7 +1104,7 @@ internal static partial class SvgModelRenderer
     /// <returns>The transformed bounds, or <see langword="null"/> when nothing paints.</returns>
     /// <remarks>
     ///     A filter with no primitive never changes the output, and a region that is far beyond the coordinate bound is
-    ///     certain to be rejected at paint time, so both keep the raw bounds, as the former element renderer does.
+    ///     certain to be rejected at paint time, so both keep the raw bounds.
     /// </remarks>
     private static SubtreeBounds? ApplyOwnFilterToLocalBounds(SvgFilter filter, SubtreeBounds localBounds, Matrix3x2 transform, ModelState state)
     {

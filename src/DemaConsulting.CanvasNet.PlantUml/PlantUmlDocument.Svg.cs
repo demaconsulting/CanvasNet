@@ -1,7 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.PlantUml.Scenegraph;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.PlantUml;
 
@@ -17,7 +16,7 @@ internal sealed record PlantUmlSvgPicture(SvgDocument Document, int Width, int H
     ///     Writes the document as SVG text.
     /// </summary>
     /// <returns>The SVG text (UTF-8 content, no XML declaration), the same for the same diagram and options.</returns>
-    public string ToSvgText() => SvgWriter.WriteToString(Document);
+    public string ToSvgText() => Document.ToSvgString();
 }
 
 /// <content>
@@ -27,9 +26,9 @@ internal sealed record PlantUmlSvgPicture(SvgDocument Document, int Width, int H
 /// <remarks>
 ///     The pipeline is the one of the raster output (the reports, the limits of the layout, the size, the placement), and
 ///     only the last step differs, so a call fails, warns, and sizes the picture exactly as the render of the same options
-///     does; the painted-pixel limit does not apply, because nothing is painted. The export is internal: the typed model
-///     is not public yet, so the viewer (the <c>.svg</c> output of the tool) reaches it through
-///     <c>InternalsVisibleTo</c>.
+///     does; the painted-pixel limit does not apply, because nothing is painted. The export is internal: the viewer
+///     (the <c>.svg</c> output of the tool) reaches it through <c>InternalsVisibleTo</c>, and the document it returns is the
+///     public <see cref="SvgDocument"/>.
 /// </remarks>
 public sealed partial class PlantUmlDocument
 {

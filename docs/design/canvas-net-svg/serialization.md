@@ -16,7 +16,9 @@ Round-trip fidelity is semantic, not textual: loading the written text yields a 
 the text differs from the original (the cascade becomes attributes, relative path commands become absolute, white
 space between elements is normalized). Content the model does not represent is dropped with a finding, not kept.
 
-The subsystem is internal in this step and is not used by `SvgCodec`.
+The subsystem is internal, except `SvgWriterOptions`, which the public `SvgDocument.ToSvgString` and `SvgDocument.Save`
+take; the public entry points of `SvgDocument` call the reader and the writer, and `SvgCodec` reads through the reader
+too.
 
 ### Units
 

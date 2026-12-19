@@ -146,18 +146,19 @@ Each interface, with its direction and format, and its constraints:
   `0 < width, height <= 8192`.
 - **`SvgCodec.GetInfo(...)`** (Inbound/Outbound; Method call / `ImageInfo` return): Valid SVG stream or path.
 
+- **`SvgDocument`** (`Model` namespace; Inbound/Outbound; Method call): `Parse`, `Load` (hardened, budgeted read; the
+  budgets are fixed), `ToSvgString`, `Save`, `Render`, `RenderOnto`, and `Descendants`; built with `SvgFactory` and
+  `SvgPathBuilder`. Rendering applies the options and limits of `SvgCodec`, which loads through the same path.
+
 See *SvgCodec Unit Design* (`canvas-net-svg/svg-codec.md`) for the complete in-scope SVG feature
 subset (shapes, path data, transforms, gradients, patterns, filters, clip-path/mask, markers,
 image, text, and CSS styling) and every method's full parameter and exception detail.
 
-The `Model`, `Serialization`, and `ModelRenderer` subsystems add no external interface: every type in them is `internal`
-(visible to the test assembly, and by friend access to the `DemaConsulting.CanvasNet.MathMl` package, whose
-`MathMlSvgBuilder` is the first producer of the model, to the `DemaConsulting.CanvasNet.PlantUml` package, whose
-`SceneSvgBuilder` is the second, to the `DemaConsulting.CanvasNet.Mermaid` package, whose `SceneSvgBuilder` is the
-third, to the `DemaConsulting.CanvasNet.VegaLite` package, whose `SceneSvgBuilder` is the fourth, and to the
-`DemaConsulting.CanvasNet.Viewer` package, which reads and writes it for the `.svg` output of the tool, and the test
-assemblies of the MathMl, PlantUml, Mermaid, and VegaLite packages) until the producers settle the public API, so the
-public API of the package is unchanged.
+The `Model` subsystem is public API (see its design); the plumbing of `Model` (the list, keyword, and side-table types),
+the `Serialization` subsystem (reader, binder, emitter, limits), and the `ModelRenderer` subsystem are `internal`,
+except `SvgWriterOptions`. They are visible to the test assembly and, for the rewriting the viewer does on a loaded
+document (flatten, splice, montage), to the `DemaConsulting.CanvasNet.Viewer` package and its test assembly. The
+producers (`MathMl`, `PlantUml`, `Mermaid`, and `VegaLite`) and their tests use the public API only.
 
 ## Dependencies
 

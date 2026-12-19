@@ -21,7 +21,7 @@ namespace DemaConsulting.CanvasNet.Svg.Model;
 ///         that have the same style.
 ///     </para>
 /// </remarks>
-internal sealed record SvgStyle
+public sealed record SvgStyle
 {
     /// <summary>Gets the style with no property specified.</summary>
     public static SvgStyle Empty { get; } = new();
@@ -185,10 +185,11 @@ internal sealed record SvgStyle
 ///     Interns <see cref="SvgStyle"/> instances so that every element with the same specified values shares one.
 /// </summary>
 /// <remarks>
-///     One pool serves one load. It is not thread-safe. Interning matters for scale: a chart with 100,000
-///     marks has a handful of distinct styles.
+///     One pool serves one document, a load or a producer. It is not thread-safe. Interning matters for scale: a chart with
+///     100,000 marks has a handful of distinct styles, so a producer that interns the styles it builds holds one instance
+///     of each rather than one per mark.
 /// </remarks>
-internal sealed class SvgStylePool
+public sealed class SvgStylePool
 {
     /// <summary>The canonical instances by value.</summary>
     private readonly Dictionary<SvgStyle, SvgStyle> _styles = [];

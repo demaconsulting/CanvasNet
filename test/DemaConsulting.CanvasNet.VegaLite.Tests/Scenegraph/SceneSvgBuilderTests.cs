@@ -5,7 +5,6 @@ using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.CanvasNet.VegaLite.Guides;
 using DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
@@ -98,7 +97,7 @@ public class SceneSvgBuilderTests
     /// <param name="nodes">The nodes.</param>
     /// <returns>The nodes and all their descendants.</returns>
     private static IEnumerable<SvgNode> Descendants(IEnumerable<SvgNode> nodes) =>
-        nodes.SelectMany(node => new[] { node }.Concat(Descendants(node.GetChildren())));
+        nodes.SelectMany(node => node.DescendantsAndSelf());
 
     /// <summary>
     ///     Gets the definitions of a document.
@@ -524,7 +523,7 @@ public class SceneSvgBuilderTests
         var items = Items(Build(scene));
 
         // Assert
-        Assert.Equal(["kept"], Assert.Single(items).GetChildren().OfType<SvgTextRun>().Select(r => r.Raw));
+        Assert.Equal(["kept"], Assert.Single(items).DescendantsAndSelf().OfType<SvgTextRun>().Select(r => r.Raw));
     }
 
     /// <summary>
@@ -703,16 +702,16 @@ public class SceneSvgBuilderTests
         // Act
         var document = Build(scene, "x\u0002y", sink);
         var items = Items(document);
-        var written = SvgWriter.WriteToString(document);
+        var written = document.ToSvgString();
 
         // Assert
-        Assert.Equal(["a\ufffdb\ufffdc"], items[0].GetChildren().OfType<SvgTextRun>().Select(r => r.Raw));
-        Assert.Equal(["\ud83d\ude00"], items[1].GetChildren().OfType<SvgTextRun>().Select(r => r.Raw));
+        Assert.Equal(["a\ufffdb\ufffdc"], items[0].DescendantsAndSelf().OfType<SvgTextRun>().Select(r => r.Raw));
+        Assert.Equal(["\ud83d\ude00"], items[1].DescendantsAndSelf().OfType<SvgTextRun>().Select(r => r.Raw));
         Assert.Equal("x\ufffdy", document.Root.Title);
         var warnings = Warnings(sink);
         Assert.Equal(2, warnings.Count);
         Assert.All(warnings, w => Assert.StartsWith("vl-text-missing-glyph:", w, StringComparison.Ordinal));
-        Assert.Equal(document, SvgReader.Read(written));
+        Assert.Equal(document, SvgDocument.Parse(written));
     }
 
     /// <summary>
@@ -750,9 +749,9 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = Build(scene, "a & b");
-        var text = SvgWriter.WriteToString(document);
+        var text = document.ToSvgString();
         var parsed = XDocument.Parse(text);
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("{http://www.w3.org/2000/svg}svg", parsed.Root!.Name.ToString());
@@ -761,7 +760,7 @@ public class SceneSvgBuilderTests
         Assert.Contains("vl-mark-bar\ufffd", parsed.Descendants().Select(e => e.Attribute("class")?.Value ?? string.Empty), StringComparer.Ordinal);
         Assert.Equal(document, reread);
         Assert.Empty(reread.Diagnostics.Items);
-        Assert.Equal(text, SvgWriter.WriteToString(Build(scene, "a & b")));
+        Assert.Equal(text, Build(scene, "a & b").ToSvgString());
         Assert.DoesNotContain("<style", text, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", text, StringComparison.OrdinalIgnoreCase);
     }
@@ -788,7 +787,7 @@ public class SceneSvgBuilderTests
 
         // Assert
         Assert.Equal(["vl-ok"], Assert.IsType<SvgRect>(Assert.Single(items)).Class);
-        Assert.Equal(document, SvgReader.Read(SvgWriter.WriteToString(document)));
+        Assert.Equal(document, SvgDocument.Parse(document.ToSvgString()));
     }
 
     /// <summary>
@@ -924,7 +923,7 @@ public class SceneSvgBuilderTests
         // Assert
         var href = Descendants(Items(written)).OfType<SvgImage>().Single().Href!.Value.Raw;
         Assert.InRange(href.Length, 1, SceneSvgBuilder.MaxImageCharacters);
-        Assert.Contains("SvgLimits.MaxAttributeLength", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("SvgDocument.MaxAttributeLength", failure.Message, StringComparison.Ordinal);
         Assert.Contains("mark-image", failure.Message, StringComparison.Ordinal);
         Assert.Equal(location, failure.Location);
     }
@@ -952,11 +951,11 @@ public class SceneSvgBuilderTests
         Assert.Equal(3, hrefs.Count);
         Assert.Equal(hrefs[0], hrefs[2]);
         Assert.True(hrefs.Sum(h => (long)h.Length) <= SceneSvgBuilder.MaxEmbeddedCharacters);
-        Assert.Contains("SvgLimits.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("SvgDocument.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
         Assert.Equal(location, failure.Location);
         var text = new VegaLiteSvgPicture(written, 200, 100).ToSvgText();
         using var reader = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
-        Assert.Equal(3, Descendants(SvgReader.Read(reader).Root.Children).OfType<SvgImage>().Count());
+        Assert.Equal(3, Descendants(SvgDocument.Load(reader).Root.Children).OfType<SvgImage>().Count());
     }
 
     /// <summary>
@@ -968,13 +967,13 @@ public class SceneSvgBuilderTests
     {
         // Arrange: a title of more than 5 million characters is not a picture of pictures, but it is a document past the limit
         var scene = SceneOf(new SceneRect("mark-bar", 0, 0, 10, 10) { Fill = "#ff0000" });
-        var document = Build(scene, title: new string('t', SvgLimits.MaxDocumentCharacters + 1));
+        var document = Build(scene, title: new string('t', SvgDocument.MaxDocumentCharacters + 1));
         var picture = new VegaLiteSvgPicture(document, 200, 100);
 
         // Act
         var failure = Assert.Throws<VegaLiteRenderException>(picture.ToSvgText);
 
         // Assert
-        Assert.Contains("SvgLimits.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("SvgDocument.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
     }
 }

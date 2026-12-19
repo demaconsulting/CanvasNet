@@ -32,8 +32,8 @@ Mermaid package, so the two packages stay independent.
 
 **Consumed**: the core `Canvas` (`Surface`, `Rgba32`), `Geometry` (`Path`, `PathBuilder`), `Drawing` (`PathFiller`,
 `PathStroker`, `StrokeStyle`), `Fonts` (`FontResolver` without system fonts), and `Rendering` (`TextRenderer`)
-subsystems; the internal typed model and writer of the Svg package (`SvgDocument`, its nodes and styles, and
-`SvgWriter`, through friend access); the Styling subsystem's `SkinParams.TryParseColor`; and the root namespace's
+subsystems; the public document model of the Svg package (`SvgDocument`, its nodes and styles, and
+`SvgDocument.ToSvgString`); the Styling subsystem's `SkinParams.TryParseColor`; and the root namespace's
 report sink, codes,
 locations, limits, and render exception.
 

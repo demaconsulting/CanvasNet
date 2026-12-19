@@ -595,9 +595,8 @@ public static class SvgCodec
         // type) must release the surface that was allocated above
         try
         {
-            // The one render path: the reader builds the typed model, the model renderer draws it
-            var document = SvgReader.Read(stream);
-            SvgModelRenderer.RenderOnto(document, surface, options, diagnostics, fonts);
+            // The one render path: the reader builds the typed model, and the document draws itself
+            SvgReader.Read(stream).RenderOntoCore(surface, options, diagnostics, fonts);
         }
         catch
         {

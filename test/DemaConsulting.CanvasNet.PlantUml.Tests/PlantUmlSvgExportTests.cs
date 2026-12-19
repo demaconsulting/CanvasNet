@@ -1,7 +1,6 @@
 using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.PlantUml.Tests;
 
@@ -154,7 +153,7 @@ public class PlantUmlSvgExportTests
         // Act
         var first = document.RenderSvg(null, TestContext.Current.CancellationToken);
         var text = first.ToSvgText();
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("{http://www.w3.org/2000/svg}svg", XDocument.Parse(text).Root!.Name.ToString());

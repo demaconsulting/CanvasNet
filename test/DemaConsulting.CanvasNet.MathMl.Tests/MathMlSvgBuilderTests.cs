@@ -1,7 +1,6 @@
 using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.MathMl.Tests;
 
@@ -268,7 +267,7 @@ public class MathMlSvgBuilderTests
         // Act
         var text = picture.ToSvgText();
         var parsed = XDocument.Parse(text);
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("svg", parsed.Root!.Name.LocalName);

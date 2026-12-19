@@ -4,26 +4,6 @@ using DemaConsulting.CanvasNet.Svg.Model;
 
 namespace DemaConsulting.CanvasNet.Svg.Serialization;
 
-/// <summary>Options of <see cref="SvgWriter"/>.</summary>
-internal sealed record SvgWriterOptions
-{
-    /// <summary>Gets the options a call without options uses: compact output with <c>xlink:href</c>.</summary>
-    public static SvgWriterOptions Default { get; } = new();
-
-    /// <summary>
-    ///     Gets a value indicating whether to indent the output with two spaces per level. Indentation is never
-    ///     added inside <c>text</c>, whose white space is content. Default <see langword="false"/>.
-    /// </summary>
-    public bool Indent { get; init; }
-
-    /// <summary>
-    ///     Gets a value indicating whether <c>use</c>, <c>image</c>, and <c>feImage</c> write <c>xlink:href</c>
-    ///     (widest consumer support) rather than the SVG 2 <c>href</c>. The reader accepts both. Default
-    ///     <see langword="true"/>.
-    /// </summary>
-    public bool XlinkHref { get; init; } = true;
-}
-
 /// <summary>
 ///     Writes the typed model as standard SVG text with an <see cref="XmlWriter"/>.
 /// </summary>

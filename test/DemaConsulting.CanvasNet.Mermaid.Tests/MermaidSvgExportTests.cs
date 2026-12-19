@@ -2,7 +2,6 @@ using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Tests;
 
@@ -78,7 +77,7 @@ public class MermaidSvgExportTests
     /// <param name="nodes">The nodes.</param>
     /// <returns>The nodes and all their descendants.</returns>
     private static IEnumerable<SvgNode> Descendants(IEnumerable<SvgNode> nodes) =>
-        nodes.SelectMany(node => new[] { node }.Concat(Descendants(node.GetChildren())));
+        nodes.SelectMany(node => node.DescendantsAndSelf());
 
     /// <summary>
     ///     Validates that the export has the size of the surface the render gives for the same options, at the natural scale
@@ -262,7 +261,7 @@ public class MermaidSvgExportTests
         // Act
         var first = document.RenderSvg(null, TestContext.Current.CancellationToken);
         var text = first.ToSvgText();
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("{http://www.w3.org/2000/svg}svg", XDocument.Parse(text).Root!.Name.ToString());

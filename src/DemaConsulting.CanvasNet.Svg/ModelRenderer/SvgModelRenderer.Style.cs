@@ -12,10 +12,9 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 ///     accumulated opacity, with every length already resolved to user units where it is declared.
 /// </summary>
 /// <remarks>
-///     The former element renderer keeps the same information in <see cref="RenderState"/> with the paints as unparsed text. The
-///     typed paints live here instead; <see cref="Basis"/> carries what length resolution needs (the viewport, the root
+///     The typed paints live here; <see cref="Basis"/> carries what length resolution needs (the viewport, the root
 ///     viewport, and the font bases) and is the only part of <see cref="RenderState"/> this renderer reads. Opacity is
-///     not inherited by SVG; as in the former element renderer it is multiplied down the tree and folded into each paint.
+///     not inherited by SVG; it is multiplied down the tree and folded into each paint.
 /// </remarks>
 /// <param name="Fill">The <c>fill</c> paint.</param>
 /// <param name="Stroke">The <c>stroke</c> paint.</param>
@@ -122,10 +121,9 @@ internal static partial class SvgModelRenderer
     /// <exception cref="InvalidDataException">Thrown when a length property does not resolve to a finite, in-bound value.</exception>
     /// <remarks>
     ///     An unspecified value and the CSS-wide <c>inherit</c> take the parent's value and <c>initial</c> takes the
-    ///     property's initial one, as the former element renderer does for <c>inherit</c> (and for <c>unset</c>, which the reader
-    ///     already turns into one of the two). The <c>opacity</c> is not
-    ///     inherited: <c>inherit</c> takes the parent's own opacity and <c>initial</c> and <c>unset</c> the initial 1, as there. A line join the former element renderer does not
-    ///     know (<c>miter-clip</c>, <c>arcs</c>) keeps the inherited value, as it does there.
+    ///     property's initial one (<c>unset</c> is already turned into one of the two by the reader). The <c>opacity</c> is not
+    ///     inherited: <c>inherit</c> takes the parent's own opacity and <c>initial</c> and <c>unset</c> the initial 1. A line
+    ///     join the drawing does not know (<c>miter-clip</c>, <c>arcs</c>) keeps the inherited value.
     /// </remarks>
     private static ModelState ApplyStyle(ModelState parent, SvgElement element, bool isRoot = false)
     {
@@ -135,7 +133,7 @@ internal static partial class SvgModelRenderer
         // records its own font size as the root's)
         if (ReferenceEquals(style, SvgStyle.Empty))
         {
-            // The font metrics behind ex and ch are created at the first element that needs them, as the former element renderer does
+            // The font metrics behind ex and ch are created at the first element that needs them
             var inherited = parent.Basis.FontMetrics is null
                 ? parent.Basis with { FontMetrics = new FontRelativeMetrics(() => parent.Fonts.Resolve(parent.Basis.FontFamily, parent.Basis.FontWeight, parent.Basis.FontStyle)) }
                 : parent.Basis;
@@ -367,7 +365,7 @@ internal static partial class SvgModelRenderer
     /// <param name="inherited">The parent's computed dash array.</param>
     /// <param name="basis">The state the lengths resolve against.</param>
     /// <returns>The dash array in user units, or <see langword="null"/> for a solid stroke.</returns>
-    /// <remarks>A list holding a negative entry or only zeros is tolerated as no dashing, as in the former element renderer.</remarks>
+    /// <remarks>A list holding a negative entry or only zeros is tolerated as no dashing.</remarks>
     private static IReadOnlyList<float>? ResolveDashArray(SvgValue<IReadOnlyList<SvgLength>> specified, IReadOnlyList<float>? inherited, RenderState basis)
     {
         switch (specified.Kind)
@@ -442,7 +440,7 @@ internal static partial class SvgModelRenderer
         _ => LineCap.Butt
     };
 
-    /// <summary>Maps the model's line join to the drawing one, keeping the inherited join for one the former element renderer does not know.</summary>
+    /// <summary>Maps the model's line join to the drawing one, keeping the inherited join for one the drawing does not know.</summary>
     /// <param name="join">The model value.</param>
     /// <param name="inherited">The parent's join.</param>
     /// <returns>The drawing value.</returns>

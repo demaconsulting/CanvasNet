@@ -1,7 +1,7 @@
 namespace DemaConsulting.CanvasNet.Svg.Model;
 
 /// <summary>The unit of an <see cref="SvgLength"/>.</summary>
-internal enum SvgUnit
+public enum SvgUnit
 {
     /// <summary>A bare number, in user units.</summary>
     None,
@@ -70,16 +70,24 @@ internal enum SvgUnit
 ///     <c>calc()</c>, <c>min()</c>, <c>max()</c>, or <c>clamp()</c> expression, or a keyword such as
 ///     <c>medium</c> (<c>font-size</c>) or <c>sub</c> (<c>baseline-shift</c>) where a property allows one. The
 ///     expression text is kept verbatim (trimmed) and the number and unit are then unused.
+///     The number is a <see cref="float"/>, the type of the canvas pipeline; a <see cref="double"/> converts implicitly
+///     (<c>Width = 200</c>) and is narrowed once, while the renderer converts units and compares limits in
+///     <see cref="double"/>.
 /// </remarks>
 /// <param name="Value">The number; unused when <paramref name="Expression"/> is set.</param>
 /// <param name="Unit">The unit; unused when <paramref name="Expression"/> is set.</param>
 /// <param name="Expression">The symbolic form, or <see langword="null"/> for a plain number and unit.</param>
-internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null)
+public readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null)
 {
     /// <summary>Creates a length in user units.</summary>
     /// <param name="value">The number.</param>
     /// <returns>The length.</returns>
     public static SvgLength User(float value) => new(value);
+
+    /// <summary>Converts a number to a length in user units, narrowing it to <see cref="float"/>.</summary>
+    /// <param name="value">The number.</param>
+    /// <returns>The length.</returns>
+    public static implicit operator SvgLength(double value) => new((float)value);
 }
 
 /// <summary>A <c>viewBox</c>: the user-space rectangle that is fitted to the viewport.</summary>
@@ -87,10 +95,10 @@ internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.No
 /// <param name="Y">The top edge.</param>
 /// <param name="Width">The width; positive.</param>
 /// <param name="Height">The height; positive.</param>
-internal readonly record struct SvgViewBox(float X, float Y, float Width, float Height);
+public readonly record struct SvgViewBox(float X, float Y, float Width, float Height);
 
 /// <summary>The alignment part of a <c>preserveAspectRatio</c> value.</summary>
-internal enum SvgAlign
+public enum SvgAlign
 {
     /// <summary>Scale each axis independently (<c>none</c>).</summary>
     None,
@@ -130,14 +138,14 @@ internal enum SvgAlign
 ///     <see langword="true"/> when the value began with <c>defer</c> (SVG 1.1, 5.4): for an <c>image</c> that shows an SVG
 ///     document with an aspect ratio of its own, that one applies instead.
 /// </param>
-internal readonly record struct SvgAspectRatio(SvgAlign Align, bool Slice, bool Defer = false)
+public readonly record struct SvgAspectRatio(SvgAlign Align, bool Slice, bool Defer = false)
 {
     /// <summary>Gets the default, <c>xMidYMid meet</c>.</summary>
     public static SvgAspectRatio Default => new(SvgAlign.XMidYMid, false);
 }
 
 /// <summary>A coordinate system selector for gradients, patterns, clip paths, masks, and filters.</summary>
-internal enum SvgUnits
+public enum SvgUnits
 {
     /// <summary>The coordinate system in place when the element is referenced (<c>userSpaceOnUse</c>).</summary>
     UserSpaceOnUse,
@@ -147,7 +155,7 @@ internal enum SvgUnits
 }
 
 /// <summary>An <c>xml:space</c> value.</summary>
-internal enum SvgXmlSpace
+public enum SvgXmlSpace
 {
     /// <summary>Collapse white space (<c>default</c>).</summary>
     Default,
@@ -166,12 +174,12 @@ internal enum SvgXmlSpace
 /// <typeparam name="T">The kind of element the reference is expected to name.</typeparam>
 /// <param name="Id">The id, without the <c>#</c>.</param>
 #pragma warning disable S2326 // T is a deliberate phantom type: it records what the reference is expected to name
-internal readonly record struct SvgRef<T>(string Id)
+public readonly record struct SvgRef<T>(string Id)
     where T : SvgNode;
 #pragma warning restore S2326
 
 /// <summary>How an <c>href</c> reaches its target.</summary>
-internal enum SvgHrefKind
+public enum SvgHrefKind
 {
     /// <summary>A same-document fragment (<c>#id</c>).</summary>
     Fragment,
@@ -189,7 +197,7 @@ internal enum SvgHrefKind
 ///     every tab and newline removed, which is what the classification looks at and what a data URI is decoded from.
 /// </param>
 /// <param name="Kind">The classification of <paramref name="Raw"/>.</param>
-internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind)
+public readonly record struct SvgHref(string Raw, SvgHrefKind Kind)
 {
     /// <summary>Classifies and wraps an <c>href</c> value.</summary>
     /// <param name="raw">The attribute text.</param>

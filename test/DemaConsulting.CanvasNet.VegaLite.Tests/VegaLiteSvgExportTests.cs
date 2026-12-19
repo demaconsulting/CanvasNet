@@ -80,7 +80,7 @@ public class VegaLiteSvgExportTests
     /// <param name="nodes">The nodes.</param>
     /// <returns>The nodes and all their descendants.</returns>
     private static IEnumerable<SvgNode> Descendants(IEnumerable<SvgNode> nodes) =>
-        nodes.SelectMany(node => new[] { node }.Concat(Descendants(node.GetChildren())));
+        nodes.SelectMany(node => node.DescendantsAndSelf());
 
     /// <summary>
     ///     Gets the characters of the text nodes of a picture.

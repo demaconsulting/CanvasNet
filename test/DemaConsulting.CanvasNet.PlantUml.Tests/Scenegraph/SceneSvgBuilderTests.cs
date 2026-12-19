@@ -3,7 +3,6 @@ using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.PlantUml.Scenegraph;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.PlantUml.Tests.Scenegraph;
 
@@ -186,7 +185,7 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = SceneSvgBuilder.Build(scene, placement, 110, 60, new Rgba32(255, 255, 255, 255), null, new PlantUmlReportSink(10, false), token);
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(SvgWriter.WriteToString(document)));
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToSvgString()));
         using var fromSvg = PlantUmlSvgParityTests.LoadSvg(stream, 110, 60);
         var painter = new ScenePainter(new TextLayout(TextLayout.CreateFontResolver())) { FlattenTolerance = PlantUmlSvgParityTests.SvgRendererFlattenTolerance };
         using var raster = painter.Paint(scene, 110, 60, placement, new Rgba32(255, 255, 255, 255), token);
@@ -211,7 +210,7 @@ public class SceneSvgBuilderTests
 
         // Act
         var document = Build(SceneOf(), title: "a\u0001b\ud800c", sink: sink);
-        var text = SvgWriter.WriteToString(document);
+        var text = document.ToSvgString();
         sink.Deliver(warnings.Add, null);
 
         // Assert
@@ -329,7 +328,7 @@ public class SceneSvgBuilderTests
         // Act
         var document = Build(scene);
         var families = Items(document).OfType<SvgText>().Select(t => t.Style.FontFamily.Value!.ToArray()).ToList();
-        var written = SvgWriter.WriteToString(document);
+        var written = document.ToSvgString();
 
         // Assert
         Assert.Equal(SvgSceneFonts.Sans, families[0]);
@@ -395,9 +394,9 @@ public class SceneSvgBuilderTests
         var document = Build(scene, Blue, "a & b");
 
         // Act
-        var text = SvgWriter.WriteToString(document);
+        var text = document.ToSvgString();
         var parsed = XDocument.Parse(text);
-        var reread = SvgReader.Read(text);
+        var reread = SvgDocument.Parse(text);
 
         // Assert
         Assert.Equal("{http://www.w3.org/2000/svg}svg", parsed.Root!.Name.ToString());
@@ -405,7 +404,7 @@ public class SceneSvgBuilderTests
         Assert.Equal("a & b", parsed.Root.Elements().First(element => element.Name.LocalName == "title").Value);
         Assert.Equal(document, reread);
         Assert.Empty(reread.Diagnostics.Items);
-        Assert.Equal(text, SvgWriter.WriteToString(Build(scene, Blue, "a & b")));
+        Assert.Equal(text, Build(scene, Blue, "a & b").ToSvgString());
         Assert.DoesNotContain("<style", text, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", text, StringComparison.OrdinalIgnoreCase);
     }

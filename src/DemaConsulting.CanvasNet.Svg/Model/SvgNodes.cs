@@ -7,7 +7,7 @@ namespace DemaConsulting.CanvasNet.Svg.Model;
 /// <param name="RequiredExtensions">The <c>requiredExtensions</c> text, or <see langword="null"/>.</param>
 /// <param name="RequiredFeatures">The <c>requiredFeatures</c> text, or <see langword="null"/>.</param>
 /// <param name="SystemLanguage">The <c>systemLanguage</c> text, or <see langword="null"/>.</param>
-internal sealed record SvgConditions(string? RequiredExtensions, string? RequiredFeatures, string? SystemLanguage);
+public sealed record SvgConditions(string? RequiredExtensions, string? RequiredFeatures, string? SystemLanguage);
 
 /// <summary>The raw position-binding attributes (namespace <c>https://demaconsulting.com/canvasnet</c>).</summary>
 /// <remarks>
@@ -71,7 +71,7 @@ internal sealed record SvgPositionBindings(IReadOnlyList<(string Name, string Va
 ///     A node holds only what SVG defines: what a load adds (findings, source lines, CanvasNet extensions) is kept
 ///     beside the tree, in the <see cref="SvgDocument"/>.
 /// </remarks>
-internal abstract record SvgNode
+public abstract record SvgNode
 {
     /// <summary>Prevents derivation outside the assembly, keeping the hierarchy closed.</summary>
     private protected SvgNode()
@@ -87,10 +87,34 @@ internal abstract record SvgNode
     /// <summary>Enumerates the direct child nodes, for walks such as the document's id index.</summary>
     /// <returns>The children in document order; none for a leaf.</returns>
     internal virtual IEnumerable<SvgNode> GetChildren() => [];
+
+    /// <summary>Enumerates this node and every node below it in document order.</summary>
+    /// <remarks>
+    ///     The walk is iterative, so a deep tree cannot overflow the stack. It reaches the children of containers, text,
+    ///     gradients, patterns, filters, and light sources.
+    /// </remarks>
+    /// <returns>This node first, then its descendants, parents before their children.</returns>
+    public IEnumerable<SvgNode> DescendantsAndSelf()
+    {
+        var stack = new Stack<SvgNode>();
+        stack.Push(this);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            yield return node;
+
+            // Push the children in reverse so the earlier sibling is visited first
+            var children = node.GetChildren().ToArray();
+            for (var i = children.Length - 1; i >= 0; i--)
+            {
+                stack.Push(children[i]);
+            }
+        }
+    }
 }
 
 /// <summary>A node that carries style, a transform, and <c>xml:space</c>.</summary>
-internal abstract record SvgElement : SvgNode
+public abstract record SvgElement : SvgNode
 {
     /// <summary>Gets the interned, cascade-resolved style.</summary>
     public SvgStyle Style { get; init; } = SvgStyle.Empty;
@@ -112,7 +136,7 @@ internal abstract record SvgElement : SvgNode
 }
 
 /// <summary>An element with child nodes.</summary>
-internal abstract record SvgContainer : SvgElement
+public abstract record SvgContainer : SvgElement
 {
     /// <summary>Gets the children in document order.</summary>
     public IReadOnlyList<SvgNode> Children { get; init => field = SvgList<SvgNode>.From(value); } = SvgList<SvgNode>.Empty;
@@ -122,7 +146,7 @@ internal abstract record SvgContainer : SvgElement
 }
 
 /// <summary>The root <c>svg</c> element: the viewport.</summary>
-internal sealed record SvgRoot : SvgContainer
+public sealed record SvgRoot : SvgContainer
 {
     /// <summary>Gets the <c>width</c>, or <see langword="null"/>.</summary>
     public SvgLength? Width { get; init; }
@@ -142,19 +166,19 @@ internal sealed record SvgRoot : SvgContainer
 }
 
 /// <summary>A <c>g</c> group.</summary>
-internal sealed record SvgGroup : SvgContainer;
+public sealed record SvgGroup : SvgContainer;
 
 /// <summary>An <c>a</c> link, drawn as a group.</summary>
-internal sealed record SvgAnchor : SvgContainer;
+public sealed record SvgAnchor : SvgContainer;
 
 /// <summary>A <c>switch</c>, which draws its first acceptable child.</summary>
-internal sealed record SvgSwitch : SvgContainer;
+public sealed record SvgSwitch : SvgContainer;
 
 /// <summary>A <c>defs</c> container of referenced, never directly drawn, content.</summary>
-internal sealed record SvgDefs : SvgContainer;
+public sealed record SvgDefs : SvgContainer;
 
 /// <summary>A <c>symbol</c>, instantiated through <c>use</c>.</summary>
-internal sealed record SvgSymbol : SvgContainer
+public sealed record SvgSymbol : SvgContainer
 {
     /// <summary>Gets the <c>viewBox</c>, or <see langword="null"/>.</summary>
     public SvgViewBox? ViewBox { get; init; }
@@ -176,7 +200,7 @@ internal sealed record SvgSymbol : SvgContainer
 }
 
 /// <summary>A nested <c>svg</c>: it establishes a new viewport, at its <c>x</c>, <c>y</c>, <c>width</c>, and <c>height</c> (SVG 2, Structure).</summary>
-internal sealed record SvgNestedSvg : SvgContainer
+public sealed record SvgNestedSvg : SvgContainer
 {
     /// <summary>Gets the <c>x</c>.</summary>
     public SvgLength X { get; init; }
@@ -198,7 +222,7 @@ internal sealed record SvgNestedSvg : SvgContainer
 }
 
 /// <summary>A <c>use</c> instance, stored un-expanded.</summary>
-internal sealed record SvgUse : SvgElement
+public sealed record SvgUse : SvgElement
 {
     /// <summary>Gets the same-document target, or <see langword="null"/> when absent or not a fragment.</summary>
     public SvgRef<SvgNode>? Href { get; init; }
@@ -217,10 +241,10 @@ internal sealed record SvgUse : SvgElement
 }
 
 /// <summary>A basic shape or path.</summary>
-internal abstract record SvgShape : SvgElement;
+public abstract record SvgShape : SvgElement;
 
 /// <summary>A <c>rect</c>.</summary>
-internal sealed record SvgRect : SvgShape
+public sealed record SvgRect : SvgShape
 {
     /// <summary>Gets the <c>x</c>.</summary>
     public SvgLength X { get; init; }
@@ -242,7 +266,7 @@ internal sealed record SvgRect : SvgShape
 }
 
 /// <summary>A <c>circle</c>.</summary>
-internal sealed record SvgCircle : SvgShape
+public sealed record SvgCircle : SvgShape
 {
     /// <summary>Gets the <c>cx</c>.</summary>
     public SvgLength Cx { get; init; }
@@ -255,7 +279,7 @@ internal sealed record SvgCircle : SvgShape
 }
 
 /// <summary>An <c>ellipse</c>.</summary>
-internal sealed record SvgEllipse : SvgShape
+public sealed record SvgEllipse : SvgShape
 {
     /// <summary>Gets the <c>cx</c>.</summary>
     public SvgLength Cx { get; init; }
@@ -271,7 +295,7 @@ internal sealed record SvgEllipse : SvgShape
 }
 
 /// <summary>A <c>line</c>.</summary>
-internal sealed record SvgLine : SvgShape
+public sealed record SvgLine : SvgShape
 {
     /// <summary>Gets the <c>x1</c>.</summary>
     public SvgLength X1 { get; init; }
@@ -287,28 +311,28 @@ internal sealed record SvgLine : SvgShape
 }
 
 /// <summary>A <c>polyline</c>.</summary>
-internal sealed record SvgPolyline : SvgShape
+public sealed record SvgPolyline : SvgShape
 {
     /// <summary>Gets the points; a trailing unpaired number is dropped.</summary>
     public IReadOnlyList<Vector2> Points { get; init => field = SvgList<Vector2>.From(value); } = SvgList<Vector2>.Empty;
 }
 
 /// <summary>A <c>polygon</c>.</summary>
-internal sealed record SvgPolygon : SvgShape
+public sealed record SvgPolygon : SvgShape
 {
     /// <summary>Gets the points; a trailing unpaired number is dropped.</summary>
     public IReadOnlyList<Vector2> Points { get; init => field = SvgList<Vector2>.From(value); } = SvgList<Vector2>.Empty;
 }
 
 /// <summary>A <c>path</c>.</summary>
-internal sealed record SvgPath : SvgShape
+public sealed record SvgPath : SvgShape
 {
     /// <summary>Gets the parsed geometry.</summary>
     public SvgPathData D { get; init; } = SvgPathData.Empty;
 }
 
 /// <summary>The position lists and length adjustment shared by <c>text</c>, <c>tspan</c>, and <c>textPath</c>.</summary>
-internal sealed record SvgTextPosition
+public sealed record SvgTextPosition
 {
     /// <summary>Gets the position with every list empty.</summary>
     public static SvgTextPosition Empty { get; } = new();
@@ -333,7 +357,7 @@ internal sealed record SvgTextPosition
 }
 
 /// <summary>A <c>text</c> element.</summary>
-internal sealed record SvgText : SvgElement
+public sealed record SvgText : SvgElement
 {
     /// <summary>Gets the position lists.</summary>
     public SvgTextPosition Position { get; init; } = SvgTextPosition.Empty;
@@ -347,10 +371,10 @@ internal sealed record SvgText : SvgElement
 
 /// <summary>A run of character data inside text, kept raw: white space collapse is a render-time rule.</summary>
 /// <param name="Raw">The characters exactly as read.</param>
-internal sealed record SvgTextRun(string Raw) : SvgNode;
+public sealed record SvgTextRun(string Raw) : SvgNode;
 
 /// <summary>A <c>tspan</c> element, or an <c>a</c> inside text, which is laid out as a <c>tspan</c>.</summary>
-internal sealed record SvgTspan : SvgElement
+public sealed record SvgTspan : SvgElement
 {
     /// <summary>Gets a value indicating whether the element is an <c>a</c> link rather than a <c>tspan</c>.</summary>
     public bool Anchor { get; init; }
@@ -366,7 +390,7 @@ internal sealed record SvgTspan : SvgElement
 }
 
 /// <summary>A <c>textPath</c> element: modeled so it round-trips; the renderer still reports it unsupported.</summary>
-internal sealed record SvgTextPath : SvgElement
+public sealed record SvgTextPath : SvgElement
 {
     /// <summary>Gets the path the text follows, or <see langword="null"/>.</summary>
     public SvgRef<SvgPath>? Href { get; init; }
@@ -385,7 +409,7 @@ internal sealed record SvgTextPath : SvgElement
 }
 
 /// <summary>An <c>image</c> element.</summary>
-internal sealed record SvgImage : SvgElement
+public sealed record SvgImage : SvgElement
 {
     /// <summary>Gets the <c>x</c>.</summary>
     public SvgLength X { get; init; }
@@ -407,10 +431,10 @@ internal sealed record SvgImage : SvgElement
 }
 
 /// <summary>A paint server: a gradient or a pattern.</summary>
-internal abstract record SvgPaintServer : SvgElement;
+public abstract record SvgPaintServer : SvgElement;
 
 /// <summary>A gradient spread method.</summary>
-internal enum SvgSpread
+public enum SvgSpread
 {
     /// <summary><c>pad</c>.</summary>
     Pad,
@@ -423,14 +447,14 @@ internal enum SvgSpread
 }
 
 /// <summary>A gradient <c>stop</c>.</summary>
-internal sealed record SvgStop : SvgElement
+public sealed record SvgStop : SvgElement
 {
     /// <summary>Gets the offset along the gradient vector, clamped to 0 to 1.</summary>
     public float Offset { get; init; }
 }
 
 /// <summary>The part a linear or radial gradient shares.</summary>
-internal abstract record SvgGradient : SvgPaintServer
+public abstract record SvgGradient : SvgPaintServer
 {
     /// <summary>Gets the <c>gradientUnits</c>, or <see langword="null"/> to inherit from the template.</summary>
     public SvgUnits? Units { get; init; }
@@ -452,7 +476,7 @@ internal abstract record SvgGradient : SvgPaintServer
 }
 
 /// <summary>A <c>linearGradient</c>.</summary>
-internal sealed record SvgLinearGradient : SvgGradient
+public sealed record SvgLinearGradient : SvgGradient
 {
     /// <summary>Gets the <c>x1</c>, or <see langword="null"/>.</summary>
     public SvgLength? X1 { get; init; }
@@ -468,7 +492,7 @@ internal sealed record SvgLinearGradient : SvgGradient
 }
 
 /// <summary>A <c>radialGradient</c>.</summary>
-internal sealed record SvgRadialGradient : SvgGradient
+public sealed record SvgRadialGradient : SvgGradient
 {
     /// <summary>Gets the <c>cx</c>, or <see langword="null"/>.</summary>
     public SvgLength? Cx { get; init; }
@@ -490,7 +514,7 @@ internal sealed record SvgRadialGradient : SvgGradient
 }
 
 /// <summary>A <c>pattern</c> paint server.</summary>
-internal sealed record SvgPattern : SvgPaintServer
+public sealed record SvgPattern : SvgPaintServer
 {
     /// <summary>Gets the <c>x</c>, or <see langword="null"/>.</summary>
     public SvgLength? X { get; init; }
@@ -530,14 +554,14 @@ internal sealed record SvgPattern : SvgPaintServer
 }
 
 /// <summary>A <c>clipPath</c>.</summary>
-internal sealed record SvgClipPath : SvgContainer
+public sealed record SvgClipPath : SvgContainer
 {
     /// <summary>Gets the <c>clipPathUnits</c>, or <see langword="null"/>.</summary>
     public SvgUnits? Units { get; init; }
 }
 
 /// <summary>A <c>mask</c>.</summary>
-internal sealed record SvgMask : SvgContainer
+public sealed record SvgMask : SvgContainer
 {
     /// <summary>Gets the <c>maskUnits</c>, or <see langword="null"/>.</summary>
     public SvgUnits? Units { get; init; }
@@ -559,7 +583,7 @@ internal sealed record SvgMask : SvgContainer
 }
 
 /// <summary>The <c>markerUnits</c> of a marker.</summary>
-internal enum SvgMarkerUnits
+public enum SvgMarkerUnits
 {
     /// <summary><c>strokeWidth</c>.</summary>
     StrokeWidth,
@@ -569,7 +593,7 @@ internal enum SvgMarkerUnits
 }
 
 /// <summary>The kind of a marker's <c>orient</c>.</summary>
-internal enum SvgOrientKind
+public enum SvgOrientKind
 {
     /// <summary>A fixed angle.</summary>
     Angle,
@@ -584,10 +608,10 @@ internal enum SvgOrientKind
 /// <summary>A marker's <c>orient</c>.</summary>
 /// <param name="Kind">The kind.</param>
 /// <param name="Degrees">The angle in degrees when <paramref name="Kind"/> is <see cref="SvgOrientKind.Angle"/>; an angle written in another unit is converted.</param>
-internal readonly record struct SvgOrient(SvgOrientKind Kind, float Degrees);
+public readonly record struct SvgOrient(SvgOrientKind Kind, float Degrees);
 
 /// <summary>A <c>marker</c>.</summary>
-internal sealed record SvgMarker : SvgContainer
+public sealed record SvgMarker : SvgContainer
 {
     /// <summary>Gets the <c>refX</c>.</summary>
     public SvgLength RefX { get; init; }

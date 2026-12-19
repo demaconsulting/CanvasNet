@@ -1,6 +1,5 @@
 using DemaConsulting.CanvasNet.MathMl.Layout;
 using DemaConsulting.CanvasNet.Svg.Model;
-using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.MathMl;
 
@@ -16,7 +15,7 @@ internal sealed record MathMlSvgPicture(SvgDocument Document, int Width, int Hei
     ///     Writes the document as SVG text.
     /// </summary>
     /// <returns>The SVG text (UTF-8 content, no XML declaration), the same for the same equation and options.</returns>
-    public string ToSvgText() => SvgWriter.WriteToString(Document);
+    public string ToSvgText() => Document.ToSvgString();
 }
 
 /// <content>
@@ -26,8 +25,8 @@ internal sealed record MathMlSvgPicture(SvgDocument Document, int Width, int Hei
 /// <remarks>
 ///     The pipeline is the one of the raster output (the reports, the limits, the picture frame, the placement), and only
 ///     the last step differs, so a call fails, warns, and sizes the picture exactly as the render of the same options
-///     does. The export is internal: the typed model is not public yet, so the viewer (the <c>.svg</c> output of the
-///     tool) reaches it through <c>InternalsVisibleTo</c>.
+///     does. The export is internal: the viewer (the <c>.svg</c> output of the
+///     tool) reaches it through <c>InternalsVisibleTo</c>, and the document it returns is the public <see cref="SvgDocument"/>.
 /// </remarks>
 public sealed partial class MathMlDocument
 {
