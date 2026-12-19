@@ -50,16 +50,16 @@ sections:
                   - SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha
                   - SvgModelRenderer_Render_InheritAndUnset_ResolveAsTheCascadeSays
                   - SvgModelRenderer_Render_UnresolvedImage_IsSkippedWithoutFailing
-                  - SvgModelRenderer_PathData_WorkCountsTheExecutedCommands
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision
                 title: >-
-                  The SvgModelRenderer unit shall resolve a unit-bearing length from the double the literal was written
-                  with, so that a length within one part in a million of the 1,000,000 user unit magnitude limit
-                  is accepted or rejected, with the limit message, exactly.
+                  The SvgModelRenderer unit shall convert a unit-bearing length, and compare it with the 1,000,000 user
+                  unit magnitude limit, in double precision from the number the model holds (a float, widened through
+                  its shortest round-trip text), so that a length at or under the limit is accepted and one over it is
+                  rejected with the limit message.
                 justification: |
-                  The model stores the number as a float, which rounds a valid literal such as 10416.6666in over the
-                  limit; keeping the double next to the float is what makes the boundary exact.
+                  The model stores the number as a float for the canvas pipeline; computing the conversion and the
+                  boundary in double precision from that number keeps the limit exact for the number the model holds.
                 tests:
                   - SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_AcceptsAndRejectsExactly
 
@@ -148,12 +148,12 @@ sections:
                 title: >-
                   The SvgModelRenderer unit shall draw the marker-start, marker-mid, and marker-end markers of a line,
                   polyline, polygon, and path with the placement, scale (markerUnits), orientation (a fixed angle, auto,
-                  and auto-start-reverse), viewBox fit (a plain scale when preserveAspectRatio is omitted, the full fit
-                  when it is written), and viewport clip of the shared marker placement, with a fresh cascade for the
-                  content, no effects on marker content, and the marker nesting limit.
+                  and auto-start-reverse), viewBox fit (the full preserveAspectRatio fit, the specification default
+                  xMidYMid meet when it is omitted), and viewport clip of the shared marker placement, with a fresh
+                  cascade for the content, no effects on marker content, and the marker nesting limit.
                 justification: |
                   Markers are placed by shared code; what the model must carry is
-                  whether preserveAspectRatio was written and the inheritance of the three references.
+                  the inheritance of the three references.
                 tests:
                   - SvgModelRenderer_Render_MarkerEnd_IsPlacedAndOrientedAtTheVertex
                   - SvgModelRenderer_Render_MarkerOverflow_ClipsUnlessVisible
@@ -233,7 +233,6 @@ sections:
                   - SvgModelRenderer_Render_NestedClippedGroupsAroundLongPath_ExceedsPrePassGeometryBudget
                   - SvgModelRenderer_Render_MaskChainAndMarkerCycle_ExceedTheirDepthLimits
                   - SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudget
-                  - SvgModelRenderer_Render_NestedClippedGroupsAroundBlankPathData_ChargeItsLengthToThePrePass
                   - SvgModelRenderer_Render_ManyMagnifiedPatternStrokes_ChargeEveryAllocatedSurfaceBeforeAllocating
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-FontCascade
@@ -263,22 +262,24 @@ sections:
                 tests:
                   - SvgModelRenderer_Render_Text_DrawsTheRecordedPixels
                   - SvgModelRenderer_Render_InvalidTextPositionEntry_IsRejected
-                  - SvgReader_Read_TextContent_KeepsAnchorsAndTombstonesWithTheirText
+                  - SvgReader_Read_TextContent_KeepsAnchorsAndDropsUnexpectedElements
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnsupportedText
                 title: >-
                   The SvgModelRenderer unit shall report, through the unsupported-feature handler and with the
-                  documented codes, counts, and messages, a textPath, text of a dropped element, rotate, textLength,
+                  documented codes, counts, and messages, a textPath, rotate, textLength,
                   vertical writing mode, direction rtl, dominant-baseline, alignment-baseline, text-decoration of the
-                  text or of any ancestor, and text inside a nested svg, a foreignObject, an unknown element, a subtree
-                  under a transform that is not finite, and a switch with no drawable child.
+                  text or of any ancestor, and text inside a nested svg, a subtree
+                  under a transform that is not finite, and a switch with no drawable child, and shall report nothing
+                  for the text of an element the reader dropped (a foreignObject or an unknown element).
                 justification: |
                   A text that silently disappears is the worst failure of a renderer; the reports name every text that
-                  is not drawn (textPath stays unsupported, issue 267).
+                  is not drawn (textPath stays unsupported, issue 267); what the reader dropped is reported by the
+                  findings of the load.
                 tests:
                   - SvgModelRenderer_Render_TextPath_IsReportedAsNotDrawn
                   - SvgModelRenderer_Render_UnsupportedPropertyOnAnAncestor_IsReportedForTheText
-                  - SvgModelRenderer_Render_SkippedContentHoldingText_IsReported
+                  - SvgModelRenderer_Render_DroppedElementsHoldingText_ReportNothing
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Filters
                 title: >-
@@ -295,7 +296,7 @@ sections:
                   - SvgModelRenderer_Render_FilterChain_NamedResultsAndSubregions_DrawTheMergedResult
                   - SvgModelRenderer_Render_FilterOverTheWorkBudget_IsNotApplied
                   - SvgModelRenderer_Render_FilterPrimitiveOutOfRange_IsRejected
-                  - SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReportedAndIgnoredAsTheSpecSays
+                  - SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReadAndIgnoredAsTheSpecSays
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings
                 title: >-
@@ -310,4 +311,4 @@ sections:
                 tests:
                   - SvgModelRenderer_Render_PositionBinding_PositionsTheElementAndReportsIt
                   - SvgModelRenderer_Render_UnresolvedPositionBinding_KeepsTheNumbersAndReportsTheCode
-                  - SvgReader_Read_PositionBinding_KeepsItsSourceOutOfEquality
+                  - SvgReader_Read_PositionBinding_IsKeptInTheNotesOfTheDocument

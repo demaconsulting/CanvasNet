@@ -2199,10 +2199,11 @@ so a render without one does no checks. Only the painting walk records: `LayoutT
 pre-pass has its own walk. `Add(code, feature, element)` keeps per code the first element (described by name, `id` and
 the first 24 characters of its text), the distinct elements (the count), and up to 16 distinct features or reasons.
 
-- `svg-text-not-drawn` (`SvgUnsupportedFeature.TextNotDrawnCode`): `textPath` content and any unknown element with
-  visible characters inside a `text` (from `LayoutText`); the HTML of a `foreignObject`, and a `text` inside a nested
-  `svg`, an unknown element, a `switch` without a drawable child, or a subtree whose composed transform is not finite
-  (from `RenderElement`, through `ReportSkippedText`, which scans each skipped element once); a run with a negative
+- `svg-text-not-drawn` (`SvgUnsupportedFeature.TextNotDrawnCode`): `textPath` content inside a `text` (from
+  `LayoutText`); a `text` inside a nested
+  `svg`, a `switch` without a drawable child, or a subtree whose composed transform is not finite
+  (from `RenderElement`, through `ReportSkippedText`, which scans each skipped element once; the text of a
+  `foreignObject` or an unknown element is not reported, because the reader drops those elements); a run with a negative
   `font-size`; and a text whose transformed bounds are not finite or exceed `MaxCoordinateMagnitude` (from
   `RenderText`; `RenderShape` skips such geometry).
 - `svg-text-unsupported` (`SvgUnsupportedFeature.TextUnsupportedCode`): a non-zero `rotate`, `textLength`,

@@ -78,7 +78,7 @@ requirements in
   `MathMlDocument.Svg.cs`) - the same `Run` pipeline, the same `Frame` or `Fit` placement and the same argument checks
   as the two `Render` overloads, finished by `MathMlSvgBuilder` instead of `MathMlPainter`: they return a
   `MathMlSvgPicture(Document, Width, Height)` whose size is the size of the surface `Render` would return, with
-  `ToSvgText()` writing the document through the `SvgWriter` of the Svg package. The reports, the glyph limit, and the
+  `ToSvgText()` writing the document with `SvgDocument.ToSvgString`. The reports, the glyph limit, and the
   cancellation behave as for a render, because only the last step of the pipeline differs.
 - `Render(width, height, options, token)` - validates the size first, then fits the picture extent into the size with
   the smaller of the two ratios, centered (an empty picture keeps scale 1). The scale is chosen with the allowance of
@@ -131,9 +131,10 @@ propagates.
 
 The `MathMlReader` and `MathTree` units of the Syntax subsystem, the `LayoutEngine`, `StyleResolver`, `MathFont`, and
 `MathBox` units of the Layout subsystem, the `MathMlPainter` and `MathMlSvgBuilder` units, the core `Canvas` subsystem
-(`Surface`, `Rgba32`), the `SvgDocumentModel` and `SvgWriter` units of the Svg package (the document type and the text
-of the SVG export), and the core `ImageSources` subsystem (`IImageSource`, `IFragmentImageSource`, `ImageSourceRequest`,
-`ImageSourceResult`, `ImageSourceDiagnostic`, `ImageSourceRefusedException`, and `FolderImageResolver`'s codes).
+(`Surface`, `Rgba32`), the `SvgDocumentModel` unit of the Svg package (the document type and, through
+`SvgDocument.ToSvgString`, the text of the SVG export, through its public API), and the core `ImageSources` subsystem
+(`IImageSource`, `IFragmentImageSource`, `ImageSourceRequest`, `ImageSourceResult`, `ImageSourceDiagnostic`,
+`ImageSourceRefusedException`, and `FolderImageResolver`'s codes).
 
 ### Callers
 

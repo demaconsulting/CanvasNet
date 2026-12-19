@@ -167,7 +167,7 @@ share; it is a pure text function and holds no state.
 Only `ScenePainter` and `LabelBuilder` use the core `Fonts`, `Rendering`, and `Drawing` APIs (and `SceneSvgBuilder`
 measures its runs with `Fonts` and `Rendering`), only
 `NodeImages` and `MermaidImageSource` use the core `ImageSources` API, and only `ScenePositions` and the render options
-use the core `Positions` API. Only `SceneSvgBuilder` and the SVG export of `MermaidDocument` use the typed SVG model of
+use the core `Positions` API. Only `SceneSvgBuilder` and the SVG export of `MermaidDocument` use the public SVG model of
 the sibling Svg package. The internal subsystems are visible to the
 test assembly through `InternalsVisibleTo` and to nothing else.
 
@@ -202,8 +202,8 @@ test assembly through `InternalsVisibleTo` and to nothing else.
   observed.
 - **SVG output** (`MermaidDocument.RenderSvg`, internal; friend access for the viewer's `.svg` output of the tool): the
   same layout, sizes, reports, strict policy, and limits of the layout as `Render` for the same options, written as a
-  `MermaidSvgPicture(Document, Width, Height)` of the typed model (and as SVG text by `ToSvgText`) instead of onto a
-  surface; transparent unless the options give a background; the limit of painted pixels counts the pixels of the
+  `MermaidSvgPicture(Document, Width, Height)` of the public SVG model (and as SVG text by `ToSvgText`) instead of onto
+  a surface; transparent unless the options give a background; the limit of painted pixels counts the pixels of the
   embedded pictures.
 - **Site configuration input** (`MermaidRenderOptions.Config`): a JSON object, Mermaid's site configuration,
   validated as a JSON object when set; its keys are checked when it is used.
@@ -251,11 +251,11 @@ records the name and the class simply adds no style.
   `GraphEdge`, `ObjectKeyMap`, `GraphAlgorithms`) and the `Dagre` subsystem (`DagreGraph`, `DagreNode`, `DagreEdge`,
   `DagrePoint`, `DagreLayout.Run` and `Same`, and the abstract `LayoutWorkMeter`), internal types reached through
   `InternalsVisibleTo`; the two packages are built and released in lockstep (see *CanvasNetLayout System Design*).
-- **CanvasNetSvg (sibling system, same repository; package dependency)** - the internal typed SVG model and writer
+- **CanvasNetSvg (sibling system, same repository; package dependency)** - the public SVG document model
   (`SvgDocument`, `SvgRoot`, `SvgGroup`, `SvgPath`, `SvgText`, `SvgTspan`, `SvgImage`, `SvgDefs`, `SvgFilter`,
-  `SvgFeDropShadow`, `SvgStyle`, `SvgStylePool`, and `SvgWriter`), reached through `InternalsVisibleTo` for the SVG
-  export only; `CanvasNetSvg` references only the core, so there is no cycle, and the two packages are built and
-  released in lockstep.
+  `SvgFeDropShadow`, `SvgStyle`, `SvgStylePool`, and `SvgDocument.ToSvgString`), used through its public API for the SVG
+  export only, with no `InternalsVisibleTo`; `CanvasNetSvg` references only the core, so there is no cycle, and the two
+  packages are built and released in lockstep.
 - **CanvasNet (sibling system, same repository)** - `Canvas` (`Surface`, `Rgba32`, `CssColor`), `Geometry` (`Path`
   and its builder for scene paths), `Drawing` (`PathFiller`, `PathStroker`), `Fonts` (`FontResolver` with
   `MapCommonAliasesToBundled` and no system fonts, `GenericFontFamilies`), `Rendering` (`TextRenderer` for measuring
@@ -373,54 +373,52 @@ flowchart LR
    database errors, and the
    open-time limits (edges, nodes, label length, nesting, YAML depth) fail here. Other known types are kept as
    unsupported diagrams.
-2. **Measure and Render** (per call, because the options can change sizes): `MermaidConfigResolver` merges the
-   defaults, the caller's `Config` and `Theme`, the frontmatter configuration, and the init directives, and
-   `ThemeResolver` derives the theme variables and the style sheet of the diagram. For a flowchart, `FlowchartModel`
-   reports the unsupported
-   constructs (look, layout, icons) and maps the model to layout data. `ClusterLayout` measures every label
+2. **Measure and Render** (per call, because the options can change sizes): `MermaidConfigResolver` merges the defaults,
+   the caller's `Config` and `Theme`, the frontmatter configuration, and the init directives, and `ThemeResolver`
+   derives the theme variables and the style sheet of the diagram. For a flowchart, `FlowchartModel` reports the
+   unsupported constructs (look, layout, icons) and maps the model to layout data. `ClusterLayout` measures every label
    (`LabelBuilder`) and node (`ShapeLibrary`, picture sizes from `NodeImages`), lays out every graph and isolated
    subgraph with `DagreLayout`, and places nodes, subgraphs, and edges (`EdgeBuilder`). The flowchart adds its title;
    the view box is the drawing bounds grown by `diagramPadding`. For a sequence diagram, `SequenceModel` reports the
    unsupported constructs (look, participant icons, math, unknown participant types), and `SequenceLayout` sizes the
-   participants from the texts it measures and wraps with `LabelBuilder`, places every message, note, activation,
-   block, box, and menu from top to bottom, and has `SequenceRenderer` draw them in Mermaid's paint order; the view box
-   is the extent grown by the diagram margins, with room for the title. For a class diagram, `ClassModel` reports the
-   unsupported constructs (look, layout) and maps the model to layout data (namespaces as clusters, class boxes,
-   notes, hidden lollipop interfaces, relations with their markers and cardinalities); `ClusterLayout` lays it out as
-   for a flowchart, draws the class boxes (`ShapeLibrary`) and the terminal labels (`EdgeBuilder`), and
+   participants from the texts it measures and wraps with `LabelBuilder`, places every message, note, activation, block,
+   box, and menu from top to bottom, and has `SequenceRenderer` draw them in Mermaid's paint order; the view box is the
+   extent grown by the diagram margins, with room for the title. For a class diagram, `ClassModel` reports the
+   unsupported constructs (look, layout) and maps the model to layout data (namespaces as clusters, class boxes, notes,
+   hidden lollipop interfaces, relations with their markers and cardinalities); `ClusterLayout` lays it out as for a
+   flowchart, draws the class boxes (`ShapeLibrary`) and the terminal labels (`EdgeBuilder`), and
    `ClusterLayout.RenderDiagram` adds the title and grows the view box by the class renderer's padding of 8. A state
    diagram and an entity relationship diagram go the same way: `StateModel` reports the unsupported constructs (look,
    layout, and the legacy renderer) and maps the model to layout data (states with their shapes, composite states,
    concurrent regions, and note groups as clusters, notes, and transitions with the `barb` marker), and `ErModel`
-   reports the look and layout and maps the model to layout data (entity boxes with their attribute tables,
-   subgraphs as clusters, and relationships with their cardinality markers); `ClusterLayout` checks that every edge
-   end is drawn, lays the data out, and `RenderDiagram` adds the title and the padding of 8 of their renderers.
-   A pie chart is drawn by `PieRenderer` alone: the slices from d3's `pie` and `arc`, the percentage labels, the
-   title, and the legend measured with `LabelBuilder`, with the view box of Mermaid's pie renderer. For a gantt chart,
-   `GanttRenderer` has `GanttModel` compile the task dates with the clock of the render (`MermaidRenderOptions.Now`,
-   in UTC) and the dayjs subset, reporting what needs an unknown today, then lays out the rows, the time scale, and
-   the axes with `TimeAxis` and draws the bars, texts, section titles, excluded days, today line, and title, with
-   the view box of the page width and the rows. For a mindmap, `MindmapRenderer` reports the unsupported constructs
-   (look, layout, icons), draws every node with `ShapeLibrary` and `LabelBuilder` in the paint of the mindmap style
-   sheet, gives `CoseLayout` the node sizes in single precision and the edges of the tree, places the nodes at the
-   centers it returns, draws the edges with `EdgeBuilder` through the points it returns, and grows the box of the
-   drawing by `mindmap.padding` for the view box. A packet diagram is drawn by `PacketRenderer` alone: the blocks are
-   split into rows of the render's `packet.bitsPerRow` as Mermaid's `populate` splits them, and each row's rectangles,
-   labels, and bit numbers and the title are drawn with the texts measured by `LabelBuilder`, with the view box of
-   Mermaid's packet renderer. A git graph is drawn by `GitGraphRenderer` alone: it takes the database of the text, or
-   runs the statements again when the render's configuration names another main branch or main branch order, places the
-   branches and the commits (twice, as Mermaid does), and draws the branch lines and labels, the arrows with their
-   rerouting lanes, the commit bullets, the commit labels and tags (rotated by 45 degrees where Mermaid rotates them),
-   and the title with the texts measured by `LabelBuilder`, with the view box of the browser's bounding box grown by
-   `gitGraph.diagramPadding`. `Measure` stops here and returns the view box
-   rounded up and multiplied by the scale. `Render` reports the feature positions with `ScenePositions` when the
-   options have a `PositionHandler` (the tagged items mapped by the same placement the painter uses), then paints the
-   scene with `ScenePainter` (uniformly scaled, or fitted
-   and centered for an exact size) over the background, loading pictures through the same `NodeImages`. The internal
-   `RenderSvg` takes the same pipeline to this point and finishes it with `SceneSvgBuilder` instead: the same scene at
-   the same placement becomes an `SvgDocument` of the typed model of the Svg package (paths, text, shadows as filters,
-   and pictures embedded as PNG), which `MermaidSvgPicture.ToSvgText` writes through the `SvgWriter`; the feature
-   positions are not reported, because they are positions in the pixels of a surface.
+   reports the look and layout and maps the model to layout data (entity boxes with their attribute tables, subgraphs as
+   clusters, and relationships with their cardinality markers); `ClusterLayout` checks that every edge end is drawn,
+   lays the data out, and `RenderDiagram` adds the title and the padding of 8 of their renderers. A pie chart is drawn
+   by `PieRenderer` alone: the slices from d3's `pie` and `arc`, the percentage labels, the title, and the legend
+   measured with `LabelBuilder`, with the view box of Mermaid's pie renderer. For a gantt chart, `GanttRenderer` has
+   `GanttModel` compile the task dates with the clock of the render (`MermaidRenderOptions.Now`, in UTC) and the dayjs
+   subset, reporting what needs an unknown today, then lays out the rows, the time scale, and the axes with `TimeAxis`
+   and draws the bars, texts, section titles, excluded days, today line, and title, with the view box of the page width
+   and the rows. For a mindmap, `MindmapRenderer` reports the unsupported constructs (look, layout, icons), draws every
+   node with `ShapeLibrary` and `LabelBuilder` in the paint of the mindmap style sheet, gives `CoseLayout` the node
+   sizes in single precision and the edges of the tree, places the nodes at the centers it returns, draws the edges with
+   `EdgeBuilder` through the points it returns, and grows the box of the drawing by `mindmap.padding` for the view box.
+   A packet diagram is drawn by `PacketRenderer` alone: the blocks are split into rows of the render's
+   `packet.bitsPerRow` as Mermaid's `populate` splits them, and each row's rectangles, labels, and bit numbers and the
+   title are drawn with the texts measured by `LabelBuilder`, with the view box of Mermaid's packet renderer. A git
+   graph is drawn by `GitGraphRenderer` alone: it takes the database of the text, or runs the statements again when the
+   render's configuration names another main branch or main branch order, places the branches and the commits (twice, as
+   Mermaid does), and draws the branch lines and labels, the arrows with their rerouting lanes, the commit bullets, the
+   commit labels and tags (rotated by 45 degrees where Mermaid rotates them), and the title with the texts measured by
+   `LabelBuilder`, with the view box of the browser's bounding box grown by `gitGraph.diagramPadding`. `Measure` stops
+   here and returns the view box rounded up and multiplied by the scale. `Render` reports the feature positions with
+   `ScenePositions` when the options have a `PositionHandler` (the tagged items mapped by the same placement the painter
+   uses), then paints the scene with `ScenePainter` (uniformly scaled, or fitted and centered for an exact size) over
+   the background, loading pictures through the same `NodeImages`. The internal `RenderSvg` takes the same pipeline to
+   this point and finishes it with `SceneSvgBuilder` instead: the same scene at the same placement becomes an
+   `SvgDocument` of the public SVG model of the Svg package (paths, text, shadows as filters, and pictures embedded as
+   PNG), which `MermaidSvgPicture.ToSvgText` writes with `SvgDocument.ToSvgString`; the feature positions are not
+   reported, because they are positions in the pixels of a surface.
 3. **Reports** recorded by any stage go to the call's `MermaidReportSink` and are delivered to the handlers after the
    work, in order, on the calling thread.
 

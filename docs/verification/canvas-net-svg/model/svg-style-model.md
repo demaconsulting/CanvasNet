@@ -23,12 +23,12 @@ A unit test run passes when every scenario below passes on every target framewor
 ##### CanvasNetSvg-Model-SvgStyleModel-SpecifiedValues: Values Keep How They Were Specified
 
 **Tests**: `SvgValue_Kinds_AreDistinctAndDefaultIsUnspecified`,
-`SvgStyle_Equals_SameValues_AreEqualAndDuplicateIsIndependent`, `SvgStyle_Equals_ListValuedProperties_CompareByContent`,
+`SvgStyle_Equals_SameValues_AreEqualAndWithCopyIsIndependent`, `SvgStyle_Equals_ListValuedProperties_CompareByContent`,
 `SvgPaint_Equals_ComparesContent`, `SvgFontWeight_Equals_ComparesKindAndNumber`
 
 Asserts the four value kinds and that the default is unspecified; asserts two equal styles are equal with equal hash
-codes and that a duplicate changed afterwards leaves the original unchanged; compares font family lists, colors, and
-paint references with fallbacks, and font weights.
+codes and that a copy changed afterwards with `with` leaves the original unchanged; compares font family lists, colors,
+and paint references with fallbacks, and font weights.
 
 ##### CanvasNetSvg-Model-SvgStyleModel-Interning: Equal Styles Share One Instance
 

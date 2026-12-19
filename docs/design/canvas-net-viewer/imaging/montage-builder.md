@@ -42,9 +42,9 @@ and one input. The finished sheet is staged and published with `ImageWriter`.
 
 **SVG sheet** (`ExecuteSvg`, `MontageBuilder.Svg.cs`): when the format is SVG the same plan and the same layout (the
 cell origins are those of `SheetLayout.CellOrigin`, so the cell rectangles are equal to those of the pixel sheet) are
-written as one SVG through the typed model of the Svg package and `SvgWriter`: a root of the layout size with a matching
-`viewBox`, a `rect` of the background, and for each cell its picture and, with labels, its label. Each input is opened
-once, and only when one of its cells needs pixels.
+written as one SVG through the public document model of the Svg package and `SvgDocument.Save`: a root of the layout
+size with a matching `viewBox`, a `rect` of the background, and for each cell its picture and, with labels, its label.
+Each input is opened once, and only when one of its cells needs pixels.
 
 - *Vector cells.* For a MathML equation, a Mermaid or PlantUML diagram, or a Vega-Lite chart
   (`SourceLoader.CanWriteSvg`) `TryPicture` calls `SourceLoader.LoadSvgOutput` with the options the pixels of the cell
@@ -106,7 +106,8 @@ defect. Any other exception propagates; the sheet and the staged file are dispos
 - **SourceLoader** - `OpenPages`, `BoxOptions`, `CheckPage`, `CanWriteSvg`, and `LoadSvgOutput`.
 - **ImageWriter** - the format, the checks, and the write (`StageSvg` for an SVG sheet).
 - **SvgFlattener** - the splicer (`SvgPictureSplicer`) and `FlattenFile`, the self-contained flatten of an SVG file.
-- **Svg package** (typed model and `SvgWriter`, friend access) - the model of the sheet and its writing.
+- **Svg package** (the public document model and `SvgDocument.Save`, plus the side table through friend access) - the
+  model of the sheet and its writing; the sheet carries over the notes of the pictures it holds.
 - **ViewerException** and **ErrorCodes** - the expected-error contract.
 - **CanvasNet core library** - `Surface`, `Rgba32`, and `PngCodec`.
 

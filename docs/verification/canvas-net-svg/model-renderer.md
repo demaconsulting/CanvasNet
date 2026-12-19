@@ -272,7 +272,7 @@ conformance test that checks the behavior against pixels derived from the specif
 - **Spec**: CSS Cascade 4; Filter Effects 1.
 - **Earlier**: the attribute alone was read. **New**: read through the cascade.
 - **Tests**:
-  `SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReportedAndIgnoredAsTheSpecSays`.
+  `SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReadAndIgnoredAsTheSpecSays`.
 
 #### Unknown filter child
 

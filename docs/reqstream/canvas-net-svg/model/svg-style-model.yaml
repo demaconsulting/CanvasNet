@@ -21,7 +21,7 @@ sections:
                   and the renderer applies inheritance; value equality lets two documents be compared.
                 tests:
                   - SvgValue_Kinds_AreDistinctAndDefaultIsUnspecified
-                  - SvgStyle_Equals_SameValues_AreEqualAndDuplicateIsIndependent
+                  - SvgStyle_Equals_SameValues_AreEqualAndWithCopyIsIndependent
                   - SvgStyle_Equals_ListValuedProperties_CompareByContent
                   - SvgPaint_Equals_ComparesContent
                   - SvgFontWeight_Equals_ComparesKindAndNumber

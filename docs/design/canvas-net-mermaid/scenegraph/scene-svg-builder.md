@@ -12,7 +12,8 @@ the XML-safe text), `SceneSvgBuilder.Text.cs` (text lines), `SceneSvgBuilder.Sha
 
 #### Purpose
 
-`SceneSvgBuilder` is the producer of the typed SVG document of a diagram, the third producer of the internal typed model
+`SceneSvgBuilder` is the producer of the typed SVG document of a diagram, the third producer of the public SVG document
+model
 of the `DemaConsulting.CanvasNet.Svg` package after `MathMlSvgBuilder` and the PlantUML `SceneSvgBuilder`: it writes a
 scene as the nodes of an `SvgDocument` instead of pixels, so a diagram can leave the library as scalable, searchable
 SVG. Mermaid has one scene model for every diagram type it draws (flowchart, sequence, class, state, entity
@@ -116,10 +117,10 @@ stroke width, the dash rule, the underline bar, the turned box, and the shadow b
 outputs draw the same things), the font resolver and `TextRenderer.MeasureText` of the core `Fonts` and `Rendering`
 subsystems (the advances of the runs), `PngCodec` of the core `Codecs` subsystem (the pictures), the report sink and the
 codes of the package, and, of the Svg package, the `SvgDocumentModel` unit (the document, `SvgRoot`, `SvgGroup`,
-`SvgDefs`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgImage`, `SvgViewBox`, `SvgLength`, and `EquatableArray`),
+`SvgDefs`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgImage`, `SvgViewBox`, and `SvgLength`),
 the `SvgFilterModel` unit (`SvgFilter` and `SvgFeDropShadow`), and the `SvgStyleModel` unit (`SvgStyle` and
-`SvgStylePool`), plus the core `Canvas` (`Rgba32`, `Surface`) and `Geometry` (`Path`) subsystems.
-`MermaidSvgPicture.ToSvgText` uses the `SvgWriter` unit.
+`SvgStylePool`), plus the core `Canvas` (`Rgba32`, `Surface`) and `Geometry` (`Path`) subsystems, all through the
+public API of the Svg package. `MermaidSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
 
 #### Callers
 

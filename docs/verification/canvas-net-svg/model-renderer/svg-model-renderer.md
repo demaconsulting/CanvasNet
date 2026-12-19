@@ -53,8 +53,7 @@ position; asserts that a malformed viewBox is rejected.
 `SvgModelRenderer_Render_Gradients_InterpolateAndFallBack`,
 `SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha`,
 `SvgModelRenderer_Render_InheritAndUnset_ResolveAsTheCascadeSays`,
-`SvgModelRenderer_Render_UnresolvedImage_IsSkippedWithoutFailing`,
-`SvgModelRenderer_PathData_WorkCountsTheExecutedCommands`
+`SvgModelRenderer_Render_UnresolvedImage_IsSkippedWithoutFailing`
 
 Asserts the colors of a rect, a stroked circle, and a polygon and untouched transparency; asserts red at the left of a
 gradient, blue at the right, a mix between, and a fallback color for a missing reference; asserts the alpha of
@@ -92,8 +91,8 @@ overlapping rectangles in a half-opaque clipped group are exactly as transparent
 
 Asserts that a bar marker extends along the line direction from the end of a horizontal and of a vertical line; that a
 marker content larger than its viewport is clipped unless `overflow` is visible; and that a marker without
-`preserveAspectRatio` is fitted by the plain scale while one asking to slice is twice
-as large.
+`preserveAspectRatio` is fitted by the specification default (`xMidYMid meet`) while one asking to slice is twice as
+large.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Images: Images Decode Data URIs And Ask The Host
 
@@ -144,11 +143,10 @@ and a nested svg. The subsystem verification lists the other cases.
 **Tests**: `SvgModelRenderer_Render_NestedClippedGroupsAroundLongPath_ExceedsPrePassGeometryBudget`,
 `SvgModelRenderer_Render_MaskChainAndMarkerCycle_ExceedTheirDepthLimits`,
 `SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudget`,
-`SvgModelRenderer_Render_NestedClippedGroupsAroundBlankPathData_ChargeItsLengthToThePrePass`,
 `SvgModelRenderer_Render_ManyMagnifiedPatternStrokes_ChargeEveryAllocatedSurfaceBeforeAllocating`
 
 Asserts the limit message for 90 clipped groups around a path of 25,000 characters (the pre-pass geometry
-budget) and around a path whose `d` holds 25,000 blanks (drawn as nothing, yet charged by its length), for a chain of
+budget), for a chain of
 110 masks (element depth), and for a marker that references itself (marker depth); renders eight clipped uses of a
 magnified line and asserts that charges were declined and that the rejected charges, the work charged, the surfaces and
 pixels allocated are the recorded ones; renders fourteen pattern strokes of a magnified line and asserts the same, plus
@@ -159,10 +157,10 @@ before they are allocated, so a declined pattern allocates nothing) and stay wit
 
 **Test**: `SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_AcceptsAndRejectsExactly`
 
-Renders a rectangle whose width is `10416.6666in`, `10416.66666666in`, `10416in`, `999999.99px`, `1e6px`, and
-`264583.3333mm` (all within the 1,000,000 px limit; the first is 999,999.9936 px, which a float would round over it)
-and asserts that each renders; asserts that `10416.6667in`, `10417in`, `1000000.01px`, and `264583.3334mm` are rejected
-with the magnitude message.
+Renders a rectangle whose width is `10416in` (999,936 px), `999999.99px`, `1e6px`, and `264583mm` (all within the
+1,000,000 px limit) and asserts that each renders; asserts that `10417in`, `1000001px`, and `264584mm` are rejected
+with the magnitude message. The number the model holds is a float, so the boundary is exact for that number; a literal
+of more than seven significant digits within one float step of the limit is not a case.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Budgets: The Budgets Bound The Work
 
@@ -211,22 +209,21 @@ rank below the longhands written beside it.
 
 **Tests**: `SvgModelRenderer_Render_Text_DrawsTheRecordedPixels`,
 `SvgModelRenderer_Render_InvalidTextPositionEntry_IsRejected`,
-`SvgReader_Read_TextContent_KeepsAnchorsAndTombstonesWithTheirText`
+`SvgReader_Read_TextContent_KeepsAnchorsAndDropsUnexpectedElements`
 
 Renders text with position lists, anchors, spacing, tspan, and an `a` element and asserts the recorded pixels (the
 corpus adds white space and every other rule); asserts that an x or y entry beyond the supported magnitude is rejected;
-asserts that the reader keeps an anchor as a span and keeps the text of a dropped element on
-its tombstone.
+asserts that the reader keeps an anchor as a span and drops an unexpected element inside text with a finding.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnsupportedText: Unsupported Text Is Reported
 
 **Tests**: `SvgModelRenderer_Render_TextPath_IsReportedAsNotDrawn`,
 `SvgModelRenderer_Render_UnsupportedPropertyOnAnAncestor_IsReportedForTheText`,
-`SvgModelRenderer_Render_SkippedContentHoldingText_IsReported`
+`SvgModelRenderer_Render_DroppedElementsHoldingText_ReportNothing`
 
-Asserts the unsupported-feature codes, counts, and messages for a `textPath`, for an unsupported property on the text or
-on an ancestor, and for text inside a foreignObject, an unknown element, and a switch with no drawable child (the text
-of a nested svg is drawn and not reported).
+Asserts the unsupported-feature codes, counts, and messages for a `textPath` and for an unsupported property on the
+text or on an ancestor; asserts that the text of a foreignObject and of an unknown element, which the reader drops, is
+not reported, and that the text of a nested svg is drawn and not reported.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Filters: Filters Are Evaluated Primitive By Primitive
 
@@ -234,20 +231,20 @@ of a nested svg is drawn and not reported).
 `SvgModelRenderer_Render_FilterChain_NamedResultsAndSubregions_DrawTheMergedResult`,
 `SvgModelRenderer_Render_FilterOverTheWorkBudget_IsNotApplied`,
 `SvgModelRenderer_Render_FilterPrimitiveOutOfRange_IsRejected`,
-`SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReportedAndIgnoredAsTheSpecSays`
+`SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReadAndIgnoredAsTheSpecSays`
 
 Asserts that a flood fills the filter region and charges the recorded work counters; that a chain of named results and
 subregions draws the shadow beside the source; that a filter over the work guard is not applied; that a convolution
 order, a turbulence octave count, and a morphology radius out of range are rejected with their limit messages; and that
-the reader reports a flood color set by a style sheet and ignores a line-height attribute (`line-height` is not a
-presentation attribute, SVG 2).
+the reader reads a flood color set by a style sheet as it reads the attribute, without a finding, and ignores a
+line-height attribute (`line-height` is not a presentation attribute, SVG 2).
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings: Position Bindings Place And Report
 
 **Tests**: `SvgModelRenderer_Render_PositionBinding_PositionsTheElementAndReportsIt`,
 `SvgModelRenderer_Render_UnresolvedPositionBinding_KeepsTheNumbersAndReportsTheCode`,
-`SvgReader_Read_PositionBinding_KeepsItsSourceOutOfEquality`
+`SvgReader_Read_PositionBinding_IsKeptInTheNotesOfTheDocument`
 
 Asserts that a bound element is painted at the matched point, rounded to three decimals, and reported; that a binding
-that cannot be resolved keeps its written numbers and reports its code; and that the source of a binding takes no part
-in model equality.
+that cannot be resolved keeps its written numbers and reports its code; and that the reader keeps the binding
+attributes in the notes of the document, not on the node, so they take no part in model equality.

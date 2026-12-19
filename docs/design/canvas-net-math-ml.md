@@ -15,8 +15,8 @@ core `CanvasNet` pixel buffer) at its natural size multiplied by a scale or fitt
 static, deterministic (pixel-identical surfaces on every run, thread, and platform, because only the bundled fonts are
 used), and offline (no browser, no network, no file other than the one opened), and uses only the .NET base class
 library, the public API of the core `CanvasNet` package, the internal OpenType `MATH` table reader of the core
-through friend access, and, for the SVG export, the internal typed SVG model and writer of the sibling
-`DemaConsulting.CanvasNet.Svg` package through friend access.
+through friend access, and, for the SVG export, the public SVG document model of the sibling
+`DemaConsulting.CanvasNet.Svg` package.
 
 The goal is **fidelity to MathML Core as browsers implement it**: an equation must have the boxes that Chrome computes
 for it with the same font. The layout is therefore implemented from the MathML Core specification and checked against
@@ -79,7 +79,7 @@ flowchart LR
     paint --> surface[Surface]
     boxes --> svg[MathMlSvgBuilder]
     svg --> model[SvgDocument]
-    model --> writer[SvgWriter]
+    model --> writer[ToSvgString]
     writer --> output[SVG text]
 ```
 
@@ -97,9 +97,8 @@ flowchart LR
 - **`MathMlDocument.Render(...)`** (out, `Surface`) - at the natural size times the scale, or fitted and centered into
   an exact size of 1 to `Surface.MaxDimension` on each side; the caller owns the surface.
 - **`MathMlDocument.RenderSvg(...)`** (internal, out, `MathMlSvgPicture(Document, Width, Height)`) - the same layout and
-  sizes as `Render`, written as an `SvgDocument` of the typed model (and as SVG text by `ToSvgText`) instead of onto a
-  surface; reached by the viewer for the `.svg` output of the tool through friend access, until the public API of the
-  typed model is decided.
+  sizes as `Render`, written as an `SvgDocument` of the public SVG model (and as SVG text by `ToSvgText`) instead of
+  onto a surface; reached by the viewer for the `.svg` output of the tool through friend access.
 - **`MathMlRenderOptions`** (in) - `FontSize` (16 CSS pixels by default), `Scale`, `Display` (overrides the `display`
   attribute), `Color` (black), `Background` (transparent), `Limits`, the two report handlers, and
   `ThrowOnUnsupportedFeature`.
@@ -124,13 +123,13 @@ CanvasNetMathMl references the sibling `CanvasNet` system: its `Canvas` subsyste
 `Geometry` (paths), `Drawing` (path filling), `Fonts` (the bundled Noto Sans Math through the shared cache of
 `SystemFontCatalog`, its `MATH` table through `TrueTypeFont.TryGetMathTable`, the glyph outlines, and the bundled
 `GlyphFallback`), `Packaging` (the hardened XML reader `SafeXml`), and `ImageSources` (the image-source contract that
-`MathMlImageSource` implements). The `MATH` table reader and the bundled-font
-cache are internal to the core and reached through friend access (`InternalsVisibleTo`), so that the SFNT data is parsed
-once, by the core that owns SFNT parsing. The SVG export builds the typed model of the sibling `Svg` package (its
-`SvgDocument`, `SvgText`, `SvgPath`, and `SvgRect` nodes and its `SvgWriter`) through friend access; the dependency is
-one way (`Svg` references only the core), so there is no cycle. It has no OTS runtime dependency and references no
-other format package of the repository. See *CanvasNet System Design* and *CanvasNetSvg System Design* for the
-referenced subsystems.
+`MathMlImageSource` implements). The `MATH` table reader and the bundled-font cache are internal to the core and reached
+through friend access (`InternalsVisibleTo`), so that the SFNT data is parsed once, by the core that owns SFNT parsing.
+The SVG export builds the public document model of the sibling `Svg` package (its `SvgDocument`, `SvgText`, `SvgPath`,
+and `SvgRect` nodes, `SvgStylePool`, and `SvgDocument.ToSvgString`) through its public API only, with no friend access;
+the dependency is one way (`Svg` references only the core), so there is no cycle. It has no OTS runtime dependency and
+references no other format package of the repository. See *CanvasNet System Design* and *CanvasNetSvg System Design* for
+the referenced subsystems.
 
 ## Risk Control Measures
 

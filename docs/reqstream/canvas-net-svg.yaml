@@ -610,19 +610,21 @@ sections:
 
       - id: CanvasNetSvg-Lib-SvgTypedModel
         title: >-
-          The library shall load an SVG document into an internal typed, immutable, value-comparable object model with
-          its CSS cascade resolved and its filter primitives, shapes, text, and paint servers typed, and shall write
-          that model back as standard SVG text, so that loading the written text yields an equal model, reporting
-          content it does not represent as findings and failing a malformed or oversized document with an
-          InvalidDataException that names the limit exceeded.
+          The library shall publish a typed, immutable, value-comparable, spec-shaped SVG document model that callers
+          and the diagram producers build, write as standard SVG text, read back into an equal model, and draw, using
+          public members only, with the CSS cascade resolved at load and the filter primitives, shapes, text, and
+          paint servers typed, reporting content it does not represent as findings and failing a malformed or
+          oversized document with an InvalidDataException that names the limit exceeded.
         tags: [system]
         justification: |
           SVG is the intermediate format of every diagram producer that draws through this package; a typed model
-          that can be read, built, and written without an XML tree is the base the renderer port and the producers
-          build on (issue #184). The model is internal until two producers use it.
+          that can be read, built, written, and drawn without an XML tree is the base the renderer and the producers
+          build on (issue #184), and it is a public API because four producers and their users depend on it.
         children:
           - CanvasNetSvg-Model-ImmutableValueModel
           - CanvasNetSvg-Model-DocumentIndex
+          - CanvasNetSvg-Model-PublicDocumentApi
+          - CanvasNetSvg-Model-LoadSideInformation
           - CanvasNetSvg-Serialization-RoundTrip
           - CanvasNetSvg-Serialization-CascadeResolvedAtLoad
           - CanvasNetSvg-Serialization-UntrustedInput

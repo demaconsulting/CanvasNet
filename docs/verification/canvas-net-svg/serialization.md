@@ -56,7 +56,7 @@ model holds the winning inline value.
 **Tests**: `Serialization_RoundTrip_UnknownContent_IsDroppedWithDiagnostics`
 
 Reads a document with an unknown element and an element in a foreign namespace and asserts the two finding codes, that
-the written text mentions neither, and that the reloaded model has no tombstone and no findings.
+the written text mentions neither, and that the reloaded model has no findings.
 
 #### CanvasNetSvg-Serialization-TextPathModeled: textPath Round-Trips
 

@@ -37,22 +37,22 @@ A unit test run passes when every scenario below passes on every target framewor
 `SvgReader_Read_ReferenceProperties_LoadAsTypedReferences`, `SvgReader_Read_Filters_LoadEveryPrimitiveAsTypedRecord`,
 `SvgReader_Read_Turbulence_LoadsParameters`, `SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber`,
 `SvgReader_Read_RootWithoutNamespace_IsAccepted`, `SvgReader_Read_FontFamily_IsQuoteAndEscapeAware`,
-`SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault`,
-`SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality`,
+`SvgReader_Read_MarkerAspectRatio_OmittedIsTheExplicitDefault`,
+`SvgReader_Read_GeometryText_SpacingDoesNotMatterForEquality`,
 `SvgReader_Read_ImageDeferAndLine_AreKeptAndWritten`,
 `SvgReader_Read_AttributesTheModelDoesNotUse_AreListedByNamespaceAndElement`,
 `SvgReader_Read_RootTransform_IsBoundAndRoundTrips`,
 `SvgReader_Read_RootPreserveAspectRatio_KeepsWhetherItWasSpecified`
 
-Loads the corpus documents and asserts node types in order, lengths with their units and expressions, composed
-transform results at a probe point, absolute path commands with arcs kept, merged text runs with white space untouched,
-template references, units, typed filter parameters, and raw bindings; asserts that a marker keeps an omitted
-preserveAspectRatio apart from the explicit default through a write and a read, and that a path, polyline, and polygon
-record the length of their source text without it taking part in equality; that the `transform` of the root is bound and
-written back, that a root `preserveAspectRatio` that states the default (`xMidYMid meet`) is told apart from none and an
-unreadable one, with the attribute written back for the stated default; that an image keeps its `defer` keyword and
-line; and that the attributes the model did not use are listed once for each namespace and element name, with the count,
-the first names, and the first line, and not for declarations, the root's version, or a dropped element.
+Loads the corpus documents and asserts node types in order, lengths with their units and expressions, composed transform
+results at a probe point, path commands as written (resolved to absolute geometry with arcs kept), merged text runs with
+white space untouched, template references, units, typed filter parameters, and raw bindings; asserts that a marker with
+an omitted `preserveAspectRatio` equals one with the explicit default, and that a path, polyline, and polygon written
+with different spacing are equal documents; that the `transform` of the root is bound and written back, that a root
+`preserveAspectRatio` that states the default (`xMidYMid meet`) is told apart from none and an unreadable one, with the
+attribute written back for the stated default; that an image keeps its `defer` keyword and line; and that the attributes
+the model did not use are listed once for each namespace and element name, with the count, the first names, and the
+first line, and not for declarations, the root's version, or a dropped element.
 
 ##### CanvasNetSvg-Serialization-SvgReader-TextPath: textPath Is Modeled
 
@@ -110,7 +110,7 @@ limit.
 `SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData`,
 `SvgReader_Read_NumberListOverLimit_IsDeferredFault`,
 `SvgReader_Read_PointsBeyondNumberListLimit_LoadUpToTheGeometryBudget`,
-`SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry`,
+`SvgValueParser_TryParsePathData_OverBudget_StopsBeforeKeepingMoreCommands`,
 `SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
 `SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint`,
 `SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
@@ -162,15 +162,15 @@ finding; asserts tolerant attributes of gradients and filters fall back with at 
 
 ##### CanvasNetSvg-Serialization-SvgReader-DroppedContent: Unrepresented Content Is Reported
 
-**Tests**: `SvgReader_Read_UnknownElement_DroppedWithDiagnosticAndTombstone`,
+**Tests**: `SvgReader_Read_UnknownElement_DroppedWithDiagnostic`,
 `SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly`,
 `SvgReader_Read_MisplacedAndIgnoredElements_AreDroppedAsDocumented`,
 `SvgReader_Read_UnsupportedElementsInContainers_AreReported`,
 `SvgReader_Read_UseWithExternalHref_DroppedWithDiagnostic`, `SvgReader_Read_ManyFindings_AreCappedAndFlaggedTruncated`,
 `SvgReader_Read_DroppedChildren_AreAlwaysReported`
 
-Asserts the finding code, element, and line and the tombstone text count for an unknown element; asserts a
-`foreignObject` is a tombstone with an `svg-unsupported-element` finding and a foreign-namespace element its own
+Asserts the finding code, element, and line for an unknown element; asserts a
+`foreignObject` is dropped with an `svg-unsupported-element` finding and a foreign-namespace element has its own
 finding; asserts misplaced stops, primitives, and a rectangle inside text are findings, that metadata, script, and
 animation elements are `svg-unsupported-element` findings (also inside text, a group, a gradient, and a filter), and
 that title, desc, and style are silent; asserts an external `use` href is dropped with a finding; asserts 1,500 findings

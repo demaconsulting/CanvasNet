@@ -6,12 +6,12 @@ This document describes the unit-level verification strategy for the `MathMlSvgB
 ### Verification Approach
 
 The unit is verified through the internal `MathMlDocument.RenderSvg` (the test assembly has `InternalsVisibleTo` access
-to the MathMl project, and the MathMl project to the typed model of the Svg project): small equations are exported and
-the nodes of the typed document are inspected for their kinds, order, text, fonts, sizes, and fills. The written SVG is
-parsed as XML and read back with the SVG reader of the Svg package. The parity of the pixels is checked by a harness
-that renders each equation of the corpus the raster way and again from its SVG through `SvgCodec`, with the bundled math
-font registered under the family name of the SVG, and compares the pictures after compositing over white. The limit and
-cancellation scenarios use a small glyph limit and a pre-canceled token (no clock). Unit tests reside in
+to the MathMl project, and the MathMl project uses the public document model of the Svg project): small equations are
+exported and the nodes of the typed document are inspected for their kinds, order, text, fonts, sizes, and fills. The
+written SVG is parsed as XML and read back with the SVG reader of the Svg package. The parity of the pixels is checked
+by a harness that renders each equation of the corpus the raster way and again from its SVG through `SvgCodec`, with the
+bundled math font registered under the family name of the SVG, and compares the pictures after compositing over white.
+The limit and cancellation scenarios use a small glyph limit and a pre-canceled token (no clock). Unit tests reside in
 `MathMlSvgBuilderTests.cs` and `MathMlSvgParityTests.cs`.
 
 ### Test Environment

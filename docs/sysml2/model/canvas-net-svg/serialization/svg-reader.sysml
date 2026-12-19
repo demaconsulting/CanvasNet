@@ -2,7 +2,7 @@ package CanvasNetSvg_SvgReader {
     private import SoftwareItemMetadata::*;
 
     part def SvgReader {
-        doc /* Loads an SVG document from a stream or a string into the typed model in two phases: a hardened SafeXml reader (no DTD, no external resolution, a character cap) streams into a flat arena of raw elements while the deterministic load budgets are charged (elements, depth, attribute and text size, geometry work), then a binder produces typed nodes with the cascade resolved and the style interned. The value parsers read numbers, lengths, lists, transforms, view boxes, colors, paints, references, and path data. A malformed strict attribute becomes a deferred fault on its node, a tolerant one falls back with a finding, unknown and misplaced content is dropped with a stable svg- finding. Any malformed or oversized document fails with InvalidDataException naming the limit. Stateless and thread-safe. */
+        doc /* Loads an SVG document from a stream or a string into the typed model in two phases: a hardened SafeXml reader (no DTD, no external resolution, a character cap) streams into a flat arena of raw elements while the deterministic load budgets are charged (elements, depth, attribute and text size, geometry work), then a binder produces typed nodes with the cascade resolved and the style interned. The value parsers read numbers, lengths, lists, transforms, view boxes, colors, paints, references, and path data. A malformed strict attribute becomes a deferred fault kept in the document's side table, a tolerant one falls back with a finding, unknown and misplaced content (a foreignObject among it) is dropped with a stable svg- finding. Any malformed or oversized document fails with InvalidDataException naming the limit. Stateless and thread-safe. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -12,6 +12,7 @@ package CanvasNetSvg_SvgReader {
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgBinder.Elements.cs",
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgBinder.Style.cs",
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgBinder.Filters.cs",
+                "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgStyleBuilder.cs",
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgValueParser.cs",
                 "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgLimits.cs"
             );

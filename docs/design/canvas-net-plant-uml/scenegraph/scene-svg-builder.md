@@ -9,7 +9,7 @@ Unit Design*).
 
 #### Purpose
 
-`SceneSvgBuilder` is the producer of the typed SVG document of a diagram, the second producer of the internal typed
+`SceneSvgBuilder` is the producer of the typed SVG document of a diagram, the second producer of the public SVG document
 model of the `DemaConsulting.CanvasNet.Svg` package after `MathMlSvgBuilder`: it writes a scene as the nodes of an
 `SvgDocument` instead of pixels, so a diagram can leave the library as scalable, searchable SVG. It draws exactly what
 `ScenePainter` paints, with the same placement and the same rules for what is drawn, so the two outputs are one scene
@@ -69,9 +69,10 @@ apply to the export: nothing is painted.
 The `SceneModel` unit (the items and `Scene.ToPath`), the `ScenePainter` unit (the placement, the bounds check, the
 stroke width, the dash rule, and the bar constants, shared so that the two outputs draw the same things), the
 `TextLayout` unit (`CssFamily`), the report sink of the package, and, of the Svg package, the `SvgDocumentModel` unit
-(the document, `SvgRoot`, `SvgGroup`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgViewBox`, `SvgLength`, and
-`EquatableArray`) and the `SvgStyleModel` unit (`SvgStyle` and `SvgStylePool`), plus the core `Canvas` (`Rgba32`) and
-`Geometry` (`Path`) subsystems. `PlantUmlSvgPicture.ToSvgText` uses the `SvgWriter` unit.
+(the document, `SvgRoot`, `SvgGroup`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgViewBox`, and `SvgLength`) and
+the `SvgStyleModel` unit (`SvgStyle` and `SvgStylePool`), plus the core `Canvas` (`Rgba32`) and `Geometry` (`Path`)
+subsystems, all through the public API of the Svg package. `PlantUmlSvgPicture.ToSvgText` uses
+`SvgDocument.ToSvgString`.
 
 #### Callers
 

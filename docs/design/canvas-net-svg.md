@@ -6,7 +6,8 @@ This document provides the system-level design for CanvasNetSvg.
 
 ## Architecture
 
-CanvasNetSvg is a .NET library providing SVG (Scalable Vector Graphics) rasterization,
+CanvasNetSvg is a .NET library providing a public SVG document model (build, load, save, and render) and SVG
+rasterization,
 distributed as its own NuGet package (`DemaConsulting.CanvasNet.Svg`, namespace
 `DemaConsulting.CanvasNet.Svg`), independent of, but depending on, the core `CanvasNet` system
 (its own separate package, `DemaConsulting.CanvasNet`) — see the Dependencies section below. The
@@ -14,16 +15,18 @@ system consists of the following items:
 
 - **SvgCodec** (namespace `DemaConsulting.CanvasNet.Svg`, folder
   `src/DemaConsulting.CanvasNet.Svg/`, the `SvgCodec*.cs` and support files directly in the folder): a hand-rolled,
-  decode/rasterize-only codec for a common real-world subset of SVG documents, rasterizing them
+  rasterizing codec for a common real-world subset of SVG documents, drawing them
   directly into a `DemaConsulting.CanvasNet.Canvas.Surface` pixel buffer. Unlike the `CanvasNet`
   system's own raster codecs (`BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`), `SvgCodec` has no
   `Save` method: an SVG document is XML markup, not pixel data, so there is no meaningful inverse
-  operation that would turn an arbitrary `Surface` back into equivalent vector markup. See
+  operation that would turn an arbitrary `Surface` back into equivalent vector markup. To write SVG, use the document
+  model of the `Model` subsystem. See
   *SvgCodec Unit Design* (`canvas-net-svg/svg-codec.md`).
 - **Model** (subsystem, namespace `DemaConsulting.CanvasNet.Svg.Model`, folder
-  `src/DemaConsulting.CanvasNet.Svg/Model/`): the typed, immutable, value-comparable object model of an SVG document
-  (nodes, interned cascade-resolved styles, filter primitives, and the document with its id and parent indexes).
-  Internal. See *Model Subsystem Design* (`canvas-net-svg/model.md`).
+  `src/DemaConsulting.CanvasNet.Svg/Model/`): the typed, immutable, value-comparable, spec-shaped object model of an
+  SVG document (nodes, cascade-resolved styles, filter primitives, path data, and the document with its id and parent
+  indexes) and the helpers that build it. Public API: callers and the four diagram producers build, load, save, and
+  render documents with it. See *Model Subsystem Design* (`canvas-net-svg/model.md`).
 - **Serialization** (subsystem, namespace `DemaConsulting.CanvasNet.Svg.Serialization`, folder
   `src/DemaConsulting.CanvasNet.Svg/Serialization/`): the reader that loads an SVG document into the model (hardened
   XML read, CSS cascade, load budgets) and the writer that emits the model as standard SVG text. Internal. See
@@ -32,7 +35,8 @@ system consists of the following items:
   `src/DemaConsulting.CanvasNet.Svg/ModelRenderer/`): the one renderer of the library (the `SvgModelRenderer` unit).
   Internal. See *ModelRenderer Subsystem Design* (`canvas-net-svg/model-renderer.md`).
 
-`SvgCodec` is the public facade over the other items. Every load (`Load`, `LoadWithFontFaces`) reads the document with
+`SvgCodec` is the one-call public facade over the reader and the renderer, and the `Model` is the public document API
+(`SvgDocument.Render` draws through the same path). Every load (`Load`, `LoadWithFontFaces`) reads the document with
 the `Serialization` reader into the `Model` and draws it with the `ModelRenderer`, and `GetInfo` reads the root start
 tag through the same reader (and the body only when a font-relative root size needs a style sheet); `SvgImageSource`,
 the PPTX `svgBlip` rendering, the Viewer, the tool, and the flattener reach the renderer through these entry points, so
@@ -55,8 +59,8 @@ and `SvgCodec` stays a direct unit of the system so that its documents do not mo
 
 ## External Interfaces
 
-The system exposes the following public API to external consumers, all on the static `SvgCodec`
-class:
+The system exposes the following public API to external consumers: the static `SvgCodec` class and the document model
+of the `Model` namespace (`SvgDocument` and the records it holds, listed last below). The `SvgCodec` members are:
 
 - **SvgCodec.Load(Stream stream, int width, int height, fonts)** /
   **SvgCodec.Load(string path, int width, int height, fonts)**: Loads a `Surface` by rasterizing

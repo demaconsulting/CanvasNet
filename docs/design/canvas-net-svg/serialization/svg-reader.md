@@ -11,14 +11,14 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
 
 #### Data Model
 
-- **Arena.** `SvgRawDocument` is a flat list of `RawNode` values (an element with its parent, first child, last
-  child, next sibling, attribute range, and line, or a text node) and a flat list of `RawAttribute` values. Adjacent
-  text and CDATA are merged into one node. Attribute names are the local name, or `xlink:`, `xml:`, or `cn:` plus
-  the local name; attributes in any other namespace are kept under the name `{namespace}local`, which no lookup
-  matches, and namespace declarations are not kept. The binder records which attributes it read and which elements it
-  bound, so that the load lists the attributes it did not use on the elements it kept, grouped by namespace and by
-  element name (the document's `DroppedAttributes`: at most 100 groups, the rest counted together; not part of
-  equality, and no finding, so a render does not report them). It implements `ICssElementSource`.
+- **Arena.** `SvgRawDocument` is a flat list of `RawNode` values (an element with its parent, first child, last child,
+  next sibling, attribute range, and line, or a text node) and a flat list of `RawAttribute` values. Adjacent text and
+  CDATA are merged into one node. Attribute names are the local name, or `xlink:`, `xml:`, or `cn:` plus the local name;
+  attributes in any other namespace are kept under the name `{namespace}local`, which no lookup matches, and namespace
+  declarations are not kept. The binder records which attributes it read and which elements it bound, so that the load
+  lists the attributes it did not use on the elements it kept, grouped by namespace and by element name (the document's
+  `Diagnostics.DroppedAttributes`: at most 100 groups, the rest counted together; not part of equality, and no finding,
+  so a render does not report them). It implements `ICssElementSource`.
 - **Limits.** `SvgLimits` holds the budgets: 5,000,000 characters in the document that are not embedded image data, and
   a separate budget of 67,108,864 (64 MiB) characters of embedded image data; 100,000 elements, nesting depth 100,
   1,000,000 characters in one attribute that is not a data URI, 100,000 characters in one text run, 10,000 numbers in
@@ -36,14 +36,16 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
   document has been read (all its characters, less the image data); the image budget is checked before a data value is
   kept. Both fail the load with an `InvalidDataException` that names the budget.
 - **Binder.** `SvgBinder` (partial classes for attributes, elements, style, and filters) holds the arena, the
-  cascade, the style pool, the findings, and the geometry work count of one load.
+  cascade, the style pool, the findings, the side table of the nodes, and the geometry work count of one load (the
+  budgets charge the path commands and the points a document holds).
 - **Parsers.** `SvgValueParser` has a total, non-throwing `Try` parser for each grammar: numbers (finite only; a
   number beyond 1,000,000 in magnitude is malformed in a number list, a points list, path data, and a transform,
   as it is for the renderer's own parser),
   lengths with units and symbolic expressions, number and length lists, points, `viewBox`, `preserveAspectRatio`,
   transform lists (composed into one matrix, first function outermost), colors (through core `CssColor`), `url(#id)`
-  references, paints, font families and weights, marker `orient`, and path data (all commands, relative and shorthand
-  forms normalized to absolute, arc flags written without separators, an implicit subpath after a close).
+  references, paints, font families and weights, marker `orient`, and path data (all commands kept as written,
+  relative and shorthand forms included, as typed `SvgPathCommand` records; arc flags written without separators, an
+  implicit subpath after a close). `SvgPathData.TryParse` of the model is this parser.
 
 #### Key Methods
 
@@ -68,19 +70,29 @@ those of a full load.
 
 ##### Element binding
 
-A known element becomes its record. `foreignObject` becomes an `SvgOpaqueElement` tombstone with an
-`svg-unsupported-element` finding, and an unknown element a tombstone with an `svg-unknown-element` finding; an element
-in another namespace is dropped with `svg-foreign-namespace`; a known element in the wrong parent (a `stop` outside a
-gradient, an `fe*` outside a filter, anything but `tspan` and `textPath` inside text) is dropped with
-`svg-unexpected-element`; `metadata`, `script`, `view`, `cursor`, `discard`, and the animation elements are dropped
-wherever they occur with an `svg-unsupported-element` finding (the model keeps no active or machine-readable content);
-`title` and `desc` (the first of each is kept in `Extras`) and `style` (resolved by the cascade into presentation
-attributes) are dropped without a finding because nothing is lost.
+A known element becomes its record. `foreignObject` and an unknown element are dropped with an
+`svg-unsupported-element` or `svg-unknown-element` finding (the model has no placeholder for them, and the text they
+hold is not reported to the unsupported-feature handler any more); an element in another namespace is dropped with
+`svg-foreign-namespace`; a known element in the wrong parent (a `stop` outside a gradient, an `fe*` outside a filter,
+anything but `tspan` and `textPath` inside text) is dropped with `svg-unexpected-element`; `metadata`, `script`,
+`view`, `cursor`, `discard`, and the animation elements are dropped wherever they occur with an
+`svg-unsupported-element` finding (the model keeps no active or machine-readable content); `title` and `desc` (the
+first of each is kept as the element's `Title` and `Description`) and `style` (resolved by the cascade into
+presentation attributes) are dropped without a finding because nothing is lost. A `switch` skips an unknown element,
+as a browser does, so its next child is the one drawn.
+
+##### Side information
+
+What the load knows about a node that SVG does not define goes into the per-document side table (`SvgNotes`), never
+onto a node: the deferred fault of a strict attribute (with an `svg-deferred-error` finding), the source line of an
+`image`, and the position-binding attributes (`cn:x1y1`, `cn:x2y2`, `cn:center`, `cn:xy`). The binder builds the table
+while it binds and hands it to the document with the findings.
 
 ##### Style resolution
 
 For each element the binder gathers declarations in ascending precedence (presentation attributes, then the matching
-style sheet rules by specificity and source order, then the inline `style`) and applies them to a fresh `SvgStyle`;
+style sheet rules by specificity and source order, then the inline `style`) and applies them to an `SvgStyleBuilder`
+(the mutable twin of the immutable `SvgStyle`, turned into the style once);
 a later valid value overrides an earlier one and an invalid value is dropped, so a lower tier applies. CSS-wide
 keywords are kept as kinds (`unset` becomes `inherit` for an inherited property, otherwise `initial`). `revert` and
 `revert-layer` roll back past the whole author origin, presentation attributes included, to the user-agent value; the
@@ -108,7 +120,9 @@ described in the subsystem design.
 
 #### Callers
 
-`SvgReader.Read` is called by the tests in this step, and by the renderer and the producers in the following steps.
+`SvgReader.Read` is called by `SvgDocument.Parse` and `SvgDocument.Load`, by `SvgCodec` (every load, and the size query
+through `ReadRoot`), and, through friend access, by the `Viewer` package; the four producers call it only through the
+public entry points of `SvgDocument`.
 
 #### Thread Safety
 
