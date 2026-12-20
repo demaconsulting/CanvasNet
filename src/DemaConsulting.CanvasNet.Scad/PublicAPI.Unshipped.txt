@@ -1,0 +1,220 @@
+#nullable enable
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.AnchorInvalid = "scad-anchor-invalid" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.ArgumentCount = "scad-argument-count" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.CircularReference = "scad-circular-reference" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.DiagnosticsSuppressed = "scad-diagnostics-suppressed" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.DuplicateArgument = "scad-duplicate-argument" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.DuplicateDefinition = "scad-duplicate-definition" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.EvaluationError = "scad-evaluation-error" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.IncludeNotFound = "scad-include-not-found" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.InvalidArgument = "scad-invalid-argument" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.SyntaxError = "scad-syntax-error" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.TypeMismatch = "scad-type-mismatch" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.UnknownArgument = "scad-unknown-argument" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.UnknownFunction = "scad-unknown-function" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.UnknownModule = "scad-unknown-module" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.UnknownVariable = "scad-unknown-variable" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.ViewportVariable = "scad-viewport-variable" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.Warning = "scad-warning" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadImageSource.DefinePrefix = "def." -> string!
+const DemaConsulting.CanvasNet.Scad.ScadImageSource.NaturalSize = 800 -> int
+DemaConsulting.CanvasNet.Scad.ScadAnchor
+DemaConsulting.CanvasNet.Scad.ScadAnchor.IsInsideImage.get -> bool
+DemaConsulting.CanvasNet.Scad.ScadAnchor.IsInsideImage.init -> void
+DemaConsulting.CanvasNet.Scad.ScadAnchor.Location.get -> DemaConsulting.CanvasNet.Scad.ScadSourceLocation
+DemaConsulting.CanvasNet.Scad.ScadAnchor.Location.init -> void
+DemaConsulting.CanvasNet.Scad.ScadAnchor.Name.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadAnchor.Name.init -> void
+DemaConsulting.CanvasNet.Scad.ScadAnchor.Pixel.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D?
+DemaConsulting.CanvasNet.Scad.ScadAnchor.Pixel.init -> void
+DemaConsulting.CanvasNet.Scad.ScadAnchor.Point.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Scad.ScadAnchor.Point.init -> void
+DemaConsulting.CanvasNet.Scad.ScadAnchor.ScadAnchor(string! Name, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D Point, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D? Pixel, bool IsInsideImage, DemaConsulting.CanvasNet.Scad.ScadSourceLocation Location) -> void
+DemaConsulting.CanvasNet.Scad.ScadDiagnostic
+DemaConsulting.CanvasNet.Scad.ScadDiagnostic.Code.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadDiagnostic.Code.init -> void
+DemaConsulting.CanvasNet.Scad.ScadDiagnostic.Location.get -> DemaConsulting.CanvasNet.Scad.ScadSourceLocation
+DemaConsulting.CanvasNet.Scad.ScadDiagnostic.Location.init -> void
+DemaConsulting.CanvasNet.Scad.ScadDiagnostic.Message.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadDiagnostic.Message.init -> void
+DemaConsulting.CanvasNet.Scad.ScadDiagnostic.ScadDiagnostic(string! Message, DemaConsulting.CanvasNet.Scad.ScadSourceLocation Location) -> void
+DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes
+DemaConsulting.CanvasNet.Scad.ScadDirective
+DemaConsulting.CanvasNet.Scad.ScadDirective.Kind.get -> DemaConsulting.CanvasNet.Scad.ScadDirectiveKind
+DemaConsulting.CanvasNet.Scad.ScadDirective.Kind.init -> void
+DemaConsulting.CanvasNet.Scad.ScadDirective.Location.get -> DemaConsulting.CanvasNet.Scad.ScadSourceLocation
+DemaConsulting.CanvasNet.Scad.ScadDirective.Location.init -> void
+DemaConsulting.CanvasNet.Scad.ScadDirective.Path.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadDirective.Path.init -> void
+DemaConsulting.CanvasNet.Scad.ScadDirective.ScadDirective(DemaConsulting.CanvasNet.Scad.ScadDirectiveKind Kind, string! Path, DemaConsulting.CanvasNet.Scad.ScadSourceLocation Location) -> void
+DemaConsulting.CanvasNet.Scad.ScadDirectiveKind
+DemaConsulting.CanvasNet.Scad.ScadDirectiveKind.Include = 0 -> DemaConsulting.CanvasNet.Scad.ScadDirectiveKind
+DemaConsulting.CanvasNet.Scad.ScadDirectiveKind.Use = 1 -> DemaConsulting.CanvasNet.Scad.ScadDirectiveKind
+DemaConsulting.CanvasNet.Scad.ScadDocument
+DemaConsulting.CanvasNet.Scad.ScadDocument.BuildScene(DemaConsulting.CanvasNet.Scad.ScadRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Scene!
+DemaConsulting.CanvasNet.Scad.ScadDocument.Directives.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Scad.ScadDirective!>!
+DemaConsulting.CanvasNet.Scad.ScadDocument.Evaluate(DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Scad.ScadEvaluationResult!
+DemaConsulting.CanvasNet.Scad.ScadDocument.FunctionNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadDocument.ModuleNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadDocument.Render(int width, int height, DemaConsulting.CanvasNet.Scad.ScadRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Scad.ScadDocument.SourceName.get -> string?
+DemaConsulting.CanvasNet.Scad.ScadEvaluationException
+DemaConsulting.CanvasNet.Scad.ScadEvaluationException.Code.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadEvaluationException.Location.get -> DemaConsulting.CanvasNet.Scad.ScadSourceLocation
+DemaConsulting.CanvasNet.Scad.ScadEvaluationException.ScadEvaluationException() -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationException.ScadEvaluationException(string! description, DemaConsulting.CanvasNet.Scad.ScadSourceLocation location) -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationException.ScadEvaluationException(string! message) -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationException.ScadEvaluationException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.EchoHandler.get -> System.Action<string!>?
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.EchoHandler.init -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.Limits.get -> DemaConsulting.CanvasNet.Scad.ScadLimits!
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.Limits.init -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.ScadEvaluationOptions() -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.ThrowOnUnsupportedFeature.get -> bool
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.ThrowOnUnsupportedFeature.init -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.Time.get -> double
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.Time.init -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.UnsupportedFeatureHandler.get -> System.Action<DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature!>?
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.UnsupportedFeatureHandler.init -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.Variables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>?
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.Variables.init -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.WarningHandler.get -> System.Action<DemaConsulting.CanvasNet.Scad.ScadDiagnostic!>?
+DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions.WarningHandler.init -> void
+DemaConsulting.CanvasNet.Scad.ScadEvaluationResult
+DemaConsulting.CanvasNet.Scad.ScadEvaluationResult.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Scad.ScadDiagnostic!>!
+DemaConsulting.CanvasNet.Scad.ScadEvaluationResult.Echo.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadEvaluationResult.InstanceCount.get -> int
+DemaConsulting.CanvasNet.Scad.ScadEvaluationResult.UnsupportedFeatures.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature!>!
+DemaConsulting.CanvasNet.Scad.ScadFontResolutionOptions
+DemaConsulting.CanvasNet.Scad.ScadFontResolutionOptions.AdditionalDirectories.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadFontResolutionOptions.AdditionalDirectories.init -> void
+DemaConsulting.CanvasNet.Scad.ScadFontResolutionOptions.ScadFontResolutionOptions() -> void
+DemaConsulting.CanvasNet.Scad.ScadFontResolutionOptions.UseSystemFonts.get -> bool
+DemaConsulting.CanvasNet.Scad.ScadFontResolutionOptions.UseSystemFonts.init -> void
+DemaConsulting.CanvasNet.Scad.ScadImageSource
+DemaConsulting.CanvasNet.Scad.ScadImageSource.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadImageSource.FragmentParameterPrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadImageSource.FragmentParameters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadImageSource.Name.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadImageSource.Render(DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest! request) -> DemaConsulting.CanvasNet.ImageSources.ImageSourceResult!
+DemaConsulting.CanvasNet.Scad.ScadImageSource.ScadImageSource() -> void
+DemaConsulting.CanvasNet.Scad.ScadImageSource.Schemes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadLimits
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxDiagnostics.get -> int
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxDiagnostics.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxEvaluationSteps.get -> long
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxEvaluationSteps.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxIncludeDepth.get -> int
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxIncludeDepth.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxIncludedFiles.get -> int
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxIncludedFiles.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxInstances.get -> int
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxInstances.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxListLength.get -> int
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxListLength.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxLoopIterations.get -> long
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxLoopIterations.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxOutputLength.get -> int
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxOutputLength.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxRecursionDepth.get -> int
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxRecursionDepth.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxStringLength.get -> int
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxStringLength.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxTriangles.get -> long
+DemaConsulting.CanvasNet.Scad.ScadLimits.MaxTriangles.init -> void
+DemaConsulting.CanvasNet.Scad.ScadLimits.ScadLimits() -> void
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.BaseDirectory.get -> string?
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.BaseDirectory.init -> void
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.FileAccess.get -> DemaConsulting.CanvasNet.Files.FileAccessPolicy!
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.FileAccess.init -> void
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.FileResolver.get -> System.Func<string!, System.IO.Stream?>?
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.FileResolver.init -> void
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.LibraryPaths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.LibraryPaths.init -> void
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.ScadOpenOptions() -> void
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.SourceName.get -> string?
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.SourceName.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.AnchorHandler.get -> System.Action<DemaConsulting.CanvasNet.Scad.ScadAnchor!>?
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.AnchorHandler.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.Camera.get -> DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera?
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.Camera.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.Evaluation.get -> DemaConsulting.CanvasNet.Scad.ScadEvaluationOptions?
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.Evaluation.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.FlatShapeThickness.get -> double
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.FlatShapeThickness.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.FontResolution.get -> DemaConsulting.CanvasNet.Scad.ScadFontResolutionOptions?
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.FontResolution.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.GhostColor.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.GhostColor.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.HighlightColor.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.HighlightColor.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.Projection.get -> DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.Projection.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.ResolvedViewHandler.get -> System.Action<DemaConsulting.CanvasNet.Scad.ScadResolvedView!>?
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.ResolvedViewHandler.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.ScadRenderOptions() -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.SceneOptions.get -> DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions?
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.SceneOptions.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.ViewAzimuthDegrees.get -> double
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.ViewAzimuthDegrees.init -> void
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.ViewElevationDegrees.get -> double
+DemaConsulting.CanvasNet.Scad.ScadRenderOptions.ViewElevationDegrees.init -> void
+DemaConsulting.CanvasNet.Scad.ScadResolvedView
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.AzimuthDegrees.get -> double
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.AzimuthDegrees.init -> void
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.ElevationDegrees.get -> double
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.ElevationDegrees.init -> void
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.IsFlatModel.get -> bool
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.IsFlatModel.init -> void
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.Projection.get -> DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.Projection.init -> void
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.ScadResolvedView(double AzimuthDegrees, double ElevationDegrees, DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection Projection, bool IsFlatModel, DemaConsulting.CanvasNet.Scad.ScadViewSource Source) -> void
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.Source.get -> DemaConsulting.CanvasNet.Scad.ScadViewSource
+DemaConsulting.CanvasNet.Scad.ScadResolvedView.Source.init -> void
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation.Column.get -> int
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation.Column.init -> void
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation.File.get -> string?
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation.File.init -> void
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation.Line.get -> int
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation.Line.init -> void
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation.ScadSourceLocation() -> void
+DemaConsulting.CanvasNet.Scad.ScadSourceLocation.ScadSourceLocation(string? File, int Line, int Column) -> void
+DemaConsulting.CanvasNet.Scad.ScadSyntaxException
+DemaConsulting.CanvasNet.Scad.ScadSyntaxException.Code.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadSyntaxException.Location.get -> DemaConsulting.CanvasNet.Scad.ScadSourceLocation
+DemaConsulting.CanvasNet.Scad.ScadSyntaxException.ScadSyntaxException() -> void
+DemaConsulting.CanvasNet.Scad.ScadSyntaxException.ScadSyntaxException(string! description, DemaConsulting.CanvasNet.Scad.ScadSourceLocation location) -> void
+DemaConsulting.CanvasNet.Scad.ScadSyntaxException.ScadSyntaxException(string! message) -> void
+DemaConsulting.CanvasNet.Scad.ScadSyntaxException.ScadSyntaxException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature.Feature.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature.Feature.init -> void
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature.Location.get -> DemaConsulting.CanvasNet.Scad.ScadSourceLocation
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature.Location.init -> void
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature.Message.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature.Message.init -> void
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature.ScadUnsupportedFeature(string! Feature, string! Message, DemaConsulting.CanvasNet.Scad.ScadSourceLocation Location) -> void
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeatureException
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeatureException.Feature.get -> string!
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeatureException.Location.get -> DemaConsulting.CanvasNet.Scad.ScadSourceLocation
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeatureException.ScadUnsupportedFeatureException() -> void
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeatureException.ScadUnsupportedFeatureException(string! feature, string! description, DemaConsulting.CanvasNet.Scad.ScadSourceLocation location) -> void
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeatureException.ScadUnsupportedFeatureException(string! message) -> void
+DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeatureException.ScadUnsupportedFeatureException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Scad.ScadViewSource
+DemaConsulting.CanvasNet.Scad.ScadViewSource.Camera = 4 -> DemaConsulting.CanvasNet.Scad.ScadViewSource
+DemaConsulting.CanvasNet.Scad.ScadViewSource.Default = 0 -> DemaConsulting.CanvasNet.Scad.ScadViewSource
+DemaConsulting.CanvasNet.Scad.ScadViewSource.Document = 3 -> DemaConsulting.CanvasNet.Scad.ScadViewSource
+DemaConsulting.CanvasNet.Scad.ScadViewSource.FlatDefault = 1 -> DemaConsulting.CanvasNet.Scad.ScadViewSource
+DemaConsulting.CanvasNet.Scad.ScadViewSource.Options = 2 -> DemaConsulting.CanvasNet.Scad.ScadViewSource
+override DemaConsulting.CanvasNet.Scad.ScadDiagnostic.ToString() -> string!
+override DemaConsulting.CanvasNet.Scad.ScadSourceLocation.ToString() -> string!
+override DemaConsulting.CanvasNet.Scad.ScadUnsupportedFeature.ToString() -> string!
+static DemaConsulting.CanvasNet.Scad.ScadDocument.Open(string! path, DemaConsulting.CanvasNet.Scad.ScadOpenOptions? options = null) -> DemaConsulting.CanvasNet.Scad.ScadDocument!
+static DemaConsulting.CanvasNet.Scad.ScadDocument.Open(System.IO.Stream! stream, DemaConsulting.CanvasNet.Scad.ScadOpenOptions? options = null) -> DemaConsulting.CanvasNet.Scad.ScadDocument!
+static DemaConsulting.CanvasNet.Scad.ScadDocument.Parse(string! source, DemaConsulting.CanvasNet.Scad.ScadOpenOptions? options = null) -> DemaConsulting.CanvasNet.Scad.ScadDocument!
+static DemaConsulting.CanvasNet.Scad.ScadLimits.Default.get -> DemaConsulting.CanvasNet.Scad.ScadLimits!

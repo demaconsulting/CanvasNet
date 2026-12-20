@@ -1,0 +1,156 @@
+#nullable enable
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.AttributeInvalid = "mathml-attribute-invalid" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.AttributeUnsupported = "mathml-attribute-unsupported" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.ChildCount = "mathml-child-count" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.CssUnsupported = "mathml-css-unsupported" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.DiagnosticsSuppressed = "mathml-diagnostics-suppressed" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.ElementUnsupported = "mathml-element-unsupported" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.LimitExceeded = "mathml-limit-exceeded" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.RenderFailed = "mathml-render-failed" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.StretchUnavailable = "mathml-stretch-unavailable" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.SyntaxError = "mathml-syntax-error" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.TextMissingGlyph = "mathml-text-missing-glyph" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlImageSource.DisplayParameter = "display" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlImageSource.WarningCode = "mathml-warning" -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlAnnotation
+DemaConsulting.CanvasNet.MathMl.MathMlAnnotation.Encoding.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlAnnotation.Encoding.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlAnnotation.MathMlAnnotation(string? Encoding, string! Text) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlAnnotation.Text.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlAnnotation.Text.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.Code.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.Code.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.Hint.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.Hint.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.Location.get -> DemaConsulting.CanvasNet.MathMl.MathMlLocation
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.Location.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.MathMlDiagnostic(string! Code, string! Message, DemaConsulting.CanvasNet.MathMl.MathMlLocation Location) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.Message.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.Message.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes
+DemaConsulting.CanvasNet.MathMl.MathMlDisplay
+DemaConsulting.CanvasNet.MathMl.MathMlDisplay.Block = 1 -> DemaConsulting.CanvasNet.MathMl.MathMlDisplay
+DemaConsulting.CanvasNet.MathMl.MathMlDisplay.Inline = 0 -> DemaConsulting.CanvasNet.MathMl.MathMlDisplay
+DemaConsulting.CanvasNet.MathMl.MathMlDocument
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.AltText.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.Annotations.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.MathMl.MathMlAnnotation!>!
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.Display.get -> DemaConsulting.CanvasNet.MathMl.MathMlDisplay
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.ElementCount.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.Measure(DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.MathMl.MathMlSize
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.Render(DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.Render(int width, int height, DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.SourceName.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlImageSource
+DemaConsulting.CanvasNet.MathMl.MathMlImageSource.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.MathMl.MathMlImageSource.FragmentParameters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.MathMl.MathMlImageSource.MathMlImageSource() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlImageSource.Name.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlImageSource.Render(DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest! request) -> DemaConsulting.CanvasNet.ImageSources.ImageSourceResult!
+DemaConsulting.CanvasNet.MathMl.MathMlImageSource.Schemes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.MathMl.MathMlLimits
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MathMlLimits() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxAssemblyParts.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxAssemblyParts.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxDiagnostics.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxDiagnostics.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxElements.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxElements.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxLayoutWork.get -> long
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxLayoutWork.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxNestingDepth.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxNestingDepth.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxPaintedGlyphs.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxPaintedGlyphs.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxTableCells.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxTableCells.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxTextSize.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxTextSize.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxTokenLength.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLimits.MaxTokenLength.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLocation
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.Column.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.Column.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.IsKnown.get -> bool
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.Line.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.Line.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.MathMlLocation() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.MathMlLocation(string? SourceName, int Line, int Column) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.SourceName.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlLocation.SourceName.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions
+DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions.Limits.get -> DemaConsulting.CanvasNet.MathMl.MathMlLimits?
+DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions.Limits.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions.MathMlOpenOptions() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions.SourceName.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions.SourceName.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderException
+DemaConsulting.CanvasNet.MathMl.MathMlRenderException.Code.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlRenderException.Hint.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlRenderException.Location.get -> DemaConsulting.CanvasNet.MathMl.MathMlLocation
+DemaConsulting.CanvasNet.MathMl.MathMlRenderException.MathMlRenderException() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderException.MathMlRenderException(string! code, string! description, DemaConsulting.CanvasNet.MathMl.MathMlLocation location, string? hint = null) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderException.MathMlRenderException(string! message) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderException.MathMlRenderException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Background.get -> DemaConsulting.CanvasNet.Canvas.Rgba32?
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Background.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Color.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Color.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Display.get -> DemaConsulting.CanvasNet.MathMl.MathMlDisplay?
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Display.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.FontSize.get -> double
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.FontSize.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Limits.get -> DemaConsulting.CanvasNet.MathMl.MathMlLimits!
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Limits.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.MathMlRenderOptions() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Scale.get -> double
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.Scale.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.ThrowOnUnsupportedFeature.get -> bool
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.ThrowOnUnsupportedFeature.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.UnsupportedFeatureHandler.get -> System.Action<DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature!>?
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.UnsupportedFeatureHandler.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.WarningHandler.get -> System.Action<DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic!>?
+DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions.WarningHandler.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSize
+DemaConsulting.CanvasNet.MathMl.MathMlSize.Baseline.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlSize.Baseline.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSize.Height.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlSize.Height.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSize.MathMlSize() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSize.MathMlSize(int Width, int Height, int Baseline) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSize.Width.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlSize.Width.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSyntaxException
+DemaConsulting.CanvasNet.MathMl.MathMlSyntaxException.Code.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlSyntaxException.Hint.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlSyntaxException.Location.get -> DemaConsulting.CanvasNet.MathMl.MathMlLocation
+DemaConsulting.CanvasNet.MathMl.MathMlSyntaxException.MathMlSyntaxException() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSyntaxException.MathMlSyntaxException(string! code, string! description, DemaConsulting.CanvasNet.MathMl.MathMlLocation location, string? hint = null) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSyntaxException.MathMlSyntaxException(string! message) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSyntaxException.MathMlSyntaxException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.Feature.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.Feature.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.Hint.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.Hint.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.Location.get -> DemaConsulting.CanvasNet.MathMl.MathMlLocation
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.Location.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.MathMlUnsupportedFeature(string! Feature, string! Message, DemaConsulting.CanvasNet.MathMl.MathMlLocation Location) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.Message.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.Message.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeatureException
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeatureException.Feature.get -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeatureException.Hint.get -> string?
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeatureException.Location.get -> DemaConsulting.CanvasNet.MathMl.MathMlLocation
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeatureException.MathMlUnsupportedFeatureException() -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeatureException.MathMlUnsupportedFeatureException(string! feature, string! description, DemaConsulting.CanvasNet.MathMl.MathMlLocation location, string? hint = null) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeatureException.MathMlUnsupportedFeatureException(string! message) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeatureException.MathMlUnsupportedFeatureException(string! message, System.Exception! innerException) -> void
+override DemaConsulting.CanvasNet.MathMl.MathMlDiagnostic.ToString() -> string!
+override DemaConsulting.CanvasNet.MathMl.MathMlLocation.ToString() -> string!
+override DemaConsulting.CanvasNet.MathMl.MathMlUnsupportedFeature.ToString() -> string!
+static DemaConsulting.CanvasNet.MathMl.MathMlDocument.Open(string! path, DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions? options = null) -> DemaConsulting.CanvasNet.MathMl.MathMlDocument!
+static DemaConsulting.CanvasNet.MathMl.MathMlDocument.Open(System.IO.Stream! stream, DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions? options = null) -> DemaConsulting.CanvasNet.MathMl.MathMlDocument!
+static DemaConsulting.CanvasNet.MathMl.MathMlDocument.Parse(string! text, DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions? options = null) -> DemaConsulting.CanvasNet.MathMl.MathMlDocument!
+static DemaConsulting.CanvasNet.MathMl.MathMlLimits.Default.get -> DemaConsulting.CanvasNet.MathMl.MathMlLimits!
