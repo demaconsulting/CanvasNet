@@ -64,7 +64,7 @@
 
   <!-- PDF parsing, decryption, stream filters, fonts and content-stream interpretation (see docs/design/shared/pdf-kit.md) -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.12" />
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0" />
   </ItemGroup>
 
   <!-- Project References -->
