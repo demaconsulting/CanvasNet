@@ -1,9 +1,8 @@
 using System.Numerics;
+using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
-using Rgba32 = DemaConsulting.CanvasNet.Canvas.Rgba32;
-using Surface = DemaConsulting.CanvasNet.Canvas.Surface;
 
 namespace DemaConsulting.CanvasNet.Rendering;
 
@@ -32,18 +31,18 @@ namespace DemaConsulting.CanvasNet.Rendering;
 ///     no work is done when there is no transformation to apply.
 ///     </para>
 /// </remarks>
-public sealed class Canvas
+public sealed class DrawingContext
 {
     private readonly Stack<Matrix3x2> _stack = new();
     private Matrix3x2 _current = Matrix3x2.Identity;
 
-    /// <summary>The underlying pixel surface every fill/stroke on this Canvas writes to.</summary>
+    /// <summary>The underlying pixel surface every fill/stroke on this DrawingContext writes to.</summary>
     /// <remarks>
-    ///     <c>Canvas</c> holds a non-owning reference to this <see cref="Surface"/>: it never
+    ///     <c>DrawingContext</c> holds a non-owning reference to this <see cref="Surface"/>: it never
     ///     calls <see cref="Surface.Dispose"/> and does not itself implement
     ///     <see cref="IDisposable"/>. The caller that constructed the <see cref="Surface"/> passed
     ///     to the constructor remains solely responsible for disposing it once both this
-    ///     <c>Canvas</c> and the <see cref="Surface"/> are no longer needed.
+    ///     <c>DrawingContext</c> and the <see cref="Surface"/> are no longer needed.
     /// </remarks>
     public Surface Surface { get; }
 
@@ -51,18 +50,18 @@ public sealed class Canvas
     public Matrix3x2 CurrentTransform => _current;
 
     /// <summary>
-    ///     Initializes a new <see cref="Canvas"/> wrapping <paramref name="surface"/>. Starts
+    ///     Initializes a new <see cref="DrawingContext"/> wrapping <paramref name="surface"/>. Starts
     ///     with <see cref="Matrix3x2.Identity"/> as the current transform and an empty stack.
     /// </summary>
     /// <param name="surface">
     ///     The pixel surface to render into. Must not be <see langword="null"/>. Ownership of
-    ///     <paramref name="surface"/> is not transferred to this <c>Canvas</c>: this constructor
+    ///     <paramref name="surface"/> is not transferred to this <c>DrawingContext</c>: this constructor
     ///     stores only a reference to it, and the caller remains responsible for calling
-    ///     <see cref="Surface.Dispose"/> on it once both this <c>Canvas</c> and the
+    ///     <see cref="Surface.Dispose"/> on it once both this <c>DrawingContext</c> and the
     ///     <see cref="Surface"/> are no longer needed.
     /// </param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="surface"/> is <see langword="null"/>.</exception>
-    public Canvas(Surface surface)
+    public DrawingContext(Surface surface)
     {
         ArgumentNullException.ThrowIfNull(surface);
         Surface = surface;
@@ -79,7 +78,7 @@ public sealed class Canvas
     {
         if (_stack.Count == 0)
         {
-            throw new InvalidOperationException("Canvas.Restore called on an empty transform stack.");
+            throw new InvalidOperationException("DrawingContext.Restore called on an empty transform stack.");
         }
 
         _current = _stack.Pop();
@@ -107,7 +106,7 @@ public sealed class Canvas
     /// </summary>
     /// <param name="color">The color to fill the entire surface with.</param>
     /// <remarks>
-    ///     A direct passthrough to <see cref="DemaConsulting.CanvasNet.Canvas.Surface.Clear(Rgba32)"/>. Unlike
+    ///     A direct passthrough to <see cref="Surface.Clear(Rgba32)"/>. Unlike
     ///     <see cref="FillPath(Path, Rgba32, FillRule)"/> and <see cref="StrokePath"/>, no
     ///     geometry is involved, so <see cref="CurrentTransform"/> has no effect on the result -
     ///     the whole surface is filled unconditionally, regardless of the current transform.

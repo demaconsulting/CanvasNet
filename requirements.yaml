@@ -59,7 +59,7 @@ includes:
   - docs/reqstream/canvas-net/positions/position-selector.yaml
   - docs/reqstream/canvas-net/positions/position-collector.yaml
   - docs/reqstream/canvas-net/rendering.yaml
-  - docs/reqstream/canvas-net/rendering/canvas.yaml
+  - docs/reqstream/canvas-net/rendering/drawing-context.yaml
   - docs/reqstream/canvas-net/rendering/text-renderer.yaml
   - docs/reqstream/canvas-net/rendering/shapes.yaml
   - docs/reqstream/canvas-net/rendering/word-wrap.yaml

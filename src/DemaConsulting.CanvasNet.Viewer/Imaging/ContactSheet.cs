@@ -1,7 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -435,6 +434,6 @@ public sealed class ContactSheet : IDisposable
     {
         var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
         var placement = PlaceLabel(label, x, stripTop, _layout.CellWidth, _options.Background);
-        new RenderCanvas(sheet).DrawText(placement.Text, placement.X, placement.Baseline, TextAlign.Center, font, LabelFontSize, placement.Color);
+        new DrawingContext(sheet).DrawText(placement.Text, placement.X, placement.Baseline, TextAlign.Center, font, LabelFontSize, placement.Color);
     }
 }

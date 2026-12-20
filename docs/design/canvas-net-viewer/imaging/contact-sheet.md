@@ -50,12 +50,13 @@ sheet has labels and the label is not `null`, draws it. The image is not dispose
 more images than the count is an `InvalidOperationException`. The command loads an image, adds it, and disposes it
 before the next, so the memory in use is the sheet plus one image.
 
-**Label drawing**: the font is `SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false,
-italic: false)` - the bundled Liberation Sans, never a system font, so labels are the same on every machine. The text is
-cut with `FitLabel`, measured with `TextRenderer.MeasureText` at 14 pixels, and drawn with `Canvas.DrawText` centered on
-the cell's center, with the baseline at `stripTop + (22 - (ascent + descent)) / 2 + ascent`, where `stripTop` is the
-bottom of the cell image. The color is white when the luma of the background (`(77 R + 150 G + 29 B + 128) >> 8`) is
-below 128, otherwise black.
+**Label drawing**: the font is
+`SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false)` - the bundled
+Liberation Sans, never a system font, so labels are the same on every machine. The text is cut with `FitLabel`, measured
+with `TextRenderer.MeasureText` at 14 pixels, and drawn with `DrawingContext.DrawText` centered on the cell's center,
+with the baseline at `stripTop + (22 - (ascent + descent)) / 2 + ascent`, where `stripTop` is the bottom of the cell
+image. The color is white when the luma of the background (`(77 R + 150 G + 29 B + 128) >> 8`) is below 128, otherwise
+black.
 
 **FitLabel(text, maxWidth, font, size)** (internal): the text when it is not wider than `maxWidth`; otherwise the
 longest beginning (by whole characters, so a surrogate pair is never split) followed by the ASCII text `...` that is not

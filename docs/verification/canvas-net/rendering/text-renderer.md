@@ -16,10 +16,10 @@ The `TextRenderer` unit is verified by
 - **Alignment**: `TextRenderer_DrawText_LeftAlign_RendersGlyphsWithoutThrowing`,
   `TextRenderer_DrawText_CenterAlign_CentersRunAroundGivenX`, and
   `TextRenderer_DrawText_RightAlign_PlacesLastGlyphEndAtGivenX` cover the three enum values.
-- **Transform composition**: `TextRenderer_DrawText_UnderTranslatedCanvas_ShiftsGlyphsByTranslation`
-  verifies text moves with the canvas transform, and
-  `TextRenderer_DrawText_UnderRotatedCanvas_MatchesManuallyPreTransformedGlyphFill` verifies
-  text under a rotated canvas matches a manually pre-transformed glyph fill through the static
+- **Transform composition**: `TextRenderer_DrawText_UnderTranslatedDrawingContext_ShiftsGlyphsByTranslation`
+  verifies text moves with the drawing-context transform, and
+  `TextRenderer_DrawText_UnderRotatedDrawingContext_MatchesManuallyPreTransformedGlyphFill` verifies
+  text under a rotated drawing context matches a manually pre-transformed glyph fill through the static
   `PathFiller`, catching transform-composition-order and y-flip/rotation sign errors that a
   translation-only test cannot.
 - **Validation**: null-text, null-font, non-finite-size, and invalid-align tests cover the
@@ -47,7 +47,7 @@ The `TextRenderer` unit is verified by
 - **Mocking**: None required; synthetic fonts are constructed in memory via `TestSupport/
   SyntheticFontBuilder`, and the bundled Liberation fallback font (`SystemFontCatalog.LoadBundledFallback`)
   supplies realistic metrics, kerning, and a contour-less space glyph
-- **Isolation**: Each test constructs its own `Surface`/`Canvas`/synthetic-font fixture, with no
+- **Isolation**: Each test constructs its own `Surface`/`DrawingContext`/synthetic-font fixture, with no
   shared state between tests
 
 ### Acceptance Criteria
@@ -74,10 +74,10 @@ the raw descender even against a (non-conformant) font with a positive raw desce
 #### CanvasNet-Rendering-TextRenderer-Draw: DrawText Renders Each Glyph Outline at the Baseline Anchor
 
 **Tests**: `TextRenderer_DrawText_LeftAlign_RendersGlyphsWithoutThrowing`,
-`TextRenderer_DrawText_UnderTranslatedCanvas_ShiftsGlyphsByTranslation`
+`TextRenderer_DrawText_UnderTranslatedDrawingContext_ShiftsGlyphsByTranslation`
 
-Verifies `DrawText` renders a string on a `Canvas` at a given `(x, y)` baseline anchor without
-throwing, and that the rendered glyphs shift with a translated canvas.
+Verifies `DrawText` renders a string on a `DrawingContext` at a given `(x, y)` baseline anchor without
+throwing, and that the rendered glyphs shift with a translated drawing context.
 
 #### CanvasNet-Rendering-TextRenderer-Alignment: Left/Center/Right Alignment Position Glyphs Relative to the Anchor
 
@@ -88,13 +88,13 @@ throwing, and that the rendered glyphs shift with a translated canvas.
 Verifies all three `TextAlign` values: a `Left` run starts at the anchor `x`, a `Center` run is
 centered on `x`, and a `Right` run ends at `x`.
 
-#### CanvasNet-Rendering-TextRenderer-TransformComposition: DrawText Composes Canvas and Per-Glyph Pen Transforms
+#### CanvasNet-Rendering-TextRenderer-TransformComposition: DrawText Composes DrawingContext and Per-Glyph Pen Transforms
 
-**Tests**: `TextRenderer_DrawText_UnderTranslatedCanvas_ShiftsGlyphsByTranslation`,
-`TextRenderer_DrawText_UnderRotatedCanvas_MatchesManuallyPreTransformedGlyphFill`
+**Tests**: `TextRenderer_DrawText_UnderTranslatedDrawingContext_ShiftsGlyphsByTranslation`,
+`TextRenderer_DrawText_UnderRotatedDrawingContext_MatchesManuallyPreTransformedGlyphFill`
 
-Verifies text moves with the canvas transform under translation, and that text drawn under a
-rotated canvas matches a manually pre-transformed glyph fill through the static `PathFiller`,
+Verifies text moves with the drawing-context transform under translation, and that text drawn under a
+rotated drawing context matches a manually pre-transformed glyph fill through the static `PathFiller`,
 catching transform-composition-order and y-flip/rotation sign errors that a translation-only test
 cannot.
 

@@ -275,7 +275,7 @@ sections:
                   without mutating the original gradient instance.
                 justification: |
                   A caller that composes a gradient-painted fill with an outer coordinate-space
-                  transform (for example a Rendering.Canvas's current transform) needs a way to
+                  transform (for example a Rendering.DrawingContext's current transform) needs a way to
                   fold that outer transform into the gradient's own coordinate mapping so the
                   gradient continues to track the transformed shape, mirroring
                   Geometry.Path.Transform's role for path geometry; returning a new instance

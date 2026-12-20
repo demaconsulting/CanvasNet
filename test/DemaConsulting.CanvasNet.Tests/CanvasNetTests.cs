@@ -193,17 +193,17 @@ public partial class CanvasNetTests
 
     /// <summary>
     ///     Proves that the system can fill an entire wrapped Surface with a constant color
-    ///     through a <see cref="DemaConsulting.CanvasNet.Rendering.Canvas"/>'s public API
-    ///     (<c>Canvas.Clear</c>), and that the fill is actually observable by reading the
-    ///     underlying <see cref="Surface"/> the Canvas wraps - not merely by asserting against
-    ///     Canvas-level state - proving the passthrough from <c>Canvas.Clear</c> to
+    ///     through a <see cref="DrawingContext"/>'s public API
+    ///     (<c>DrawingContext.Clear</c>), and that the fill is actually observable by reading the
+    ///     underlying <see cref="Surface"/> the DrawingContext wraps - not merely by asserting against
+    ///     DrawingContext-level state - proving the passthrough from <c>DrawingContext.Clear</c> to
     ///     <c>Surface.Clear</c> genuinely reaches and mutates the wrapped buffer end to end.
     /// </summary>
     [Fact]
-    public void CanvasNet_SystemIntegration_CanvasClearThenReadWrappedSurfacePixel_ReturnsExpectedColor()
+    public void CanvasNet_SystemIntegration_DrawingContextClearThenReadWrappedSurfacePixel_ReturnsExpectedColor()
     {
-        // Arrange: construct a Surface, wrap it in a Canvas through the public API, and pre-fill
-        // the wrapped surface with distinct pixel data that Canvas.Clear must fully overwrite
+        // Arrange: construct a Surface, wrap it in a DrawingContext through the public API, and pre-fill
+        // the wrapped surface with distinct pixel data that DrawingContext.Clear must fully overwrite
         var surface = new Surface(4, 3);
         for (var y = 0; y < surface.Height; y++)
         {
@@ -213,18 +213,18 @@ public partial class CanvasNetTests
             }
         }
 
-        var canvas = new DemaConsulting.CanvasNet.Rendering.Canvas(surface);
+        var context = new DrawingContext(surface);
         var clearColor = new Rgba32(21, 41, 61, 81);
 
-        // Act: clear the whole canvas through the public API
-        canvas.Clear(clearColor);
+        // Act: clear the whole surface through the public API
+        context.Clear(clearColor);
 
-        // Assert: reading pixels directly from the wrapped Surface (not the Canvas) confirms the
+        // Assert: reading pixels directly from the wrapped Surface (not the DrawingContext) confirms the
         // passthrough actually reached and mutated the underlying buffer at every pixel,
         // including corners far from where the pre-existing data was set
         Assert.Equal(clearColor, surface[0, 0]);
         Assert.Equal(clearColor, surface[surface.Width - 1, surface.Height - 1]);
-        Assert.Equal(clearColor, canvas.Surface[0, 0]);
+        Assert.Equal(clearColor, context.Surface[0, 0]);
     }
 
     /// <summary>
@@ -969,29 +969,29 @@ public partial class CanvasNetTests
     }
 
     /// <summary>
-    ///     Proves that the system's transform-aware <c>Rendering.Canvas</c> wrapper, composed
+    ///     Proves that the system's transform-aware <c>Rendering.DrawingContext</c> wrapper, composed
     ///     with the <c>Rendering.Shapes</c> convenience helpers, honors an applied translation
-    ///     end to end: a rounded rectangle filled at the origin under a translated Canvas paints
+    ///     end to end: a rounded rectangle filled at the origin under a translated DrawingContext paints
     ///     the same pixels as the same rounded rectangle filled directly at the translated
-    ///     coordinates on an untransformed Canvas, confirming the <c>Rendering</c> subsystem's
+    ///     coordinates on an untransformed DrawingContext, confirming the <c>Rendering</c> subsystem's
     ///     shape-helper boundary integrates correctly with its transform-stack boundary.
     /// </summary>
     [Fact]
-    public void CanvasNet_SystemIntegration_FillRoundRectUnderTranslatedCanvas_MatchesDirectPlacement()
+    public void CanvasNet_SystemIntegration_FillRoundRectUnderTranslatedDrawingContext_MatchesDirectPlacement()
     {
-        // Arrange: two identical surfaces, one drawn through a translated Canvas, one drawn
+        // Arrange: two identical surfaces, one drawn through a translated DrawingContext, one drawn
         // directly at the equivalent absolute coordinates
         var translatedSurface = new Surface(40, 40);
         var directSurface = new Surface(40, 40);
         var color = new Rgba32(10, 20, 30, 255);
 
         // Act
-        var translatedCanvas = new DemaConsulting.CanvasNet.Rendering.Canvas(translatedSurface);
-        translatedCanvas.Translate(10, 10);
-        translatedCanvas.FillRoundRect(0, 0, 15, 15, 4, color);
+        var translatedContext = new DrawingContext(translatedSurface);
+        translatedContext.Translate(10, 10);
+        translatedContext.FillRoundRect(0, 0, 15, 15, 4, color);
 
-        var directCanvas = new DemaConsulting.CanvasNet.Rendering.Canvas(directSurface);
-        directCanvas.FillRoundRect(10, 10, 15, 15, 4, color);
+        var directContext = new DrawingContext(directSurface);
+        directContext.FillRoundRect(10, 10, 15, 15, 4, color);
 
         // Assert: both surfaces are painted identically, pixel for pixel
         for (var y = 0; y < translatedSurface.Height; y++)
@@ -1009,14 +1009,14 @@ public partial class CanvasNetTests
     ///     <c>Rendering</c> surface, both measure and draw a text run with it: measures "A" with
     ///     <see cref="TextRenderer.MeasureText"/> and confirms the reported width/ascent/descent
     ///     agree with the font's declared advance width and metrics, then draws the same text
-    ///     onto a <see cref="DemaConsulting.CanvasNet.Rendering.Canvas"/> with
+    ///     onto a <see cref="DrawingContext"/> with
     ///     <see cref="TextRenderer.DrawText"/> and confirms non-trivial rendered pixel coverage,
     ///     confirming the <c>Rendering</c> subsystem's text-measurement and text-drawing
     ///     boundaries integrate correctly end to end with the <c>Fonts</c>, <c>Geometry</c>,
     ///     <c>Drawing</c>, and <c>Canvas</c> subsystems.
     /// </summary>
     [Fact]
-    public void CanvasNet_SystemIntegration_DrawAndMeasureTextViaCanvas_RendersAndMeasuresExpectedResult()
+    public void CanvasNet_SystemIntegration_DrawAndMeasureTextViaDrawingContext_RendersAndMeasuresExpectedResult()
     {
         // Arrange: load a synthetic font with a single diamond-shaped glyph mapped from 'A'
         var fontData = BuildSyntheticFontWithDiamondGlyph();
@@ -1034,17 +1034,17 @@ public partial class CanvasNetTests
         Assert.Equal(25.6f, metrics.Ascent, 3);
         Assert.Equal(6.4f, metrics.Descent, 3);
 
-        // Act: draw the same text onto a public Canvas via the public DrawText API
-        var canvas = new DemaConsulting.CanvasNet.Rendering.Canvas(new Surface(48, 48));
-        canvas.DrawText("A", 8, 40, TextAlign.Left, font, size, color);
+        // Act: draw the same text onto a public DrawingContext via the public DrawText API
+        var context = new DrawingContext(new Surface(48, 48));
+        context.DrawText("A", 8, 40, TextAlign.Left, font, size, color);
 
         // Assert: the glyph produced non-trivial rendered pixel coverage on the public Surface
         var coveredPixelCount = 0;
-        for (var y = 0; y < canvas.Surface.Height; y++)
+        for (var y = 0; y < context.Surface.Height; y++)
         {
-            for (var x = 0; x < canvas.Surface.Width; x++)
+            for (var x = 0; x < context.Surface.Width; x++)
             {
-                if (canvas.Surface[x, y].A > 0)
+                if (context.Surface[x, y].A > 0)
                 {
                     coveredPixelCount++;
                 }

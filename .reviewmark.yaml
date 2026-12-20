@@ -887,20 +887,20 @@ reviews:
       - "src/DemaConsulting.CanvasNet/Rendering/TextAlign.cs"        # subsystem-scoped enum
       - "src/DemaConsulting.CanvasNet/Rendering/TextMetrics.cs"      # subsystem-scoped value type
 
-  # CanvasNet-Rendering-Canvas Review (one per unit)
-  - id: CanvasNet-Rendering-Canvas
-    title: Review that CanvasNet Rendering Canvas Implementation is Correct
+  # CanvasNet-Rendering-DrawingContext Review (one per unit)
+  - id: CanvasNet-Rendering-DrawingContext
+    title: Review that CanvasNet Rendering DrawingContext Implementation is Correct
     context:
       - "docs/design/canvas-net.md"
       - "docs/reqstream/canvas-net.yaml"
       - "docs/design/canvas-net/rendering.md"
       - "docs/reqstream/canvas-net/rendering.yaml"
     paths:
-      - "docs/reqstream/canvas-net/rendering/canvas.yaml"        # unit requirements
-      - "docs/design/canvas-net/rendering/canvas.md"            # unit design
-      - "docs/verification/canvas-net/rendering/canvas.md"      # unit verification
-      - "src/DemaConsulting.CanvasNet/Rendering/Canvas.cs"          # unit source
-      - "test/DemaConsulting.CanvasNet.Tests/Rendering/CanvasTests.cs"  # unit tests
+      - "docs/reqstream/canvas-net/rendering/drawing-context.yaml"        # unit requirements
+      - "docs/design/canvas-net/rendering/drawing-context.md"            # unit design
+      - "docs/verification/canvas-net/rendering/drawing-context.md"      # unit verification
+      - "src/DemaConsulting.CanvasNet/Rendering/DrawingContext.cs"          # unit source
+      - "test/DemaConsulting.CanvasNet.Tests/Rendering/DrawingContextTests.cs"  # unit tests
 
   # CanvasNet-Rendering-TextRenderer Review (one per unit)
   - id: CanvasNet-Rendering-TextRenderer

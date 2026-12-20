@@ -3,7 +3,6 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Rendering;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.Charts;
 
@@ -33,7 +32,7 @@ public static partial class ChartRenderer
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
     /// <param name="isDoughnut"><see langword="true"/> to cut a central hole (Doughnut); <see langword="false"/> for a solid Pie.</param>
-    private static void PaintPieOrDoughnut(RenderCanvas canvas, Chart chart, Rect plotRect, ChartRenderOptions options, TrueTypeFont font, bool isDoughnut)
+    private static void PaintPieOrDoughnut(DrawingContext canvas, Chart chart, Rect plotRect, ChartRenderOptions options, TrueTypeFont font, bool isDoughnut)
     {
         if (plotRect.Width <= 0f || plotRect.Height <= 0f)
         {

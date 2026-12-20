@@ -7,7 +7,6 @@ using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.VegaLite.Data;
 using DemaConsulting.CanvasNet.VegaLite.Guides;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 
@@ -618,7 +617,7 @@ internal sealed partial class ScenePainter
 
     /// <summary>
     ///     Converts an angle in degrees to the single-precision radians that both outputs rotate by, in the arithmetic of
-    ///     <c>Canvas.RotateDegrees</c>.
+    ///     <c>DrawingContext.RotateDegrees</c>.
     /// </summary>
     /// <param name="degrees">The angle in degrees.</param>
     /// <returns>The angle in radians.</returns>
@@ -684,7 +683,7 @@ internal sealed partial class ScenePainter
 
         // The anchor in surface pixels; rotation is about it, and offsets inside the rotated frame scale with the chart
         var anchor = Vector2.Transform(new Vector2((float)text.X, (float)text.Y), local.Transform);
-        var canvas = new RenderCanvas(local.Target);
+        var canvas = new DrawingContext(local.Target);
         canvas.Translate(anchor.X, anchor.Y);
         if (IsRotated(text.Angle))
         {

@@ -196,7 +196,7 @@ public sealed class Path
     /// </returns>
     /// <remarks>
     ///     Row-vector convention matches <c>Vector2.Transform(p, A * B)</c>, which applies
-    ///     <c>A</c> first, then <c>B</c> — the same order used by the <c>Rendering.Canvas</c>
+    ///     <c>A</c> first, then <c>B</c> — the same order used by the <c>Rendering.DrawingContext</c>
     ///     transform stack. The work is done by <see cref="PathBuilder.AppendPath(Path, Matrix3x2)"/>
     ///     on a fresh builder, so this method and every renderer that accumulates transformed
     ///     outlines share one definition of the transform and arc rules.

@@ -987,18 +987,18 @@ DemaConsulting.CanvasNet.Positions.PositionValueKind.Boolean = 1 -> DemaConsulti
 DemaConsulting.CanvasNet.Positions.PositionValueKind.Null = 0 -> DemaConsulting.CanvasNet.Positions.PositionValueKind
 DemaConsulting.CanvasNet.Positions.PositionValueKind.Number = 2 -> DemaConsulting.CanvasNet.Positions.PositionValueKind
 DemaConsulting.CanvasNet.Positions.PositionValueKind.String = 3 -> DemaConsulting.CanvasNet.Positions.PositionValueKind
-DemaConsulting.CanvasNet.Rendering.Canvas
-DemaConsulting.CanvasNet.Rendering.Canvas.Canvas(DemaConsulting.CanvasNet.Canvas.Surface! surface) -> void
-DemaConsulting.CanvasNet.Rendering.Canvas.Clear(DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
-DemaConsulting.CanvasNet.Rendering.Canvas.CurrentTransform.get -> System.Numerics.Matrix3x2
-DemaConsulting.CanvasNet.Rendering.Canvas.FillPath(DemaConsulting.CanvasNet.Geometry.Path! path, DemaConsulting.CanvasNet.Canvas.Rgba32 color, DemaConsulting.CanvasNet.Drawing.FillRule fillRule = DemaConsulting.CanvasNet.Drawing.FillRule.NonZero) -> void
-DemaConsulting.CanvasNet.Rendering.Canvas.FillPath(DemaConsulting.CanvasNet.Geometry.Path! path, DemaConsulting.CanvasNet.Drawing.Gradient! paint, DemaConsulting.CanvasNet.Drawing.FillRule fillRule = DemaConsulting.CanvasNet.Drawing.FillRule.NonZero) -> void
-DemaConsulting.CanvasNet.Rendering.Canvas.Restore() -> void
-DemaConsulting.CanvasNet.Rendering.Canvas.RotateDegrees(float angleDegrees) -> void
-DemaConsulting.CanvasNet.Rendering.Canvas.Save() -> void
-DemaConsulting.CanvasNet.Rendering.Canvas.StrokePath(DemaConsulting.CanvasNet.Geometry.Path! path, DemaConsulting.CanvasNet.Drawing.StrokeStyle! style, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
-DemaConsulting.CanvasNet.Rendering.Canvas.Surface.get -> DemaConsulting.CanvasNet.Canvas.Surface!
-DemaConsulting.CanvasNet.Rendering.Canvas.Translate(float x, float y) -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext
+DemaConsulting.CanvasNet.Rendering.DrawingContext.Clear(DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext.CurrentTransform.get -> System.Numerics.Matrix3x2
+DemaConsulting.CanvasNet.Rendering.DrawingContext.DrawingContext(DemaConsulting.CanvasNet.Canvas.Surface! surface) -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext.FillPath(DemaConsulting.CanvasNet.Geometry.Path! path, DemaConsulting.CanvasNet.Canvas.Rgba32 color, DemaConsulting.CanvasNet.Drawing.FillRule fillRule = DemaConsulting.CanvasNet.Drawing.FillRule.NonZero) -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext.FillPath(DemaConsulting.CanvasNet.Geometry.Path! path, DemaConsulting.CanvasNet.Drawing.Gradient! paint, DemaConsulting.CanvasNet.Drawing.FillRule fillRule = DemaConsulting.CanvasNet.Drawing.FillRule.NonZero) -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext.Restore() -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext.RotateDegrees(float angleDegrees) -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext.Save() -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext.StrokePath(DemaConsulting.CanvasNet.Geometry.Path! path, DemaConsulting.CanvasNet.Drawing.StrokeStyle! style, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+DemaConsulting.CanvasNet.Rendering.DrawingContext.Surface.get -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Rendering.DrawingContext.Translate(float x, float y) -> void
 DemaConsulting.CanvasNet.Rendering.Shapes
 DemaConsulting.CanvasNet.Rendering.TextAlign
 DemaConsulting.CanvasNet.Rendering.TextAlign.Center = 1 -> DemaConsulting.CanvasNet.Rendering.TextAlign
@@ -1163,14 +1163,14 @@ static DemaConsulting.CanvasNet.Positions.PositionValue.Null.get -> DemaConsulti
 static DemaConsulting.CanvasNet.Positions.PositionValue.operator !=(DemaConsulting.CanvasNet.Positions.PositionValue left, DemaConsulting.CanvasNet.Positions.PositionValue right) -> bool
 static DemaConsulting.CanvasNet.Positions.PositionValue.operator ==(DemaConsulting.CanvasNet.Positions.PositionValue left, DemaConsulting.CanvasNet.Positions.PositionValue right) -> bool
 static DemaConsulting.CanvasNet.Positions.PositionValue.TryFromObject(object? value, out DemaConsulting.CanvasNet.Positions.PositionValue result) -> bool
-static DemaConsulting.CanvasNet.Rendering.Shapes.FillCircle(this DemaConsulting.CanvasNet.Rendering.Canvas! canvas, float centerX, float centerY, float radius, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
-static DemaConsulting.CanvasNet.Rendering.Shapes.FillRect(this DemaConsulting.CanvasNet.Rendering.Canvas! canvas, float x, float y, float width, float height, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
-static DemaConsulting.CanvasNet.Rendering.Shapes.FillRoundRect(this DemaConsulting.CanvasNet.Rendering.Canvas! canvas, float x, float y, float width, float height, float radius, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
-static DemaConsulting.CanvasNet.Rendering.Shapes.StrokeCircle(this DemaConsulting.CanvasNet.Rendering.Canvas! canvas, float centerX, float centerY, float radius, DemaConsulting.CanvasNet.Drawing.StrokeStyle! style, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
-static DemaConsulting.CanvasNet.Rendering.Shapes.StrokeRect(this DemaConsulting.CanvasNet.Rendering.Canvas! canvas, float x, float y, float width, float height, DemaConsulting.CanvasNet.Drawing.StrokeStyle! style, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
-static DemaConsulting.CanvasNet.Rendering.Shapes.StrokeRoundRect(this DemaConsulting.CanvasNet.Rendering.Canvas! canvas, float x, float y, float width, float height, float radius, DemaConsulting.CanvasNet.Drawing.StrokeStyle! style, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+static DemaConsulting.CanvasNet.Rendering.Shapes.FillCircle(this DemaConsulting.CanvasNet.Rendering.DrawingContext! context, float centerX, float centerY, float radius, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+static DemaConsulting.CanvasNet.Rendering.Shapes.FillRect(this DemaConsulting.CanvasNet.Rendering.DrawingContext! context, float x, float y, float width, float height, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+static DemaConsulting.CanvasNet.Rendering.Shapes.FillRoundRect(this DemaConsulting.CanvasNet.Rendering.DrawingContext! context, float x, float y, float width, float height, float radius, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+static DemaConsulting.CanvasNet.Rendering.Shapes.StrokeCircle(this DemaConsulting.CanvasNet.Rendering.DrawingContext! context, float centerX, float centerY, float radius, DemaConsulting.CanvasNet.Drawing.StrokeStyle! style, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+static DemaConsulting.CanvasNet.Rendering.Shapes.StrokeRect(this DemaConsulting.CanvasNet.Rendering.DrawingContext! context, float x, float y, float width, float height, DemaConsulting.CanvasNet.Drawing.StrokeStyle! style, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+static DemaConsulting.CanvasNet.Rendering.Shapes.StrokeRoundRect(this DemaConsulting.CanvasNet.Rendering.DrawingContext! context, float x, float y, float width, float height, float radius, DemaConsulting.CanvasNet.Drawing.StrokeStyle! style, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
 static DemaConsulting.CanvasNet.Rendering.TextRenderer.CreateTextPath(string! text, DemaConsulting.CanvasNet.Fonts.TrueTypeFont! font, float size, float x, float y, DemaConsulting.CanvasNet.Rendering.TextAlign align = DemaConsulting.CanvasNet.Rendering.TextAlign.Left) -> DemaConsulting.CanvasNet.Geometry.Path!
-static DemaConsulting.CanvasNet.Rendering.TextRenderer.DrawText(this DemaConsulting.CanvasNet.Rendering.Canvas! canvas, string! text, float x, float y, DemaConsulting.CanvasNet.Rendering.TextAlign align, DemaConsulting.CanvasNet.Fonts.TrueTypeFont! font, float size, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
+static DemaConsulting.CanvasNet.Rendering.TextRenderer.DrawText(this DemaConsulting.CanvasNet.Rendering.DrawingContext! context, string! text, float x, float y, DemaConsulting.CanvasNet.Rendering.TextAlign align, DemaConsulting.CanvasNet.Fonts.TrueTypeFont! font, float size, DemaConsulting.CanvasNet.Canvas.Rgba32 color) -> void
 static DemaConsulting.CanvasNet.Rendering.TextRenderer.MeasureText(string! text, DemaConsulting.CanvasNet.Fonts.TrueTypeFont! font, float size) -> DemaConsulting.CanvasNet.Rendering.TextMetrics
 static DemaConsulting.CanvasNet.Rendering.TextRenderer.TruncateToWidth(string! text, DemaConsulting.CanvasNet.Fonts.TrueTypeFont! font, float size, float maxWidth, string! ellipsis = "…") -> string!
 static DemaConsulting.CanvasNet.Rendering.WordWrap.Pack<T>(System.Collections.Generic.IReadOnlyList<T>! tokens, double availableWidth, System.Func<T, DemaConsulting.CanvasNet.Rendering.WordWrapTokenKind>! classify, System.Func<T, double, double>! measure) -> System.Collections.Generic.List<System.Collections.Generic.List<T>!>!

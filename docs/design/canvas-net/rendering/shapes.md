@@ -1,6 +1,6 @@
 ### Shapes Unit Design
 
-The `Shapes` class is a stateless static class of extension methods on `Rendering.Canvas` that
+The `Shapes` class is a stateless static class of extension methods on `Rendering.DrawingContext` that
 provide convenience fills and strokes for the three most common shapes: rectangles, rounded
 rectangles, and circles.
 
@@ -8,7 +8,7 @@ rectangles, and circles.
 
 `Shapes` saves callers from hand-building a `Geometry.Path` for the most common primitive shapes.
 Every helper builds its path via the corresponding `Geometry.Path` factory and dispatches the
-fill or stroke through a given `Rendering.Canvas`, so callers get the same transform-aware
+fill or stroke through a given `Rendering.DrawingContext`, so callers get the same transform-aware
 behavior as building the path manually.
 
 #### Data Model
@@ -21,23 +21,23 @@ helpers) a `Drawing.StrokeStyle`.
 
 ##### Entry points
 
-- `FillRect(this Canvas, float x, float y, float width, float height, Rgba32)` — fills an
+- `FillRect(this DrawingContext, float x, float y, float width, float height, Rgba32)` — fills an
   axis-aligned rectangle.
-- `StrokeRect(this Canvas, float x, float y, float width, float height, StrokeStyle, Rgba32)` —
+- `StrokeRect(this DrawingContext, float x, float y, float width, float height, StrokeStyle, Rgba32)` —
   strokes an axis-aligned rectangle.
-- `FillRoundRect(this Canvas, float x, float y, float width, float height, float radius, Rgba32)`
+- `FillRoundRect(this DrawingContext, float x, float y, float width, float height, float radius, Rgba32)`
   — fills a rounded rectangle, clamping `radius` to `min(width, height) / 2`.
-- `StrokeRoundRect(this Canvas, float x, float y, float width, float height, float radius, StrokeStyle, Rgba32)`
+- `StrokeRoundRect(this DrawingContext, float x, float y, float width, float height, float radius, StrokeStyle, Rgba32)`
   — strokes a rounded rectangle with the same clamping rule.
-- `FillCircle(this Canvas, float centerX, float centerY, float radius, Rgba32)` — fills a circle.
-- `StrokeCircle(this Canvas, float centerX, float centerY, float radius, StrokeStyle, Rgba32)` —
+- `FillCircle(this DrawingContext, float centerX, float centerY, float radius, Rgba32)` — fills a circle.
+- `StrokeCircle(this DrawingContext, float centerX, float centerY, float radius, StrokeStyle, Rgba32)` —
   strokes a circle.
 
 ##### Behavior
 
 Every helper builds its path via the corresponding `Geometry.Path` factory
 (`Path.Rectangle`, `Path.RoundRectangle`, `Path.Circle`) and dispatches the fill or stroke
-through the given `Canvas`, so every helper honors the Canvas current transform automatically.
+through the given `DrawingContext`, so every helper honors the DrawingContext current transform automatically.
 Degenerate inputs are handled per the underlying factory's own contract, which differs by
 factory:
 
@@ -52,17 +52,17 @@ factory:
 
 #### Error Handling
 
-Every helper throws `ArgumentNullException` on a null `Canvas` argument. Radius clamping
+Every helper throws `ArgumentNullException` on a null `DrawingContext` argument. Radius clamping
 happens inside the underlying `Path.RoundRectangle` factory; the helpers themselves do not
 validate `radius` further.
 
 #### Dependencies
 
-`Shapes` depends on this subsystem's own `Canvas` unit, the `Geometry` subsystem's `Path` unit
+`Shapes` depends on this subsystem's own `DrawingContext` unit, the `Geometry` subsystem's `Path` unit
 (`Rectangle`/`RoundRectangle`/`Circle` factories), and the `Canvas` (pixel-buffer) subsystem's
 `Rgba32` unit, plus the `Drawing` subsystem's `StrokeStyle` unit for its stroke overloads.
 
 #### Callers
 
 `Shapes` is a public API entry point, invoked directly by consumers of the CanvasNet package as
-extension methods on `Rendering.Canvas`. No unit within CanvasNet calls `Shapes` internally.
+extension methods on `Rendering.DrawingContext`. No unit within CanvasNet calls `Shapes` internally.

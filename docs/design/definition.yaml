@@ -46,7 +46,7 @@ input-files:
   - docs/design/canvas-net/fonts/font-resolver.md
   - docs/design/canvas-net/fonts/glyph-fallback.md
   - docs/design/canvas-net/rendering.md
-  - docs/design/canvas-net/rendering/canvas.md
+  - docs/design/canvas-net/rendering/drawing-context.md
   - docs/design/canvas-net/rendering/text-renderer.md
   - docs/design/canvas-net/rendering/shapes.md
   - docs/design/canvas-net/files.md

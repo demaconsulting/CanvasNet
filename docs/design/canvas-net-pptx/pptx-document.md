@@ -3333,7 +3333,7 @@ operation in this unit composes the shape's own local-to-surface transform into 
 before filling; a gradient fill's own `Gradient`, however, was always filled with its `Transform`
 left at the default `Matrix3x2.Identity`, regardless of any non-identity `shapeToSurfaceTransform`
 in scope - the one precedent for this kind of composition elsewhere in the codebase is
-`Rendering/Canvas.cs`'s own `paint.WithTransform(_current)` call. For an ordinary (non-rotated,
+`Rendering/DrawingContext.cs`'s own `paint.WithTransform(_current)` call. For an ordinary (non-rotated,
 non-skewed, 1 EMU-per-pixel) shape this defect is invisible, since the identity transform is a
 no-op; it becomes visible for a rotated/scaled/skewed shape (or, for a table, any non-identity
 `shapeToSurfaceTransform` the table itself is painted through), where the gradient's own ramp

@@ -705,7 +705,7 @@ public sealed partial class PptxDocument
     ///     filling, or the paint would be evaluated against untransformed local-space coordinates
     ///     while the path it fills is in surface space, mismatching their coordinate spaces
     ///     (matching the only existing transform-composition precedent in the codebase,
-    ///     <c>Rendering.Canvas.cs</c>'s own <c>paint.WithTransform(_current)</c>). Used by every
+    ///     <c>DrawingContext.cs</c>'s own <c>paint.WithTransform(_current)</c>). Used by every
     ///     call site in this shared partial class that paints a resolved <see cref="PptxPaint"/>
     ///     with a known local-to-surface transform in scope: this file's own two table call sites
     ///     (<see cref="PaintTable"/>'s cell-fill call and <see cref="PaintCellBorder"/>'s

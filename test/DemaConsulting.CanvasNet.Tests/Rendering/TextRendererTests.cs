@@ -8,7 +8,6 @@ using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
 using GeoPath = DemaConsulting.CanvasNet.Geometry.Path;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.Tests.Rendering;
 
@@ -164,38 +163,38 @@ public class TextRendererTests
     [Fact]
     public void TextRenderer_DrawText_NullText_ThrowsArgumentNullException()
     {
-        var canvas = new RenderCanvas(new Surface(64, 64));
-        Assert.Throws<ArgumentNullException>(() => canvas.DrawText(null!, 0, 0, TextAlign.Left, NewFont(), 16f, new Rgba32(0, 0, 0, 255)));
+        var context = new DrawingContext(new Surface(64, 64));
+        Assert.Throws<ArgumentNullException>(() => context.DrawText(null!, 0, 0, TextAlign.Left, NewFont(), 16f, new Rgba32(0, 0, 0, 255)));
     }
 
     /// <summary>TextRenderer_DrawText_NullFont_ThrowsArgumentNullException.</summary>
     [Fact]
     public void TextRenderer_DrawText_NullFont_ThrowsArgumentNullException()
     {
-        var canvas = new RenderCanvas(new Surface(64, 64));
-        Assert.Throws<ArgumentNullException>(() => canvas.DrawText("A", 0, 0, TextAlign.Left, null!, 16f, new Rgba32(0, 0, 0, 255)));
+        var context = new DrawingContext(new Surface(64, 64));
+        Assert.Throws<ArgumentNullException>(() => context.DrawText("A", 0, 0, TextAlign.Left, null!, 16f, new Rgba32(0, 0, 0, 255)));
     }
 
     /// <summary>TextRenderer_DrawText_InvalidAlign_ThrowsArgumentOutOfRangeException.</summary>
     [Fact]
     public void TextRenderer_DrawText_InvalidAlign_ThrowsArgumentOutOfRangeException()
     {
-        var canvas = new RenderCanvas(new Surface(64, 64));
-        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.DrawText("A", 0, 0, (TextAlign)99, NewFont(), 16f, new Rgba32(0, 0, 0, 255)));
+        var context = new DrawingContext(new Surface(64, 64));
+        Assert.Throws<ArgumentOutOfRangeException>(() => context.DrawText("A", 0, 0, (TextAlign)99, NewFont(), 16f, new Rgba32(0, 0, 0, 255)));
     }
 
     /// <summary>TextRenderer_DrawText_LeftAlign_RendersGlyphsWithoutThrowing.</summary>
     [Fact]
     public void TextRenderer_DrawText_LeftAlign_RendersGlyphsWithoutThrowing()
     {
-        var canvas = new RenderCanvas(new Surface(128, 64));
-        canvas.DrawText("A", 10, 40, TextAlign.Left, NewFont(), 24f, new Rgba32(255, 0, 0, 255));
+        var context = new DrawingContext(new Surface(128, 64));
+        context.DrawText("A", 10, 40, TextAlign.Left, NewFont(), 24f, new Rgba32(255, 0, 0, 255));
 
         // Verify some pixels were painted.
         var count = 0;
-        for (var y = 0; y < canvas.Surface.Height; y++)
+        for (var y = 0; y < context.Surface.Height; y++)
         {
-            foreach (var px in canvas.Surface.GetRowSpan(y))
+            foreach (var px in context.Surface.GetRowSpan(y))
             {
                 if (px.A > 0)
                 {
@@ -219,10 +218,10 @@ public class TextRendererTests
         var color = new Rgba32(0, 128, 0, 255);
 
         var s1 = new Surface(128, 64);
-        new RenderCanvas(s1).DrawText("A", 64, 40, TextAlign.Center, font, 24f, color);
+        new DrawingContext(s1).DrawText("A", 64, 40, TextAlign.Center, font, 24f, color);
 
         var s2 = new Surface(128, 64);
-        new RenderCanvas(s2).DrawText("A", 64 - metrics.Width / 2f, 40, TextAlign.Left, font, 24f, color);
+        new DrawingContext(s2).DrawText("A", 64 - metrics.Width / 2f, 40, TextAlign.Left, font, 24f, color);
 
         // Byte-identical.
         for (var y = 0; y < s1.Height; y++)
@@ -242,10 +241,10 @@ public class TextRendererTests
         var color = new Rgba32(0, 128, 0, 255);
 
         var s1 = new Surface(128, 64);
-        new RenderCanvas(s1).DrawText("A", 100, 40, TextAlign.Right, font, 24f, color);
+        new DrawingContext(s1).DrawText("A", 100, 40, TextAlign.Right, font, 24f, color);
 
         var s2 = new Surface(128, 64);
-        new RenderCanvas(s2).DrawText("A", 100 - metrics.Width, 40, TextAlign.Left, font, 24f, color);
+        new DrawingContext(s2).DrawText("A", 100 - metrics.Width, 40, TextAlign.Left, font, 24f, color);
 
         for (var y = 0; y < s1.Height; y++)
         {
@@ -253,20 +252,20 @@ public class TextRendererTests
         }
     }
 
-    /// <summary>TextRenderer_DrawText_UnderTranslatedCanvas_ShiftsGlyphsByTranslation.</summary>
+    /// <summary>TextRenderer_DrawText_UnderTranslatedDrawingContext_ShiftsGlyphsByTranslation.</summary>
     [Fact]
-    public void TextRenderer_DrawText_UnderTranslatedCanvas_ShiftsGlyphsByTranslation()
+    public void TextRenderer_DrawText_UnderTranslatedDrawingContext_ShiftsGlyphsByTranslation()
     {
         var font = NewFont();
         var color = new Rgba32(0, 0, 0, 255);
 
         var s1 = new Surface(128, 64);
-        var c1 = new RenderCanvas(s1);
+        var c1 = new DrawingContext(s1);
         c1.Translate(10, 0);
         c1.DrawText("A", 5, 40, TextAlign.Left, font, 24f, color);
 
         var s2 = new Surface(128, 64);
-        new RenderCanvas(s2).DrawText("A", 15, 40, TextAlign.Left, font, 24f, color);
+        new DrawingContext(s2).DrawText("A", 15, 40, TextAlign.Left, font, 24f, color);
 
         for (var y = 0; y < s1.Height; y++)
         {
@@ -274,11 +273,11 @@ public class TextRendererTests
         }
     }
 
-    /// <summary>TextRenderer_DrawText_UnderRotatedCanvas_MatchesManuallyPreTransformedGlyphFill.</summary>
+    /// <summary>TextRenderer_DrawText_UnderRotatedDrawingContext_MatchesManuallyPreTransformedGlyphFill.</summary>
     /// <remarks>
     ///     Regression test: translation alone cannot catch an incorrect transform-composition
     ///     order or a sign error in the glyph's y-flip-vs-rotation interaction, since rotation and
-    ///     y-flip don't commute. Draws text via <see cref="RenderCanvas"/> + <see cref="TextRenderer.DrawText"/>
+    ///     y-flip don't commute. Draws text via <see cref="DrawingContext"/> + <see cref="TextRenderer.DrawText"/>
     ///     inside a Save/Translate/RotateDegrees/Restore block for a 90-degree rotation (re-centered
     ///     onto the surface, since rotating strictly about the origin would carry the glyph
     ///     off-canvas), then independently re-derives the same glyph-space transform (scale +
@@ -289,7 +288,7 @@ public class TextRendererTests
     ///     surfaces must be byte-identical.
     /// </remarks>
     [Fact]
-    public void TextRenderer_DrawText_UnderRotatedCanvas_MatchesManuallyPreTransformedGlyphFill()
+    public void TextRenderer_DrawText_UnderRotatedDrawingContext_MatchesManuallyPreTransformedGlyphFill()
     {
         var font = NewFont();
         var color = new Rgba32(0, 200, 100, 255);
@@ -300,23 +299,23 @@ public class TextRendererTests
         const float centerX = 48f;
         const float centerY = 48f;
 
-        // Act: render "A" via the public Canvas + TextRenderer API inside a rotated Save/Restore
+        // Act: render "A" via the public DrawingContext + TextRenderer API inside a rotated Save/Restore
         // block. Rotating strictly around the origin would carry the glyph off-canvas (its
         // baseline anchor sits at positive x/y), so a translate-to-center is composed after the
-        // rotation: per Canvas' documented row-vector prepend order, calling Translate then
+        // rotation: per DrawingContext's documented row-vector prepend order, calling Translate then
         // RotateDegrees means "rotate first (around the origin), then translate" - i.e. the
         // rotated glyph is re-centered onto the surface.
         var rotatedSurface = new Surface(96, 96);
-        var rotatedCanvas = new RenderCanvas(rotatedSurface);
-        rotatedCanvas.Save();
-        rotatedCanvas.Translate(centerX, centerY);
-        rotatedCanvas.RotateDegrees(angleDegrees);
-        rotatedCanvas.DrawText("A", x, y, TextAlign.Left, font, size, color);
-        rotatedCanvas.Restore();
+        var rotatedContext = new DrawingContext(rotatedSurface);
+        rotatedContext.Save();
+        rotatedContext.Translate(centerX, centerY);
+        rotatedContext.RotateDegrees(angleDegrees);
+        rotatedContext.DrawText("A", x, y, TextAlign.Left, font, size, color);
+        rotatedContext.Restore();
 
         // Assert (manual re-derivation): independently reconstruct the same glyph-space
         // transform TextRenderer.DrawText bakes internally (scale + y-flip, baseline
-        // translation, then the canvas' current transform composed on the outside) and fill the
+        // translation, then the context's current transform composed on the outside) and fill the
         // raw glyph outline directly via the static PathFiller, entirely independently of
         // TextRenderer's own implementation.
         var glyphIndex = font.GetGlyphIndex('A');
@@ -324,7 +323,7 @@ public class TextRendererTests
         var scale = size / font.UnitsPerEm;
         var rotation = Matrix3x2.CreateRotation(angleDegrees * (MathF.PI / 180f));
         var recenter = Matrix3x2.CreateTranslation(centerX, centerY);
-        var currentTransform = rotation * recenter; // matches Canvas' Translate-then-RotateDegrees prepend order
+        var currentTransform = rotation * recenter; // matches DrawingContext's Translate-then-RotateDegrees prepend order
         var glyphMatrix = Matrix3x2.CreateScale(scale, -scale) * Matrix3x2.CreateTranslation(x, y) * currentTransform;
         var manualSurface = new Surface(96, 96);
         PathFiller.Fill(manualSurface, outline.Transform(glyphMatrix), color);
@@ -348,7 +347,7 @@ public class TextRendererTests
             }
         }
 
-        Assert.True(paintedPixelCount > 0, "DrawText under a rotated canvas produced no pixels");
+        Assert.True(paintedPixelCount > 0, "DrawText under a rotated drawing context produced no pixels");
     }
 
     /// <summary>
@@ -600,7 +599,7 @@ public class TextRendererTests
         var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
         const string text = "Hello, World! fi AVATAR \u00FC \u20AC";
         var surface = new Surface(420, 90);
-        var canvas = new RenderCanvas(surface);
+        var context = new DrawingContext(surface);
 
         // Act: measure at two sizes and draw at two sizes and alignments
         var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -609,8 +608,8 @@ public class TextRendererTests
             hash.AppendData(BitConverter.GetBytes(TextRenderer.MeasureText(text, font, size).Width));
         }
 
-        canvas.DrawText(text, 10f, 30f, TextAlign.Left, font, 24f, new Rgba32(0, 0, 0, 255));
-        canvas.DrawText(text, 410f, 70f, TextAlign.Right, font, 13.5f, new Rgba32(200, 0, 0, 255));
+        context.DrawText(text, 10f, 30f, TextAlign.Left, font, 24f, new Rgba32(0, 0, 0, 255));
+        context.DrawText(text, 410f, 70f, TextAlign.Right, font, 13.5f, new Rgba32(200, 0, 0, 255));
         for (var y = 0; y < surface.Height; y++)
         {
             hash.AppendData(surface.GetRowSpanBytes(y));
@@ -753,8 +752,8 @@ public class TextRendererTests
         var box = new Surface(64, 64);
 
         // Act
-        new RenderCanvas(fallback).DrawText("\u221D", 10, 40, TextAlign.Left, font, 32f, black);
-        new RenderCanvas(box).DrawText("\uE000", 10, 40, TextAlign.Left, font, 32f, black);
+        new DrawingContext(fallback).DrawText("\u221D", 10, 40, TextAlign.Left, font, 32f, black);
+        new DrawingContext(box).DrawText("\uE000", 10, 40, TextAlign.Left, font, 32f, black);
 
         // Assert: both paint, and the fallback glyph is not the box
         Assert.True(CountInk(fallback) > 0);
@@ -806,9 +805,9 @@ public class TextRendererTests
         var path = TextRenderer.CreateTextPath(text, font, 24f, 100f, 40f, align);
         var bounds = path.GetBounds();
         var drawn = new Surface(260, 70);
-        new RenderCanvas(drawn).DrawText(text, 100f, 40f, align, font, 24f, new Rgba32(0, 0, 0, 255));
+        new DrawingContext(drawn).DrawText(text, 100f, 40f, align, font, 24f, new Rgba32(0, 0, 0, 255));
         var reference = new Surface(260, 70);
-        new RenderCanvas(reference).DrawText(text, left, 40f, TextAlign.Left, font, 24f, new Rgba32(0, 0, 0, 255));
+        new DrawingContext(reference).DrawText(text, left, 40f, TextAlign.Left, font, 24f, new Rgba32(0, 0, 0, 255));
 
         // Assert: the glyphs lie inside [left, left + width] (small side bearings), and drawing is
         // pixel-identical to a left-aligned draw at the computed start
@@ -953,7 +952,7 @@ public class TextRendererTests
     private static Surface DrawOnNewSurface(string text, TrueTypeFont font, Rgba32 color)
     {
         var surface = new Surface(128, 64);
-        new RenderCanvas(surface).DrawText(text, 10, 40, TextAlign.Left, font, 32f, color);
+        new DrawingContext(surface).DrawText(text, 10, 40, TextAlign.Left, font, 32f, color);
         return surface;
     }
 

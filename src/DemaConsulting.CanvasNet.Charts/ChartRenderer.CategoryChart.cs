@@ -6,7 +6,6 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Rendering;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.Charts;
 
@@ -53,7 +52,7 @@ public static partial class ChartRenderer
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
     /// <param name="isHorizontal"><see langword="true"/> for Bar (horizontal bars); <see langword="false"/> for Column (vertical bars).</param>
-    private static void PaintBarOrColumn(RenderCanvas canvas, Chart chart, Rect plotRect, ChartRenderOptions options, TrueTypeFont font, bool isHorizontal)
+    private static void PaintBarOrColumn(DrawingContext canvas, Chart chart, Rect plotRect, ChartRenderOptions options, TrueTypeFont font, bool isHorizontal)
     {
         if (plotRect.Width <= 0f || plotRect.Height <= 0f)
         {
@@ -133,7 +132,7 @@ public static partial class ChartRenderer
     /// <param name="Options">The effective render options.</param>
     /// <param name="Font">The resolved text font.</param>
     private readonly record struct BarContext(
-        RenderCanvas Canvas, Rect Inner, (double Min, double Max) Range, int CategoryCount, int SeriesCount,
+        DrawingContext Canvas, Rect Inner, (double Min, double Max) Range, int CategoryCount, int SeriesCount,
         ChartRenderOptions Options, TrueTypeFont Font)
     {
         /// <summary>Gets the value that bars are anchored to: zero clamped into the value range.</summary>
@@ -208,7 +207,7 @@ public static partial class ChartRenderer
     /// <param name="plotRect">The plot-area rectangle reserved by <see cref="ComputeLayout"/>.</param>
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
-    private static void PaintLine(RenderCanvas canvas, Chart chart, Rect plotRect, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintLine(DrawingContext canvas, Chart chart, Rect plotRect, ChartRenderOptions options, TrueTypeFont font)
     {
         if (plotRect.Width <= 0f || plotRect.Height <= 0f)
         {
@@ -271,7 +270,7 @@ public static partial class ChartRenderer
     /// <param name="plotRect">The plot-area rectangle reserved by <see cref="ComputeLayout"/>.</param>
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
-    private static void PaintArea(RenderCanvas canvas, Chart chart, Rect plotRect, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintArea(DrawingContext canvas, Chart chart, Rect plotRect, ChartRenderOptions options, TrueTypeFont font)
     {
         if (plotRect.Width <= 0f || plotRect.Height <= 0f)
         {
@@ -336,7 +335,7 @@ public static partial class ChartRenderer
     /// <param name="zeroY">The pixel y-coordinate of the zero baseline.</param>
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
-    private static void PaintAreaSeries(RenderCanvas canvas, ChartSeries series, Rgba32 color, Vector2[] points, float zeroY, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintAreaSeries(DrawingContext canvas, ChartSeries series, Rgba32 color, Vector2[] points, float zeroY, ChartRenderOptions options, TrueTypeFont font)
     {
         var fillColor = new Rgba32(color.R, color.G, color.B, AreaFillAlpha);
         var builder = new PathBuilder().MoveTo(new Vector2(points[0].X, zeroY));
@@ -372,7 +371,7 @@ public static partial class ChartRenderer
     /// <param name="align">Horizontal text alignment relative to the anchor's x-coordinate.</param>
     /// <param name="options">The effective render options (supplies <see cref="ChartRenderOptions.DataLabelFontSize"/>).</param>
     /// <param name="font">The resolved text font.</param>
-    private static void PaintPointDataLabel(RenderCanvas canvas, ChartSeries series, int pointIndex, Vector2 anchor, TextAlign align, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintPointDataLabel(DrawingContext canvas, ChartSeries series, int pointIndex, Vector2 anchor, TextAlign align, ChartRenderOptions options, TrueTypeFont font)
     {
         var label = series.PointLabels?[pointIndex];
         if (label is null)
@@ -390,7 +389,7 @@ public static partial class ChartRenderer
     /// <param name="start">The segment's start point.</param>
     /// <param name="end">The segment's end point.</param>
     /// <param name="color">The stroke color.</param>
-    private static void StrokeLineSegment(RenderCanvas canvas, Vector2 start, Vector2 end, Rgba32 color)
+    private static void StrokeLineSegment(DrawingContext canvas, Vector2 start, Vector2 end, Rgba32 color)
     {
         var path = new PathBuilder().MoveTo(start).LineTo(end).Build();
         canvas.StrokePath(path, new StrokeStyle(LineStrokeWidth), color);
@@ -804,7 +803,7 @@ public static partial class ChartRenderer
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
     /// <param name="isHorizontal"><see langword="true"/> for Bar's horizontal (bottom) value axis; <see langword="false"/> for a vertical (left) value axis.</param>
-    private static void PaintValueAxis(RenderCanvas canvas, Rect inner, (double Min, double Max) range, List<double> ticks, ChartRenderOptions options, TrueTypeFont font, bool isHorizontal)
+    private static void PaintValueAxis(DrawingContext canvas, Rect inner, (double Min, double Max) range, List<double> ticks, ChartRenderOptions options, TrueTypeFont font, bool isHorizontal)
     {
         var (min, max) = range;
         foreach (var tick in ticks)
@@ -838,7 +837,7 @@ public static partial class ChartRenderer
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
     /// <param name="isHorizontal"><see langword="true"/> for Bar's vertical (left) category axis; <see langword="false"/> for a horizontal (bottom) category axis.</param>
-    private static void PaintCategoryAxis(RenderCanvas canvas, Chart chart, Rect plotRect, Rect inner, ChartRenderOptions options, TrueTypeFont font, bool isHorizontal)
+    private static void PaintCategoryAxis(DrawingContext canvas, Chart chart, Rect plotRect, Rect inner, ChartRenderOptions options, TrueTypeFont font, bool isHorizontal)
     {
         var categoryCount = GetCategoryCount(chart);
         if (categoryCount <= 0)

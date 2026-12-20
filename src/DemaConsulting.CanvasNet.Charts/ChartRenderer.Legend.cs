@@ -2,7 +2,6 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Rendering;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.Charts;
 
@@ -79,7 +78,7 @@ public static partial class ChartRenderer
     ///     entry after it) is simply omitted - the documented "many series" graceful-overflow
     ///     behavior (no entry is ever drawn clipped or outside the band).
     /// </remarks>
-    private static void PaintLegend(RenderCanvas canvas, Chart chart, Rect legendRect, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintLegend(DrawingContext canvas, Chart chart, Rect legendRect, ChartRenderOptions options, TrueTypeFont font)
     {
         if (legendRect.Width <= 0f || legendRect.Height <= 0f)
         {
@@ -113,7 +112,7 @@ public static partial class ChartRenderer
     /// <param name="legendRect">The legend band's rectangle.</param>
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
-    private static void PaintHorizontalLegend(RenderCanvas canvas, IReadOnlyList<LegendEntry> entries, Rect legendRect, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintHorizontalLegend(DrawingContext canvas, IReadOnlyList<LegendEntry> entries, Rect legendRect, ChartRenderOptions options, TrueTypeFont font)
     {
         // Measure every entry's full width (swatch + gap + label) up front so the whole row of
         // entries that actually fit can be centered as a group, matching how a real chart legend
@@ -159,7 +158,7 @@ public static partial class ChartRenderer
     /// <param name="legendRect">The legend band's rectangle.</param>
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
-    private static void PaintVerticalLegend(RenderCanvas canvas, IReadOnlyList<LegendEntry> entries, Rect legendRect, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintVerticalLegend(DrawingContext canvas, IReadOnlyList<LegendEntry> entries, Rect legendRect, ChartRenderOptions options, TrueTypeFont font)
     {
         var rowHeight = MathF.Max(LegendSwatchSize, options.LegendFontSize) + LegendRowGap;
         var totalHeight = entries.Count * rowHeight - LegendRowGap;
@@ -188,7 +187,7 @@ public static partial class ChartRenderer
     /// <param name="y">The swatch's top y-coordinate.</param>
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
-    private static void PaintLegendEntry(RenderCanvas canvas, LegendEntry entry, float x, float y, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintLegendEntry(DrawingContext canvas, LegendEntry entry, float x, float y, ChartRenderOptions options, TrueTypeFont font)
     {
         canvas.FillRect(x, y, LegendSwatchSize, LegendSwatchSize, entry.Color);
         var textX = x + LegendSwatchSize + LegendEntryGap;

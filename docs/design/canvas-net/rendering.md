@@ -11,21 +11,21 @@ wraps a `Canvas.Surface` with an affine transform stack (`Save` / `Restore` / `T
 `RotateDegrees`) so callers can compose scenes without manually rewriting coordinates, exposes
 convenience helpers to fill or stroke rectangles, rounded rectangles, and circles under the
 current transform, and renders TrueType text with alignment and kerning against a `TrueTypeFont`.
-At the identity transform, filled and stroked paths dispatched through the `Rendering.Canvas`
+At the identity transform, filled and stroked paths dispatched through the `Rendering.DrawingContext`
 produce output byte-identical to direct calls into `Drawing.PathFiller` / `Drawing.PathStroker`.
 It also provides `WordWrap`, a font- and unit-independent greedy line packer that the text layout
 engines of the Pptx and Vsdx packages share.
 
 ### Units
 
-- **Canvas** — the sole stateful unit of the subsystem. Wraps a `Canvas.Surface`, owns the
-  transform stack, and bakes the current transform into every fill or stroke; see *Canvas Unit
-  Design* (`rendering/canvas.md`).
+- **DrawingContext** — the sole stateful unit of the subsystem. Wraps a `Canvas.Surface`, owns the
+  transform stack, and bakes the current transform into every fill or stroke; see *DrawingContext Unit
+  Design* (`rendering/drawing-context.md`).
 - **TextRenderer** — a stateless static class exposing `MeasureText`, `CreateTextPath`,
-  `TruncateToWidth`, and the `DrawText` extension on `Rendering.Canvas`; see *TextRenderer Unit
+  `TruncateToWidth`, and the `DrawText` extension on `Rendering.DrawingContext`; see *TextRenderer Unit
   Design* (`rendering/text-renderer.md`).
 - **Shapes** — a stateless static class of `FillRect` / `StrokeRect` / `FillRoundRect` /
-  `StrokeRoundRect` / `FillCircle` / `StrokeCircle` extension methods on `Rendering.Canvas`;
+  `StrokeRoundRect` / `FillCircle` / `StrokeCircle` extension methods on `Rendering.DrawingContext`;
   see *Shapes Unit Design* (`rendering/shapes.md`).
 - **WordWrap** — a stateless static class whose `Pack` methods pack a paragraph's tokens into
   lines with a greedy word wrap that never splits a word group, independent of text, fonts and
