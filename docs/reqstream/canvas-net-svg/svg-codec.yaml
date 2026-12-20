@@ -2268,17 +2268,38 @@ sections:
               - SvgCodec_Binding_WorkBudget_IsChargedOnce
               - SvgCodec_Binding_ImageWithValidEffects_StillResolves
 
+          - id: CanvasNetSvg-SvgCodec-PositionBindingBudgetOrder
+            title: >-
+              The SvgCodec class shall charge the shared work budget and the limits of the image resolver for a bound
+              image where paint order reaches it, as for an image without bindings, so that under an exhausted budget
+              the same images are admitted, the same effects run, and the resolver is asked the same, with and without
+              bindings; a binding shall resolve only against an image that paint order admits (a hidden image, an image
+              whose load or effects the budget declines, or whose picture is not returned is svg-binding-unavailable),
+              and a dry run that resolves the bindings shall report nothing to the host.
+            justification: |
+              A binding that changes which images a document draws, or that resolves against an image that is then not
+              drawn, makes the picture depend on whether a callout is attached to it; the budget is a safety bound and
+              must not be spent in a different order by a feature that only positions a callout.
+            tests:
+              - SvgCodec_Binding_ExhaustedBudget_BoundImageThatPaintOrderDoesNotAdmit_ChangesNothing
+              - SvgCodec_Binding_ExhaustedBudget_BoundImageThatPaintOrderAdmits_ResolvesWithTheSameWork
+              - SvgCodec_Binding_ExhaustedBudget_ImageWhoseEffectsAreDeclined_IsUnavailable
+              - SvgCodec_Binding_ExhaustedBudget_BoundElementsOwnEffectsTakeTheImagesBudget_IsUnavailable
+              - SvgCodec_Binding_HiddenImage_IsNotLoadedAndIsUnavailable
+              - SvgCodec_Binding_DryRun_ReportsNothingToTheHost
+
           - id: CanvasNetSvg-SvgCodec-PositionBindingFailures
             title: >-
               The SvgCodec class shall keep the written coordinates of a binding it cannot resolve and report it through
-              SvgLoadOptions.BindingHandler, once per binding in document order before painting, with a stable code:
-              svg-binding-unsupported (a pair on the wrong element, an element or image not painted directly or drawn by
-              a use, a text with a list of coordinates, an image that does not link a file, a resolver or source without
-              positions), svg-binding-unmatched, svg-binding-ambiguous (several matches or a truncated list),
-              svg-binding-unavailable (the picture is not drawn or the match has no pixel), and svg-binding-singular;
-              an image the painter does not paint (no size, a degenerate transform, an empty or oversized filter or
-              mask region) shall not be loaded or charged, and its bindings shall be svg-binding-unavailable; the
-              SvgImageSource class shall return such a binding of a nested SVG file as a warning of its result.
+              SvgLoadOptions.BindingHandler, once per binding in document order after the document is painted, with a
+              stable code: svg-binding-unsupported (a pair on the wrong element, an element or image not painted
+              directly or drawn by a use, a text with a list of coordinates, an image that does not link a file, a
+              resolver or source without positions), svg-binding-unmatched, svg-binding-ambiguous (several matches or a
+              truncated list), svg-binding-unavailable (the picture is not drawn or the match has no pixel), and
+              svg-binding-singular; an image the painter does not paint (no size, a degenerate transform, an empty or
+              oversized filter or mask region) shall not be loaded or charged, and its bindings shall be
+              svg-binding-unavailable; the SvgImageSource class shall return such a binding of a nested SVG file as a
+              warning of its result.
             justification: |
               A recoverable binding must never fail the render; the fallback numbers keep the drawing usable and the
               code tells the author what to fix, while the host decides whether to fail.

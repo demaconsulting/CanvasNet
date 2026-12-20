@@ -2495,6 +2495,29 @@ with both selectors, its picture is painted, and a black line bound to it stops 
 to the shared budget with a binding equals the work without it. A bound image with a filter or a mask whose region is
 valid still resolves to 20,30 from one call, with the same work as without the binding.
 
+#### CanvasNetSvg-SvgCodec-PositionBindingBudgetOrder: Same Images With And Without A Binding
+
+**Tests**: `SvgCodec_Binding_ExhaustedBudget_BoundImageThatPaintOrderDoesNotAdmit_ChangesNothing`,
+`SvgCodec_Binding_ExhaustedBudget_BoundImageThatPaintOrderAdmits_ResolvesWithTheSameWork`,
+`SvgCodec_Binding_ExhaustedBudget_ImageWhoseEffectsAreDeclined_IsUnavailable`,
+`SvgCodec_Binding_ExhaustedBudget_BoundElementsOwnEffectsTakeTheImagesBudget_IsUnavailable`,
+`SvgCodec_Binding_HiddenImage_IsNotLoadedAndIsUnavailable`, `SvgCodec_Binding_DryRun_ReportsNothingToTheHost`
+
+The budget is exhausted with the deterministic work counters, never with time: an image of 300 by 300 units costs its
+requested pixels, its effects region, and 100,000 units against the 50,000,000 of a render, and the tests add the number
+of off-canvas filler images that leaves room for exactly one more (computed from the counters of a one-filler render).
+With room for one image, `p.png` first and the bound `q.png` after it, the document with a binding to `q.png` draws
+`p.png` and not `q.png`, asks the resolver for the same links at the same sizes in the same order, has the same four
+counters (work, rejected charges, effect surfaces, effect pixels) and the same pixels as the document without the
+binding, and its binding is `svg-binding-unavailable` (before the fix `q.png` was charged first and took the place of
+`p.png`). A binding placed before the images and bound to `p.png`, which paint order admits, resolves to -175,150 with
+the same requests, counters, and pixels as without it. A filtered `q.png` that the fillers leave room for its load but
+not its effects is declined once, is never asked of the resolver, and its binding is unavailable (before the fix it
+resolved). A filtered line whose end point is bound to `q.png` charges more at the bound coordinates than at the written
+ones, so the final walk declines `q.png`, which the dry run drew: the resolver is asked for `q.png` once and the binding
+is unavailable. A hidden image is not asked of the resolver and its binding is unavailable. A document with a binding,
+an unresolved text on a path, and a binding handler reports the text once with count 1 and the binding once.
+
 #### CanvasNetSvg-SvgCodec-PositionBindingFailures: Codes And Fallback
 
 **Tests**: `SvgCodec_Binding_UnsupportedCases_AreReported`, `SvgCodec_Binding_TextCoordinateList_IsUnsupported`,

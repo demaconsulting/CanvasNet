@@ -570,6 +570,7 @@ sections:
         children:
           - CanvasNetSvg-SvgCodec-PositionBindingSyntax
           - CanvasNetSvg-SvgCodec-PositionBindingResolution
+          - CanvasNetSvg-SvgCodec-PositionBindingBudgetOrder
           - CanvasNetSvg-SvgCodec-PositionBindingFailures
         tests:
           - SvgCodec_Binding_LineEndpoint_LandsOnThePosition

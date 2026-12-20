@@ -2110,7 +2110,7 @@ document through the id index, and the selector is parsed by `PositionSelector.T
 The file is `SvgRenderSupport.Bindings.cs` (with the model renderer's `SvgModelRenderer.Bindings.cs`); the report type
 is `SvgPositionBinding` (`SvgPositionBinding.cs`).
 
-**Pre-pass.** `RenderDocument` runs `ResolvePositionBindings` after the root cascade, the fit transform, and the shared
+**Pre-pass.** `RenderOnto` runs `ResolvePositionBindings` after the root cascade, the fit transform, and the shared
 budgets exist and before the first child is painted, only when `HasPositionBindings` finds an attribute in the namespace
 (a document without one is rendered exactly as before). The pre-pass:
 
@@ -2122,38 +2122,64 @@ budgets exist and before the first child is painted, only when `HasPositionBindi
    (`svg-binding-malformed`), the image (`svg-binding-image-missing`), the element and the image painted directly and
    not inside referenced content, a text without a list of coordinates, an external link (not `data:` or `#`), and an
    `IImagePositionResolver` (each `svg-binding-unsupported`);
-4. loads each bound image once (`LoadBoundImage`), in the order of its first binding, with the union of the selectors of
-   its bindings (at most `PositionSelection.MaxSelectors`; a binding beyond is unsupported). It first asks
-   `PlanImagePaint`, the decision `RenderImageWithEffects` itself makes before it loads a picture (a finite, positive
-   `width` and `height`, a finite transform, and a valid effects region from `ResolveImageEffects`, so a `scale(0)`
-   transform or an empty or oversized filter or mask region paints nothing): an image the painter does not paint is not
-   loaded, charged, or offered to the resolver, and each of its bindings is `svg-binding-unavailable`. Otherwise it
-   reads the placement from that plan, computes the device size with `ComputeImageDevicePixels` (shared with the
-   painter), charges `requested pixels + ResolverCallOverheadUnits` to the filter work budget, calls
-   `ResolveWithPositions` (a `FormatException` is wrapped as for `Resolve`), and charges an oversized result with
-   `ChargeResolvedExcess` (shared with the painter). The surface, or `null` when nothing is drawn, goes into
-   `RenderContext.PreloadedImages`;
-5. matches each binding (`MatchBinding`): two matches or a truncated list are `svg-binding-ambiguous`, none
-   `svg-binding-unmatched`, a match without a pixel `svg-binding-unavailable`; the pixel is mapped through the painter's
-   placement, `ComputePreserveAspectRatioFit(0, surface size, width, height, preserveAspectRatio) * translate(x, y) *
-   image transform`, and the inverse of the element's own transform (both composed and inverted in double precision by
-   the private `Affine` record struct; a transform that cannot be inverted is `svg-binding-singular`); both numbers are
+4. prepares each bound image (`PrepareImageBindings`), in the order of its first binding, with the union of the
+   selectors of its bindings (at most `PositionSelection.MaxSelectors`; a binding beyond is unsupported). It asks
+   `PlanImagePaint`, the decision the painter itself makes before it looks at a reference (a finite, positive `width`
+   and `height`, a finite transform, and a valid effects region, so a `scale(0)` transform or an empty or oversized
+   filter or mask region paints nothing), without charging anything: an image the painter does not paint is never
+   offered to the resolver, and each of its bindings is `svg-binding-unavailable`;
+5. dry-runs the walk (`ResolveBoundImages`, see **Budget order**) and matches each binding (`MatchBinding`) against what
+   the dry run learned: an image the dry run did not draw (hidden, or a load or effects charge declined) is
+   `svg-binding-unavailable`, as is one whose resolver gave nothing or whose oversized result the budget declined; two
+   matches or a truncated list are `svg-binding-ambiguous`, none `svg-binding-unmatched`, a match without a pixel
+   `svg-binding-unavailable`; the pixel is mapped through the painter's placement as the dry run recorded it,
+   `ComputePreserveAspectRatioFit(0, surface size, width, height, preserveAspectRatio) * translate(x, y) * image
+   transform`, and the inverse of the element's own transform (both composed and inverted in double precision by the
+   private `Affine` record struct; a transform that cannot be inverted is `svg-binding-singular`); both numbers are
    rounded to 3 decimals (no negative zero) and written into the element's attributes together;
-6. reports every binding, in document order, to `SvgLoadOptions.BindingHandler` (`RenderContext.BindingHandler`).
+6. after the final walk has painted the document, reports every binding, in document order, to
+   `SvgLoadOptions.BindingHandler` (`ReportPositionBindings`).
 
-**Same render.** `RenderImageWithEffects` draws a preloaded surface instead of calling the resolver (a `null` entry
-draws nothing and is never asked again) and charges only the effects pipeline for it, so the work charged equals that
-of an unbound image; `RenderDocument` disposes the preloaded surfaces in a `finally`. A binding before its image
-resolves, because the whole layout is known before painting. A binding that fails writes nothing and never fails the
-render; failing is the host's choice. Writing the attributes means a CSS attribute selector on a coordinate attribute
-sees the written value.
+**Budget order (issue #182).** The shared effects work budget and the resolver limits
+(`requested pixels + ResolverCallOverheadUnits`, and the excess of an oversized result) are charged where paint order
+reaches an image, whether or not the image is bound, so which images are admitted, which effects run, and what the
+resolver is asked do not depend on the bindings. A binding may name an image that comes after the element it positions,
+and the element has to be painted with its bound coordinates, so the position cannot be had during one walk.
+`ResolveBoundImages` therefore runs a dry run of the whole walk (`RenderGroupElement` over a scratch surface of the size
+of the target) with its own context: its own budgets, counters, and caches, and no hint, unsupported-feature, or binding
+report to the host (`dryRun`). In it `RecordResolvedImage` asks a bound image through `ResolveWithPositions` with the
+union of its selectors, any other image through `Resolve`, and records every answer in an `ImageReplay`, in the order
+asked, by image and requested size. The final walk paints with the rewritten elements and a fresh budget;
+`ReplayResolvedImage` takes each recorded answer back at the same request (charging an oversized result again where
+paint order reaches the image) and asks the host only for a request the dry run did not make, so the resolver is asked
+once per request however many walks there are, a non-deterministic resolver cannot make the walks disagree, and the work
+counters of the final walk are those of the document without bindings. The replay owns the pictures, held until the end
+of the render (bounded by the work budget), and `RenderOnto` releases them in a `finally`. A document with no binding
+that passed `CheckBinding` has no dry run, and a document without a binding is rendered as before.
+
+**Cost.** A document with a resolvable binding is walked twice (about twice the time of a render, and one more scratch
+surface the size of the target), plus the retained pictures; nothing else pays. Simulating only the charges was rejected
+because they depend on the resolver's answers (a result that is null or oversized) and on every effects region on the
+way, so the simulation would be the walk itself; charging a reservation in the pre-pass and replaying it in paint order
+cannot tell a binding before its image whether the image will be admitted.
+
+**Residual.** The dry run walks the document as written. A bound element's own effects (a filter, a mask, or a clip path
+on a `line`, whose region follows its end points) can charge more at the bound coordinates than at the written ones;
+with an exhausted budget the final walk may then decline an image the dry run drew. `ReportPositionBindings` checks the
+images the final walk drew (`Context.DrawnImages`) and reports such a binding `svg-binding-unavailable`; the element
+stays where it was painted.
+
+**Same render.** The picture a binding is matched against is the very surface the painter draws (the replayed one), and
+the work charged is that of an unbound image. A binding before its image resolves, because the dry run reaches the image
+before the final walk paints the element. A binding that fails writes nothing and never fails the render; failing is the
+host's choice. Writing the attributes means a CSS attribute selector on a coordinate attribute sees the written value.
 
 **Not supported yet.** Points of `path`, `polyline`, and `polygon`; `data-cn-*` aliases for SVG inside HTML; bindings
 inside `use`, pattern, marker, mask, or clip-path content; and a text with lists of coordinates.
 
 Requirements: `CanvasNetSvg-SvgCodec-PositionBindingSyntax`, `CanvasNetSvg-SvgCodec-PositionBindingResolution`, and
-`CanvasNetSvg-SvgCodec-PositionBindingFailures`, verified by `SvgPositionBindingTests.cs` and
-`SvgImageSourceTests.cs`.
+`CanvasNetSvg-SvgCodec-PositionBindingBudgetOrder`, and `CanvasNetSvg-SvgCodec-PositionBindingFailures`, verified by
+`SvgPositionBindingTests.cs`, `SvgPositionBindingBudgetTests.cs`, and `SvgImageSourceTests.cs`.
 
 ### Authoring Hints
 
