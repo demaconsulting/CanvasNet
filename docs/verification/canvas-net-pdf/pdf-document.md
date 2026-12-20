@@ -705,12 +705,14 @@ pixel matches it exactly, and a dedicated transparent-override test passes `new 
 new(0, 0, 0, 0) }` and asserts every pixel reproduces the fully transparent behavior `Render` had before this options
 parameter was added.
 
-#### CanvasNetPdf-PdfDocument-RenderSizeValidation: Surface's Own Size Validation Is Propagated
+#### CanvasNetPdf-PdfDocument-RenderSizeValidation: An Explicit Size Outside the Surface Limits Is Rejected
 
-**Test**: `PdfDocument_Render_InvalidWidth_PropagatesSurfaceArgumentOutOfRangeException`
+**Tests**: `PdfDocument_Render_InvalidWidth_PropagatesSurfaceArgumentOutOfRangeException`,
+`PdfDocument_Render_ExplicitSizeAboveMaxDimension_ThrowsArgumentOutOfRangeException`
 
-Calls `Render` with a non-positive width and asserts the `ArgumentOutOfRangeException` of `Surface`'s own constructor
-propagates unwrapped.
+Calls `Render` with a non-positive width, and with a width and then a height one above `Surface.MaxDimension`
+(`[Theory]`), and asserts `ArgumentOutOfRangeException`; for the oversized sizes it also asserts the exception names the
+offending argument and states the limit.
 
 #### CanvasNetPdf-PdfDocument-SurfaceOwnership: Surfaces Are Released on Every Path
 
@@ -753,6 +755,30 @@ dimensions itself. Renders a blank single-page fixture via
 asserts every pixel equals that custom color rather than the opaque-white default, proving the
 overload actually forwards its own `options` parameter through to
 `Render(int, int, int, PdfRenderOptions?)` instead of silently dropping it.
+
+#### CanvasNetPdf-PdfDocument-RenderWithDpiFit: A Page Too Large for the Resolution Is Drawn Smaller
+
+**Tests**: `PdfDocument_RenderWithDpi_PageWiderThanMaxDimension_FitsLongerSideKeepingAspectRatio`,
+`PdfDocument_RenderWithDpi_PageTooLargeAtPointResolution_Fits`,
+`PdfDocument_RenderWithDpi_PathologicallyThinPage_KeepsShortSideAtLeastOnePixel`
+
+Builds in-memory pages of 4000 by 400 points (rendered at 150 dpi) and 20000 by 1000 points (rendered at 72 dpi, so too
+large even at the point resolution) and asserts the longer side of the surface is exactly `Surface.MaxDimension` and
+the other side is in proportion; a page of 40000 by 1 points must keep a short side of one pixel. The fit of the image
+source for the natural size of a page is verified by
+`PdfImageSource_Render_PageLargerThanMaxDimension_KeepsAspectRatio` under
+*CanvasNetPdf-PdfDocument-ImageSourceNaturalSize*.
+
+#### CanvasNetPdf-PdfDocument-MediaBoxFallback: A Missing, Invalid or Empty MediaBox Is US Letter
+
+**Tests**: `PdfDocument_GetPageInfo_EmptyMediaBox_ReportsUsLetterAndRendersContent`,
+`PdfDocument_GetPageInfo_EmptyMediaBoxWithCropBox_ClipsCropBoxToUsLetter`,
+`PdfDocument_GetPageInfo_InvalidMediaBox_ReportsUsLetter`
+
+Opens pages whose `/MediaBox` is `[0 0 0 0]` (with an empty `/CropBox`), is empty with a crop box that reaches beyond
+the substitute, or has only three numbers, and asserts `GetPageInfo` reports 612 by 792 (or the crop box clipped to that
+area). For the first page it also renders at 72 dpi and asserts the surface is 612 by 792 with the page's content
+painted.
 
 #### CanvasNetPdf-PdfDocument-RenderDpiValidation: A Non-Positive or Non-Finite DPI Is Rejected
 

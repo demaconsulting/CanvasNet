@@ -165,7 +165,7 @@ public sealed partial class PdfDocument
         {
             foreach (var page in kit.Pages)
             {
-                var box = page.CropBox;
+                var box = ResolveDisplayBox(page);
                 var x0 = Math.Min(box.Left, box.Right);
                 var y0 = Math.Min(box.Bottom, box.Top);
                 var width = Math.Abs(box.Right - box.Left);
@@ -182,6 +182,77 @@ public sealed partial class PdfDocument
         }
 
         return pages.Count == 0 ? throw CreateNoPagesException() : pages;
+    }
+
+    /// <summary>The width of the US Letter page, in points, that stands in for a page without a usable media box.</summary>
+    private const double FallbackPageWidth = 612;
+
+    /// <summary>The height of the US Letter page, in points, that stands in for a page without a usable media box.</summary>
+    private const double FallbackPageHeight = 792;
+
+    /// <summary>
+    ///     Works out the box of a page that is displayed: its crop box, clipped to its media box. PdfKit already
+    ///     substitutes US Letter for a media box that is missing or not a rectangle of four numbers; this method
+    ///     does the same for one that is empty (no width or no height), as other readers do, and then applies the
+    ///     crop-box rule to the substitute - a crop box that is empty or does not overlap the media box is ignored.
+    /// </summary>
+    /// <param name="page">The PdfKit page.</param>
+    /// <returns>The displayed box, never empty.</returns>
+    private static Kit.PdfRectangle ResolveDisplayBox(Kit.PdfPage page)
+    {
+        var media = page.MediaBox;
+        if (media.Width > 0 && media.Height > 0)
+        {
+            // A usable media box: PdfKit has already limited the crop box to it; an empty crop box is still no box
+            var crop = page.CropBox;
+            return crop.Width > 0 && crop.Height > 0 ? crop : media;
+        }
+
+        // An empty media box is replaced by US Letter; PdfKit limited the crop box to the empty box, so the page's own
+        // crop box entry is read again to be limited to the substitute
+        var letter = new Kit.PdfRectangle(0, 0, FallbackPageWidth, FallbackPageHeight);
+        if (TryReadDirectRectangle(page.Dictionary.Get("CropBox"), out var own))
+        {
+            var left = Math.Max(own.Left, letter.Left);
+            var bottom = Math.Max(own.Bottom, letter.Bottom);
+            var right = Math.Min(own.Right, letter.Right);
+            var top = Math.Min(own.Top, letter.Top);
+            if (right > left && top > bottom)
+            {
+                return new Kit.PdfRectangle(left, bottom, right, top);
+            }
+        }
+
+        return letter;
+    }
+
+    /// <summary>
+    ///     Reads a rectangle written directly in a page dictionary: an array of four finite numbers.
+    /// </summary>
+    /// <param name="value">The PdfKit object, or <see langword="null"/> for none.</param>
+    /// <param name="rectangle">The normalized rectangle when this method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> when <paramref name="value"/> is such an array.</returns>
+    private static bool TryReadDirectRectangle(KitObjects.PdfObject? value, out Kit.PdfRectangle rectangle)
+    {
+        rectangle = default;
+        if (value is not KitObjects.PdfArray { Count: 4 } array)
+        {
+            return false;
+        }
+
+        var numbers = new double[4];
+        for (var i = 0; i < 4; i++)
+        {
+            if (array[i] is not KitObjects.PdfNumber number || !double.IsFinite(number.ToDouble()))
+            {
+                return false;
+            }
+
+            numbers[i] = number.ToDouble();
+        }
+
+        rectangle = new Kit.PdfRectangle(numbers[0], numbers[1], numbers[2], numbers[3]);
+        return true;
     }
 
     /// <summary>The <see cref="Exception.Data"/> key under which <see cref="InvalidDataException"/> failures of <see cref="PdfDocument"/> carry a stable code.</summary>

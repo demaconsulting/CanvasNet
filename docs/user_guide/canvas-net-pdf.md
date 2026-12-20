@@ -242,7 +242,9 @@ public PdfPageInfo GetPageInfo(int pageIndex)
 Returns the specified page's displayed (rotation-adjusted) width/height, plus its normalized
 clockwise rotation (0/90/180/270). The size is that of the page's `/CropBox` clipped to its `/MediaBox` (the media box
 when there is no crop box), swapped when rotation is 90 or 270; `/UserUnit` is not applied. A leaf page inherits
-`/MediaBox`/`/CropBox`/`/Rotate` from its page-tree ancestors when it does not declare its own.
+`/MediaBox`/`/CropBox`/`/Rotate` from its page-tree ancestors when it does not declare its own. A page whose
+`/MediaBox` is missing, is not a rectangle of four numbers, or is empty (no width or no height) is reported as US
+Letter, 612 x 792 points, and the crop box rule is applied to that; it can be rendered like any other page.
 
 **Exceptions:**
 
@@ -269,7 +271,8 @@ reproduce the pre-`PdfRenderOptions` fully transparent background, pass
 **Exceptions:**
 
 - `ArgumentOutOfRangeException`: Thrown when `pageIndex` is negative or `>= PageCount`, or when
-  `width`/`height` is not a valid `Surface` size (propagates from `new Surface(width, height)`).
+  `width` or `height` is less than 1 or greater than `Surface.MaxDimension` (8192); the exception names the argument
+  and the limit.
 - `InvalidDataException`: Thrown for an exhausted limit (an operation, glyph, image, shading or path-segment budget
   across the page and its nested content, excessive graphics-state or form nesting, or a decompression bomb) and when
   PdfKit cannot interpret the page at all. An object this library's own readers cannot read (an image, color space,
@@ -292,12 +295,17 @@ size - preserving the page's own aspect ratio, unlike the four-argument overload
 independent X/Y scaling (non-square pixels, or an exact pixel size regardless of aspect ratio) is
 needed.
 
+A surface is at most `Surface.MaxDimension` (8192) pixels on a side. When the page at the requested `dpi` is larger
+than that, the scale is reduced uniformly so that the longer side is exactly 8192 pixels and the aspect ratio is kept
+(for example a 4000 x 400 point page at 150 dpi is drawn as 8192 x 819 pixels instead of 8333 x 833), and a side is
+never less than one pixel. The width and height of the returned surface show the scale that was actually used, so
+compare them with `GetPageInfo` when the exact resolution matters.
+
 **Exceptions:**
 
-- `ArgumentOutOfRangeException`: Thrown when `pageIndex` is negative or `>= PageCount`, when
-  `dpi` is not a positive, finite number, or when the computed pixel width/height is not a valid
-  `Surface` size.
-- Also throws every exception `Render(int, int, int, PdfRenderOptions?)` itself can throw.
+- `ArgumentOutOfRangeException`: Thrown when `pageIndex` is negative or `>= PageCount`, or when
+  `dpi` is not a positive, finite number. A page that is too large for the resolution does not throw.
+- Also throws every other exception `Render(int, int, int, PdfRenderOptions?)` can throw.
 
 ##### PdfDocument.Dispose()
 

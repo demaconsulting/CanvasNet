@@ -20,7 +20,8 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         reports an <see cref="ImageDiagnosticSeverity.Unsupported"/> note. The size is that of the chosen page.
 ///     </para>
 ///     <para>
-///         The natural size of the page is its displayed (rotation-adjusted) size at 96 dots per inch. The page is drawn
+///         The natural size of the page is its displayed (rotation-adjusted) size at 96 dots per inch, reduced
+///         (keeping the aspect ratio) when it would exceed <see cref="Surface.MaxDimension"/> pixels on a side. The page is drawn
 ///         at the largest size of its aspect ratio that fits inside the requested box
 ///         (<see cref="ImageSourceRequest.SizeFor(int, int, bool)"/> with <c>fitInside</c>), so it is sharp at the size of
 ///         the placement and never distorted, over a <b>transparent</b> background so the document that embeds it shows
@@ -113,12 +114,17 @@ public sealed class PdfImageSource : IImageSource, IFragmentImageSource
                 $"page {number} does not exist: the document has {document.PageCount} {(document.PageCount == 1 ? "page" : "pages")}");
         }
 
-        // The page at 96 dots per inch is the natural size; the page is fitted inside a requested box without distortion
+        // The page at 96 dots per inch is the natural size; the page is fitted inside a requested box without distortion.
+        // A natural size beyond the surface limit is first reduced, keeping the aspect ratio, so the clamp of the
+        // requested size never distorts the page
         var index = number - 1;
         var page = document.GetPageInfo(index);
+        var naturalWidth = Math.Max(1, page.Width * PixelsPerPoint);
+        var naturalHeight = Math.Max(1, page.Height * PixelsPerPoint);
+        var fit = Math.Min(1d, Surface.MaxDimension / Math.Max(naturalWidth, naturalHeight));
         var (width, height) = request.SizeFor(
-            Math.Max(1, (int)Math.Round(page.Width * PixelsPerPoint, MidpointRounding.AwayFromZero)),
-            Math.Max(1, (int)Math.Round(page.Height * PixelsPerPoint, MidpointRounding.AwayFromZero)),
+            Math.Max(1, (int)Math.Round(naturalWidth * fit, MidpointRounding.AwayFromZero)),
+            Math.Max(1, (int)Math.Round(naturalHeight * fit, MidpointRounding.AwayFromZero)),
             fitInside: true);
         request.EnsureWithinBudget(width, height);
 
