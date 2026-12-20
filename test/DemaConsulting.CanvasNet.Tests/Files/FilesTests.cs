@@ -104,10 +104,9 @@ public partial class FilesTests
         Assert.Equal("roots+no-symlinks", link.PolicyName);
     }
 
-#pragma warning disable CS0618 // The obsolete facade is still tested until it is removed
     /// <summary>
-    ///     Validates for the engine and for the sandbox that a change of the tree around the open does not change the
-    ///     decision: it follows the file that was opened.
+    ///     Validates that a change of the tree around the open does not change the decision: it follows the file that
+    ///     was opened.
     /// </summary>
     [Fact]
     public void Files_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile()
@@ -115,8 +114,6 @@ public partial class FilesTests
         // Arrange: root/sub is a link to the outside; after the open it becomes a real folder with a benign file
         using var directory = new SandboxTempDirectory();
         directory.Write("outside/a.txt", "outside");
-        directory.Write("sandbox/sub/a.txt", "inside");
-        directory.Write("sandbox-outside/a.txt", "outside");
         Directory.CreateDirectory(directory.Combine("root"));
         FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("root/sub"), directory.Combine("outside"));
         var root = directory.Combine("root");
@@ -131,29 +128,12 @@ public partial class FilesTests
                     directory.Write("root/sub/a.txt", "benign");
                 },
             });
-        var sandbox = new SandboxedFileResolver(
-            new SandboxOptions { BaseDirectory = directory.Combine("sandbox") },
-            Ct,
-            null,
-            null,
-            new FileOpenHooks
-            {
-                BeforeOpen = _ =>
-                {
-                    Directory.Move(directory.Combine("sandbox/sub"), directory.Combine("sandbox/sub-old"));
-                    FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("sandbox/sub"), directory.Combine("sandbox-outside"));
-                },
-            });
-
         // Act
         var engineError = Assert.Throws<FileReferenceException>(() => engine.Resolve("sub/a.txt"));
-        var sandboxError = Assert.Throws<SandboxException>(() => sandbox.Resolve("sub/a.txt"));
 
         // Assert
         Assert.Equal(FileReferenceFailureKind.AccessDenied, engineError.Kind);
-        Assert.Equal(SandboxFailureKind.ThroughLink, sandboxError.Kind);
     }
-#pragma warning restore CS0618
 
     /// <summary>
     ///     Validates that network and device references, a directory, (on Linux and macOS) a device reached by an
@@ -237,47 +217,33 @@ public partial class FilesTests
         Assert.Throws<OperationCanceledException>(() => canceling.Resolve("a.txt"));
     }
 
-#pragma warning disable CS0618 // The obsolete facade is still tested until it is removed
     /// <summary>
-    ///     Validates for the reference resolver and the sandbox that, with a file limit of one, the first file is read
-    ///     and a second file is refused before it is opened.
+    ///     Validates that, with a file limit of one, the first file is read and a second file is refused before it is
+    ///     opened.
     /// </summary>
     [Fact]
     public void Files_BoundedReading_FileLimit_RefusesTheExtraFileBeforeItIsOpened()
     {
-        // Arrange: both resolvers record every file they are about to open
+        // Arrange: the resolver records every file it is about to open
         using var directory = new SandboxTempDirectory();
         directory.Write("a.txt", "a");
         directory.Write("b.txt", "b");
-        var engineOpened = new List<string>();
-        var sandboxOpened = new List<string>();
+        var opened = new List<string>();
         var engine = new FileReferenceResolver(
             new FileReferenceOptions { BaseDirectory = directory.Path, MaxFiles = 1 },
             Ct,
-            new FileOpenHooks { BeforeOpen = engineOpened.Add });
-        var sandbox = new SandboxedFileResolver(
-            new SandboxOptions { BaseDirectory = directory.Path, MaxFiles = 1 },
-            Ct,
-            null,
-            null,
-            new FileOpenHooks { BeforeOpen = sandboxOpened.Add });
+            new FileOpenHooks { BeforeOpen = opened.Add });
 
         // Act
-        var engineFirst = engine.Resolve("a.txt");
-        var engineSecond = Assert.Throws<FileReferenceException>(() => engine.Resolve("b.txt"));
-        var sandboxFirst = sandbox.Resolve("a.txt");
-        var sandboxSecond = Assert.Throws<SandboxException>(() => sandbox.Resolve("b.txt"));
+        var first = engine.Resolve("a.txt");
+        var second = Assert.Throws<FileReferenceException>(() => engine.Resolve("b.txt"));
 
         // Assert
         var a = Path.GetFullPath(directory.Combine("a.txt"));
-        Assert.Equal("a", Encoding.UTF8.GetString(engineFirst!.Content.Span));
-        Assert.Equal(FileReferenceFailureKind.TooManyFiles, engineSecond.Kind);
-        Assert.Equal([a], engineOpened);
-        Assert.Equal("a", Encoding.UTF8.GetString(sandboxFirst!.Content.Span));
-        Assert.Equal(SandboxFailureKind.TooManyFiles, sandboxSecond.Kind);
-        Assert.Equal([a], sandboxOpened);
+        Assert.Equal("a", Encoding.UTF8.GetString(first!.Content.Span));
+        Assert.Equal(FileReferenceFailureKind.TooManyFiles, second.Kind);
+        Assert.Equal([a], opened);
     }
-#pragma warning restore CS0618
 
     /// <summary>
     ///     Validates that a denial carries the reference, the policy, the reason and the paths, while its message names

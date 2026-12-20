@@ -284,7 +284,7 @@ public sealed partial class FileReferenceResolver
     /// <remarks>
     ///     A size the stream reports is checked first, and the running length is checked after every chunk, so a stream
     ///     that never ends stops one chunk past the limit. Failures of the stream itself are not caught here: the
-    ///     caller decides what a failing source means. Shared with <see cref="SandboxedFileResolver"/>.
+    ///     caller decides what a failing source means.
     /// </remarks>
     /// <param name="stream">The stream; it is left open.</param>
     /// <param name="maxBytes">The largest number of bytes accepted.</param>

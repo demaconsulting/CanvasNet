@@ -1,16 +1,16 @@
 ## Files Subsystem Verification Design
 
 This document describes the subsystem-level verification strategy for the `Files` subsystem: the
-`FileReferenceResolver`, `FileAccessPolicy`, `RealPath`, and `SandboxedFileResolver` units and their supporting types.
+`FileReferenceResolver`, `FileAccessPolicy`, and `RealPath` units and their supporting types.
 
 ### Verification Approach
 
 Each unit is verified by its own unit tests (see *FileReferenceResolver Unit Verification Design*, *FileAccessPolicy
-Unit Verification Design*, *RealPath Unit Verification Design*, and *SandboxedFileResolver Unit Verification Design*).
+Unit Verification Design*, and *RealPath Unit Verification Design*).
 The subsystem tests in `FilesTests.cs` exercise the units together through their public types: a resolver with the
-default policy and with combined built-in policies over real temporary trees, the race-free check of both resolvers
+default policy and with combined built-in policies over real temporary trees, the race-free check
 with the tree changed inside the open seams, the references that are refused under every policy, the resolver
-callback of the reference resolver, the file limit of both resolvers, and the facts a denial carries.
+callback, the file limit, and the facts a denial carries.
 
 `FilesTests.cs` also holds a **source-tree guard**: it scans the text of `src/**/*.cs` (comment lines ignored) for
 direct file opens (`new FileStream(`, `File.Open*(`, `File.ReadAll*(`, `File.ReadLines(`) and fails when one appears
@@ -22,8 +22,7 @@ and executes nothing from other systems. It is a tripwire, not linked to a requi
 The consumers of the subsystem - `FolderImageResolver` in `ImageSources`, `DataFileResolver` in `CanvasNetVegaLite`,
 and `ScadFileResolver` in `CanvasNetScad` - read every referenced file through `FileReferenceResolver` with the
 caller's `FileAccessPolicy` and verify in their own projects that every failure kind they receive is translated into
-their own located error; they do not repeat the subsystem's mechanics. The obsolete `SandboxedFileResolver` is no longer
-used by any consumer; its scenarios stay until it is removed.
+their own located error; they do not repeat the subsystem's mechanics.
 
 ### Test Environment
 
@@ -67,8 +66,7 @@ through a directory link inside the root are `AccessDenied`, and the denial name
 **Test**: `Files_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile`
 
 For the engine, a link to an outside folder is replaced by a real inside folder after the open: the file is still
-denied by `UnderRoots`. For the sandbox, a folder is replaced by a link to an outside folder after the link walk and
-before the open: the file is `ThroughLink`. The scenario runs on Windows, Linux, and macOS.
+denied by `UnderRoots`. The scenario runs on Windows, Linux, and macOS.
 
 #### Unsafe References Are Refused Under the Default Policy
 
@@ -92,8 +90,8 @@ callback that throws is `CannotRead`, and a cancellation it raises passes throug
 
 **Test**: `Files_BoundedReading_FileLimit_RefusesTheExtraFileBeforeItIsOpened`
 
-With `MaxFiles = 1`, the reference resolver and the sandbox each read `a.txt` and refuse `b.txt` with `TooManyFiles`;
-the open seams of both record that only `a.txt` was ever opened.
+With `MaxFiles = 1`, the resolver reads `a.txt` and refuses `b.txt` with `TooManyFiles`;
+the open seam records that only `a.txt` was ever opened.
 
 #### A Denial Carries Its Facts Without a Host Path in the Message
 

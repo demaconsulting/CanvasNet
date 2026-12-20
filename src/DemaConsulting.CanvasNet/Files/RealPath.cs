@@ -64,7 +64,7 @@ internal static partial class RealPath
     ///     case-insensitive on Windows and macOS (their default file systems), ordinal elsewhere.
     /// </summary>
     /// <remarks>
-    ///     Used only for written paths (the lexical pre-check of a policy, the lexical confinement of the sandbox, Windows
+    ///     Used only for written paths (the lexical pre-check of a policy, Windows
     ///     drive roots); never for a decision about a real path, which is compared exactly (see <see cref="IsUnder"/>),
     ///     and never for cache keys, which are ordinal (two spellings that differ in letter case may name two files),
     ///     because a folder may be case-sensitive even on Windows and macOS.

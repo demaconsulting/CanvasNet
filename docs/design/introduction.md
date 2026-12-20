@@ -87,11 +87,7 @@ software items, specifically:
   (the public hook, its built-in policies, and
   the `FileAccessRequest`
   and `FileAccessDecision` types); the internal `RealPath` unit that tells the real path and the type of an open
-  file per operating system; and the obsolete `SandboxedFileResolver` unit (the public resolver plus its
-  `SandboxOptions`, `SandboxedFile`, `SandboxException`, and `SandboxFailureKind` types, kept unchanged for one
-  release) that turns an untrusted relative path into the bytes of a file inside caller-chosen directories (or a
-  caller-supplied virtual file source), refusing escapes, hostile path text, and symbolic links or junctions; no part
-  of the library uses it any longer
+  file per operating system
 - **ImageSources (Subsystem)** — Linked-picture support for documents that link to other pictures (an SVG
   `image` element, for example), depending on `Files`, `Canvas`, and `Codecs` (no core subsystem depends on it): the
   `ImageSourceContract` unit (the public `IImageSource`, `ImageSourceRequest`, `ImageSourceResult`,
@@ -595,8 +591,7 @@ the `Shapes` extension-method unit, and the `WordWrap` line-packer unit, coverin
 further nesting), the `Files` subsystem (the `FileReferenceResolver` unit, covering the public
 `FileReferenceOptions`, `FileReference`, `FileReferenceException`, and `FileReferenceFailureKind` types inline, the
 `FileAccessPolicy` unit, covering the public `FileAccessRequest` and `FileAccessDecision` types inline, the
-internal `RealPath` unit, and the obsolete `SandboxedFileResolver` unit, covering the public
-`SandboxOptions`, `SandboxedFile`, `SandboxException`, and `SandboxFailureKind` types inline, namespace
+internal `RealPath` unit, namespace
 `DemaConsulting.CanvasNet.Files`, flat — no further nesting), the `ImageSources` subsystem (the
 `ImageSourceContract`, `FolderImageResolver`, and `RasterImageSource` units, namespace
 `DemaConsulting.CanvasNet.ImageSources`, flat — no further nesting), the `Positions` subsystem (the
@@ -1002,12 +997,6 @@ src/DemaConsulting.CanvasNet/
 │   ├── RealPath.Unix.cs               — Internal: the Linux facts of an open handle
 │   ├── NativeMethods.cs               — Internal: the kernel32 and C library calls of the RealPath unit
 │   ├── FileOpenHooks.cs               — Internal: test seams around the open
-│   ├── SandboxedFileResolver.cs       — Public obsolete sandboxed resolver: search order, verified open, bounded read
-│   ├── SandboxedFileResolver.Paths.cs — Path-text rules, root confinement, and the link walk
-│   ├── SandboxOptions.cs              — Public options: base directory, search paths, callback, byte limit
-│   ├── SandboxedFile.cs               — Public result: key, directory, root, and bytes of a resolved file
-│   ├── SandboxException.cs            — Public exception carrying the failure kind, path, and detail
-│   ├── SandboxFailureKind.cs          — Public enumeration of the reasons a path or file is refused
 │   └── NamespaceDoc.cs                — Namespace-level XML documentation
 ├── ImageSources/
 │   ├── IImageSource.cs                — Public contract of a source: name, claimed extensions and schemes, Render

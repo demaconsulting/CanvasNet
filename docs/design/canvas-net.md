@@ -90,12 +90,7 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
   `FileReferenceException`, and `FileReferenceFailureKind` types) opens a referenced file, asks the public
   `FileAccessPolicy` unit (the hook, its built-in policies, and the `FileAccessRequest` and
   `FileAccessDecision` types) about the real path of the open file, and only then reads it; the internal
-  `RealPath` unit supplies that real path per operating system. The public, obsolete `SandboxedFileResolver`
-  unit (with its `SandboxOptions`, `SandboxedFile`, `SandboxException`, and `SandboxFailureKind` types
-  documented inline) turns an untrusted relative path into the bytes of a file inside caller-chosen
-  directories or a caller-supplied virtual file source, refusing escapes, hostile path text, and symbolic
-  links or junctions, verified on the open file; it is kept unchanged for one release and no part of the
-  library uses it any longer. `Files`
+  `RealPath` unit supplies that real path per operating system. `Files`
   depends on no other subsystem; the `ImageSources` subsystem and the satellite systems `CanvasNetVegaLite`
   and `CanvasNetScad` use `FileReferenceResolver` through its public API. See *Files Subsystem Design*
   (`files.md`).

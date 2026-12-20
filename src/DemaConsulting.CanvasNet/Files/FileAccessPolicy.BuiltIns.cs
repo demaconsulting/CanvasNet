@@ -2,7 +2,7 @@ namespace DemaConsulting.CanvasNet.Files;
 
 /// <summary>
 ///     The built-in policies of <see cref="FileAccessPolicy"/>: allow all, under roots, no symbolic links, combined,
-///     delegate and anchored, plus the link match that no-symlinks shares with <see cref="SandboxedFileResolver"/>. The policies
+///     delegate and anchored, plus the link match of no-symlinks. The policies
 ///     are private so that callers depend only on the factory members and the abstract contract.
 /// </summary>
 public abstract partial class FileAccessPolicy
@@ -12,8 +12,8 @@ public abstract partial class FileAccessPolicy
 
     /// <summary>
     ///     Determines whether the real path of a file is the real location of a trusted anchor followed by the path as
-    ///     written below it, so no link lies below the anchor. Shared by <see cref="NoSymlinks"/> and
-    ///     <see cref="SandboxedFileResolver"/>, which must tell an unknown anchor from a link.
+    ///     written below it, so no link lies below the anchor. Used by <see cref="NoSymlinks"/>, which must tell an
+    ///     unknown anchor from a link.
     /// </summary>
     /// <remarks>
     ///     <para>

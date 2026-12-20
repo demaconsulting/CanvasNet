@@ -971,6 +971,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverRaceTests.cs"  # unit tests (race-free check)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceExceptionTests.cs"     # unit tests (exception)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileTestSupport.cs"                 # shared test support
+      - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxTestSupport.cs"              # shared test support (temporary tree, virtual files)
 
   # CanvasNet-Files-FileAccessPolicy Review (one per unit)
   - id: CanvasNet-Files-FileAccessPolicy
@@ -1007,30 +1008,6 @@ reviews:
       - "src/DemaConsulting.CanvasNet/Files/NativeMethods.cs"  # unit source (operating-system calls)
       - "src/DemaConsulting.CanvasNet/Files/FileOpenHooks.cs"  # unit source (test seams)
       - "test/DemaConsulting.CanvasNet.Tests/Files/RealPathTests.cs"  # unit tests
-
-  # CanvasNet-Files-SandboxedFileResolver Review (one per unit)
-  - id: CanvasNet-Files-SandboxedFileResolver
-    title: Review that CanvasNet Files SandboxedFileResolver Implementation is Correct
-    context:
-      - "docs/design/canvas-net.md"
-      - "docs/reqstream/canvas-net.yaml"
-      - "docs/design/canvas-net/files.md"
-      - "docs/reqstream/canvas-net/files.yaml"
-    paths:
-      - "docs/reqstream/canvas-net/files/sandboxed-file-resolver.yaml"  # unit requirements
-      - "docs/design/canvas-net/files/sandboxed-file-resolver.md"      # unit design
-      - "docs/verification/canvas-net/files/sandboxed-file-resolver.md"  # unit verification
-      - "docs/sysml2/model/canvas-net/files/sandboxed-file-resolver.sysml"  # unit model
-      - "src/DemaConsulting.CanvasNet/Files/SandboxedFileResolver*.cs"  # unit source (resolver and path rules)
-      - "src/DemaConsulting.CanvasNet/Files/SandboxOptions.cs"          # unit source (options)
-      - "src/DemaConsulting.CanvasNet/Files/SandboxedFile.cs"           # unit source (result)
-      - "src/DemaConsulting.CanvasNet/Files/SandboxException.cs"        # unit source (failure)
-      - "src/DemaConsulting.CanvasNet/Files/SandboxFailureKind.cs"      # unit source (failure kinds)
-      - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxedFileResolverTests.cs"      # unit tests
-      - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxedFileResolverLinkTests.cs"  # unit tests (link walk)
-      - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxedFileResolverRaceTests.cs"  # unit tests (post-open check)
-      - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxExceptionTests.cs"           # unit tests (exception)
-      - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxTestSupport.cs"              # shared test support
 
   # CanvasNet-ImageSources Review (one per subsystem)
   - id: CanvasNet-ImageSources

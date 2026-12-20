@@ -2,71 +2,16 @@
 # Software Subsystem Requirements for Files
 #
 # These requirements decompose the CanvasNet system's file access into the Files subsystem's own responsibility:
-# resolving a path to the bytes of a file - either a referenced file that a host-chosen file-access policy approves
-# after the file was opened (the FileReferenceResolver, FileAccessPolicy and RealPath units), or an untrusted
-# relative path confined to caller-chosen directories (the SandboxedFileResolver unit) - refusing what is never
-# safe, and reporting each refusal in a form a caller can map to its own error type. Each requirement here links
-# down to the unit requirements that implement it.
+# resolving a path to the bytes of a referenced file that a host-chosen file-access policy approves after the file
+# was opened (the FileReferenceResolver, FileAccessPolicy and RealPath units), refusing what is never safe, and
+# reporting each refusal in a form a caller can map to its own error type. Each requirement here links down to the
+# unit requirements that implement it.
 
 sections:
   - title: CanvasNet Requirements
     sections:
       - title: Files Requirements
         requirements:
-          - id: CanvasNet-Files-Resolution
-            title: >-
-              The Files subsystem shall resolve a relative path against a base directory, additional search
-              paths, or the directory of a previously resolved file, taking the first file that exists,
-              treating every spelling of a path as one file, reading each distinct file once per resolver,
-              and reporting a path that names no file as no file rather than a failure.
-            justification: |
-              Hosts and libraries that read files named by untrusted text need one deterministic search
-              order and a clear distinction between "not there" and "refused".
-            children:
-              - CanvasNet-Files-SandboxedFileResolver-Resolution
-              - CanvasNet-Files-SandboxedFileResolver-MissingFiles
-              - CanvasNet-Files-SandboxedFileResolver-Cache
-              - CanvasNet-Files-SandboxedFileResolver-Deprecated
-            tests:
-              - SandboxedFileResolver_Resolve_RelativePathUsesBaseDirectoryThenSearchPaths
-              - SandboxedFileResolver_Resolve_MissingFileReturnsNullAndNoSourceHasNone
-              - SandboxedFileResolver_Resolve_CacheRequestsEachCandidateOncePerResolver
-
-          - id: CanvasNet-Files-Confinement
-            title: >-
-              The Files subsystem shall confine every sandboxed path (a path resolved by the folder sandbox) to
-              the configured directories: it shall reject an empty, absolute, rooted, drive, UNC, colon, or
-              control-character sandboxed path and one that leaves the root it is derived from, before any
-              file-system access or callback request, while allowing dot-dot segments that stay inside the root.
-            justification: |
-              A sandboxed path may come from an untrusted source and must never become a way to read arbitrary
-              files of the host.
-            children:
-              - CanvasNet-Files-SandboxedFileResolver-PathText
-              - CanvasNet-Files-SandboxedFileResolver-Confinement
-            tests:
-              - SandboxedFileResolver_Resolve_HostilePathTextIsRejectedWithoutAnyAccess
-              - SandboxedFileResolver_Resolve_DotDotInsideRootNormalizesAndEscapeIsRejected
-
-          - id: CanvasNet-Files-LinkRefusal
-            title: >-
-              The Files subsystem shall refuse a sandboxed file that is, or lies beneath, a symbolic link or
-              junction below its root, whatever the link's target and including a dangling link and a link
-              swapped into the directory tree between the link check and the open, shall trust the root itself,
-              and shall fail closed whenever it cannot decide.
-            justification: |
-              A link inside an allowed directory can point anywhere on the host; refusing links is simpler
-              and safer than resolving them, and another process must not be able to slip a link in after the
-              check.
-            children:
-              - CanvasNet-Files-SandboxedFileResolver-Links
-              - CanvasNet-Files-SandboxedFileResolver-RaceFree
-            tests:
-              - SandboxedFileResolver_Resolve_LinkedDirectoryIsRejectedBeforeOpen
-              - SandboxedFileResolver_Resolve_MissingFinalComponentIsProbedAndDanglingLinkIsRejected
-              - SandboxedFileResolver_Resolve_ProbeFailureFailsClosed
-              - Files_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile
-
           - id: CanvasNet-Files-ResolverCallback
             title: >-
               The Files subsystem shall, when a file resolver callback is supplied, obtain files only from that
@@ -77,11 +22,8 @@ sections:
               Hosts that serve files from memory, archives, or a database need complete control of file access,
               and the callback is untrusted code whose failures must not leak as raw exceptions.
             children:
-              - CanvasNet-Files-SandboxedFileResolver-ResolverCallback
               - CanvasNet-Files-FileReferenceResolver-Callback
             tests:
-              - SandboxedFileResolver_Resolve_ResolverModeUsesNormalizedLogicalPathsWithoutFileSystem
-              - SandboxedFileResolver_Resolve_CallbackFailureIsCannotReadAndCancellationPassesThrough
               - Files_ResolverCallback_ReferenceResolverUsesOnlyTheCallbackAndReportsItsFailure
 
           - id: CanvasNet-Files-BoundedReading
@@ -95,34 +37,11 @@ sections:
               files, an inaccessible file must not be mistaken for a missing one, and callers need to abandon
               slow reads.
             children:
-              - CanvasNet-Files-SandboxedFileResolver-Reading
-              - CanvasNet-Files-SandboxedFileResolver-SizeLimit
-              - CanvasNet-Files-SandboxedFileResolver-FileLimit
-              - CanvasNet-Files-SandboxedFileResolver-Cancellation
               - CanvasNet-Files-FileReferenceResolver-Reading
               - CanvasNet-Files-FileReferenceResolver-Limits
               - CanvasNet-Files-FileReferenceResolver-Cancellation
             tests:
-              - SandboxedFileResolver_Resolve_ExistingFileOpenFailureIsCannotRead
-              - SandboxedFileResolver_Resolve_MaxFileBytesAtLimitAndOneOver
-              - SandboxedFileResolver_Resolve_MaxFilesAtLimitAndOneOver
-              - SandboxedFileResolver_Resolve_CanceledTokenStopsBeforeAnyRequest
               - Files_BoundedReading_FileLimit_RefusesTheExtraFileBeforeItIsOpened
-
-          - id: CanvasNet-Files-FailureReporting
-            title: >-
-              The Files subsystem shall report every refusal and read failure of a sandboxed path as a
-              SandboxException that carries a failure kind, the path concerned, and a kind-specific detail,
-              never discloses a host directory in its message, and shall reject invalid sandbox configuration
-              immediately.
-            justification: |
-              Callers must be able to map a refusal to their own error type, wording, and location without
-              parsing text, and must be able to show it to the author of an untrusted path safely.
-            children:
-              - CanvasNet-Files-SandboxedFileResolver-Failures
-            tests:
-              - SandboxException_Constructor_EveryKind_KeepsFactsAndHidesHostPath
-              - SandboxedFileResolver_Constructor_InvalidArguments_Throw
 
           - id: CanvasNet-Files-ReferenceResolution
             title: >-
@@ -184,7 +103,6 @@ sections:
               - CanvasNet-Files-RealPath-ExactCase
               - CanvasNet-Files-RealPath-Identity
               - CanvasNet-Files-FileReferenceResolver-ExactCase
-              - CanvasNet-Files-SandboxedFileResolver-RaceFree
             tests:
               - "windows@Files_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"
               - "ubuntu@Files_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"

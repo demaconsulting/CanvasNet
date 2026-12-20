@@ -177,7 +177,7 @@ Windows and macOS (the platform comparer is used for the file keys and the root 
   the parser's gate and the evaluator's gate are never held at the same time, because phase A finishes before
   phase B starts, so there is no lock-ordering hazard.
 
-**Behavior change from the folder sandbox.** Moving from the core `SandboxedFileResolver` to `FileReferenceResolver`
+**Behavior change from the removed folder sandbox.** Moving from the former core `SandboxedFileResolver` to `FileReferenceResolver`
 changed the default: includes are no longer confined to the base directory and library paths, `..`, absolute paths and
 links are followed under the default `AllowAll` policy, and a host restores the confinement with
 `FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(...), FileAccessPolicy.NoSymlinks)`. A dangling link is a

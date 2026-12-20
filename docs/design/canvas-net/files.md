@@ -4,10 +4,9 @@
 
 The `Files` subsystem is the seventh software subsystem in CanvasNet. It reads the files that documents reference
 (an SVG image link, an OpenSCAD include, a Vega-Lite data URL): it finds the file, refuses what is never safe,
-lets the host decide which files may be read, and reads a bounded number of bytes. It consists of four units:
-`FileReferenceResolver` and `FileAccessPolicy` (the public referenced-file engine and its policy hook), the internal
-`RealPath` unit (the operating-system facts of an open file), and `SandboxedFileResolver` (the public folder sandbox
-that predates the policy model, now obsolete and kept unchanged for one release).
+lets the host decide which files may be read, and reads a bounded number of bytes. It consists of three units:
+`FileReferenceResolver` and `FileAccessPolicy` (the public referenced-file engine and its policy hook), and the
+internal `RealPath` unit (the operating-system facts of an open file).
 
 ### Overview
 
@@ -15,16 +14,15 @@ The `Files` subsystem exists so that the rules for files named by documents are 
 once, instead of in every format package. It is public core API, not an internal helper: a library user that reads
 files named by documents can apply exactly the rules the CanvasNet packages use.
 
-Two models live side by side. The **policy model** (`FileReferenceResolver` with a `FileAccessPolicy`) follows
+The **policy model** (`FileReferenceResolver` with a `FileAccessPolicy`) follows
 references the way Pandoc does - relative, dot-dot and absolute paths and symbolic links - and lets the host restrict
 them with a policy that is asked about the **real path of the opened file**, so a decision cannot be raced by
 another process that changes the directory tree. The policy model is what the `ImageSources` subsystem and the
 `CanvasNetVegaLite` and `CanvasNetScad` systems use, each under the policy its caller chose (`AllowAll` by default,
-so the folder of a document is the base of its relative references, not a boundary). The **sandbox model**
-(`SandboxedFileResolver`) confines untrusted relative paths to caller-chosen folders and refuses links; it is marked
-`[Obsolete]` (a warning whose message names the migration to `FileReferenceResolver` with
-`FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(...), FileAccessPolicy.NoSymlinks)`), keeps its unchanged,
-race-free behavior for one release, and is used by no part of the library any longer.
+so the folder of a document is the base of its relative references, not a boundary). A host that must confine
+untrusted relative paths to folders and refuse links uses
+`FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(...), FileAccessPolicy.NoSymlinks)`; the folder sandbox of
+earlier versions (`SandboxedFileResolver`) was removed.
 
 Whatever the model or policy, the subsystem refuses network paths (UNC and `//host`), device paths (on Windows also a
 path with a reserved device name such as `NUL`, `CON`, `COM1` or `NUL.txt` in any component), alternate data
@@ -63,12 +61,6 @@ the lexical pre-check of a path as written keeps the platform rule (case-insensi
   regular file and what its real path is, the real location of a folder, and the path comparison rules; the only
   place in the library that calls the operating system directly (`NativeMethods`); see *RealPath Unit Design*
   (`files/real-path.md`)
-- **SandboxedFileResolver** - the public, obsolete folder sandbox (`SandboxedFileResolver`) with its options
-  (`SandboxOptions`), result (`SandboxedFile`), and failure reporting (`SandboxException`, `SandboxFailureKind`):
-  validates the path text,
-  confines each candidate to its root, refuses symbolic links and junctions before the open and verifies the open
-  file after it, reads with a byte bound, supports a caller-supplied callback, and caches per instance; see
-  *SandboxedFileResolver Unit Design* (`files/sandboxed-file-resolver.md`)
 
 ### Interfaces
 
@@ -83,12 +75,8 @@ The units collaborate in one direction:
 ```mermaid
 flowchart LR
     Caller --> FileReferenceResolver
-    Caller --> SandboxedFileResolver
     FileReferenceResolver --> FileAccessPolicy
     FileReferenceResolver --> RealPath
-    SandboxedFileResolver --> FileReferenceResolver
-    SandboxedFileResolver --> RealPath
-    SandboxedFileResolver --> FileAccessPolicy
     FileAccessPolicy --> RealPath
 ```
 
@@ -98,11 +86,7 @@ and reads from the handle. The policy's base directory is the host-chosen direct
 from, never a referring document's folder: a source that reads its own files for a linked document receives the
 policy anchored at the origin of the outer chain (the internal `FileAccessPolicy.AnchoredAt`). The internal
 `FileReferenceResolver.ResolveTopLevel` reads the top-level file a host named (the document being rendered) without
-judging it by the policy; its references are judged from its own folder. `SandboxedFileResolver` keeps its own
-search, link walk, and cache, and
-delegates the open, the handle facts, and the post-open link check (the link match of the `NoSymlinks` policy,
-`MatchesWithoutLinks`, anchored at the root) to the same code, plus the bounded read of `FileReferenceResolver`
-(`ReadBounded`). The built-in policies use `RealPath` to compare paths and to find the real location of a root or
+judging it by the policy; its references are judged from its own folder. The built-in policies use `RealPath` to compare paths and to find the real location of a root or
 anchor folder.
 
 ### Dependencies
@@ -118,7 +102,7 @@ depend on it through its public API (see *Callers*).
 
 ### Callers
 
-`FileReferenceResolver`, `FileAccessPolicy`, and `SandboxedFileResolver` are public API entry points, invoked
+`FileReferenceResolver` and `FileAccessPolicy` are public API entry points, invoked
 directly by consumers of the CanvasNet package. `FileReferenceResolver` is also used internally by the
 `ImageSources` subsystem (the `FolderImageResolver` unit resolves every file link of a document relative to its
 folder, reads the top-level file of a render by path with `ResolveTopLevel`, and maps a denial to the warning
@@ -127,4 +111,4 @@ packages: `CanvasNetVegaLite`'s `DataFileResolver` unit (every local data file o
 `ScadFileResolver` unit (every `include` and `use`), and `CanvasNetPlantUml`'s `PlantUmlPreprocessor` unit (every
 `!include`, `!include_once`, and `!include_many` file). Each of those units keeps its own exception types, message
 wording, locations, limits, and text decoding and translates every `FileReferenceException` it receives, keeping it
-as the inner exception. No part of the library calls `SandboxedFileResolver` any longer.
+as the inner exception.

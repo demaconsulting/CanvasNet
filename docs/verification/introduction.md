@@ -38,8 +38,8 @@ constituent software items, specifically:
   `PathStroker`, `GradientPaint`, and `TilePaint`
 - **Fonts (Subsystem)** — TrueType (`glyf`-based) SFNT font loading and glyph-outline extraction:
   `TrueTypeFont` and `SystemFontCatalog`
-- **Files (Subsystem)** — Access to referenced files: the `FileReferenceResolver`, `FileAccessPolicy`, `RealPath`,
-  and the obsolete `SandboxedFileResolver` units and their supporting types
+- **Files (Subsystem)** — Access to referenced files: the `FileReferenceResolver`, `FileAccessPolicy`, and `RealPath`
+  units and their supporting types
 - **ImageSources (Subsystem)** — Linked-picture support: the `ImageSourceContract`, `FolderImageResolver`, and
   `RasterImageSource` units and their supporting types
 - **Positions (Subsystem)** — Feature positions of a rendered picture: the `ImagePosition`, `PositionSelector`, and

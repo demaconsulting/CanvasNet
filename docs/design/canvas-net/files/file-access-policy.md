@@ -9,7 +9,7 @@ four source files in the `DemaConsulting.CanvasNet.Files` namespace:
   internal `RequiresRealPath`, `PreCheck`, and `AnchoredAt` members
 - `FileAccessPolicy.BuiltIns.cs` - the private built-in policies (`AllowAllPolicy`, `UnderRootsPolicy`,
   `NoSymlinksPolicy`, `CombinedPolicy`, `DelegatePolicy`, `AnchoredPolicy`) and the internal link match
-  `MatchesWithoutLinks` that `NoSymlinks` shares with `SandboxedFileResolver`
+  `MatchesWithoutLinks` of `NoSymlinks`
 - `FileAccessRequest.cs` - `FileAccessRequest` (public sealed record): the facts a policy decides about
 - `FileAccessDecision.cs` - `FileAccessDecision` (public sealed record): the answer
 
@@ -88,8 +88,7 @@ code, with no open in progress) is evaluated by resolving now.
   An anchor whose real location is unknown, or was not captured, is a denial. The comparison itself is the internal
   static `MatchesWithoutLinks(anchor, canonicalAnchor, requestedPath, exactRequestedPath, realPath)`, which resolves
   nothing and answers `true` (no link below the anchor), `false` (a link), or `null` (the anchor's real location is
-  unknown); `SandboxedFileResolver` calls it with its root and the root's real location captured before the walk and the
-  open, and maps `false` to `ThroughLink` and `null` to `LinkCheckFailed`. Inside a `FromDelegate` policy the resolver
+  unknown). Inside a `FromDelegate` policy the resolver
   does not know the anchor, so `NoSymlinks` there denies (compose with `Combine` instead).
 - `Combine(...)` - validates the list, flattens nested combinations, returns a single policy unchanged.
   `RequiresRealPath` is true when any part needs it; `PreCheck` returns the first part's denial; `Check` returns the
@@ -133,8 +132,7 @@ only fail to match. A host that calls `Check` directly must pass `RealPath` in i
 
 #### Callers
 
-`FileReferenceResolver` asks the policy for every opened file; `SandboxedFileResolver` uses the `NoSymlinks` link match
-(`MatchesWithoutLinks`), anchored at the root, to verify its open file. `FolderImageResolver` (`ImageSources`) anchors
+`FileReferenceResolver` asks the policy for every opened file. `FolderImageResolver` (`ImageSources`) anchors
 its policy with `AnchoredAt` for each request it hands to a source. Host applications create policies through the
 factories or subclass the type and pass them as the `FileAccess` option of `FolderImageResolverOptions`,
 `ScadOpenOptions`, `VegaLiteOpenOptions` and the Viewer options.

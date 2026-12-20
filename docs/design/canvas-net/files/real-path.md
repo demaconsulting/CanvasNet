@@ -34,7 +34,7 @@ The unit's behavior is specified by the `CanvasNet-Files-RealPath-*` requirement
 
 **`HandleFacts`** (readonly record struct): `IsRegularFile` (`bool?`) and `FinalPath` (`string?`); `null` means the
 platform cannot tell. **`PathComparison`**: `OrdinalIgnoreCase` on Windows and macOS, `Ordinal` elsewhere; used only for
-paths as written (the lexical pre-check of a policy, the lexical confinement of the sandbox, Windows drive roots), never
+paths as written (the lexical pre-check of a policy, Windows drive roots), never
 for a decision about a real path and never for cache keys (the resolver caches use ordinal keys). Real paths are
 always compared with `StringComparison.Ordinal` (on macOS after both sides are brought into Unicode composed form),
 because Windows per-directory case sensitivity and case-sensitive APFS make two names that differ only in letter case
@@ -206,6 +206,5 @@ identity is never treated as a match.
 #### Callers
 
 `FileReferenceResolver` (open, handle facts, on-disk spelling and its confirmation), `FileAccessPolicy` (comparison,
-real folder locations in their on-disk letter case, short names and the on-disk spelling of a written path), and
-`SandboxedFileResolver` (open, handle facts and confirmation of its verified open). The tests reach the unit through the
+real folder locations in their on-disk letter case, short names and the on-disk spelling of a written path). The tests reach the unit through the
 core assembly's `InternalsVisibleTo` grant.

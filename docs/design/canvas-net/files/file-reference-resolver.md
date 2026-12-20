@@ -137,7 +137,7 @@ file; with `MaxFiles` set, no more than that many distinct keys are opened or re
   directory = the candidate's origin, requested path, real path) and asks the policy. An exception other than
   `OperationCanceledException`, or a `null` decision, is a denial with the reason `the file-access policy failed`; a
   denial throws `AccessDenied` with the policy's name, reason and hint and both paths.
-- `ReadBounded` (internal static, shared with `SandboxedFileResolver`) - checks a reported length first, then reads in
+- `ReadBounded` (internal static) - checks a reported length first, then reads in
   8 KiB chunks, stops as soon as the running length exceeds the limit, and observes the token after each chunk.
 - `ParseFileUri(text, out localPath)` (internal static) with the nested `FileUriKind` - classifies a text as a `file:`
   URI for the consumers that accept one: `NotFileUri` (no `file:` prefix, case-insensitive), `Local` (no host; the
@@ -207,7 +207,7 @@ releases compared full-path keys ignoring letter case on Windows and macOS.
 `FileReferenceResolver` is a public API entry point for consumers of the CanvasNet package. Inside the library it is
 used by `FolderImageResolver` (`ImageSources`; every file link, and `ResolveTopLevel` for the file of a render by
 path), by `DataFileResolver` (`CanvasNetVegaLite`) and by `ScadFileResolver` (`CanvasNetScad`), each with the policy
-its caller chose; the obsolete `SandboxedFileResolver` reuses its `ReadBounded`, and `FolderImageResolver` and the
+its caller chose; `FolderImageResolver` and the
 Vega-Lite `FeatureCatalog` share its `ParseFileUri`. The tests in
 `test/DemaConsulting.CanvasNet.Tests/Files/` call it
 directly and reach the internal hooks constructor through the core assembly's `InternalsVisibleTo` grant to the test

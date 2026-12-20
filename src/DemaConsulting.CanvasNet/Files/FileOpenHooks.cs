@@ -7,8 +7,8 @@ namespace DemaConsulting.CanvasNet.Files;
 ///     between the open and the check, deterministically and without timing.
 /// </summary>
 /// <remarks>
-///     Used only through the internal constructors of <see cref="FileReferenceResolver"/> and
-///     <see cref="SandboxedFileResolver"/>; production code never supplies hooks. Every member is optional.
+///     Used only through the internal constructor of <see cref="FileReferenceResolver"/>; production code never
+///     supplies hooks. Every member is optional.
 /// </remarks>
 internal sealed class FileOpenHooks
 {
