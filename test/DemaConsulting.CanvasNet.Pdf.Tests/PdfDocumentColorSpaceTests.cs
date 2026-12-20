@@ -314,6 +314,163 @@ public class PdfDocumentColorSpaceTests
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
     }
 
+    // ---- cyclic and over-deep color spaces ----
+
+    /// <summary>
+    ///     Proves an <c>/ICCBased</c> color space whose <c>/Alternate</c> refers back to the same color space has "no usable
+    ///     /Alternate" (instead of overflowing the stack) and resolves to the device space implied by <c>/N</c>:
+    ///     <c>DeviceGray</c> for <c>/N 1</c>, as other viewers render the file.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_ColorSpace_IccBasedSelfAlternate_FallsBackToDeviceGrayFromN()
+    {
+        // Arrange: object 5 is [/ICCBased 6 0 R]; object 6's /Alternate is object 5 itself.
+        var pdf = BuildPdf(
+            100,
+            100,
+            "/CS0 cs 0.25 sc 10 10 80 80 re f",
+            "/ColorSpace << /CS0 5 0 R >>",
+            "[/ICCBased 6 0 R]"u8.ToArray(),
+            Stream("<< /N 1 /Alternate 5 0 R /Length 7 >>", "garbage"u8.ToArray()));
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert: painted as DeviceGray 0.25 with no note
+        Assert.Equal(new Rgba32(64, 64, 64, 255), outcome.Surface[50, 50]);
+        Assert.Empty(outcome.Notes);
+    }
+
+    /// <summary>
+    ///     Proves a cycle of two <c>/ICCBased</c> color spaces (each one's <c>/Alternate</c> is the other) also ends cleanly and
+    ///     resolves through <c>/N</c> (here <c>DeviceRGB</c>).
+    /// </summary>
+    [Fact]
+    public void PdfDocument_ColorSpace_IccBasedAlternateCycle_FallsBackToDeviceRgbFromN()
+    {
+        // Arrange: 5 -> stream 6 -> alternate 7 -> stream 8 -> alternate 5
+        var pdf = BuildPdf(
+            100,
+            100,
+            "/CS0 cs 0 0 1 sc 10 10 80 80 re f",
+            "/ColorSpace << /CS0 5 0 R >>",
+            "[/ICCBased 6 0 R]"u8.ToArray(),
+            Stream("<< /N 3 /Alternate 7 0 R /Length 7 >>", "garbage"u8.ToArray()),
+            "[/ICCBased 8 0 R]"u8.ToArray(),
+            Stream("<< /N 3 /Alternate 5 0 R /Length 7 >>", "garbage"u8.ToArray()));
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.Equal(new Rgba32(0, 0, 255, 255), outcome.Surface[50, 50]);
+        Assert.Empty(outcome.Notes);
+    }
+
+    /// <summary>
+    ///     Proves a chain of <c>/ICCBased</c> alternates nested deeper than the supported limit (no cycle) also ends cleanly: the
+    ///     over-deep alternate counts as unusable and the page still paints through <c>/N</c>.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_ColorSpace_IccBasedAlternateChainTooDeep_FallsBackToDeviceGrayFromN()
+    {
+        // Arrange: 40 distinct /ICCBased color spaces, each one's /Alternate being the next
+        const int links = 40;
+        var bodies = new List<byte[]>();
+        for (var i = 0; i < links; i++)
+        {
+            var arrayNumber = 5 + (2 * i);
+            bodies.Add(Encoding.ASCII.GetBytes($"[/ICCBased {arrayNumber + 1} 0 R]"));
+            var alternate = i + 1 < links ? $"/Alternate {arrayNumber + 2} 0 R " : string.Empty;
+            bodies.Add(Stream($"<< /N 1 {alternate}/Length 7 >>", "garbage"u8.ToArray()));
+        }
+
+        var pdf = BuildPdf(
+            100, 100, "/CS0 cs 0.25 sc 10 10 80 80 re f", "/ColorSpace << /CS0 5 0 R >>", [.. bodies]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.Equal(new Rgba32(64, 64, 64, 255), outcome.Surface[50, 50]);
+        Assert.Empty(outcome.Notes);
+    }
+
+    /// <summary>
+    ///     Proves color spaces that nest themselves (an <c>/Indexed</c> base, a <c>/Separation</c>/<c>/DeviceN</c> alternate, a
+    ///     <c>/Pattern</c> base) end with a malformed-data note instead of overflowing the stack, for a color space that
+    ///     refers to itself and for a cycle of two objects.
+    /// </summary>
+    [Theory]
+    [InlineData("[/Indexed 5 0 R 1 <000000FFFFFF>]", null)]
+    [InlineData("[/Indexed 6 0 R 1 <000000FFFFFF>]", "[/Indexed 5 0 R 1 <000000FFFFFF>]")]
+    [InlineData("[/Separation /Spot 5 0 R << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>]", null)]
+    [InlineData("[/Separation /Spot 6 0 R << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>]", "[/DeviceN [/Spot] 5 0 R << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>]")]
+    [InlineData("[/Pattern 5 0 R]", null)]
+    [InlineData("[/Pattern 6 0 R]", "[/Pattern 5 0 R]")]
+    public void PdfDocument_ColorSpace_NestedColorSpaceCycle_NotesMalformedData(string object5, string? object6)
+    {
+        // Arrange
+        var extra = object6 is null
+            ? new[] { Encoding.ASCII.GetBytes(object5) }
+            : [Encoding.ASCII.GetBytes(object5), Encoding.ASCII.GetBytes(object6)];
+        var pdf = BuildPdf(100, 100, "/CS0 cs 1 sc 10 10 80 80 re f", "/ColorSpace << /CS0 5 0 R >>", extra);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
+    }
+
+    /// <summary>
+    ///     Proves a tint transform that is a <c>/FunctionType 3</c> stitching function whose <c>/Functions</c> refers back to itself ends
+    ///     with a malformed-data note instead of overflowing the stack.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_ColorSpace_TintTransformStitchingCycle_NotesMalformedData()
+    {
+        // Arrange: object 6 is a stitching function whose only sub-function is object 6
+        var pdf = BuildPdf(
+            100,
+            100,
+            "/CS0 cs 1 sc 10 10 80 80 re f",
+            "/ColorSpace << /CS0 5 0 R >>",
+            "[/Separation /Spot /DeviceGray 6 0 R]"u8.ToArray(),
+            Stream("<< /FunctionType 3 /Domain [0 1] /Functions [6 0 R] /Bounds [] /Encode [0 1] /Length 0 >>", []));
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
+    }
+
+    /// <summary>
+    ///     Proves a soft-mask transparency group whose <c>/CS</c> refers back to itself is resolved cleanly (the render completes
+    ///     and the empty luminosity mask applies) instead of overflowing the stack.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_ColorSpace_SoftMaskGroupSelfReferencingCs_RendersWithoutOverflow()
+    {
+        // Arrange: object 5 is the mask group Form whose /Group /CS is the self-referencing Indexed color space 6
+        var pdf = BuildPdf(
+            100,
+            100,
+            "/GS0 gs 1 0 0 rg 10 10 80 80 re f",
+            "/ExtGState << /GS0 << /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >>",
+            Stream(
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Group << /S /Transparency /CS 6 0 R >> /Length 0 >>",
+                []),
+            "[/Indexed 6 0 R 1 <000000FFFFFF>]"u8.ToArray());
+
+        // Act
+        using var surface = Render(pdf);
+
+        // Assert: the empty luminosity group masks the fill out entirely, leaving the background
+        Assert.Equal(Background, surface[50, 50]);
+    }
+
     // ---- images ----
 
     /// <summary>Proves a default-decode 8-bit Lab image maps its normalized samples across L 0..100 and the /Range.</summary>

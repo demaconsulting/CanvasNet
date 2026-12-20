@@ -425,6 +425,21 @@ paint nothing, because their components are not device colors, and are noted as 
 A color-space name that resolves back to itself, directly or through a cycle of names, paints nothing and is noted as
 malformed data, instead of recursing until the call stack is exhausted.
 
+#### CanvasNetPdf-PdfDocument-CyclicColorSpacesEndCleanly: Cyclic and Over-Deep Color Spaces End Cleanly
+
+**Tests**: `PdfDocument_ColorSpace_IccBasedSelfAlternate_FallsBackToDeviceGrayFromN`,
+`PdfDocument_ColorSpace_IccBasedAlternateCycle_FallsBackToDeviceRgbFromN`,
+`PdfDocument_ColorSpace_IccBasedAlternateChainTooDeep_FallsBackToDeviceGrayFromN`,
+`PdfDocument_ColorSpace_NestedColorSpaceCycle_NotesMalformedData` (`[Theory]`),
+`PdfDocument_ColorSpace_TintTransformStitchingCycle_NotesMalformedData`,
+`PdfDocument_ColorSpace_SoftMaskGroupSelfReferencingCs_RendersWithoutOverflow`
+
+An `/ICCBased` space whose `/Alternate` is the space itself, a cycle of two such spaces, or a chain of 40 of them
+paints with the device space implied by `/N` (gray `64` for `0.25` in `DeviceGray`, blue for `0 0 1` in `DeviceRGB`)
+and records no note. An `/Indexed` base, a `/Separation` or `/DeviceN` alternate and a `/Pattern` base that refer to
+themselves or to each other, and a tint transform that is a stitching function naming itself, end with a
+`pdf-color-space-malformed` note. A soft-mask group whose `/CS` refers to itself renders to the end.
+
 #### CanvasNetPdf-PdfDocument-TransparencyGroupMalformedGeometry: A Group With an Unreadable Matrix Is Painted Plainly
 
 **Test**: `PdfDocument_Render_TransparencyGroupWithMalformedMatrix_PaintsContentWithoutGroupEffects`

@@ -258,10 +258,11 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     The maximum number of nested <c>/Resources/ColorSpace</c> name lookups
-    ///     <see cref="ResolveColorSpaceByName"/>/<see cref="ResolveColorSpaceValue"/> allow before
-    ///     failing closed. A malformed or adversarial PDF can declare a color-space name that
-    ///     resolves (directly, or via a cycle of several names) back to itself; without this bound
+    ///     The maximum nesting depth <see cref="ResolveColorSpaceValue"/> allows before failing
+    ///     closed, for every nested color-space resolution (name lookups, <c>/ICCBased</c>
+    ///     alternates, <c>/Indexed</c> bases, <c>/Separation</c>/<c>/DeviceN</c> alternates and
+    ///     <c>/Pattern</c> bases). A malformed or adversarial PDF can declare a color space that
+    ///     resolves (directly, or via a cycle of several objects) back to itself; without this bound
     ///     such a document would recurse until the process' call stack is exhausted, raising an
     ///     unrecoverable <see cref="StackOverflowException"/> that crashes the whole process rather
     ///     than failing this document open/render call alone.
@@ -269,10 +270,39 @@ public sealed partial class PdfDocument
     private const int MaxColorSpaceRecursionDepth = 32;
 
     /// <summary>
-    ///     The current color-space name resolution recursion depth, incremented/decremented around
-    ///     every <see cref="ResolveColorSpaceByName"/> call.
+    ///     The current color-space resolution recursion depth, incremented/decremented around
+    ///     every <see cref="ResolveColorSpaceValue"/> call - the single guarded entry that every
+    ///     nested resolution (name lookup, <c>/ICCBased</c> alternate, <c>/Indexed</c> base,
+    ///     <c>/Separation</c>/<c>/DeviceN</c> alternate, <c>/Pattern</c> base) goes through.
     /// </summary>
     private int _colorSpaceRecursionDepth;
+
+    /// <summary>
+    ///     The color-space values (array objects, and non-device names as <c>name:{text}</c> keys)
+    ///     currently being resolved on the active call path; a value met again while it is still
+    ///     being resolved is a direct cycle, detected at once instead of after
+    ///     <see cref="MaxColorSpaceRecursionDepth"/> levels. Always empty between top-level resolutions.
+    /// </summary>
+    private readonly HashSet<object> _colorSpacesInProgress = [];
+
+    /// <summary>
+    ///     Marks an <see cref="InvalidDataException"/> as a color-space cycle or over-depth failure. The
+    ///     exception stays an <see cref="InvalidDataException"/> (so every existing reader-failure
+    ///     handler treats it as malformed data) and carries a <see cref="Exception.Data"/> marker that
+    ///     <see cref="TryResolveIccAlternate"/> alone recognizes, to treat the alternate as unusable.
+    /// </summary>
+    private const string ColorSpaceCycleMarker = "DemaConsulting.CanvasNet.Pdf.ColorSpaceCycle";
+
+    /// <summary>Creates the exception thrown when a color-space resolution meets a cycle or nests too deeply.</summary>
+    private static InvalidDataException ColorSpaceCycle(string message)
+    {
+        var exception = new InvalidDataException(message);
+        exception.Data[ColorSpaceCycleMarker] = true;
+        return exception;
+    }
+
+    /// <summary>Determines whether <paramref name="exception"/> was created by <see cref="ColorSpaceCycle"/>.</summary>
+    private static bool IsColorSpaceCycle(Exception exception) => exception.Data.Contains(ColorSpaceCycleMarker);
 
     /// <summary>
     ///     Resolves a color-space name to a <see cref="PdfColorSpace"/>: the three device
@@ -305,12 +335,6 @@ public sealed partial class PdfDocument
                 return PdfColorSpace.Pattern(null);
         }
 
-        if (_colorSpaceRecursionDepth >= MaxColorSpaceRecursionDepth)
-        {
-            throw new InvalidDataException(
-                $"Color space '{name}' resolution exceeds the maximum supported nesting depth of {MaxColorSpaceRecursionDepth}.");
-        }
-
         var colorSpaceDictionary = _resources?.Get("ColorSpace");
         var resolvedDictionary = colorSpaceDictionary is null ? null : Resolve(colorSpaceDictionary);
         var entry = resolvedDictionary?.Get(name);
@@ -321,15 +345,7 @@ public sealed partial class PdfDocument
                 $"Color space '{name}' is not declared in /Resources/ColorSpace and is not a device color space.");
         }
 
-        _colorSpaceRecursionDepth++;
-        try
-        {
-            return ResolveColorSpaceValue(Resolve(entry));
-        }
-        finally
-        {
-            _colorSpaceRecursionDepth--;
-        }
+        return ResolveColorSpaceValue(Resolve(entry));
     }
 
     /// <summary>
@@ -355,6 +371,45 @@ public sealed partial class PdfDocument
     ///     for the documented edge cases of those two color spaces.
     /// </exception>
     private PdfColorSpace ResolveColorSpaceValue(PdfObject value)
+    {
+        // The one guard every nested color-space resolution passes through: a value met again while it is
+        // still being resolved is a cycle, and the depth is bounded for any chain that is not a cycle.
+        if (_colorSpaceRecursionDepth >= MaxColorSpaceRecursionDepth)
+        {
+            throw ColorSpaceCycle(
+                $"Color space resolution exceeds the maximum supported nesting depth of {MaxColorSpaceRecursionDepth}.");
+        }
+
+        object? key = value.Kind switch
+        {
+            PdfKind.Array => value,
+            PdfKind.Name when value.Text is not ("DeviceGray" or "DeviceRGB" or "DeviceCMYK" or "Pattern") =>
+                "name:" + value.Text,
+            _ => null,
+        };
+
+        if (key is not null && !_colorSpacesInProgress.Add(key))
+        {
+            throw ColorSpaceCycle("Color space refers back to itself.");
+        }
+
+        _colorSpaceRecursionDepth++;
+        try
+        {
+            return ClassifyColorSpaceValue(value);
+        }
+        finally
+        {
+            _colorSpaceRecursionDepth--;
+            if (key is not null)
+            {
+                _colorSpacesInProgress.Remove(key);
+            }
+        }
+    }
+
+    /// <summary>Classifies a color-space value; only <see cref="ResolveColorSpaceValue"/> calls this, under its guard.</summary>
+    private PdfColorSpace ClassifyColorSpaceValue(PdfObject value)
     {
         if (value.Kind == PdfKind.Name)
         {
@@ -513,22 +568,7 @@ public sealed partial class PdfDocument
 
         var names = ResolveColorantNames(array, isSeparation);
 
-        if (_colorSpaceRecursionDepth >= MaxColorSpaceRecursionDepth)
-        {
-            throw new InvalidDataException(
-                $"Color space '{name}' alternate resolution exceeds the maximum supported nesting depth of {MaxColorSpaceRecursionDepth}.");
-        }
-
-        PdfColorSpace alternate;
-        _colorSpaceRecursionDepth++;
-        try
-        {
-            alternate = ResolveColorSpaceValue(Resolve(array.Items[2]));
-        }
-        finally
-        {
-            _colorSpaceRecursionDepth--;
-        }
+        PdfColorSpace alternate = ResolveColorSpaceValue(Resolve(array.Items[2]));
 
         if (alternate.Kind is PdfColorSpace.Family.Pattern or PdfColorSpace.Family.Indexed
             or PdfColorSpace.Family.Separation or PdfColorSpace.Family.DeviceN)
@@ -595,11 +635,12 @@ public sealed partial class PdfDocument
     ///     (PDF 32000-1 §8.7.3.3): a 1-element array is a colored-only pattern color space
     ///     (<see cref="PdfColorSpace.PatternBase"/> is <see langword="null"/>); a 2-element array
     ///     resolves its 2nd element (recursively, via <see cref="ResolveColorSpaceValue"/>, under
-    ///     the same <see cref="_colorSpaceRecursionDepth"/> guard <see cref="ResolveColorSpaceByName"/>
-    ///     already uses) as the underlying tint color space for an uncolored tiling pattern.
+    ///     the same guard every other nested color-space resolution uses) as the underlying tint
+    ///     color space for an uncolored tiling pattern.
     /// </summary>
     /// <exception cref="InvalidDataException">
-    ///     Thrown when the recursion depth already equals <see cref="MaxColorSpaceRecursionDepth"/>.
+    ///     Thrown when the base color space refers back to itself or nests deeper than
+    ///     <see cref="MaxColorSpaceRecursionDepth"/>.
     /// </exception>
     /// <exception cref="UnsupportedImageFeatureException">
     ///     Thrown when <paramref name="array"/> does not have exactly 1 or 2 elements (feature
@@ -622,29 +663,15 @@ public sealed partial class PdfDocument
             return PdfColorSpace.Pattern(null);
         }
 
-        if (_colorSpaceRecursionDepth >= MaxColorSpaceRecursionDepth)
+        var baseSpace = ResolveColorSpaceValue(Resolve(array.Items[1]));
+        if (baseSpace.Kind == PdfColorSpace.Family.Pattern)
         {
-            throw new InvalidDataException(
-                $"Color space 'Pattern' base resolution exceeds the maximum supported nesting depth of {MaxColorSpaceRecursionDepth}.");
+            throw new UnsupportedImageFeatureException(
+                "pdf-colorspace-Pattern-nested",
+                "Color space '/Pattern' base must not itself be a '/Pattern' color space.");
         }
 
-        _colorSpaceRecursionDepth++;
-        try
-        {
-            var baseSpace = ResolveColorSpaceValue(Resolve(array.Items[1]));
-            if (baseSpace.Kind == PdfColorSpace.Family.Pattern)
-            {
-                throw new UnsupportedImageFeatureException(
-                    "pdf-colorspace-Pattern-nested",
-                    "Color space '/Pattern' base must not itself be a '/Pattern' color space.");
-            }
-
-            return PdfColorSpace.Pattern(baseSpace);
-        }
-        finally
-        {
-            _colorSpaceRecursionDepth--;
-        }
+        return PdfColorSpace.Pattern(baseSpace);
     }
 
     /// <summary>
@@ -665,7 +692,10 @@ public sealed partial class PdfDocument
     ///     <c>/ICCBased</c>, not an oversight. An <c>/Alternate</c> whose component count disagrees
     ///     with a valid <c>/N</c> is likewise ignored (the spec makes <c>/N</c> authoritative). A
     ///     structurally malformed <c>/Alternate</c> (which throws <see cref="InvalidDataException"/>)
-    ///     is not caught, and propagates unmodified.
+    ///     is not caught, and propagates unmodified. An <c>/Alternate</c> that refers back to this
+    ///     color space (directly or through a cycle) or nests deeper than
+    ///     <see cref="MaxColorSpaceRecursionDepth"/> is likewise "no usable /Alternate", so the file
+    ///     renders in the <c>/N</c>-implied device space instead of overflowing the stack.
     /// </remarks>
     /// <exception cref="UnsupportedImageFeatureException">
     ///     Thrown when <paramref name="array"/> does not have exactly 2 elements, when its 2nd
@@ -733,6 +763,11 @@ public sealed partial class PdfDocument
             {
                 return alternateSpace;
             }
+        }
+        catch (InvalidDataException ex) when (IsColorSpaceCycle(ex))
+        {
+            // A cyclic or over-deep /Alternate (for example one that refers back to this very color space)
+            // is likewise no usable /Alternate - fall through to /N-based resolution, as other viewers do.
         }
         catch (UnsupportedImageFeatureException)
         {

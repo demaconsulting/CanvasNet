@@ -453,6 +453,7 @@ public sealed partial class PdfDocument
         _pageInitialCtm = baseCtm;
         _formNestingDepth = 0;
         _colorSpaceRecursionDepth = 0;
+        _colorSpacesInProgress.Clear();
         _functionRecursionDepth = 0;
     }
 
