@@ -1,0 +1,34 @@
+---
+# DemaConsulting.FileScope OTS Software Requirements
+#
+# Requirements for the DemaConsulting.FileScope runtime library functionality.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: DemaConsulting.FileScope Requirements
+        requirements:
+          - id: CanvasNet-OTS-FileScope
+            title: >-
+              DemaConsulting.FileScope shall open a referenced file through a trusted or a contained scope, confine
+              the open to allowed roots without following a link that is swapped in, refuse a hard-linked file, report
+              the real path of the open file in its on-disk letter case, decide whether two paths name the same file
+              by file identity, and write files atomically.
+            justification: |
+              DemaConsulting.FileScope is a shipped runtime dependency of the core library: the Files subsystem opens
+              every referenced file through it, the Viewer stages and checks its outputs with it, and the Tool writes
+              its log, shim, and cache texts with it. It has no CLI to self-validate, so it is verified indirectly:
+              the tests of the units that use it assert the observable results of each feature (the confined open and
+              its refusals, the real path of the open file, the same-file rule, and the atomic writes), which is
+              direct evidence that the library gives CanvasNet the guarantees the design relies on.
+            tags: [ots]
+            tests:
+              - RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream
+              - RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget
+              - RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest
+              - RealPath_Open_BlockMode_RefusesEveryLinkBelowTheRootButTrustsTheRoot
+              - RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted
+              - RealPath_Open_MissingRoot_IsRefusedAndNeverOpenedUnconfined
+              - FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused
+              - ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile
+              - PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind

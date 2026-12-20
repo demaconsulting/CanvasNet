@@ -167,6 +167,8 @@ The following OTS items are also covered (see *OTS Verification Evidence* (`ots.
 
 - Runtime OTS items, shipped with the packages:
   - **System.Numerics.Tensors** — vectorized bulk pixel-arithmetic runtime library
+  - **DemaConsulting.FileScope** — safe file and path access runtime library (confined open with a link policy, real
+    path of an open file, same-file by identity, atomic writes)
   - **DemaConsulting.TestResults** — self-validation result recording and TRX/JUnit serialization library of the
     tool package
   - **DemaConsulting.HelpCards** — help-card library of the Viewer and tool packages

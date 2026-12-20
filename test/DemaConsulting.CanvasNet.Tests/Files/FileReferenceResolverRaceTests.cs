@@ -1,11 +1,13 @@
 using System.Text;
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Tests.Files;
 
 /// <summary>
-///     Unit tests that prove the check of <see cref="FileReferenceResolver"/> is free of races: the decision is made
-///     about the file the open handle refers to, not about whatever the name refers to later, and a referring document's
+///     Unit tests that prove the check of <see cref="FileReferenceResolver"/> is free of races: the open is confined by
+///     the policy and walks the path without following a link that was swapped in, the decision is made about the file
+///     the open file refers to, not about whatever the name refers to later, and a referring document's
 ///     folder never becomes a trusted starting point. The file system is changed inside the seams around the open, so
 ///     every test is deterministic and asserts outcomes,
 ///     never time. The swaps use directory links (a junction on Windows, which needs no privilege) and moves and deletes
@@ -25,6 +27,12 @@ public class FileReferenceResolverRaceTests
     public void FileReferenceResolver_Resolve_FileMovedAndFolderSwappedForOutsideLinkAfterOpen_IsAllowedWithOriginalBytes()
     {
         // Arrange: an inside file, an outside file of the same name, and a swap that runs between open and check
+        if (OperatingSystem.IsWindows())
+        {
+            // FileScope opens a file without delete sharing, so on Windows an open file cannot be moved or deleted
+            Assert.Skip("An open file cannot be moved on Windows: FileScope opens files without delete sharing.");
+        }
+
         using var directory = new SandboxTempDirectory();
         directory.Write("root/sub/a.txt", "inside");
         directory.Write("outside/a.txt", "outside");
@@ -45,10 +53,11 @@ public class FileReferenceResolverRaceTests
         // Act
         var file = resolver.Resolve("sub/a.txt");
 
-        // Assert: allowed with the bytes of the opened file, whose real path followed it; by name it is now outside
+        // Assert: allowed with the bytes of the opened file, whose real path is the one it was opened through, inside the
+        // root; by name it is now outside
         Assert.NotNull(file);
         Assert.Equal("inside", Encoding.UTF8.GetString(file.Content.Span));
-        Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Combine("root/kept")), "a.txt"), file.RealPath!));
+        Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(root), "sub", "a.txt"), file.RealPath!), file.RealPath);
         Assert.Equal("outside", File.ReadAllText(directory.Combine("root/sub/a.txt")));
     }
 
@@ -114,16 +123,18 @@ public class FileReferenceResolverRaceTests
     }
 
     /// <summary>
-    ///     Validates under the roots policy that when a link to an outside folder is replaced by a real inside folder
-    ///     after the open, the file is still denied: the handle refers to the outside file.
+    ///     Validates under the roots policy that a link to an outside folder is refused by the open itself, before any
+    ///     byte is read: the scope walks the path from the root without following a link that leaves it, so the file
+    ///     behind the link is never opened and the hook that would have swapped the tree after the open never runs.
     /// </summary>
     [Fact]
-    public void FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsAccessDeniedUnderUnderRoots()
+    public void FileReferenceResolver_Resolve_OutsideLinkUnderUnderRoots_IsRefusedByTheOpenItself()
     {
         // Arrange: the tree exists before the policy is created, so the policy captures the root's real location
         using var directory = new SandboxTempDirectory();
         var root = directory.Combine("root");
-        var hooks = SwapLinkForBenignFolder(directory);
+        var afterOpen = 0;
+        var hooks = SwapLinkForBenignFolder(directory, () => afterOpen++);
         var resolver = new FileReferenceResolver(
             new FileReferenceOptions { BaseDirectory = root, FileAccess = FileAccessPolicy.UnderRoots(root) },
             Ct,
@@ -132,26 +143,27 @@ public class FileReferenceResolverRaceTests
         // Act
         var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("sub/a.txt"));
 
-        // Assert: denied on the real path of the handle, which is the outside file
+        // Assert: refused on the opened path, before the open completed
         Assert.Equal(FileReferenceFailureKind.AccessDenied, ex.Kind);
         Assert.Equal("its real path is outside the allowed roots", ex.Reason);
-        Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Combine("outside")), "a.txt"), ex.RealPath!));
-        Assert.Equal("benign", File.ReadAllText(directory.Combine("root/sub/a.txt")));
+        Assert.Equal("roots", ex.PolicyName);
+        Assert.Equal(0, afterOpen);
     }
 
     /// <summary>
-    ///     Validates the same swap under the no-symlinks policy: the link is gone by name, but the handle was opened
-    ///     through it, so the file is denied.
+    ///     Validates the same link under the no-symlinks policy: the open refuses every link below the folder the
+    ///     reference starts from, with the link reason, before the file is opened.
     /// </summary>
     [Fact]
-    public void FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsAccessDeniedUnderNoSymlinks()
+    public void FileReferenceResolver_Resolve_OutsideLinkUnderNoSymlinks_IsRefusedByTheOpenItself()
     {
         // Arrange
         using var directory = new SandboxTempDirectory();
+        var afterOpen = 0;
         var resolver = new FileReferenceResolver(
             new FileReferenceOptions { BaseDirectory = directory.Combine("root"), FileAccess = FileAccessPolicy.NoSymlinks },
             Ct,
-            SwapLinkForBenignFolder(directory));
+            SwapLinkForBenignFolder(directory, () => afterOpen++));
 
         // Act
         var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("sub/a.txt"));
@@ -159,6 +171,106 @@ public class FileReferenceResolverRaceTests
         // Assert
         Assert.Equal(FileReferenceFailureKind.AccessDenied, ex.Kind);
         Assert.Equal("no-symlinks", ex.PolicyName);
+        Assert.Contains("symbolic link or junction", ex.Reason, StringComparison.Ordinal);
+        Assert.Equal(0, afterOpen);
+    }
+
+    /// <summary>
+    ///     Validates under a policy made from a function (which cannot confine the open, so the file is opened by a
+    ///     scope that follows links) that when a link to an outside folder is replaced by a real inside folder after the
+    ///     open, the file is still denied: the decision is about the opened file, whose real path is outside.
+    /// </summary>
+    [Fact]
+    public void FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsDeniedByAFunctionPolicy()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        var outside = Path.Join(Path.GetFullPath(directory.Path), "outside");
+        var policy = FileAccessPolicy.FromDelegate(
+            "not-outside",
+            request => request.RealPath.Contains(outside, StringComparison.OrdinalIgnoreCase)
+                ? FileAccessDecision.Deny("outside")
+                : FileAccessDecision.Allow);
+        var resolver = new FileReferenceResolver(
+            new FileReferenceOptions { BaseDirectory = directory.Combine("root"), FileAccess = policy },
+            Ct,
+            SwapLinkForBenignFolder(directory));
+
+        // Act
+        var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("sub/a.txt"));
+
+        // Assert: denied on the real path of the opened file, which is the outside file, though the name now reaches a
+        // benign one
+        Assert.Equal(FileReferenceFailureKind.AccessDenied, ex.Kind);
+        Assert.Equal("not-outside", ex.PolicyName);
+        Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Combine("outside")), "a.txt"), ex.RealPath!));
+        Assert.Equal("benign", File.ReadAllText(directory.Combine("root/sub/a.txt")));
+    }
+
+    /// <summary>
+    ///     Validates that a folder replaced by a link to an outside folder after the lexical pre-check and just before
+    ///     the open (the swap a name-based check would miss) is refused under each restrictive policy, because the scope
+    ///     meets the link while it walks the path from the root.
+    /// </summary>
+    /// <param name="noSymlinks">Whether to use the no-symlinks policy (otherwise the roots policy).</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused(bool noSymlinks)
+    {
+        // Arrange: root/sub is a real folder when the pre-check runs; just before the open it is replaced by a link
+        using var directory = new SandboxTempDirectory();
+        directory.Write("root/sub/a.txt", "inside");
+        directory.Write("outside/a.txt", "outside");
+        var root = Path.GetFullPath(directory.Combine("root"));
+        var policy = noSymlinks ? FileAccessPolicy.NoSymlinks : FileAccessPolicy.UnderRoots(root);
+        var hooks = new FileOpenHooks
+        {
+            BeforeOpen = _ =>
+            {
+                Directory.Move(directory.Combine("root/sub"), directory.Combine("root/sub-old"));
+                FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("root/sub"), directory.Combine("outside"));
+            },
+        };
+        var resolver = new FileReferenceResolver(new FileReferenceOptions { BaseDirectory = root, FileAccess = policy }, Ct, hooks);
+
+        // Act
+        var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("sub/a.txt"));
+
+        // Assert: the outside file was never opened (its real path is only resolved for the diagnostics), and the message
+        // names no host directory
+        Assert.Equal(FileReferenceFailureKind.AccessDenied, ex.Kind);
+        Assert.Equal(noSymlinks ? "no-symlinks" : "roots", ex.PolicyName);
+        Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Combine("outside")), "a.txt"), ex.RealPath!));
+        Assert.DoesNotContain(directory.Path, ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Validates under the roots policy that a hard link inside the root to a file outside every root is refused
+    ///     (the open reads it as the file it names), while the same hard link is read under the default policy.
+    /// </summary>
+    [Fact]
+    public void FileReferenceResolver_Resolve_HardLinkInsideTheRootToAnOutsideFile_IsRefusedUnderRoots()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("canvasnet-");
+        scratch.RequireLink(LinkKind.HardLink);
+        scratch.WriteText("outside/secret.txt", "secret");
+        scratch.CreateFolder("root");
+        Assert.True(scratch.TryCreateLink(LinkKind.HardLink, "root/hard.txt", "outside/secret.txt", out _, out var reason), reason);
+        var root = scratch.PathOf("root");
+        var confined = new FileReferenceResolver(
+            new FileReferenceOptions { BaseDirectory = root, FileAccess = FileAccessPolicy.UnderRoots(root) }, Ct);
+        var open = new FileReferenceResolver(new FileReferenceOptions { BaseDirectory = root }, Ct);
+
+        // Act
+        var ex = Assert.Throws<FileReferenceException>(() => confined.Resolve("hard.txt"));
+        var read = open.Resolve("hard.txt");
+
+        // Assert
+        Assert.Equal(FileReferenceFailureKind.AccessDenied, ex.Kind);
+        Assert.Contains("hard link", ex.Reason, StringComparison.Ordinal);
+        Assert.Equal("secret", Encoding.UTF8.GetString(read!.Content.Span));
     }
 
     /// <summary>
@@ -256,120 +368,6 @@ public class FileReferenceResolverRaceTests
     }
 
     /// <summary>
-    ///     Validates under each restrictive policy that a file whose on-disk spelling names another file (a spelling the
-    ///     identity check refuses) is denied before it is read, with a reason that names no host path, and is not
-    ///     remembered: asking again opens it again.
-    /// </summary>
-    /// <param name="noSymlinks">Whether to use the no-symlinks policy (otherwise the roots policy).</param>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void FileReferenceResolver_Resolve_StoredSpellingNamingAnotherFile_IsAccessDenied(bool noSymlinks)
-    {
-        // Arrange: the computed on-disk spelling is replaced by the path of another existing file
-        using var directory = new SandboxTempDirectory();
-        directory.Write("root/a.txt", "inside");
-        var other = Path.GetFullPath(directory.Write("root/b.txt", "other"));
-        var root = directory.Combine("root");
-        var policy = noSymlinks ? FileAccessPolicy.NoSymlinks : FileAccessPolicy.UnderRoots(root);
-        var opens = 0;
-        var resolver = new FileReferenceResolver(
-            new FileReferenceOptions { BaseDirectory = root, FileAccess = policy },
-            Ct,
-            new FileOpenHooks { BeforeOpen = _ => opens++, ExactPathOf = _ => other });
-
-        // Act
-        var first = Assert.Throws<FileReferenceException>(() => resolver.Resolve("a.txt"));
-        var second = Assert.Throws<FileReferenceException>(() => resolver.Resolve("a.txt"));
-
-        // Assert
-        Assert.Equal(FileReferenceFailureKind.AccessDenied, first.Kind);
-        Assert.Equal("the letter case its real path has on disk cannot be confirmed to name the opened file", first.Reason);
-        Assert.Equal("reference the file in the letter case it has on disk", first.Hint);
-        Assert.DoesNotContain(directory.Path, first.Reason!, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(FileReferenceFailureKind.AccessDenied, second.Kind);
-        Assert.Equal(2, opens);
-    }
-
-    /// <summary>
-    ///     Validates in a folder that ignores letter case that a real path reported in another letter case (as a file
-    ///     system that reports the spelling used to open a file does) is given to the policy, and carried by the result,
-    ///     in the letter case stored on disk. Skips where the temporary folder compares letter case.
-    /// </summary>
-    [Fact]
-    public void FileReferenceResolver_Resolve_ReportedRealPathInAnotherLetterCase_IsCorrectedToTheStoredCase()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        FileTestSupport.RequireCaseInsensitive(directory.Path);
-        directory.Write("a.txt", "a");
-        var expected = Path.Join(FileTestSupport.Canonical(directory.Path), "a.txt");
-        var policy = RecordingPolicy.AllowingAll();
-        var resolver = new FileReferenceResolver(
-            new FileReferenceOptions { BaseDirectory = directory.Path, FileAccess = policy },
-            Ct,
-            new FileOpenHooks { RealPathOf = handle => RealPath.Inspect(handle).FinalPath!.ToUpperInvariant() });
-
-        // Act: a denial is reported with the reason the spelling is not confirmed, so a failure on a platform that cannot
-        // be run locally tells which step failed
-        FileReference? file;
-        try
-        {
-            file = resolver.Resolve("a.txt");
-        }
-        catch (FileReferenceException ex)
-        {
-            throw new Xunit.Sdk.XunitException(
-                $"The stored spelling is not confirmed: {DiagnoseConfirmation(directory.Combine("a.txt"))}", ex);
-        }
-
-        // Assert
-        Assert.Equal(expected, Assert.Single(policy.Requests).RealPath);
-        Assert.Equal(expected, file!.RealPath);
-    }
-
-    /// <summary>
-    ///     Tells why the on-disk spelling of the upper-cased real path of a file is not confirmed, for the message of a
-    ///     failing test.
-    /// </summary>
-    /// <param name="path">The path of the file.</param>
-    /// <returns>The reason, or a note that it is confirmed when opened directly.</returns>
-    private static string DiagnoseConfirmation(string path)
-    {
-        using var handle = RealPath.OpenForRead(Path.GetFullPath(path));
-        var reported = RealPath.Inspect(handle).FinalPath!.ToUpperInvariant();
-        var confirmed = RealPath.TryConfirmExactPath(handle, reported, RealPath.GetExactPathName(reported), out var reason);
-        return confirmed is null ? reason ?? "no reason given" : "it is confirmed when the file is opened directly";
-    }
-
-    /// <summary>
-    ///     Validates that the top-level file, which the policy does not judge, is read even when the on-disk spelling of
-    ///     its real path cannot be confirmed, and that a reference that reaches it later is denied with the same reason.
-    /// </summary>
-    [Fact]
-    public void FileReferenceResolver_ResolveTopLevel_StoredSpellingNamingAnotherFile_IsDeniedWhenReferenced()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        directory.Write("doc.txt", "doc");
-        var other = Path.GetFullPath(directory.Write("other.txt", "other"));
-        var resolver = new FileReferenceResolver(
-            new FileReferenceOptions { BaseDirectory = directory.Path, FileAccess = FileAccessPolicy.UnderRoots(directory.Path) },
-            Ct,
-            new FileOpenHooks { ExactPathOf = _ => other });
-        var document = resolver.ResolveTopLevel("doc.txt");
-
-        // Act
-        var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("doc.txt"));
-
-        // Assert
-        Assert.NotNull(document);
-        Assert.Equal("doc", Encoding.UTF8.GetString(document.Content.Span));
-        Assert.Equal(FileReferenceFailureKind.AccessDenied, ex.Kind);
-        Assert.Equal("the letter case its real path has on disk cannot be confirmed to name the opened file", ex.Reason);
-    }
-
-    /// <summary>
     ///     Validates in a folder that compares letter case that a link named like a file in another letter case
     ///     (<c>Target.txt</c> to <c>target.txt</c>), created after the on-disk spelling was captured and before the open,
     ///     is denied under the no-symlinks policy: the written name named no entry when the spelling was captured, so it
@@ -404,8 +402,9 @@ public class FileReferenceResolverRaceTests
     ///     after the open the link is removed and replaced by a real folder with a benign <c>a.txt</c>.
     /// </summary>
     /// <param name="directory">The temporary directory.</param>
+    /// <param name="onSwap">An action run when the swap is performed (after the open), or <see langword="null"/>.</param>
     /// <returns>The seams that perform the swap.</returns>
-    private static FileOpenHooks SwapLinkForBenignFolder(SandboxTempDirectory directory)
+    private static FileOpenHooks SwapLinkForBenignFolder(SandboxTempDirectory directory, Action? onSwap = null)
     {
         directory.Write("outside/a.txt", "outside");
         Directory.CreateDirectory(directory.Combine("root"));
@@ -414,6 +413,7 @@ public class FileReferenceResolverRaceTests
         {
             AfterOpen = _ =>
             {
+                onSwap?.Invoke();
                 FileTestSupport.RemoveDirectoryLink(directory.Combine("root/sub"));
                 directory.Write("root/sub/a.txt", "benign");
             },

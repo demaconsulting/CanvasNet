@@ -44,5 +44,6 @@ package CanvasNet {
 
         // Runtime OTS shipped with the package
         part systemNumericsTensors : OtsDependencies::SystemNumericsTensors;
+        part fileScope : OtsDependencies::FileScope;
     }
 }

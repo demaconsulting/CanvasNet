@@ -2248,7 +2248,11 @@ be read is decided by the **file-access policy** in `FileAccess`:
 
 The policy is asked **after the file was opened and before a byte is read**, about the real path of the open file
 (`FileAccessRequest.RealPath`), and the bytes are read from that same open file. A link that another process swaps in
-or out after a check therefore cannot change what is read. `UnderRoots` also refuses a path written outside its
+or out after a check therefore cannot change what is read. A policy other than `AllowAll` also **confines the open
+itself** (the file is opened through [FileScope](https://github.com/demaconsulting/FileScope)): the path is walked from
+the allowed folders one name at a time without following a link, so a link swapped in while the path is being opened
+is refused as it is met (`UnderRoots` follows a link only while it stays inside an allowed folder; `NoSymlinks`
+refuses every link below its starting folder). `UnderRoots` also refuses a path written outside its
 folders before the file is opened. `UnderRoots` captures the real location of each folder **when you create the
 policy** and never looks it up again, so create the folders first: a folder that does not exist then allows no file,
 even once it exists. Likewise the folder `NoSymlinks` starts from is captured before the file is opened, so a trusted
@@ -2256,42 +2260,40 @@ folder that is renamed and replaced by a link while a file is being read cannot 
 trusts the deepest folder shared by the written path and the base
 directory or search path the chain of references started from - never a referring document's folder - and everything
 above it (so a linked home or temporary folder is fine), and refuses any link below it. Use it through `Combine`, not
-inside a `FromDelegate` function, where it cannot know its starting folder in advance and denies. A hard link is the
-file itself
-and is not detected.
+inside a `FromDelegate` function, where it cannot know its starting folder in advance and denies.
+
+**Hard links, network and mounted file systems.** Under `UnderRoots` and `NoSymlinks` (alone or combined) a file with
+more than one hard link is refused (`AccessDenied`, the file has more than one hard link): a hard link inside an
+allowed folder can be another name for a file outside every allowed folder, and the name gives no way to tell. A
+file on a network share, on a file system that is not known to be local, or on another mounted file system than the
+folder it is in (a bind mount inside an allowed folder) is refused for the same reason, and so is a policy whose allowed
+folder is on such a file system: the guarantees of the confined open cannot be given there, so the policy fails closed.
+The default policy and a policy made with `FromDelegate` are not confined and read hard-linked files and files on any
+file system. Earlier releases read hard-linked files under every policy.
 
 **Letter case.** The real path of an opened file is compared with the folders **exactly, letter case included**, on
 every system: a folder whose name differs from an allowed folder only in letter case is outside it, because on a
 case-sensitive volume or directory (Linux, case-sensitive APFS on macOS, a Windows directory with case sensitivity
 enabled) it is another folder. Every side of the comparison is in the letter case stored on disk: `UnderRoots` captures
 each folder's real location in that case, and the resolver hands the policy the real path of the open file
-(`FileAccessRequest.RealPath`) in that case too, after confirming that this spelling names the opened file through no
-link (by its volume serial number and file identifier on Windows - the 128-bit identifier where the volume reports it,
-as ReFS does - and its device and inode on Linux and macOS). So on a case-insensitive volume (the default on Windows and
-macOS) a folder or a reference written in another letter case still works. The fail-closed cases: a file whose stored
-spelling cannot be confirmed to name the opened file - for example on a file system that reports the spelling a file was
-opened with and holds several names that differ only in letter case, or a spelling that reaches the file through a
-linked folder another process created meanwhile - is denied (`AccessDenied`, the letter case its real path has on disk
-cannot be confirmed to name the opened file); a folder whose entries cannot be listed keeps the name as written, which
-can only deny; and in a case-sensitive folder a name written in another letter case than a stored entry names no file,
-so it is kept as written (it is matched to the stored entry only when both spellings open the same entry, which is what
-a case-insensitive folder does). Only the check of the path as written before the open keeps the system's rule
-(case-insensitive on Windows and macOS). A policy you call yourself with `Check` must get `RealPath` in its on-disk
-letter case.
+(`FileAccessRequest.RealPath`) in that case too (the final path FileScope reports for the open file). So on a
+case-insensitive volume (the default on Windows and macOS) a folder or a reference written in another letter case still
+works. A folder whose entries cannot be listed keeps the name as written, which can only deny. Only the check of the
+path as written before the open keeps the system's rule (case-insensitive on Windows and macOS). A policy you call
+yourself with `Check` must get `RealPath` in its on-disk letter case.
 
 Under **every** policy the resolver refuses a referenced network path (`\\server\share`, `//host`) as `NetworkPath`, a
-device path
-(`\\?\`, `\\.\`), on Windows a reserved device name in any component (`CON`, `PRN`, `AUX`, `NUL`, `COM0`-`COM9`,
-`LPT0`-`LPT9` and their superscript-digit forms, `CONIN$`, `CONOUT$`, in any letter case and also with an extension
-such as `NUL.txt`, trailing spaces or dots), or an alternate data stream (any colon other than a Windows drive) as
-`InvalidPath`, a control
-character, and anything that is not a regular file (a directory, a device such as `/dev/zero`, a named pipe, which never
-blocks the open) as `NotARegularFile`, and it keeps `MaxFileBytes` and `MaxFiles`. A policy other than `AllowAll` needs
-the real path of the open file: Windows, Linux (with `/proc` mounted), and macOS provide it (on Windows also on a volume
-mounted on a folder or without a drive letter, where the real paths of the roots and the files are in the
-`\\?\Volume{GUID}\` form and are compared like any other); elsewhere such a policy
-refuses every file with `RealPathUnavailable`. A policy that throws or returns no decision denies the file. These
-refusals are about the files a document references; the top-level file you name yourself is opened as given.
+device path (`\\?\`, `\\.\`), on Windows a reserved device name in any component (`CON`, `PRN`, `AUX`, `NUL`,
+`COM0`-`COM9`, `LPT0`-`LPT9` and their superscript-digit forms, `CONIN$`, `CONOUT$`, in any letter case and also with an
+extension such as `NUL.txt`, trailing spaces or dots), or an alternate data stream (any colon other than a Windows
+drive) as `InvalidPath`, a control character, and anything that is not a regular file (a directory, a device such as
+`/dev/zero`, a named pipe, which never blocks the open) as `NotARegularFile`, and it keeps `MaxFileBytes` and
+`MaxFiles`. Windows spellings that FileScope never opens (a short 8.3 name that cannot be expanded because it names
+nothing, and the `\\?\Volume{GUID}\` form of a base directory) are `InvalidPath`; the short names that exist are
+expanded by the framework, and the `\\?\C:\` form of a drive path works. The real path of the open file is always
+available (FileScope reports it on Windows, Linux and macOS), so `RealPathUnavailable` is reported only if the system
+returns none. A policy that throws or returns no decision denies the file. These refusals are about the files a document
+references; the top-level file you name yourself is opened as given.
 
 On Windows, a path written as a local path whose opened file lies on a network share (a symbolic link to a UNC
 target) is refused under every policy as `NetworkPath`; files you place on a mapped network drive or share yourself
@@ -2912,6 +2914,15 @@ What changed:
     everything under the current folder, so for a document you do not trust name its folder with `--allow-root`), and
     the Pandoc filter opts in with `CANVASNET_FILE_ACCESS`
     and `CANVASNET_ROOTS`. See *File Access* in the tool user guide and `canvasnet help files`.
+11. **File access runs on FileScope (0.3.0).** The confinement of the built-in policies is now enforced by the open
+    itself (`DemaConsulting.FileScope`, a new dependency of the core package): a link swapped in below an allowed folder
+    is refused as the path is opened, and under `UnderRoots` and `NoSymlinks` a file with more than one hard link, a
+    file on a network share or a file system that is not known to be local, and a file in an allowed folder that cannot
+    be resolved are denied (`AccessDenied`), where earlier releases read them. The default policy and `FromDelegate` are
+    not confined and behave as before, except that a file opened by the resolver can no longer be renamed or deleted by
+    another process on Windows while it is being read, and the `\\?\Volume{GUID}\` form of a base directory is
+    `InvalidPath`. The public types and the failure kinds are unchanged; the output files of the tool and the viewer are
+    written through temporary files in their folder and the same-file rule compares file identity.
 
 ## Examples
 

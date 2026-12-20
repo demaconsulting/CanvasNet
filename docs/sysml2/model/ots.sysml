@@ -13,6 +13,16 @@ package OtsDependencies {
         }
     }
 
+    part def FileScope {
+        doc /* OTS: DemaConsulting.FileScope, safe file and path access (trusted and contained scopes with a link policy, the real path of an open file, hard-link and network refusal, same-file by identity, atomic writes) used by the Files subsystem of the core, the viewer and the tool. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/file-scope.md");
+            verificationFiles = ("docs/verification/ots/file-scope.md");
+            requirementFiles = ("docs/reqstream/ots/file-scope.yaml");
+        }
+    }
+
     part def SystemNumericsTensors {
         doc /* OTS: System.Numerics.Tensors, vectorized numeric primitives (TensorPrimitives) used by the core canvas. */
 

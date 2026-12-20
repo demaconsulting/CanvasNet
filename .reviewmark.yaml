@@ -971,7 +971,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverRaceTests.cs"  # unit tests (race-free check)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceExceptionTests.cs"     # unit tests (exception)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileTestSupport.cs"                 # shared test support
-      - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxTestSupport.cs"              # shared test support (temporary tree, virtual files)
+      - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxTestSupport.cs"              # shared test support
 
   # CanvasNet-Files-FileAccessPolicy Review (one per unit)
   - id: CanvasNet-Files-FileAccessPolicy
@@ -1004,8 +1004,7 @@ reviews:
       - "docs/design/canvas-net/files/real-path.md"      # unit design
       - "docs/verification/canvas-net/files/real-path.md"  # unit verification
       - "docs/sysml2/model/canvas-net/files/real-path.sysml"  # unit model
-      - "src/DemaConsulting.CanvasNet/Files/RealPath*.cs"     # unit source (dispatch, Windows, Linux)
-      - "src/DemaConsulting.CanvasNet/Files/NativeMethods.cs"  # unit source (operating-system calls)
+      - "src/DemaConsulting.CanvasNet/Files/RealPath*.cs"     # unit source (FileScope open, path rules)
       - "src/DemaConsulting.CanvasNet/Files/FileOpenHooks.cs"  # unit source (test seams)
       - "test/DemaConsulting.CanvasNet.Tests/Files/RealPathTests.cs"  # unit tests
 
@@ -2124,6 +2123,7 @@ reviews:
       - "docs/reqstream/canvas-net-viewer.yaml"
       - "docs/design/canvas-net-viewer/imaging.md"
       - "docs/reqstream/canvas-net-viewer/imaging.yaml"
+      - "docs/design/ots/file-scope.md"                                 # the OTS library for confined file access
     paths:
       - "docs/reqstream/canvas-net-viewer/imaging/image-writer.yaml"    # unit requirements
       - "docs/design/canvas-net-viewer/imaging/image-writer.md"         # unit design
@@ -2272,6 +2272,7 @@ reviews:
       - "docs/reqstream/canvas-net-viewer.yaml"
       - "docs/design/canvas-net-viewer/imaging.md"
       - "docs/reqstream/canvas-net-viewer/imaging.yaml"
+      - "docs/design/ots/file-scope.md"                                 # the OTS library that creates the staged copy
     paths:
       - "docs/reqstream/canvas-net-viewer/imaging/svg-flattener.yaml"   # unit requirements
       - "docs/design/canvas-net-viewer/imaging/svg-flattener.md"        # unit design
@@ -6948,6 +6949,7 @@ reviews:
     context:
       - "docs/design/canvas-net-tool.md"
       - "docs/reqstream/canvas-net-tool.yaml"
+      - "docs/design/ots/file-scope.md"                               # the OTS library that creates the log file
     paths:
       - "docs/reqstream/canvas-net-tool/context.yaml"                 # unit requirements
       - "docs/design/canvas-net-tool/context.md"                      # unit design
@@ -6991,6 +6993,7 @@ reviews:
     context:
       - "docs/design/canvas-net-tool.md"
       - "docs/reqstream/canvas-net-tool.yaml"
+      - "docs/design/ots/file-scope.md"                               # the OTS library of the scratch folder
     paths:
       - "docs/reqstream/canvas-net-tool/validation.yaml"              # unit requirements
       - "docs/design/canvas-net-tool/validation.md"                   # unit design
@@ -7176,6 +7179,7 @@ reviews:
       - "docs/reqstream/canvas-net-tool.yaml"
       - "docs/design/canvas-net-tool/commands.md"
       - "docs/reqstream/canvas-net-tool/commands.yaml"
+      - "docs/design/ots/file-scope.md"                               # the OTS library that writes the output file
     paths:
       - "docs/reqstream/canvas-net-tool/commands/pandoc-filter-command.yaml"  # unit requirements
       - "docs/design/canvas-net-tool/commands/pandoc-filter-command.md"  # unit design
@@ -7223,6 +7227,7 @@ reviews:
       - "docs/reqstream/canvas-net-tool.yaml"
       - "docs/design/canvas-net-tool/pandoc-filter.md"
       - "docs/reqstream/canvas-net-tool/pandoc-filter.yaml"
+      - "docs/design/ots/file-scope.md"                               # the OTS library that reads the files
     paths:
       - "docs/reqstream/canvas-net-tool/pandoc-filter/filter-paths.yaml"  # unit requirements
       - "docs/design/canvas-net-tool/pandoc-filter/filter-paths.md"  # unit design
@@ -7287,6 +7292,7 @@ reviews:
       - "docs/reqstream/canvas-net-tool.yaml"
       - "docs/design/canvas-net-tool/pandoc-filter.md"
       - "docs/reqstream/canvas-net-tool/pandoc-filter.yaml"
+      - "docs/design/ots/file-scope.md"                               # the OTS library that writes the text files
     paths:
       - "docs/reqstream/canvas-net-tool/pandoc-filter/picture-cache.yaml"  # unit requirements
       - "docs/design/canvas-net-tool/pandoc-filter/picture-cache.md"  # unit design
@@ -7319,6 +7325,7 @@ reviews:
       - "docs/reqstream/canvas-net-tool.yaml"
       - "docs/design/canvas-net-tool/pandoc-filter.md"
       - "docs/reqstream/canvas-net-tool/pandoc-filter.yaml"
+      - "docs/design/ots/file-scope.md"                               # the OTS library that writes the shim
     paths:
       - "docs/reqstream/canvas-net-tool/pandoc-filter/pandoc-filter-shim.yaml"  # unit requirements
       - "docs/design/canvas-net-tool/pandoc-filter/pandoc-filter-shim.md"  # unit design
@@ -7401,6 +7408,14 @@ reviews:
       - "docs/reqstream/ots/tools/sysml2tools.yaml"                              # OTS requirements
       - "docs/design/ots/tools/sysml2tools.md"                                   # OTS integration design
       - "docs/verification/ots/tools/sysml2tools.md"                            # OTS verification
+
+  # OTS-FileScope Review (one per OTS item)
+  - id: OTS-FileScope
+    title: Review that DemaConsulting.FileScope Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/file-scope.yaml"                               # OTS requirements
+      - "docs/design/ots/file-scope.md"                                    # OTS integration design
+      - "docs/verification/ots/file-scope.md"                             # OTS verification
 
   # OTS-SystemNumericsTensors Review (one per OTS item)
   - id: OTS-SystemNumericsTensors

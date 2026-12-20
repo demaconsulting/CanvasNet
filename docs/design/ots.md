@@ -20,6 +20,7 @@ Library only.
 | OTS Item | Shipped With | Used By |
 | --- | --- | --- |
 | System.Numerics.Tensors | Core package (bundled in the tool) | Surface and PathFiller (bulk pixel arithmetic) |
+| DemaConsulting.FileScope | Core package (bundled in the tool) | Files (confined open), Viewer and Tool (outputs) |
 | DemaConsulting.HelpCards | Viewer and tool packages | CanvasNetHelp, HelpTopics, CommandRegistry, Validation |
 | DemaConsulting.TestResults | Tool package | Validation (TRX and JUnit results) |
 

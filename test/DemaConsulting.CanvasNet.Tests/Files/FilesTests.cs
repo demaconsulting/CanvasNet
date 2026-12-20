@@ -18,7 +18,6 @@ public partial class FilesTests
     /// </summary>
     private static readonly Dictionary<string, string> AllowedOpeners = new(StringComparer.Ordinal)
     {
-        ["DemaConsulting.CanvasNet/Files/"] = "The subsystem itself: the resolvers and the real-path unit.",
         ["DemaConsulting.CanvasNet/Codecs/BmpCodec.cs"] = "Load and Save of a file the caller names.",
         ["DemaConsulting.CanvasNet/Codecs/GifCodec.cs"] = "Load and Save of a file the caller names.",
         ["DemaConsulting.CanvasNet/Codecs/Jpeg2000Codec.cs"] = "Load of a file the caller names.",
@@ -37,10 +36,8 @@ public partial class FilesTests
         ["DemaConsulting.CanvasNet.Svg/SvgCodec.cs"] = "Load and Save of a file the caller names.",
         ["DemaConsulting.CanvasNet.Svg/Model/SvgDocument.cs"] = "Load of the SVG file the caller names; the reader never resolves a link of the document.",
         ["DemaConsulting.CanvasNet.Tool/Commands/PandocFilterCommand.cs"] = "The --input document the caller names.",
-        ["DemaConsulting.CanvasNet.Tool/PandocFilter/FilterPaths.cs"] = "The picture source a document names (never judged, as the tool never judges its input), the filter's own cache files, and the tool's own files; referenced files go through the subsystem.",
         ["DemaConsulting.CanvasNet.Tool/Validation.cs"] = "The tool's own self-validation files.",
         ["DemaConsulting.CanvasNet.VegaLite/VegaLiteDocument.cs"] = "Open of the top-level document the caller names.",
-        ["DemaConsulting.CanvasNet.Viewer/Imaging/ImageWriter.cs"] = "Output files the caller names.",
         ["DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.Input.cs"] = "The top-level input the caller names.",
         ["DemaConsulting.CanvasNet.Viewer/Imaging/SvgFlattener.cs"] = "The top-level input and the output files the caller names.",
         ["DemaConsulting.CanvasNet.Vsdx/VsdxDocument.cs"] = "Open of the top-level document the caller names.",

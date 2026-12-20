@@ -357,6 +357,7 @@ input-files:
   - docs/design/ots/tools/sonarmark.md
   - docs/design/ots/tools/sysml2tools.md
   - docs/design/ots/system-numerics-tensors.md
+  - docs/design/ots/file-scope.md
   - docs/design/ots/test-results.md
   - docs/design/ots/help-cards.md
   - docs/design/ots/tools/versionmark.md

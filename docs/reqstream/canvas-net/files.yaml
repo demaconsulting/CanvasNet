@@ -28,8 +28,9 @@ sections:
 
           - id: CanvasNet-Files-BoundedReading
             title: >-
-              The Files subsystem shall read a file with shared access, never reporting an unreadable file as
-              missing, within a configured byte limit that also stops a stream that never ends and an optional
+              The Files subsystem shall read a file with shared access (read and write sharing), never reporting an
+              unreadable file as missing, within a configured byte limit that also stops a stream that never ends
+              and an optional
               limit on the number of distinct files that refuses the file beyond it before it is opened, and
               shall stop when the cancellation token is canceled.
             justification: |
@@ -88,20 +89,23 @@ sections:
           - id: CanvasNet-Files-RaceFreeCheck
             title: >-
               The Files subsystem shall decide about the file that was opened, not about its name: the real path
-              it judges shall come from the open file itself (in the letter case stored on disk, confirmed to name
-              that open file, and compared exactly) and the bytes it returns shall be read from that same open
-              file, so a link swapped in or out of the directory tree after the open does not change the decision
-              or what is read.
+              it judges shall come from the open file itself (in the letter case stored on disk, and compared
+              exactly), the open of a file under a restrictive policy shall be confined to the allowed folders
+              without following a link swapped in meanwhile and shall refuse a hard-linked file, and the bytes it
+              returns shall be read from that same open file, so a link swapped in or out of the directory tree
+              after the open does not change the decision or what is read.
             justification: |
               A check by name followed by an open by name can be raced by another process that changes the tree
-              in between; deciding on the open file removes that window on every supported operating system.
+              in between; deciding on the open file, after an open that walks the path without following links,
+              removes that window on every supported operating system.
             children:
               - CanvasNet-Files-FileReferenceResolver-RaceFree
+              - CanvasNet-Files-FileReferenceResolver-ConfinedOpen
               - CanvasNet-Files-RealPath-FinalPath
               - CanvasNet-Files-RealPath-CanonicalDirectory
+              - CanvasNet-Files-RealPath-ContainedOpen
               - CanvasNet-Files-RealPath-Comparison
               - CanvasNet-Files-RealPath-ExactCase
-              - CanvasNet-Files-RealPath-Identity
               - CanvasNet-Files-FileReferenceResolver-ExactCase
             tests:
               - "windows@Files_RaceFreeCheck_SwapAfterOpen_DecisionFollowsTheOpenedFile"

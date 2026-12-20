@@ -1,0 +1,291 @@
+using DemaConsulting.FileScope;
+
+namespace DemaConsulting.CanvasNet.Files;
+
+/// <summary>
+///     How a file-access policy wants a file opened: the folders the open is confined to and what it does with a
+///     symbolic link or junction, which the open gives to a FileScope scope.
+/// </summary>
+/// <param name="Roots">The folders, as written; at least one. The folder of a root may itself be a link (it is trusted).</param>
+/// <param name="LinkMode">
+///     <see cref="LinkMode.Within"/> follows a link that stays inside a root and refuses one that leaves it;
+///     <see cref="LinkMode.Block"/> refuses every link below a root.
+/// </param>
+internal sealed record ContainmentPlan(IReadOnlyList<string> Roots, LinkMode LinkMode);
+
+/// <summary>
+///     Why an open did not deliver a file.
+/// </summary>
+internal enum OpenFailure
+{
+    /// <summary>The file was opened.</summary>
+    None,
+
+    /// <summary>The file (or a folder above it) does not exist, a dangling link included: the next candidate is tried.</summary>
+    Missing,
+
+    /// <summary>The entry exists but is not a regular file (a directory, a device, a named pipe).</summary>
+    NotRegularFile,
+
+    /// <summary>The scope refused the file: outside the roots, a refused link, a hard link, or a file system it cannot confine.</summary>
+    Refused,
+
+    /// <summary>The scope refused the path itself (a path form it never opens).</summary>
+    InvalidPath,
+
+    /// <summary>The operating system refused or failed the open of an existing file.</summary>
+    Unreadable,
+}
+
+/// <summary>
+///     The outcome of opening one file through FileScope.
+/// </summary>
+/// <param name="File">The opened file when <paramref name="Failure"/> is <see cref="OpenFailure.None"/>; the caller disposes it.</param>
+/// <param name="Failure">What went wrong, or <see cref="OpenFailure.None"/>.</param>
+/// <param name="Reason">For <see cref="OpenFailure.Refused"/>, the reason phrase; it names no host path.</param>
+/// <param name="Hint">For <see cref="OpenFailure.Refused"/>, the one fix suggested, or <see langword="null"/>.</param>
+/// <param name="Cause">The underlying exception of a failure, if any.</param>
+internal sealed record OpenAttempt(ScopedFile? File, OpenFailure Failure, string? Reason, string? Hint, Exception? Cause)
+{
+    /// <summary>
+    ///     Creates the attempt of a file that was opened.
+    /// </summary>
+    /// <param name="file">The opened file.</param>
+    /// <returns>The attempt.</returns>
+    public static OpenAttempt Opened(ScopedFile file) => new(file, OpenFailure.None, null, null, null);
+
+    /// <summary>
+    ///     Creates the attempt of a failure.
+    /// </summary>
+    /// <param name="failure">The failure.</param>
+    /// <param name="cause">The underlying exception, if any.</param>
+    /// <param name="reason">The reason phrase of a refusal.</param>
+    /// <param name="hint">The hint of a refusal.</param>
+    /// <returns>The attempt.</returns>
+    public static OpenAttempt Failed(OpenFailure failure, Exception? cause = null, string? reason = null, string? hint = null) =>
+        new(null, failure, reason, hint, cause);
+}
+
+/// <summary>
+///     The operating-system facts of the Files subsystem, obtained through FileScope: the open of a referenced file
+///     with a link policy, the real path of the open file, the real location of a folder, and the on-disk spelling of
+///     a path. The path text rules and comparisons are in <c>RealPath.Paths.cs</c>.
+/// </summary>
+/// <remarks>
+///     <para>
+///         <b>Why it exists.</b> A decision about a file is only free of races when it is made about the file that will
+///         be read: the real path must come from the <b>open handle</b>, not from the name, which another process can
+///         change between a check and the open. FileScope provides that: <c>Scope.OpenRead</c> opens a regular file,
+///         reports its final path from the handle, and, in a contained scope, walks the path one name at a time from a
+///         held root handle without following links and decides on the opened handle, so a link swapped in
+///         concurrently cannot redirect the open outside the roots. This unit maps the refusals of the scope to the
+///         failures of the Files subsystem and keeps no P/Invoke code of its own.
+///     </para>
+///     <para>
+///         <b>What a scope adds.</b> A contained scope also refuses a hard-linked file (a hard link inside a root can
+///         name a file outside every root), an entry on a network share or a file system it does not know to be local,
+///         and a folder of another mounted file system inside a root; a scope is never created with reduced guarantees
+///         here, so a policy that confines files fails closed where it cannot give them.
+///     </para>
+///     <para>
+///         All members are thread-safe: each call creates and disposes its own scope, so no root handle outlives the
+///         call (a root folder can be deleted as soon as the file is closed).
+///     </para>
+/// </remarks>
+internal static partial class RealPath
+{
+    /// <summary>The hint of a refusal that a policy that follows links does not make.</summary>
+    private const string LinkHint = "reference the file at its real location, or use a policy that follows links";
+
+    /// <summary>
+    ///     Opens a regular file for reading through a FileScope scope, and reports the file or the reason it was not
+    ///     delivered. A scope that follows links and enforces no roots is used when there is no plan.
+    /// </summary>
+    /// <remarks>
+    ///     The path is a full path as written (<c>.</c> and <c>..</c> collapsed). The stream of the returned file reads
+    ///     the entry that was opened and checked, so what happens to the name later does not change what is read.
+    /// </remarks>
+    /// <param name="fullPath">The full path of the file.</param>
+    /// <param name="plan">The confinement the policy asks for, or <see langword="null"/> for a trusted open.</param>
+    /// <returns>The attempt; the caller disposes <see cref="OpenAttempt.File"/>.</returns>
+    internal static OpenAttempt Open(string fullPath, ContainmentPlan? plan)
+    {
+        Scope scope;
+        try
+        {
+            scope = CreateScope(plan);
+        }
+        catch (Exception ex) when (ex is PathException or PathAccessException)
+        {
+            // The scope could not be created: a root that does not exist, or one the scope cannot confine (a network
+            // share or a file system it does not know to be local). The policy cannot be applied, so the file is refused
+            return OpenAttempt.Failed(
+                OpenFailure.Refused,
+                ex,
+                "the allowed folder cannot be confined: it does not exist or is not on a known local file system",
+                "use an existing folder on a local file system as the allowed root");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return OpenAttempt.Failed(
+                OpenFailure.Refused,
+                ex,
+                "the allowed folder cannot be opened to confine the file",
+                "use an existing folder the process can open as the allowed root");
+        }
+
+        using (scope)
+        {
+            try
+            {
+                return OpenAttempt.Opened(scope.OpenRead(fullPath));
+            }
+            catch (FileNotFoundException)
+            {
+                // The file is missing (a dangling link included): the next candidate is tried
+                return OpenAttempt.Failed(OpenFailure.Missing);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return OpenAttempt.Failed(OpenFailure.Missing);
+            }
+            catch (PathAccessException ex) when (ex.Fault == PathFault.NotRegularFile)
+            {
+                return OpenAttempt.Failed(OpenFailure.NotRegularFile, ex);
+            }
+            catch (PathAccessException ex)
+            {
+                return Refusal(ex);
+            }
+            catch (PathException ex)
+            {
+                return OpenAttempt.Failed(OpenFailure.InvalidPath, ex);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // Any other failure to open an existing file is a located read failure that ends the search
+                return OpenAttempt.Failed(OpenFailure.Unreadable, ex);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Gets the real location of an existing folder in the letter case stored on disk (a linked folder reports its
+    ///     target).
+    /// </summary>
+    /// <remarks>
+    ///     FileScope reads a folder to resolve it, so a folder the process may search but not read (execute-only on Linux
+    ///     and macOS) has no location here; the policies treat a folder without a location as unknown and fail closed.
+    /// </remarks>
+    /// <param name="fullPath">The full path of the folder.</param>
+    /// <returns>The real location, or <see langword="null"/> when the folder does not exist, is not a folder or cannot be resolved.</returns>
+    internal static string? TryGetFolderLocation(string fullPath)
+    {
+        try
+        {
+            // FileScope resolves the real path; a folder that may be searched but not read (execute-only) cannot be
+            // resolved by it and has no location here (the caller then fails closed)
+            using var scope = Scope.Trusted(ScopeBase);
+            return scope.TryGetRealPath(fullPath, out var real, out _) && Directory.Exists(real) ? real : null;
+        }
+        catch (Exception ex) when (ex is PathException or PathAccessException or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Gets the on-disk spelling of a full path: every component in the letter case stored on disk. Resolves by name,
+    ///     so it is called before a file is opened; it only rewrites the text a real path is compared with.
+    /// </summary>
+    /// <remarks>
+    ///     A path with a component that does not exist, that matches several entries ignoring case, or whose folder
+    ///     cannot be listed is returned as written, with the short (8.3) names that exist expanded by the framework (it
+    ///     can then only fail to match).
+    /// </remarks>
+    /// <param name="fullPath">The full path.</param>
+    /// <returns>The on-disk spelling, or the path as written.</returns>
+    internal static string ExactSpelling(string fullPath)
+    {
+        // The framework expands the short (8.3) names of a Windows path that exist when it makes the path full, which
+        // FileScope does not do (a contained scope refuses a short name), so the spelling starts from that
+        var expanded = Path.GetFullPath(fullPath);
+        try
+        {
+            return FsPath.GetOnDiskCase(expanded);
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException)
+        {
+            return expanded;
+        }
+    }
+
+    /// <summary>
+    ///     Creates the scope of one open.
+    /// </summary>
+    /// <param name="plan">The confinement, or <see langword="null"/> for a trusted scope.</param>
+    /// <returns>The scope; the caller disposes it.</returns>
+    private static Scope CreateScope(ContainmentPlan? plan) =>
+        plan is null ? Scope.Trusted(ScopeBase) : Scope.Contained(ScopeBase, plan.Roots, plan.LinkMode);
+
+    /// <summary>
+    ///     Gets the base folder of every scope: the root of the system drive (<c>/</c> elsewhere). Every path given to a
+    ///     scope is a full path, so the base is never used to resolve one; it only has to be fully qualified and an
+    ///     ordinary path whatever device-namespace form a file's path has, and the process working directory is never
+    ///     read.
+    /// </summary>
+    private static string ScopeBase { get; } =
+        OperatingSystem.IsWindows() ? Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\" : "/";
+
+    /// <summary>
+    ///     Gets the real path of a file or folder by name, for the diagnostics of a refusal only: a decision is never made
+    ///     from it, because the name may name something else by the time it is used.
+    /// </summary>
+    /// <param name="fullPath">The full path.</param>
+    /// <returns>The real path, or <see langword="null"/> when it cannot be resolved.</returns>
+    internal static string? TryGetRealPathForDiagnostics(string fullPath)
+    {
+        try
+        {
+            using var scope = Scope.Trusted(ScopeBase);
+            return scope.TryGetRealPath(fullPath, out var real, out _) ? real : null;
+        }
+        catch (Exception ex) when (ex is PathException or PathAccessException or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Maps the refusal of a scope to the reason phrase and hint of a denial. The phrases name no host path.
+    /// </summary>
+    /// <param name="ex">The refusal.</param>
+    /// <returns>The attempt.</returns>
+    private static OpenAttempt Refusal(PathAccessException ex) => ex.Fault switch
+    {
+        PathFault.OutsideRoots => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "its real path is outside the allowed roots",
+            "add the folder the file is in to the allowed roots"),
+        PathFault.LinkRefused => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "its real path differs from the path as written, so the path passes through a symbolic link or junction",
+            LinkHint),
+        PathFault.HardLinkRefused => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "the file has more than one hard link, so it may be another name for a file outside the allowed folders",
+            "reference a copy of the file, or use a policy that does not confine files"),
+        PathFault.NetworkRefused or PathFault.MountCrossing => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "the file is on a network share, on a file system that is not known to be local, or on another mounted file system than the folder it is in",
+            "use files on a local file system inside the allowed folders"),
+        _ => OpenAttempt.Failed(OpenFailure.Refused, ex, "the file-access scope refused the file", null),
+    };
+}

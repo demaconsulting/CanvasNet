@@ -108,8 +108,11 @@ public class FileAccessPolicyTests
         var early = policy.PreCheck(file);
         var decision = policy.Check(Request(root, file, Path.Join(FileTestSupport.Canonical(root), "a.txt")));
 
-        // Assert: the written path is inside, so the pre-check lets the open go ahead; the check after it denies
-        Assert.Null(early);
+        // Assert: the written path is inside the dead root, so the pre-check already denies it (nothing is opened to find
+        // out), and so does the check after the open
+        Assert.NotNull(early);
+        Assert.False(early.IsAllowed);
+        Assert.Equal("the allowed root it is in did not exist when the policy was created, so it allows nothing", early.Reason);
         Assert.False(decision.IsAllowed);
         Assert.Equal("the allowed root it is in did not exist when the policy was created, so it allows nothing", decision.Reason);
         Assert.NotNull(decision.Hint);

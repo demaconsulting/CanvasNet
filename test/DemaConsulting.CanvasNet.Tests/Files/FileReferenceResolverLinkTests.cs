@@ -104,7 +104,8 @@ public class FileReferenceResolverLinkTests
     }
 
     /// <summary>
-    ///     Validates that a roots policy refuses a link that leads out of the roots, after the open and before the read.
+    ///     Validates that a roots policy refuses a link that leads out of the roots, in the open itself and before the
+    ///     read.
     /// </summary>
     [Fact]
     public void FileReferenceResolver_Resolve_DirectoryLinkLeavingTheRoots_IsAccessDenied()
@@ -118,7 +119,8 @@ public class FileReferenceResolverLinkTests
         // Act
         var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("escape/x.txt"));
 
-        // Assert: the written path was inside, so the denial is about the real path of the opened file
+        // Assert: the written path was inside, so the denial is about the real path of the opened file (the open refused
+        // the link that leaves the roots, and the real path of the link is resolved for the diagnostics)
         Assert.Equal(FileReferenceFailureKind.AccessDenied, ex.Kind);
         Assert.Equal("its real path is outside the allowed roots", ex.Reason);
         Assert.NotNull(ex.RealPath);

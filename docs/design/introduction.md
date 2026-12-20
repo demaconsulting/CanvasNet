@@ -86,8 +86,8 @@ software items, specifically:
   `CanvasNetScad`, and `CanvasNetPlantUml` (its include files) for every referenced file; the `FileAccessPolicy` unit
   (the public hook, its built-in policies, and
   the `FileAccessRequest`
-  and `FileAccessDecision` types); the internal `RealPath` unit that tells the real path and the type of an open
-  file per operating system
+  and `FileAccessDecision` types); the internal `RealPath` unit that opens a file through `DemaConsulting.FileScope`
+  and tells its real path
 - **ImageSources (Subsystem)** — Linked-picture support for documents that link to other pictures (an SVG
   `image` element, for example), depending on `Files`, `Canvas`, and `Codecs` (no core subsystem depends on it): the
   `ImageSourceContract` unit (the public `IImageSource`, `ImageSourceRequest`, `ImageSourceResult`,
@@ -498,6 +498,8 @@ The following OTS items are also covered (see *OTS Integration Design* (`ots.md`
 
 - Runtime OTS items, shipped with the packages:
   - **System.Numerics.Tensors** — vectorized bulk pixel-arithmetic runtime library
+  - **DemaConsulting.FileScope** — safe file and path access runtime library (confined open with a link policy, real
+    path of an open file, same-file by identity, atomic writes)
   - **DemaConsulting.TestResults** — self-validation result recording and TRX/JUnit serialization library of the
     tool package
   - **DemaConsulting.HelpCards** — help-card library of the Viewer and tool packages
@@ -982,7 +984,7 @@ src/DemaConsulting.CanvasNet/
 │   ├── CornerRoundEffect.cs       — Replaces polyline corners with tangent circular arcs
 │   └── NamespaceDoc.cs            — Namespace-level XML documentation
 ├── Files/
-│   ├── FileReferenceResolver.cs       — Public referenced-file resolver: open, inspect, policy, bounded read, cache
+│   ├── FileReferenceResolver.cs       — Public referenced-file resolver: confined open, policy, bounded read, cache
 │   ├── FileReferenceResolver.Paths.cs — Text rules that hold under every policy, candidates, logical paths
 │   ├── FileReferenceOptions.cs        — Public options: base, referrer, search paths, callback, policy, limits
 │   ├── FileReference.cs               — Public result: key, real path, directory, and bytes of a referenced file
@@ -992,10 +994,8 @@ src/DemaConsulting.CanvasNet/
 │   ├── FileAccessPolicy.BuiltIns.cs   — The built-in policies
 │   ├── FileAccessRequest.cs           — Public facts of an opened file that a policy decides about
 │   ├── FileAccessDecision.cs          — Public answer of a policy: allowed, or denied with a reason and hint
-│   ├── RealPath.cs                    — Internal: open, handle facts, real folder location, path comparison
-│   ├── RealPath.Windows.cs            — Internal: the Windows facts of an open handle
-│   ├── RealPath.Unix.cs               — Internal: the Linux facts of an open handle
-│   ├── NativeMethods.cs               — Internal: the kernel32 and C library calls of the RealPath unit
+│   ├── RealPath.cs                    — Internal: open through FileScope, real folder location, on-disk spelling
+│   ├── RealPath.Paths.cs              — Internal: path comparison, device names, network-location test (managed)
 │   ├── FileOpenHooks.cs               — Internal: test seams around the open
 │   └── NamespaceDoc.cs                — Namespace-level XML documentation
 ├── ImageSources/

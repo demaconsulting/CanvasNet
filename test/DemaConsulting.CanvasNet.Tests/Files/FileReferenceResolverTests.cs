@@ -1,6 +1,5 @@
 using System.Text;
 using DemaConsulting.CanvasNet.Files;
-using Microsoft.Win32.SafeHandles;
 
 namespace DemaConsulting.CanvasNet.Tests.Files;
 
@@ -9,8 +8,8 @@ namespace DemaConsulting.CanvasNet.Tests.Files;
 ///     policy, missing and non-regular files, the open and bounded-read rules, the file limit, the cache, the
 ///     resolver-callback mode, cancellation, and how the policy is asked and how its answer is reported. Links have
 ///     their own class (<see cref="FileReferenceResolverLinkTests"/>), and so does the race-free check
-///     (<see cref="FileReferenceResolverRaceTests"/>). Open failures are provoked through the internal open seams, so no
-///     test needs a file permission or a lock.
+///     (<see cref="FileReferenceResolverRaceTests"/>). The facts of the opened file come from FileScope; the internal
+///     seams only run actions around the open and replace the reported real path or folder location.
 /// </summary>
 /// <remarks>Some tests resolve paths against the current directory, so the class is in the Sequential collection.</remarks>
 [Collection("Sequential")]
@@ -34,14 +33,6 @@ public class FileReferenceResolverTests
     /// <param name="opened">The list that receives the paths.</param>
     /// <returns>The seams.</returns>
     private static FileOpenHooks Recording(List<string> opened) => new() { BeforeOpen = opened.Add };
-
-    /// <summary>
-    ///     Opens a file the way the default opener does, for seams that delegate to the file system.
-    /// </summary>
-    /// <param name="path">The full path.</param>
-    /// <returns>The handle.</returns>
-    private static SafeFileHandle OpenShared(string path) =>
-        File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
     /// <summary>
     ///     Decodes the content of a resolved file as UTF-8.
@@ -312,32 +303,6 @@ public class FileReferenceResolverTests
     }
 
     /// <summary>
-    ///     Validates on Windows that a device handle (the null device, injected through the open seam) is not a regular
-    ///     file and is never read.
-    /// </summary>
-    [Fact]
-    public void FileReferenceResolver_Resolve_InjectedNulHandle_IsNotARegularFile()
-    {
-        // Arrange
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip(FileTestSupport.WindowsOnly);
-        }
-
-        using var directory = new SandboxTempDirectory();
-        directory.Write("device.txt", "x");
-        var resolver = Create(
-            new FileReferenceOptions { BaseDirectory = directory.Path },
-            new FileOpenHooks { Open = _ => FileTestSupport.OpenNullDevice() });
-
-        // Act
-        var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("device.txt"));
-
-        // Assert
-        Assert.Equal(FileReferenceFailureKind.NotARegularFile, ex.Kind);
-    }
-
-    /// <summary>
     ///     Validates on Linux and macOS that a device reached through an absolute reference is not a regular file.
     /// </summary>
     [Fact]
@@ -386,53 +351,61 @@ public class FileReferenceResolverTests
     }
 
     /// <summary>
-    ///     Validates that an existing file whose open fails is a <c>CannotRead</c> failure that ends the search.
+    ///     Validates that an existing file whose open fails (a sharing violation held by another open file on Windows,
+    ///     no read permission on Linux and macOS) is a <c>CannotRead</c> failure that ends the search, so the file of the
+    ///     next candidate is never read in its place.
     /// </summary>
-    /// <param name="denied">Whether the open fails with an access failure (otherwise an I/O failure).</param>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void FileReferenceResolver_Resolve_OpenFailure_IsCannotReadAndStopsTheSearch(bool denied)
+    [Fact]
+    public void FileReferenceResolver_Resolve_OpenFailure_IsCannotReadAndStopsTheSearch()
     {
         // Arrange
         using var directory = new SandboxTempDirectory();
-        directory.Write("base/a.txt", "from base");
+        var blocked = directory.Write("base/a.txt", "from base");
         directory.Write("two/a.txt", "from two");
+        FileStream? holder = null;
+        if (OperatingSystem.IsWindows())
+        {
+            holder = new FileStream(blocked, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        else if (!FileTestSupport.TryMakeUnreadable(blocked))
+        {
+            Assert.Skip(FileTestSupport.PermissionsNotEnforced);
+        }
+
         var opened = new List<string>();
         var resolver = Create(
             new FileReferenceOptions { BaseDirectory = directory.Combine("base"), SearchPaths = [directory.Combine("two")] },
-            new FileOpenHooks
-            {
-                Open = path =>
-                {
-                    opened.Add(path);
-                    throw denied ? new UnauthorizedAccessException("denied") : new IOException("locked");
-                },
-            });
+            Recording(opened));
 
-        // Act
-        var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("a.txt"));
+        try
+        {
+            // Act
+            var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("a.txt"));
 
-        // Assert
-        Assert.Equal(FileReferenceFailureKind.CannotRead, ex.Kind);
-        Assert.NotNull(ex.InnerException);
-        Assert.Equal([Path.GetFullPath(directory.Combine("base/a.txt"))], opened);
+            // Assert
+            Assert.Equal(FileReferenceFailureKind.CannotRead, ex.Kind);
+            Assert.NotNull(ex.InnerException);
+            Assert.Equal([Path.GetFullPath(blocked)], opened);
+        }
+        finally
+        {
+            holder?.Dispose();
+            FileTestSupport.RestoreReadable(blocked);
+        }
     }
 
     /// <summary>
-    ///     Validates that "not found" from the open itself is a miss, so the next candidate is tried.
+    ///     Validates that a file that does not exist in the first candidate is a miss, so the next candidate is tried.
     /// </summary>
     [Fact]
-    public void FileReferenceResolver_Resolve_FileNotFoundFromOpen_TriesTheNextCandidate()
+    public void FileReferenceResolver_Resolve_MissingInTheFirstCandidate_TriesTheNextCandidate()
     {
         // Arrange
         using var directory = new SandboxTempDirectory();
-        directory.Write("base/a.txt", "from base");
+        Directory.CreateDirectory(directory.Combine("base"));
         directory.Write("two/a.txt", "from two");
-        var first = Path.GetFullPath(directory.Combine("base/a.txt"));
         var resolver = Create(
-            new FileReferenceOptions { BaseDirectory = directory.Combine("base"), SearchPaths = [directory.Combine("two")] },
-            new FileOpenHooks { Open = path => path == first ? throw new FileNotFoundException("gone") : OpenShared(path) });
+            new FileReferenceOptions { BaseDirectory = directory.Combine("base"), SearchPaths = [directory.Combine("two")] });
 
         // Act
         var file = resolver.Resolve("a.txt");
@@ -586,24 +559,23 @@ public class FileReferenceResolverTests
 
     /// <summary>
     ///     Validates on every platform that a spelling that differs from a resolved one only in letter case is not
-    ///     answered from the cache: it is opened on its own (here the open seam stands in for a case-sensitive folder,
-    ///     where <c>A.txt</c> is another file than <c>a.txt</c>), so it never gets the bytes of the other file.
+    ///     answered from the cache: it is opened on its own, whether the folder compares letter case (then it is another
+    ///     file and gets its own bytes) or ignores it (then it is the same file, read again under its own key).
     /// </summary>
     [Fact]
     public void FileReferenceResolver_Resolve_CaseVariantSpelling_IsNotAnsweredFromTheCache()
     {
-        // Arrange: a.txt holds "lower"; the open seam serves upper.txt ("upper") for the key that ends in A.txt
+        // Arrange: a.txt holds "lower"; where the folder compares letter case, A.txt is another file that holds "upper"
         using var directory = new SandboxTempDirectory();
         directory.Write("a.txt", "lower");
-        var upper = Path.GetFullPath(directory.Write("upper.txt", "upper"));
+        var insensitive = FileTestSupport.IsCaseInsensitive(directory.Path);
+        if (!insensitive)
+        {
+            directory.Write("A.txt", "upper");
+        }
+
         var opened = new List<string>();
-        var resolver = Create(
-            new FileReferenceOptions { BaseDirectory = directory.Path },
-            new FileOpenHooks
-            {
-                BeforeOpen = opened.Add,
-                Open = path => OpenShared(path.EndsWith("A.txt", StringComparison.Ordinal) ? upper : path),
-            });
+        var resolver = Create(new FileReferenceOptions { BaseDirectory = directory.Path }, Recording(opened));
 
         // Act
         var lower = resolver.Resolve("a.txt");
@@ -611,7 +583,7 @@ public class FileReferenceResolverTests
 
         // Assert
         Assert.Equal("lower", Text(lower));
-        Assert.Equal("upper", Text(variant));
+        Assert.Equal(insensitive ? "lower" : "upper", Text(variant));
         Assert.Equal(
             [Path.GetFullPath(directory.Combine("a.txt")), Path.GetFullPath(directory.Combine("A.txt"))],
             opened);
@@ -946,32 +918,6 @@ public class FileReferenceResolverTests
     }
 
     /// <summary>
-    ///     Validates that a handle whose type the platform cannot tell is refused as not a regular file under every
-    ///     policy, the default included (fail closed), and that nothing is read.
-    /// </summary>
-    [Fact]
-    public void FileReferenceResolver_Resolve_UnknownFileType_IsNotARegularFileUnderEveryPolicy()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        directory.Write("a.txt", "a");
-        var unknown = new FileOpenHooks { IsRegularFileOf = _ => null };
-        var permissive = Create(new FileReferenceOptions { BaseDirectory = directory.Path }, unknown);
-        var restrictive = Create(
-            new FileReferenceOptions { BaseDirectory = directory.Path, FileAccess = FileAccessPolicy.UnderRoots(directory.Path) },
-            unknown);
-
-        // Act
-        var permissiveError = Assert.Throws<FileReferenceException>(() => permissive.Resolve("a.txt"));
-        var restrictiveError = Assert.Throws<FileReferenceException>(() => restrictive.Resolve("a.txt"));
-
-        // Assert
-        Assert.Equal(FileReferenceFailureKind.NotARegularFile, permissiveError.Kind);
-        Assert.Equal(FileReferenceFailureKind.NotARegularFile, restrictiveError.Kind);
-        Assert.DoesNotContain(directory.Path, permissiveError.Message, StringComparison.Ordinal);
-    }
-
-    /// <summary>
     ///     Validates that a file of the other mode cannot be the starting point of a reference.
     /// </summary>
     [Fact]
@@ -1208,12 +1154,13 @@ public class FileReferenceResolverTests
     }
 
     /// <summary>
-    ///     Validates on Windows that a base directory given as an ordinary extended-length volume path
-    ///     (<c>\\?\Volume{GUID}\...</c>) keeps working: a file under it is read. Skips when the volume GUID path of the
-    ///     temporary folder's drive cannot be determined.
+    ///     Validates on Windows that a base directory given as an extended-length volume GUID path
+    ///     (<c>\\?\Volume{GUID}\...</c>) is refused as an invalid path, because FileScope refuses every device-namespace
+    ///     spelling except the extended-length drive form, while the same folder written with its drive letter is read.
+    ///     Skips when the volume GUID path of the temporary folder's drive cannot be determined.
     /// </summary>
     [Fact]
-    public void FileReferenceResolver_Resolve_VolumeGuidBaseDirectory_ReadsTheFile()
+    public void FileReferenceResolver_Resolve_VolumeGuidBaseDirectory_IsInvalidPathWhileTheDriveFormIsRead()
     {
         // Arrange
         if (!OperatingSystem.IsWindows())
@@ -1230,12 +1177,15 @@ public class FileReferenceResolverTests
             Assert.Skip("The volume GUID path of the temporary folder's drive cannot be determined.");
         }
 
-        var resolver = Create(new FileReferenceOptions { BaseDirectory = volume + full[Path.GetPathRoot(full)!.Length..] });
+        var guid = Create(new FileReferenceOptions { BaseDirectory = volume + full[Path.GetPathRoot(full)!.Length..] });
+        var extendedDrive = Create(new FileReferenceOptions { BaseDirectory = @"\\?\" + full });
 
         // Act
-        var file = resolver.Resolve("a.txt");
+        var refused = Assert.Throws<FileReferenceException>(() => guid.Resolve("a.txt"));
+        var file = extendedDrive.Resolve("a.txt");
 
         // Assert
+        Assert.Equal(FileReferenceFailureKind.InvalidPath, refused.Kind);
         Assert.Equal("a", Text(file));
     }
 

@@ -20,6 +20,7 @@ Each item's individual verification document records the detailed approach and n
 | OTS Item | Verification Approach |
 | ------------- | ----------------------------------------------------------------------------- |
 | System.Numerics.Tensors | Indirect evidence via `Surface` unit tests of every `TensorPrimitives` method used |
+| DemaConsulting.FileScope | Indirect evidence via the tests of the units that use it (open, same-file, writes) |
 | DemaConsulting.TestResults | Indirect evidence via tests that run the self-validation and check the results files |
 | DemaConsulting.HelpCards | Indirect evidence via tests that build, render, and validate the real help cards |
 

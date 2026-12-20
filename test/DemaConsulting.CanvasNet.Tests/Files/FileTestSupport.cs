@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using DemaConsulting.CanvasNet.Files;
-using Microsoft.Win32.SafeHandles;
 
 namespace DemaConsulting.CanvasNet.Tests.Files;
 
@@ -62,6 +61,46 @@ internal static class FileTestSupport
         if (!OperatingSystem.IsWindows() && Directory.Exists(path))
         {
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    /// <summary>
+    ///     Removes every permission from a file (mode 0) on Linux and macOS, so that opening it for reading is refused.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns>
+    ///     <see langword="true"/> when opening the file is now refused; <see langword="false"/> on Windows or where
+    ///     permissions are not enforced (a process running as root), in which case the permissions are restored.
+    /// </returns>
+    public static bool TryMakeUnreadable(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        File.SetUnixFileMode(path, UnixFileMode.None);
+        try
+        {
+            using var stream = File.OpenRead(path);
+            RestoreReadable(path);
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
+    ///     Gives the owner read and write access to a file again (mode 0600) on Linux and macOS, so it can be deleted.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    public static void RestoreReadable(string path)
+    {
+        if (!OperatingSystem.IsWindows() && File.Exists(path))
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
     }
 
@@ -181,20 +220,13 @@ internal static class FileTestSupport
     }
 
     /// <summary>
-    ///     Opens the Windows null device as a handle, to stand in for a device reached through a reference.
-    /// </summary>
-    /// <returns>The handle.</returns>
-    public static SafeFileHandle OpenNullDevice() =>
-        File.OpenHandle("NUL", FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-
-    /// <summary>
     ///     Gets the real location of a directory in its on-disk letter case, as the policies compare it.
     /// </summary>
     /// <param name="path">The full path.</param>
     /// <returns>The real location.</returns>
     public static string Canonical(string path)
     {
-        var canonical = RealPath.TryGetExactCanonicalDirectory(Path.GetFullPath(path));
+        var canonical = RealPath.TryGetFolderLocation(Path.GetFullPath(path));
         Assert.NotNull(canonical);
         return canonical;
     }
