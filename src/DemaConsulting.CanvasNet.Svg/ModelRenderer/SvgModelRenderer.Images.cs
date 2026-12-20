@@ -30,7 +30,8 @@ internal static partial class SvgModelRenderer
     /// </summary>
     /// <param name="WorkUnits">The units charged, in addition to the effects pipeline, before <paramref name="Loader"/> runs.</param>
     /// <param name="Loader">Loads the picture; returns <see langword="null"/> for a tolerant no-op.</param>
-    private readonly record struct ImageLoad(long WorkUnits, Func<Surface?> Loader);
+    /// <param name="Retained">Whether the render owns the loaded picture (the replay of the position bindings), so the painter must not release it.</param>
+    private readonly record struct ImageLoad(long WorkUnits, Func<Surface?> Loader, bool Retained = false);
 
     /// <summary>
     ///     Renders an <c>image</c>: resolves its placement and its picture, fits the picture into the placement per
@@ -66,35 +67,19 @@ internal static partial class SvgModelRenderer
 
         var (x, y, width, height, effects, filterApplies, primitiveCount, placement, region) = plan;
 
-        // A position binding may have loaded the picture already; one that could not be loaded is not drawn
-        var isPreloaded = context.PreloadedImages.TryGetValue(image, out var preloaded);
-        if (isPreloaded && preloaded == null)
+        // Only a base64 data URI is decoded here, and only a reference that is neither a data URI nor a fragment is ever
+        // offered to the host's resolver. The reference is the URL as the URL Standard parses it (see SvgHref), so a data
+        // URI with white space in front of "data:" is classified and decoded like one without
+        var href = image.Href?.Raw;
+        var source = ClassifyImageSource(href, context);
+        if (source == ImageSource.None)
         {
             return;
         }
 
-        // Only a base64 data URI is decoded here, and only a reference that is neither a data URI nor a fragment is ever
-        // offered to the host's resolver. The reference is the URL as the URL Standard parses it (see SvgHref), so a data
-        // URI with white space in front of "data:" is classified and decoded like one without
-        ImageLoad? imageLoad;
-        if (isPreloaded)
-        {
-            imageLoad = new ImageLoad(0, () => preloaded);
-        }
-        else
-        {
-            var href = image.Href?.Raw;
-            var source = ClassifyImageSource(href, context);
-            if (source == ImageSource.None)
-            {
-                return;
-            }
-
-            imageLoad = source == ImageSource.Data
-                ? CreateDataImageLoad(image.Href!.Value.Raw)
-                : CreateResolverImageLoad(href!, width, height, transform, context);
-        }
-
+        var imageLoad = source == ImageSource.Data
+            ? CreateDataImageLoad(image.Href!.Value.Raw)
+            : CreateResolverImageLoad(image, href!, x, y, width, height, transform, context);
         if (imageLoad == null)
         {
             return;
@@ -116,12 +101,18 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        // The loaded surface is owned here and released once its pixels were sampled, or the placement was unusable
+        // The loaded surface is owned here and released once its pixels were sampled, or the placement was unusable; one the
+        // position bindings keep is owned by the render
         var loaded = imageLoad.Value.Loader();
-        using var decoded = isPreloaded ? null : loaded;
+        using var decoded = imageLoad.Value.Retained ? null : loaded;
         if (loaded == null)
         {
             return;
+        }
+
+        if (context.Replay is { Replaying: true })
+        {
+            context.DrawnImages.Add(image);
         }
 
         // Fit the intrinsic size into the placement rectangle, then place it at its own origin under the element transform
@@ -231,20 +222,46 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>Builds the deferred load of an external reference through the host's resolver.</summary>
+    /// <param name="image">The image.</param>
     /// <param name="href">The trimmed reference.</param>
+    /// <param name="x">The placement x in local units.</param>
+    /// <param name="y">The placement y in local units.</param>
     /// <param name="width">The placement width in local units.</param>
     /// <param name="height">The placement height in local units.</param>
     /// <param name="transform">The accumulated local-to-pixel transform; finite.</param>
     /// <param name="context">The render context, which carries the resolver and the budget.</param>
     /// <returns>The load.</returns>
-    private static ImageLoad CreateResolverImageLoad(string href, float width, float height, Matrix3x2 transform, Context context)
+    /// <remarks>
+    ///     A render with position bindings walks the document twice (see <c>ResolvePositionBindings</c>): the dry run resolves
+    ///     and records each picture, the final walk replays it, so the resolver is asked once per request whichever walk
+    ///     reaches the image, and the charge of each walk is made where paint order reaches the image.
+    /// </remarks>
+    private static ImageLoad CreateResolverImageLoad(
+        SvgImage image,
+        string href,
+        float x,
+        float y,
+        float width,
+        float height,
+        Matrix3x2 transform,
+        Context context)
     {
         // The device size of the placement is the user-space placement at the largest stretch of the transform
         var (pixelWidth, pixelHeight) = ComputeImageDevicePixels(width, height, transform);
         var requestedPixels = (long)pixelWidth * pixelHeight;
         var resolver = context.ImageResolver!;
+        var budget = context.FilterBudget;
+        var workUnits = requestedPixels + ResolverCallOverheadUnits;
+        if (context.Replay is not { } replay)
+        {
+            return new ImageLoad(workUnits, () => InvokeImageResolver(resolver, budget, href, pixelWidth, pixelHeight));
+        }
+
         return new ImageLoad(
-            requestedPixels + ResolverCallOverheadUnits,
-            () => InvokeImageResolver(resolver, context.FilterBudget, href, pixelWidth, pixelHeight));
+            workUnits,
+            () => replay.Replaying
+                ? ReplayResolvedImage(image, href, pixelWidth, pixelHeight, resolver, replay, budget)
+                : RecordResolvedImage(image, href, new BoundPlacement(x, y, width, height, transform), pixelWidth, pixelHeight, resolver, replay, context),
+            Retained: true);
     }
 }

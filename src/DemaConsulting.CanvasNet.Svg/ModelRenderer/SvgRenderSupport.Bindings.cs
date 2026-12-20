@@ -13,21 +13,24 @@ internal static partial class SvgRenderSupport
     //
     // A position binding is an attribute in the namespace SvgPositionBinding.Namespace whose value
     // "#imageId selector" names an <image> of the same document and a position selector (the grammar
-    // of --positions). Before anything is painted, a pre-pass:
+    // of --positions). Before anything is painted, a pre-pass resolves them:
     //
     //   1. walks the elements the painter reaches directly (the same cascade and transforms as
     //      RenderNode, descending only into g/symbol), so every element's local-to-device
     //      transform is known up front and a forward reference resolves;
     //   2. checks every binding (the element and attribute pair, the value, the image, the exclusions);
-    //   3. loads each bound image ONCE through IImagePositionResolver.ResolveWithPositions, at the
-    //      device size the painter would request, and keeps the surface in
-    //      Context.PreloadedImages, so the painter draws the very surface the positions come from;
-    //      an image the painter would not paint (PlanImagePaint, shared with the painter) is not
-    //      loaded at all and its bindings are unavailable;
+    //   3. dry-runs the whole paint walk onto a scratch surface (own budgets, nothing reported to the
+    //      host), in which each bound image is asked ONCE through IImagePositionResolver.ResolveWithPositions
+    //      where paint order reaches it, charged exactly as the painter charges an unbound image, so which
+    //      images are admitted does not depend on the bindings (issue #182); every resolver result of the
+    //      dry run is kept (ImageReplay) and the final walk takes it back instead of asking the host again,
+    //      so the painter draws the very surface the positions come from; an image the painter would not
+    //      paint (PlanImagePaint, shared with the painter), would not load (hidden), or declines for the
+    //      budget is not loaded and its bindings are unavailable;
     //   4. maps the single matching position's pixel through the painter's placement transform
     //      (preserveAspectRatio fit of the actual surface size, translate(x, y), the image's
     //      transform) and the inverse of the receiving element's transform, and writes both
-    //      coordinates of the pair into the element before it is painted.
+    //      coordinates of the pair into the element before the final walk paints it.
     //
     // A failed binding keeps the numbers written in the document and is reported through
     // SvgLoadOptions.BindingHandler; it never fails the render. Not supported (reported as

@@ -50,7 +50,7 @@ internal static partial class SvgRenderSupport
     ///     about 1.8 times for <c>skewX(30)</c>), and is charged as usual.
     ///     </para>
     ///     <para>
-    ///     Shared by painting and by the position-binding pre-pass, so a bound picture is requested at
+    ///     Shared by painting and by the position-binding dry run, so a bound picture is requested at
     ///     exactly the size the painter would have requested.
     ///     </para>
     /// </remarks>
@@ -89,8 +89,9 @@ internal static partial class SvgRenderSupport
     /// <param name="pixelWidth">The requested width in device pixels.</param>
     /// <param name="pixelHeight">The requested height in device pixels.</param>
     /// <param name="budget">The shared effects budget.</param>
-    /// <returns>The surface, or <see langword="null"/> when it was null or was disposed for the budget.</returns>
-    internal static Surface? ChargeResolvedExcess(Surface? surface, int pixelWidth, int pixelHeight, FilterWorkBudget budget)
+    /// <param name="disposeOnDecline">Whether a surface the budget declines is disposed; <see langword="false"/> when the caller keeps it.</param>
+    /// <returns>The surface, or <see langword="null"/> when it was null or was declined for the budget.</returns>
+    internal static Surface? ChargeResolvedExcess(Surface? surface, int pixelWidth, int pixelHeight, FilterWorkBudget budget, bool disposeOnDecline = true)
     {
         if (surface == null)
         {
@@ -100,7 +101,11 @@ internal static partial class SvgRenderSupport
         var excess = ((long)surface.Width * surface.Height) - ((long)pixelWidth * pixelHeight);
         if (excess > 0 && !budget.TryCharge(excess))
         {
-            surface.Dispose();
+            if (disposeOnDecline)
+            {
+                surface.Dispose();
+            }
+
             return null;
         }
 
