@@ -141,6 +141,31 @@ public int ExampleMethod(string parameter)
 
 Note the spaces after `///` for proper indentation in summary blocks.
 
+### Public API Baseline
+
+Every library under `src/` (all except the `canvasnet` tool, which is an executable that nothing references) has a
+public API baseline: `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` next to its project file, checked by
+`Microsoft.CodeAnalysis.PublicApiAnalyzers`. With warnings as errors, a public or protected type or member that is
+missing from the baseline (`RS0016`), or listed there but no longer public (`RS0017`), fails the build, so a change of
+the public API is always a deliberate edit of the baseline that shows up in review.
+
+- `PublicAPI.Shipped.txt` is the API of the last release. It is never edited by hand except at a release.
+- `PublicAPI.Unshipped.txt` is the API added or changed since the last release. Add a line for a new public member,
+  delete the line of a removed one, and replace the line of a changed one (a changed signature is a removal plus an
+  addition). Until the first stable release the whole API is in the unshipped file.
+- To get the exact lines, build the project: each `RS0016` warning names the symbol, and the IDE quick fix
+  ("Add to public API baseline files") writes the line in the right format. Keep each file sorted case-insensitively
+  and start it with `#nullable enable`.
+- The two target frameworks (`net10.0`, `net11.0`) share one baseline, because the public API does not differ between
+  them. If an API ever has to differ by target framework, use `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
+  in per-framework subfolders wired with `Condition="'$(TargetFramework)' == '...'"` instead.
+- At a release, move the contents of `PublicAPI.Unshipped.txt` into `PublicAPI.Shipped.txt` (keeping the sort order)
+  and leave `PublicAPI.Unshipped.txt` with only the `#nullable enable` line. A line removed after a release is written
+  in `PublicAPI.Unshipped.txt` as `*REMOVED*` followed by the original line.
+- Do not suppress `RS0016` or `RS0017`. The overload-ambiguity rules `RS0026` and `RS0027` are suppressed once for all
+  libraries in `src/Directory.Build.props`, because the helpers deliberately default trailing arguments to null and
+  the baseline already makes every signature change visible.
+
 ## Testing Guidelines
 
 ### Test Framework

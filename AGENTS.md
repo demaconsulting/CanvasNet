@@ -147,6 +147,20 @@ pass or fail the same way however fast or busy the machine is:
   drifting apart.
 - Performance is measured by profiling and benchmarks (`tools/`), never by unit tests.
 
+## Public API Baselines (`csharp-language.md`)
+
+Every library under `src/` (not the `canvasnet` tool) lists its public API in `PublicAPI.Shipped.txt` and
+`PublicAPI.Unshipped.txt` beside the project file; `Microsoft.CodeAnalysis.PublicApiAnalyzers` fails the build (warnings
+are errors) on any public or protected member that is missing from them (`RS0016`) or stale (`RS0017`):
+
+- A change of the public API (adding, removing, renaming, or changing the signature of a public or protected type or
+  member) must come with the matching edit of `PublicAPI.Unshipped.txt` in the same commit. Never suppress `RS0016` or
+  `RS0017`, and never make a type public only to satisfy a test (use `InternalsVisibleTo`).
+- Take the exact line from the `RS0016` warning (or the IDE quick fix) rather than writing it by hand; keep the file
+  sorted case-insensitively under the `#nullable enable` header.
+- The baselines move from `PublicAPI.Unshipped.txt` to `PublicAPI.Shipped.txt` only when a release is cut. See
+  *Public API Baseline* in `CONTRIBUTING.md` and *Public API Baselines* in `docs/design/introduction.md`.
+
 # Agent Delegation Guidelines
 
 Handle simple tasks directly; delegate to specialized agents only for:

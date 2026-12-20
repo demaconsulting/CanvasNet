@@ -16,6 +16,15 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
   </PropertyGroup>
 
+  <!-- Public API baseline (Microsoft.CodeAnalysis.PublicApiAnalyzers, referenced by each library with its
+       PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt): RS0016 and RS0017 stay errors, so every public API change is a
+       deliberate edit of the baseline. RS0026 and RS0027 guard against ambiguity when optional parameters are added to
+       an overload set later; the Load, Save, Open, Render, and similar overload sets of the libraries deliberately default
+       trailing arguments to null, and the baseline already makes every signature change visible. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);RS0026;RS0027</NoWarn>
+  </PropertyGroup>
+
   <!-- Reviewed license conclusions of the third-party packages that the libraries ship or resolve (decided 2026-12-17
        under the owner AND policy). System.Numerics.Tensors is a runtime dependency of the core library, so every package
        that references the core resolves it too. -->

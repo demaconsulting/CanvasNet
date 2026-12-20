@@ -33,6 +33,7 @@ needs-review:
   - "docs/user_guide/examples/embedding/*"  # Example sources of the chapter "Embedding Pictures in Markdown"
   - "src/DemaConsulting.CanvasNet.Viewer/Help/Cards/**/*"  # Library help cards and their example sources (embedded)
   - "src/DemaConsulting.CanvasNet.Tool/Commands/Help/**/*.md"  # Tool help cards and card overlays (embedded)
+  - "src/**/PublicAPI.*.txt"      # Public API baselines (what each package promises; enforced by the build)
   - "src/**/third-party/*.txt"    # Shipped third-party license texts and notices
   - "test/**/*.LICENSE"           # License texts of third-party test fixtures
   - "docs/filters/*.ps1"          # End-to-end test script of the Pandoc filter
@@ -98,6 +99,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net.yaml"                      # system requirements
+      - "src/DemaConsulting.CanvasNet/PublicAPI.Shipped.txt"  # public API baseline
+      - "src/DemaConsulting.CanvasNet/PublicAPI.Unshipped.txt"  # public API baseline (unreleased)
       - "docs/design/introduction.md"                                           # design introduction
       - "docs/design/canvas-net.md"                               # system design
       - "docs/verification/introduction.md"                                    # verification introduction
@@ -1536,6 +1539,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-pdf.yaml"                          # system requirements
+      - "src/DemaConsulting.CanvasNet.Pdf/PublicAPI.Shipped.txt"      # public API baseline
+      - "src/DemaConsulting.CanvasNet.Pdf/PublicAPI.Unshipped.txt"    # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-pdf.md"                               # system design
       - "docs/verification/introduction.md"                           # verification introduction
@@ -1701,6 +1706,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-pptx.yaml"                          # system requirements
+      - "src/DemaConsulting.CanvasNet.Pptx/PublicAPI.Shipped.txt"      # public API baseline
+      - "src/DemaConsulting.CanvasNet.Pptx/PublicAPI.Unshipped.txt"    # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-pptx.md"                              # system design
       - "docs/verification/introduction.md"                           # verification introduction
@@ -1821,6 +1828,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-charts.yaml"                        # system requirements
+      - "src/DemaConsulting.CanvasNet.Charts/PublicAPI.Shipped.txt"    # public API baseline
+      - "src/DemaConsulting.CanvasNet.Charts/PublicAPI.Unshipped.txt"  # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-charts.md"                            # system design
       - "docs/verification/introduction.md"                           # verification introduction
@@ -1938,6 +1947,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-vsdx.yaml"                         # system requirements
+      - "src/DemaConsulting.CanvasNet.Vsdx/PublicAPI.Shipped.txt"     # public API baseline
+      - "src/DemaConsulting.CanvasNet.Vsdx/PublicAPI.Unshipped.txt"   # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-vsdx.md"                              # system design
       - "docs/verification/introduction.md"                           # verification introduction
@@ -1999,6 +2010,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-viewer.yaml"                       # system requirements
+      - "src/DemaConsulting.CanvasNet.Viewer/PublicAPI.Shipped.txt"   # public API baseline
+      - "src/DemaConsulting.CanvasNet.Viewer/PublicAPI.Unshipped.txt"  # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-viewer.md"                            # system design
       - "docs/verification/introduction.md"                           # verification introduction
@@ -2328,6 +2341,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-render3d.yaml"                     # system requirements
+      - "src/DemaConsulting.CanvasNet.Render3D/PublicAPI.Shipped.txt"  # public API baseline
+      - "src/DemaConsulting.CanvasNet.Render3D/PublicAPI.Unshipped.txt"  # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-render3d.md"                          # system design
       - "docs/verification/introduction.md"                           # verification introduction
@@ -2715,6 +2730,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-scad.yaml"                         # system requirements
+      - "src/DemaConsulting.CanvasNet.Scad/PublicAPI.Shipped.txt"     # public API baseline
+      - "src/DemaConsulting.CanvasNet.Scad/PublicAPI.Unshipped.txt"   # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-scad.md"                              # system design (clean-room provenance)
       - "docs/verification/introduction.md"                           # verification introduction
@@ -3112,6 +3129,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-vega-lite.yaml"                    # system requirements
+      - "src/DemaConsulting.CanvasNet.VegaLite/PublicAPI.Shipped.txt"  # public API baseline
+      - "src/DemaConsulting.CanvasNet.VegaLite/PublicAPI.Unshipped.txt"  # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-vega-lite.md"                         # system design (provenance, supported subset)
       - "docs/verification/introduction.md"                           # verification introduction
@@ -4307,6 +4326,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-layout.yaml"                       # system requirements
+      - "src/DemaConsulting.CanvasNet.Layout/PublicAPI.Shipped.txt"   # public API baseline (no public API)
+      - "src/DemaConsulting.CanvasNet.Layout/PublicAPI.Unshipped.txt"  # public API baseline (no public API)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-layout.md"                            # system design (API decision, provenance)
       - "docs/verification/introduction.md"                           # verification introduction
@@ -4589,6 +4610,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-mermaid.yaml"                      # system requirements
+      - "src/DemaConsulting.CanvasNet.Mermaid/PublicAPI.Shipped.txt"  # public API baseline
+      - "src/DemaConsulting.CanvasNet.Mermaid/PublicAPI.Unshipped.txt"  # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-mermaid.md"                           # system design (provenance, known differences)
       - "docs/verification/introduction.md"                           # verification introduction
@@ -5729,6 +5752,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-plant-uml.yaml"                    # system requirements
+      - "src/DemaConsulting.CanvasNet.PlantUml/PublicAPI.Shipped.txt"  # public API baseline
+      - "src/DemaConsulting.CanvasNet.PlantUml/PublicAPI.Unshipped.txt"  # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-plant-uml.md"                         # system design (provenance, known differences)
       - "docs/verification/introduction.md"                           # verification introduction
@@ -6440,6 +6465,8 @@ reviews:
       - "docs/user_guide/**/*.md"
     paths:
       - "docs/reqstream/canvas-net-math-ml.yaml"                     # system requirements
+      - "src/DemaConsulting.CanvasNet.MathMl/PublicAPI.Shipped.txt"  # public API baseline
+      - "src/DemaConsulting.CanvasNet.MathMl/PublicAPI.Unshipped.txt"  # public API baseline (unreleased)
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-math-ml.md"                          # system design (provenance, known differences)
       - "docs/verification/introduction.md"                           # verification introduction

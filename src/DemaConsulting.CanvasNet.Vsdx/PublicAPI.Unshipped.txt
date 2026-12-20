@@ -1,0 +1,47 @@
+#nullable enable
+DemaConsulting.CanvasNet.Vsdx.VsdxDocument
+DemaConsulting.CanvasNet.Vsdx.VsdxDocument.Dispose() -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxDocument.GetPageSize(int pageIndex) -> DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo
+DemaConsulting.CanvasNet.Vsdx.VsdxDocument.PageCount.get -> int
+DemaConsulting.CanvasNet.Vsdx.VsdxDocument.Render(int pageIndex, int dpi, DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions? options = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Vsdx.VsdxDocument.Render(int pageIndex, int width, int height, DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions? options = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Vsdx.VsdxImageSource
+DemaConsulting.CanvasNet.Vsdx.VsdxImageSource.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Vsdx.VsdxImageSource.FragmentParameters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Vsdx.VsdxImageSource.Name.get -> string!
+DemaConsulting.CanvasNet.Vsdx.VsdxImageSource.Render(DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest! request) -> DemaConsulting.CanvasNet.ImageSources.ImageSourceResult!
+DemaConsulting.CanvasNet.Vsdx.VsdxImageSource.Schemes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Vsdx.VsdxImageSource.VsdxImageSource() -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo.HeightEmu.get -> long
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo.HeightEmu.init -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo.Name.get -> string!
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo.Name.init -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo.VsdxPageInfo() -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo.VsdxPageInfo(string! Name, long WidthEmu, long HeightEmu) -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo.WidthEmu.get -> long
+DemaConsulting.CanvasNet.Vsdx.VsdxPageInfo.WidthEmu.init -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions
+DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions.BackgroundColor.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions.BackgroundColor.init -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions.ThrowOnUnsupportedFeature.get -> bool
+DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions.ThrowOnUnsupportedFeature.init -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions.UnsupportedFeatureHandler.get -> System.Action<DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeature!>?
+DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions.UnsupportedFeatureHandler.init -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions.VsdxRenderOptions() -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeature
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeature.Feature.get -> string!
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeature.Feature.init -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeature.Message.get -> string!
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeature.Message.init -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeature.VsdxUnsupportedFeature(string! Feature, string! Message) -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeatureException
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeatureException.Feature.get -> string!
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeatureException.VsdxUnsupportedFeatureException() -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeatureException.VsdxUnsupportedFeatureException(string! feature, string! message) -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeatureException.VsdxUnsupportedFeatureException(string! feature, string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeatureException.VsdxUnsupportedFeatureException(string! message) -> void
+DemaConsulting.CanvasNet.Vsdx.VsdxUnsupportedFeatureException.VsdxUnsupportedFeatureException(string! message, System.Exception! innerException) -> void
+static DemaConsulting.CanvasNet.Vsdx.VsdxDocument.Open(string! path) -> DemaConsulting.CanvasNet.Vsdx.VsdxDocument!
+static DemaConsulting.CanvasNet.Vsdx.VsdxDocument.Open(System.IO.Stream! stream) -> DemaConsulting.CanvasNet.Vsdx.VsdxDocument!
+static readonly DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions.Default -> DemaConsulting.CanvasNet.Vsdx.VsdxRenderOptions!
