@@ -116,7 +116,9 @@ public sealed partial class PptxDocument
     ///     <c>&lt;a:prstGeom&gt;</c> preset (including on a <c>&lt;p:pic&gt;</c>'s own clip geometry), a
     ///     radial/path gradient, an unsupported picture condition (a linked, non-embedded image, an
     ///     EMF/WMF metafile, or an unsupported raster image format), or an unsupported graphic frame
-    ///     (an OLE object, SmartArt, or an unsupported chart kind). In the default tolerant mode such an
+    ///     (an OLE object with no preview picture, a SmartArt diagram with no cached drawing, or an
+    ///     unsupported chart kind). An OLE object and a SmartArt diagram that carry their fallback (the
+    ///     preview picture, the cached drawing) are drawn from it and are not skipped. In the default tolerant mode such an
     ///     element is skipped and reported via <see cref="PptxRenderOptions.OnElementSkipped"/>.
     /// </exception>
     /// <exception cref="ObjectDisposedException">Thrown when this document has been disposed.</exception>
@@ -398,6 +400,12 @@ public sealed partial class PptxDocument
             return;
         }
 
+        if (node is PptxGraphicFrameShapeNode { Diagram: { } diagram } diagramFrame)
+        {
+            RenderDiagramNode(surface, diagramFrame, diagram, context, parentToSurface, skipPlaceholderShapes, depth, options);
+            return;
+        }
+
         if (node is PptxSkippedShapeNode skipped)
         {
             // Failed at parse time (the tree is cached): decide now, per render.
@@ -465,7 +473,7 @@ public sealed partial class PptxDocument
                 pic, context.OwnerPartPath, context.Theme, parentToSurface, context.ColorMap, context.RenderImages,
                 options?.PreferSvgPictures ?? true, onSvgFallbackNote, context.SvgBudget),
             PptxGraphicFrameShapeNode graphicFrame => PrepareGraphicFrame(
-                graphicFrame, context.Theme, parentToSurface, context.ColorMap, context.SlideNumber),
+                graphicFrame, context, parentToSurface, options, onSvgFallbackNote),
             PptxConnectorShapeNode connector => PrepareConnector(
                 connector, context.OwnerPartPath, context.Theme, parentToSurface, context.ColorMap, context.RenderImages),
 
@@ -532,6 +540,60 @@ public sealed partial class PptxDocument
         foreach (var child in group.Children)
         {
             RenderNode(surface, child, context, childToSurface, skipPlaceholderShapes, depth + 1, options);
+        }
+    }
+
+    /// <summary>
+    ///     Renders the cached drawing of a SmartArt graphic frame: each of its shapes is drawn by
+    ///     <see cref="RenderNode"/> (so each is contained on its own, like a group's children), inside the
+    ///     frame's transform - the drawing's coordinates are EMU from the frame's own origin - and with the
+    ///     drawing part as the owner, since its pictures' relationships belong to that part.
+    /// </summary>
+    /// <param name="surface">The destination surface to paint onto.</param>
+    /// <param name="frameNode">The graphic-frame node.</param>
+    /// <param name="diagram">The node's cached drawing.</param>
+    /// <param name="context">See <see cref="RenderNode"/>.</param>
+    /// <param name="parentToSurface">See <see cref="RenderNode"/>.</param>
+    /// <param name="skipPlaceholderShapes">See <see cref="RenderNode"/>.</param>
+    /// <param name="depth">See <see cref="RenderNode"/>.</param>
+    /// <param name="options">See <see cref="RenderNode"/>.</param>
+    /// <exception cref="InvalidDataException">Thrown (a resource limit) when the frame is nested too deeply.</exception>
+    private void RenderDiagramNode(
+        Surface surface,
+        PptxGraphicFrameShapeNode frameNode,
+        PptxDiagramDrawing diagram,
+        NodeRenderContext context,
+        Matrix3x2 parentToSurface,
+        bool skipPlaceholderShapes,
+        int depth,
+        PptxRenderOptions? options)
+    {
+        if (depth >= MaxGroupShapeNestingDepth)
+        {
+            throw CreateLimitException(
+                $"A SmartArt drawing is nested beyond the maximum supported depth of {MaxGroupShapeNestingDepth} levels.");
+        }
+
+        Matrix3x2 childToSurface;
+        try
+        {
+            if (frameNode.GraphicFrameElement.Element(PresentationNamespace + "xfrm") is not { } xfrmElement)
+            {
+                return;
+            }
+
+            childToSurface = ResolveShapeFrame(xfrmElement).Transform * parentToSurface;
+        }
+        catch (Exception ex) when (IsContainable(ex) && !(options?.StrictUnsupportedElements ?? false))
+        {
+            ReportSkippedElement(frameNode.GraphicFrameElement, PptxElementKind.GraphicFrame, ex, context, parentToSurface, options);
+            return;
+        }
+
+        var childContext = context with { OwnerPartPath = diagram.DrawingPartPath };
+        foreach (var child in diagram.Children)
+        {
+            RenderNode(surface, child, childContext, childToSurface, skipPlaceholderShapes, depth + 1, options);
         }
     }
 
@@ -877,20 +939,32 @@ public sealed partial class PptxDocument
     ///     helper, since a chart (unlike a picture) has no source image of its own whose pixel
     ///     dimensions could be reused directly. Nothing is drawn until the returned action runs.
     /// </summary>
-    /// <param name="node">The parsed graphic-frame node (a table or chart).</param>
-    /// <param name="theme">The resolved theme, used to lay out a table's own cell text content.</param>
+    /// <param name="node">The parsed graphic-frame node (a table, chart, or OLE preview picture).</param>
+    /// <param name="context">See <see cref="RenderNode"/>.</param>
     /// <param name="parentToSurface">The transform mapping the frame's own parent coordinate space into surface pixel space.</param>
-    /// <param name="colorMap">The effective color map consulted while painting a table's own cell text - see <see cref="PaintTable"/>'s matching parameter.</param>
-    /// <param name="slideNumber">
-    ///     The rendered slide's own 1-based slide number, passed through to <see cref="PaintTable"/>
-    ///     so a table cell's own <c>&lt;a:fld type="slidenum"&gt;</c> field resolves the same way a
-    ///     non-table shape's does (see <see cref="SubstituteSlideNumberField"/>) - a chart has no
-    ///     field text of its own and simply ignores this parameter.
-    /// </param>
+    /// <param name="options">See <see cref="RenderNode"/>.</param>
+    /// <param name="onSvgFallbackNote">Receives the note recorded when a preview picture's SVG falls back to its raster image.</param>
     /// <returns>The paint action, or <see langword="null"/> when the frame has no <c>&lt;p:xfrm&gt;</c>.</returns>
-    private static Action<Surface>? PrepareGraphicFrame(
-        PptxGraphicFrameShapeNode node, PptxTheme theme, Matrix3x2 parentToSurface, PptxColorMap colorMap, int slideNumber)
+    private Action<Surface>? PrepareGraphicFrame(
+        PptxGraphicFrameShapeNode node,
+        NodeRenderContext context,
+        Matrix3x2 parentToSurface,
+        PptxRenderOptions? options,
+        Action<PptxUnsupportedFeatureException> onSvgFallbackNote)
     {
+        // An OLE object is drawn as the preview picture the file carries; the picture was already
+        // placed in the frame's own rectangle when the node was parsed.
+        if (node.Preview is { } preview)
+        {
+            return PreparePicture(
+                preview, context.OwnerPartPath, context.Theme, parentToSurface, context.ColorMap, context.RenderImages,
+                options?.PreferSvgPictures ?? true, onSvgFallbackNote, context.SvgBudget);
+        }
+
+        var theme = context.Theme;
+        var colorMap = context.ColorMap;
+        var slideNumber = context.SlideNumber;
+
         // Per ECMA-376's CT_GraphicalObjectFrame, a <p:graphicFrame>'s own position is a direct
         // <p:xfrm> child - not wrapped in a <p:spPr>, unlike an ordinary shape or picture.
         var xfrmElement = node.GraphicFrameElement.Element(PresentationNamespace + "xfrm");

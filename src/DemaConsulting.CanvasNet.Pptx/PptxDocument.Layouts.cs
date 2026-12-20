@@ -66,7 +66,8 @@ public sealed partial class PptxDocument
         var shapeTree = ParseShapeTree(
             spTree, () => GetTheme(GetMaster(masterPartPath).ThemePartPath), tableStyleResolver: TryResolveTableStyle,
             resolveBlipImage: blip => ResolveAndOwnPictureSurface(layoutPartPath, blip),
-            resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(layoutPartPath, id)));
+            resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(layoutPartPath, id)),
+            resolveDiagramDrawing: graphicData => ResolveDiagramDrawingPart(layoutPartPath, graphicData));
 
         var layout = new PptxLayout(layoutPartPath, masterPartPath, placeholders, background, shapeTree, clrMapOvr);
         _layoutCache[layoutPartPath] = layout;

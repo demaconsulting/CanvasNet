@@ -324,16 +324,14 @@ public class PptxFixturesCorpusTests
     ///     <c>&lt;a:tbl&gt;</c> table graphic frame, "Chart 2" - a chart graphic frame now
     ///     rendered successfully by Phase 4, see
     ///     <see cref="PptxDocument_Render_ShpShapesFixture_Chart2NodeHasNonNullChart"/> below -
-    ///     and "Diagram 7", a SmartArt/diagram graphic frame still explicitly out of scope)
-    ///     skips "Diagram 7" in the default tolerant mode (drawing everything else and reporting
-    ///     the skip) and throws <see cref="PptxUnsupportedFeatureException"/> in strict mode,
-    ///     triggered by "Diagram 7" alone (confirmed, not assumed - see the dedicated isolation
-    ///     test referenced above) while slide index 1 (connectors, a nested group, several
-    ///     <c>avLst</c>-bearing autoshapes, and a GIF image) renders cleanly and paints visible
-    ///     content.
+    ///     and "Diagram 7", a SmartArt graphic frame drawn from the cached drawing the file carries,
+    ///     <c>ppt/diagrams/drawing1.xml</c>, which the slide reaches through its own
+    ///     <c>diagramDrawing</c> relationship) renders in strict mode with nothing skipped, while slide
+    ///     index 1 (connectors, a nested group, several <c>avLst</c>-bearing autoshapes, and a GIF image)
+    ///     renders cleanly and paints visible content.
     /// </summary>
     [Fact]
-    public void PptxDocument_Render_ShpShapesFixture_Slide0SkipsDiagramStrictThrowsSlide1PaintsContent()
+    public void PptxDocument_Render_ShpShapesFixture_Slide0DrawsDiagramFromCachedDrawingSlide1PaintsContent()
     {
         // Arrange
         using var document = PptxDocument.Open(Fixture("pythonpptx-shp-shapes.pptx"));
@@ -342,18 +340,20 @@ public class PptxFixturesCorpusTests
         // Assert: slide count
         Assert.Equal(2, document.SlideCount);
 
-        // Act & Assert: slide 0's "Diagram 7" SmartArt/diagram graphic frame is a
-        // recognized-but-unsupported construct - strict mode throws, tolerant mode skips just
-        // it and reports it. "Chart 2" (the slide's own chart graphic frame) does not
-        // contribute as of Phase 4 - see the dedicated isolation test below.
-        var exception = Assert.Throws<PptxUnsupportedFeatureException>(
-            () => document.Render(0, Dpi, new PptxRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0), StrictUnsupportedElements = true }));
-        Assert.Equal("pptx-graphic-frame-kind", exception.Feature);
+        // Act & Assert: slide 0 renders in strict mode - "Diagram 7" is drawn from its cached
+        // drawing, so no element is skipped or throws.
+        using var strict = document.Render(
+            0, Dpi, new PptxRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0), StrictUnsupportedElements = true, OnElementSkipped = skipped.Add });
+        AssertPaintedSomePixel(strict);
+        Assert.Empty(skipped);
 
-        using var tolerant = document.Render(0, Dpi, new PptxRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0), OnElementSkipped = skipped.Add });
-        AssertPaintedSomePixel(tolerant);
-        var report = Assert.Single(skipped);
-        Assert.Equal((PptxElementKind.GraphicFrame, "Diagram 7", "pptx-graphic-frame-kind"), (report.Kind, report.Name, report.Feature));
+        // The diagram node carries its parsed drawing: real shapes read from the dsp: elements.
+        var diagram = document.GetSlide(0).ShapeTree
+            .OfType<PptxGraphicFrameShapeNode>()
+            .Select(node => node.Diagram)
+            .Single(candidate => candidate is not null);
+        Assert.Equal("ppt/diagrams/drawing1.xml", diagram!.DrawingPartPath);
+        Assert.NotEmpty(diagram.Children.OfType<PptxSpShapeNode>());
 
         // Act & Assert: slide 1 has no chart/diagram content and renders cleanly.
         using var surface = document.Render(1, Dpi, Transparent);
@@ -363,13 +363,11 @@ public class PptxFixturesCorpusTests
     /// <summary>
     ///     Proves, narrowly and directly (Phase 4), that <c>pythonpptx-shp-shapes.pptx</c>
     ///     slide index 0's own "Chart 2" graphic frame - sitting alongside "Table 1" and the
-    ///     still-unsupported "Diagram 7" in the very same shape tree (see the test above) -
+    ///     SmartArt "Diagram 7" in the very same shape tree (see the test above) -
     ///     parses to a <see cref="PptxGraphicFrameShapeNode"/> with a non-null
     ///     <see cref="PptxGraphicFrameShapeNode.Chart"/> (and a null
     ///     <see cref="PptxGraphicFrameShapeNode.Table"/>), isolating "Chart 2" itself from
-    ///     "Diagram 7" - the sibling frame that still throws
-    ///     <see cref="PptxUnsupportedFeatureException"/> and is the one actually responsible for
-    ///     the whole-slide throw proven above, not "Chart 2".
+    ///     the other frames.
     /// </summary>
     [Fact]
     public void PptxDocument_Render_ShpShapesFixture_Chart2NodeHasNonNullChart()

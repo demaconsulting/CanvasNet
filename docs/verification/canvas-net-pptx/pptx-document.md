@@ -1481,8 +1481,7 @@ non-numeric `idx` attribute with `InvalidDataException`.
 `PptxDocument_Render_TblCellFixture_RendersEverySlideWithVisibleContent`,
 `PptxDocument_Render_TxtFontPropsFixture_RendersEverySlideWithVisibleContent`,
 `PptxDocument_Render_TxtTextFrameFixture_RendersEverySlideWithVisibleContent`,
-`PptxDocument_Render_ShpShapesFixture_Slide0SkipsDiagramStrictThrowsSlide1PaintsContent`,
-`PptxDocument_Render_SamplelibSamplePresentationFixture_Slide4ThrowsUnsupportedFeatureOthersPaintContent`,
+`PptxDocument_Render_ShpShapesFixture_Slide0DrawsDiagramFromCachedDrawingSlide1PaintsContent`,
 `PptxDocument_Render_SldBackgroundFixture_RendersWithoutErrorBackgroundNotPainted`,
 `PptxDocument_Render_PhInheritPropsFixture_Slide0PaintsSlide1RendersWithoutError`,
 `PptxDocument_Render_PhUnpopulatedPlaceholdersFixture_RendersEverySlideWithoutError`,
@@ -1734,7 +1733,6 @@ No EMF/WMF rendering is verified because none exists (known gap).
 `ParseShapeTree_GraphicFrameUnsupportedKind_ProducesSkippedNodeKeepsSiblings`,
 `ParseShapeTree_GraphicFrameInsideGroupUnsupportedKind_SkipsOnlyThatChild`,
 `ParseShapeTree_PlaceholderWithMalformedIdx_ProducesSkippedShapeNode`,
-`PptxDocument_Render_ShpShapesFixture_Slide0SkipsDiagramStrictThrowsSlide1PaintsContent`,
 `PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_SkippedByDefaultStrictThrows`
 
 Proves, on in-memory decks drawn at 90 x 60 pixels (one pixel is 101,600 EMU) with a red, a failing, and a
@@ -1751,8 +1749,39 @@ drawn and never reported. A connector with an unsupported preset is skipped in t
 previously invisible and unreported in both. Strict mode throws the first element's exception without
 invoking the callback, and the default is tolerant. The parse-level tests prove the cached tree holds a
 `PptxSkippedShapeNode` for an unsupported graphic frame, a failing group child, and a malformed
-placeholder, with the siblings intact; the two corpus fixtures prove it on real files (a SmartArt frame
-beside a chart and a table, and an unsupported radar chart).
+placeholder, with the siblings intact; the corpus fixture proves it on a real file (an unsupported radar
+chart).
+
+#### CanvasNetPptx-PptxDocument-GraphicFrameFallbacks: OLE Preview Pictures and SmartArt Cached Drawings
+
+**Tests**: `Render_OleFrameWithPreviewPicture_DrawsThePreviewInTheFrameRectangle`,
+`Render_OleFrameWithoutPreviewPicture_IsSkippedAndReported`,
+`Render_OleFrameWithUndecodablePreview_IsSkippedAndReported`,
+`Render_AlternateContentThatIsNotAnOleFrame_IsStillIgnored`,
+`Render_SmartArtWithCachedDrawing_DrawsTheDrawingInsideTheFrame`,
+`Render_SmartArtShapeWithPictureFill_ResolvesTheImageAgainstTheDrawingPart`,
+`Render_SmartArtDrawingShapeFails_SkipsOnlyThatShape`,
+`Render_SmartArtWithoutDrawingPart_IsSkippedAndReported`,
+`Render_SmartArtWithDanglingDrawingRelationship_IsSkippedAndReported`,
+`Render_SmartArtWithMalformedDrawingPart_IsSkippedAsInvalidData`,
+`PptxDocument_Render_ShpShapesFixture_Slide0DrawsDiagramFromCachedDrawingSlide1PaintsContent`
+
+Proves, on in-memory decks drawn at 90 x 60 pixels with strict mode on (so a skip would throw) and a callback
+that must stay empty, that an OLE frame is drawn as its preview picture in the frame's rectangle - the nested
+picture's own, deliberately wrong, transform is ignored - in the three layouts files use (`oleObj` under
+`graphicData`, `mc:AlternateContent` inside `graphicData`, and `mc:AlternateContent` around the whole frame in
+the shape tree). Alternate content that is not an OLE frame stays ignored as before. An OLE frame with no
+preview picture is skipped and reported with `pptx-graphic-frame-kind`, and one whose preview cannot be decoded
+is skipped and reported as `pptx-invalid-data`. A SmartArt frame is drawn from its cached drawing: a red and a
+blue `dsp:sp` land in the quarters of the frame's rectangle given by the frame's offset, with the rest of the
+slide untouched; a shape with a picture fill resolves its image through the drawing part's own `.rels` (where
+`rId1` is the image) instead of the slide's (where `rId1` is the layout); a failing `dsp:sp` is reported as a
+shape, with its name and a slide-coordinate frame, and the other shape still draws. A diagram whose data part
+names no drawing, whose `relIds` has no data relationship, or whose drawing relationship dangles is skipped and
+reported with `pptx-graphic-frame-kind` (throwing in strict mode), and a drawing part that is not a
+`dsp:drawing` is `pptx-invalid-data`. The real-file test renders `pythonpptx-shp-shapes.pptx` slide 0, whose
+"Diagram 7" is drawn from `ppt/diagrams/drawing1.xml` (reached through the slide's `diagramDrawing`
+relationship), in strict mode with nothing skipped, and checks the parsed drawing holds shapes.
 
 #### CanvasNetPptx-PptxDocument-ElementContainmentLimits: Failures Element Containment Must Not Absorb
 

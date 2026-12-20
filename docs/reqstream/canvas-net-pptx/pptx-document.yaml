@@ -1650,7 +1650,7 @@ sections:
               - PptxDocument_Render_TblCellFixture_RendersEverySlideWithVisibleContent
               - PptxDocument_Render_TxtFontPropsFixture_RendersEverySlideWithVisibleContent
               - PptxDocument_Render_TxtTextFrameFixture_RendersEverySlideWithVisibleContent
-              - PptxDocument_Render_ShpShapesFixture_Slide0SkipsDiagramStrictThrowsSlide1PaintsContent
+              - PptxDocument_Render_ShpShapesFixture_Slide0DrawsDiagramFromCachedDrawingSlide1PaintsContent
               - PptxDocument_Render_SamplelibSamplePresentationFixture_EverySlidePaintsContent
               - PptxDocument_Render_SldBackgroundFixture_RendersAndPaintsSlideBackgroundFill
               - PptxDocument_Render_PhInheritPropsFixture_Slide0PaintsSlide1RendersWithoutError
@@ -1895,8 +1895,43 @@ sections:
               - ParseShapeTree_GraphicFrameUnsupportedKind_ProducesSkippedNodeKeepsSiblings
               - ParseShapeTree_GraphicFrameInsideGroupUnsupportedKind_SkipsOnlyThatChild
               - ParseShapeTree_PlaceholderWithMalformedIdx_ProducesSkippedShapeNode
-              - PptxDocument_Render_ShpShapesFixture_Slide0SkipsDiagramStrictThrowsSlide1PaintsContent
               - PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_SkippedByDefaultStrictThrows
+
+          - id: CanvasNetPptx-PptxDocument-GraphicFrameFallbacks
+            title: >-
+              The PptxDocument class's Render methods shall draw an OLE object graphic frame
+              (uri .../presentationml/2006/ole) as the preview picture its p:oleObj carries (p:pic),
+              including when the frame or the oleObj is inside mc:AlternateContent (read through
+              mc:Fallback), placing it in the graphic frame's own rectangle, and shall draw a
+              SmartArt graphic frame (uri .../drawingml/2006/diagram) from the drawing the file
+              caches for it - found through the frame's dgm:relIds data part, its
+              dsp:dataModelExt relationship, and the diagramDrawing part - by reading the drawing's
+              dsp:spTree with the same shape-tree parser and drawing each shape within the frame's
+              transform, resolving its images against the drawing part. An element drawn from such
+              a fallback shall not be reported as skipped; an OLE object with no preview picture and
+              a SmartArt diagram with no cached drawing shall be skipped and reported
+              (PptxElementKind.GraphicFrame, feature "pptx-graphic-frame-kind"), as shall a
+              fallback that itself fails (for example an undecodable preview image), and a failing
+              shape of a cached drawing shall skip only that shape.
+            justification: |
+              Both kinds are common in real decks (18 and 9 of the 56 slides lost in the survey that
+              motivated element containment) and both files already carry a drawable
+              representation: the preview image PowerPoint shows for an OLE object, and the
+              drawing PowerPoint caches so that readers need not run the diagram layout engine.
+              Drawing them gives a faithful slide instead of a hole, and reusing the shape-tree
+              parser keeps fills, text, and groups in a diagram consistent with other shapes.
+            tests:
+              - Render_OleFrameWithPreviewPicture_DrawsThePreviewInTheFrameRectangle
+              - Render_OleFrameWithoutPreviewPicture_IsSkippedAndReported
+              - Render_OleFrameWithUndecodablePreview_IsSkippedAndReported
+              - Render_AlternateContentThatIsNotAnOleFrame_IsStillIgnored
+              - Render_SmartArtWithCachedDrawing_DrawsTheDrawingInsideTheFrame
+              - Render_SmartArtShapeWithPictureFill_ResolvesTheImageAgainstTheDrawingPart
+              - Render_SmartArtDrawingShapeFails_SkipsOnlyThatShape
+              - Render_SmartArtWithoutDrawingPart_IsSkippedAndReported
+              - Render_SmartArtWithDanglingDrawingRelationship_IsSkippedAndReported
+              - Render_SmartArtWithMalformedDrawingPart_IsSkippedAsInvalidData
+              - PptxDocument_Render_ShpShapesFixture_Slide0DrawsDiagramFromCachedDrawingSlide1PaintsContent
 
           - id: CanvasNetPptx-PptxDocument-ElementContainmentLimits
             title: >-

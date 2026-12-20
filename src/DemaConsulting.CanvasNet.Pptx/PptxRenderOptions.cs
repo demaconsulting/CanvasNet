@@ -55,7 +55,8 @@ public sealed class PptxRenderOptions
 
     /// <summary>
     ///     When <see langword="false"/> (the default), a shape-tree element that cannot be drawn - an
-    ///     unsupported feature (a preset geometry, a radial gradient, an OLE object, an unsupported chart
+    ///     unsupported feature (a preset geometry, a radial gradient, an OLE object with no preview picture, a
+    ///     SmartArt diagram with no cached drawing, an unsupported chart
     ///     kind, an EMF/WMF picture) or malformed data (a bad guide reference, an undecodable image) - is
     ///     skipped: nothing at all is drawn for that one element, and the rest of the slide still renders.
     ///     When <see langword="true"/>, the first such element makes <c>Render</c> throw the exception

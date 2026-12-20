@@ -78,7 +78,8 @@ public sealed partial class PptxDocument
         var shapeTree = ParseShapeTree(
             spTree, () => GetTheme(themePartPath), tableStyleResolver: TryResolveTableStyle,
             resolveBlipImage: blip => ResolveAndOwnPictureSurface(masterPartPath, blip),
-            resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(masterPartPath, id)));
+            resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(masterPartPath, id)),
+            resolveDiagramDrawing: graphicData => ResolveDiagramDrawingPart(masterPartPath, graphicData));
 
         var master = new PptxMaster(masterPartPath, themePartPath, placeholders, txStyles, background, shapeTree, colorMap);
         _masterCache[masterPartPath] = master;

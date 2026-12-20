@@ -294,6 +294,7 @@ sections:
         children:
           - CanvasNetPptx-PptxDocument-ElementContainment
           - CanvasNetPptx-PptxDocument-ElementContainmentLimits
+          - CanvasNetPptx-PptxDocument-GraphicFrameFallbacks
         tests:
           - CanvasNetPptx_SystemIntegration_ElementContainment_UnsupportedShapeIsSkippedReportedAndStrictThrows
       - id: CanvasNetPptx-TableShapes

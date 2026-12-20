@@ -28,6 +28,8 @@ Each slide is a page, drawn as an image.
 - Raster pictures (BMP, PNG, TIFF, JPEG, GIF, with srcRect cropping) and
   pictures that only carry an SVG.
 - Tables and embedded charts.
+- OLE objects (drawn as the preview picture the file carries) and SmartArt
+  diagrams (drawn from the cached drawing the file stores).
 - Text with placeholder, layout, master, and theme inheritance, wrapping,
   alignment, vertical anchoring, autofit, bullets, and numbering.
 - Slide, layout, and master backgrounds.
@@ -40,7 +42,8 @@ Each slide is a page, drawn as an image.
   or pattern fills the library lacks (pptx-preset-geometry, pptx-pattern-fill),
   radial and path gradients (pptx-gradient-path), linked images that are not
   embedded (pptx-image-link), picture formats it cannot decode
-  (pptx-image-format), objects such as OLE and SmartArt
+  (pptx-image-format), an OLE object with no preview picture or a SmartArt
+  diagram with no cached drawing
   (pptx-graphic-frame-kind), and malformed data in one element
   (pptx-invalid-data). Elements of a layout or master are reported on every
   slide that uses them.

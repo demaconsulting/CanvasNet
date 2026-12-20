@@ -1947,6 +1947,53 @@ It is contained and reported like any other element failure. **Known gap**: EMF/
 drawn (not even a placeholder); a pasted chart/diagram stored as a metafile therefore leaves its area
 unpainted.
 
+#### Graphic Frame Fallbacks
+
+**Requirement**: `CanvasNetPptx-PptxDocument-GraphicFrameFallbacks`. An OLE object and a SmartArt
+diagram are graphic frames whose own content CanvasNet does not interpret, but whose files carry a
+drawable representation. `PptxDocument.GraphicFrames.cs` and the shape-tree walker use it; an element
+drawn from its fallback is a normal node and is never reported as skipped.
+
+**mc:AlternateContent today and now.** The shape-tree walker used to ignore any element it did not
+recognize, which included `mc:AlternateContent`: an embedded object written as
+`mc:AlternateContent` (PowerPoint 2010 and later wrap the whole `p:graphicFrame`: the `mc:Choice` holds
+a frame naming the object by VML shape ID, the `mc:Fallback` the same frame with the preview picture)
+vanished silently, without even a report. The walker now reads such an element through its
+`mc:Fallback` - but only when that holds an OLE `p:graphicFrame` (`TryGetOleFallbackFrame`); every
+other alternate content (equations, ink, chart extensions) stays ignored, because their fallbacks are
+not necessarily something to draw. A frame that carries `mc:AlternateContent` inside its
+`a:graphicData` is handled by the search below.
+
+**OLE preview** (`TryCreateOlePreview`). The first `p:oleObj/p:pic` anywhere under the frame's
+`a:graphicData` (so also inside `mc:Choice`/`mc:Fallback`; only the fallback branch has a `p:pic`) is
+cloned, and the clone's `spPr/a:xfrm` is replaced by the frame's `p:xfrm`: PowerPoint displays the
+object in the frame's rectangle, and writers do not always keep the nested picture's copy of it in
+step. The node (`PptxGraphicFrameShapeNode.Preview`) is rendered by `PreparePicture`, so decoding, crop,
+clip, outline and the SVG/raster choice behave as for any picture, and a failing preview (an
+undecodable image) skips and reports the frame. An object with no `p:pic` stays an unsupported
+kind (`pptx-graphic-frame-kind`).
+
+**SmartArt cached drawing** (`ResolveDiagramDrawingPart`). The frame's `dgm:relIds/@r:dm` names the data
+part; its `dsp:dataModelExt/@relId` names the relationship to the cached drawing - in practice a
+relationship of the part that owns the frame (slide, layout, or master) of type
+`http://schemas.microsoft.com/office/2007/relationships/diagramDrawing`, and a relationship of the data
+part itself is accepted too. A diagram with no data relationship, no `dataModelExt`, or no resolvable
+drawing relationship has nothing to draw: it is skipped as `pptx-graphic-frame-kind` (the same code as
+before, now meaning "no cached drawing"). The drawing's `dsp:spTree` is returned with every `dsp:`
+element renamed into the `p:` namespace in place (the part is a fresh parse, and the rename is
+iterative), because `dsp:sp`, `dsp:spPr`, `dsp:txBody`, `dsp:style`, `dsp:nvSpPr` and `dsp:cNvPr` mirror
+their `p:` counterparts: `ParseShapeTreeCore` and the whole render path therefore run unchanged
+
+- the parser is reused, not forked. The result is a `PptxDiagramDrawing` (drawing part path plus the
+parsed children) on the node. The shape coordinates are EMU from the frame's own origin, so
+`RenderDiagramNode` draws each child with `frame.Transform * parentToSurface` as its parent transform,
+and with the drawing part as `OwnerPartPath` (a shape's picture fill resolves its `r:embed` against the
+drawing's own `.rels`). Each child is contained on its own like a group's, and the group-depth limit
+applies. The drawing's own context has no table-blip, chart, or nested-diagram resolvers (none occurs).
+
+**Limits.** `dsp:txXfrm` (the text rectangle of a shape, used for rotated or offset diagram text) is not
+applied: the text is laid out in the shape's frame. An OLE object's embedded data is never opened.
+
 **Fidelity achieved**:
 
 - A master's own non-placeholder pictures, autoshapes, groups, and freeform shapes now paint on
@@ -3516,9 +3563,10 @@ slide's whole-`Render` call **still** threw `PptxUnsupportedFeatureException` - 
 (`PptxDocument_Render_ShpShapesFixture_Chart2NodeHasNonNullChart`) that parses this slide's own
 shape tree (the unsupported sibling becomes a skipped node) to isolate "Chart 2" and proves it
 alone resolves to a non-null `Chart`/null `Table` node. As of the element-containment change
-(issue #305) "Diagram 7" is skipped and reported in the default tolerant mode and throws only in
-strict mode (see "Element Containment"); the narrower scope (diagrams/OLE objects only, not charts) is
-unchanged.
+(issue #305) "Diagram 7" is drawn from the cached drawing the file carries (see "Graphic Frame
+Fallbacks"), so the whole slide renders even in strict mode; a diagram without a cached drawing is
+skipped and reported in the default tolerant mode and throws only in strict mode (see "Element
+Containment").
 
 **Test coverage**: `PptxChartsTests.cs` (new) covers `ParseShapeTree`'s own chart-vs-table
 dispatch (bar/line/pie/area chart kinds, plus a table-still-dispatches-to-`ParseTable` sanity

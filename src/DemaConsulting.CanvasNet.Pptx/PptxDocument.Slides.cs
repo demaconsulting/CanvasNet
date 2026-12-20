@@ -90,7 +90,8 @@ public sealed partial class PptxDocument
             var master = GetMaster(layout.MasterPartPath);
             return ResolveEffectiveColorMap(clrMapOvr, layout.ClrMapOvr, master.ColorMap);
         }, resolveBlipImage: blip => ResolveAndOwnPictureSurface(slidePartPath, blip),
-        resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(slidePartPath, id)));
+        resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(slidePartPath, id)),
+        resolveDiagramDrawing: graphicData => ResolveDiagramDrawingPart(slidePartPath, graphicData));
 
         var slide = new PptxSlide(slidePartPath, layoutPartPath, placeholders, shapeTree, background, clrMapOvr);
         _slideCache[slideIndex] = slide;

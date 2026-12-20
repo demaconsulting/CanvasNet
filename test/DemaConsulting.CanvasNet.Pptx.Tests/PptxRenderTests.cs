@@ -114,6 +114,11 @@ public partial class PptxRenderTests
     ///     When <see langword="false"/>, <paramref name="slideSvgMedia"/>'s relationship is
     ///     declared but its part is not written (a dangling relationship target).
     /// </param>
+    /// <param name="extraSlideParts">
+    ///     Optional additional XML parts the slide relates to (relationship ID, relationship type, part path
+    ///     starting with <c>ppt/</c>, XML content) - for example a SmartArt diagram's data and drawing parts. An
+    ///     empty relationship ID writes the part without a relationship (for example a part's own <c>.rels</c>).
+    /// </param>
     private static MemoryStream BuildRenderPackage(
         string spTreeInnerXml,
         string masterTxStylesXml = "",
@@ -133,7 +138,8 @@ public partial class PptxRenderTests
         float slideHeightEmu = 6858000f,
         IReadOnlyList<string>? additionalSlideSpTreeInnerXmls = null,
         (string Extension, string ContentType, byte[] Bytes)? slideSvgMedia = null,
-        bool writeSlideSvgMediaPart = true)
+        bool writeSlideSvgMediaPart = true,
+        IReadOnlyList<(string Id, string Type, string Path, string Xml)>? extraSlideParts = null)
     {
         // Distinct <Default Extension=".../> content-type entries, one per distinct extension
         // across all possible media owners (slide/layout/master), avoiding a duplicate
@@ -203,6 +209,7 @@ public partial class PptxRenderTests
               <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml" />
               {(media is { } m2 ? $"""<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.{m2.Extension}" />""" : string.Empty)}
               {(slideSvgMedia is { } sm ? $"""<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image2.{sm.Extension}" />""" : string.Empty)}
+              {string.Join("\n  ", (extraSlideParts ?? []).Where(p => p.Id.Length > 0).Select(p => $"""<Relationship Id="{p.Id}" Type="{p.Type}" Target="../{p.Path["ppt/".Length..]}" />"""))}
             </Relationships>
             """;
 
@@ -295,6 +302,10 @@ public partial class PptxRenderTests
             WriteTextEntry(archive, "ppt/_rels/presentation.xml.rels", presentationRelsXml);
             WriteTextEntry(archive, "ppt/slides/slide1.xml", slideXml);
             WriteTextEntry(archive, "ppt/slides/_rels/slide1.xml.rels", slideRelsXml);
+            foreach (var extraPart in extraSlideParts ?? [])
+            {
+                WriteTextEntry(archive, extraPart.Path, extraPart.Xml);
+            }
 
             // Additional slides (slide2.xml, slide3.xml, ...), when present, share the same
             // layout/master/theme as slide 1 and declare no background/color-map override of

@@ -85,7 +85,12 @@ diagram, an unsupported chart kind, a shape with a preset geometry or a radial g
 implement, an EMF/WMF picture, or one malformed image or guide reference. By default (tolerant mode) that one
 element is **skipped** - nothing at all is drawn for it, not even a part of it, and no placeholder box - and
 the rest of the slide renders normally. This applies to every element of the slide, of its layout, and of its
-master, and inside a group a failing child skips only that child.
+master, and inside a group a failing child skips only that child. An OLE object and a SmartArt diagram are not
+skipped when the file carries a fallback: the OLE object's preview picture (`p:oleObj/p:pic`, also inside
+`mc:AlternateContent`) is drawn in the frame's rectangle, and the SmartArt diagram is drawn from the cached
+drawing the file stores (`ppt/diagrams/drawingN.xml`); only one without a fallback, or whose fallback fails, is
+skipped and reported (`pptx-graphic-frame-kind` when there is none). SmartArt text is laid out in each
+shape's frame (`dsp:txXfrm` is not applied).
 
 To learn what was skipped, set `PptxRenderOptions.OnElementSkipped`. It receives a `PptxSkippedElement` for
 each skipped element:

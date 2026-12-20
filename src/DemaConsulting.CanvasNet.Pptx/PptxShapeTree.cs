@@ -42,10 +42,12 @@ internal sealed record PptxSpShapeNode(XElement ShapeElement, PptxPlaceholder? P
 internal sealed record PptxPictureShapeNode(XElement PicElement) : PptxShapeTreeNode;
 
 /// <summary>
-///     A <c>&lt;p:graphicFrame&gt;</c> shape-tree node declaring either a table or a chart -
-///     exactly one of <see cref="Table"/>/<see cref="Chart"/> is non-null, never both and never
-///     neither, by construction (see <see cref="PptxDocument.ParseShapeTree"/>'s own
-///     table-vs-chart dispatch).
+///     A <c>&lt;p:graphicFrame&gt;</c> shape-tree node declaring a table, a chart, an OLE object
+///     (drawn as its preview picture, <see cref="Preview"/>), or a SmartArt diagram (drawn from its cached
+///     drawing, <see cref="Diagram"/>) -
+///     exactly one of <see cref="Table"/>/<see cref="Chart"/>/<see cref="Preview"/>/<see cref="Diagram"/> is
+///     non-null, by construction (see <see cref="PptxDocument.ParseShapeTree"/>'s own
+///     kind dispatch). Any other kind is a <see cref="PptxSkippedShapeNode"/> instead.
 /// </summary>
 /// <param name="GraphicFrameElement">The raw <c>&lt;p:graphicFrame&gt;</c> element.</param>
 /// <param name="Table">
@@ -58,7 +60,32 @@ internal sealed record PptxPictureShapeNode(XElement PicElement) : PptxShapeTree
 ///     <see cref="PptxDocument.ParseChart"/>), or <see langword="null"/> when this node is a
 ///     table (<see cref="Table"/> is non-null instead).
 /// </param>
-internal sealed record PptxGraphicFrameShapeNode(XElement GraphicFrameElement, PptxTable? Table, Chart? Chart) : PptxShapeTreeNode;
+/// <param name="Preview">
+///     For an OLE object frame, the preview picture the file carries
+///     (<c>&lt;p:oleObj&gt;/&lt;p:pic&gt;</c>), already placed in the frame's own rectangle; the node then has
+///     neither a <paramref name="Table"/> nor a <paramref name="Chart"/>. <see langword="null"/> otherwise.
+/// </param>
+/// <param name="Diagram">
+///     For a SmartArt frame, the drawing the file caches for it; the node then has neither a
+///     <paramref name="Table"/> nor a <paramref name="Chart"/>. <see langword="null"/> otherwise.
+/// </param>
+internal sealed record PptxGraphicFrameShapeNode(
+    XElement GraphicFrameElement, PptxTable? Table, Chart? Chart,
+    PptxPictureShapeNode? Preview = null, PptxDiagramDrawing? Diagram = null) : PptxShapeTreeNode;
+
+/// <summary>
+///     The cached drawing of a SmartArt diagram (<c>ppt/diagrams/drawingN.xml</c>, <c>dsp:drawing</c>): its
+///     shape tree, parsed with the ordinary shape-tree walker.
+/// </summary>
+/// <param name="DrawingPartPath">
+///     The drawing part's path; relationships of the shapes in it (a picture's image) resolve against this part's
+///     own <c>.rels</c>, not the slide's.
+/// </param>
+/// <param name="Children">
+///     The drawing's shapes, in document order. Their frames are in the coordinate space of the graphic frame
+///     (its own origin, EMU).
+/// </param>
+internal sealed record PptxDiagramDrawing(string DrawingPartPath, IReadOnlyList<PptxShapeTreeNode> Children);
 
 /// <summary>A <c>&lt;p:grpSp&gt;</c> group shape-tree node, recursively carrying its own children.</summary>
 /// <param name="GroupElement">The raw <c>&lt;p:grpSp&gt;</c> element.</param>

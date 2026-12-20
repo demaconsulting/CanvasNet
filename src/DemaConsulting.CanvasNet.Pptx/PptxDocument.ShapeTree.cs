@@ -26,12 +26,17 @@ public sealed partial class PptxDocument
     /// <param name="ColorMapResolver">Lazily resolves the effective color map, or <see langword="null"/>.</param>
     /// <param name="ResolveBlipImage">Resolves a blip to a surface, or <see langword="null"/>.</param>
     /// <param name="ResolveChartPart">Resolves a chart relationship ID to its part root, or <see langword="null"/>.</param>
+    /// <param name="ResolveDiagramDrawing">
+    ///     Resolves a SmartArt frame's <c>&lt;a:graphicData&gt;</c> to its cached drawing part's path and shape
+    ///     tree, or <see langword="null"/> when SmartArt is not drawn.
+    /// </param>
     private readonly record struct ShapeTreeParseContext(
         Func<PptxTheme> ThemeResolver,
         Func<string, XElement?>? TableStyleResolver,
         Func<PptxColorMap>? ColorMapResolver,
         Func<XElement, Surface>? ResolveBlipImage,
-        Func<string, XElement>? ResolveChartPart);
+        Func<string, XElement>? ResolveChartPart,
+        Func<XElement, (string PartPath, XElement SpTree)>? ResolveDiagramDrawing);
 
     /// <summary>
     ///     The maximum number of nested <c>&lt;p:grpSp&gt;</c> levels <see cref="ParseShapeTree"/>
@@ -132,6 +137,14 @@ public sealed partial class PptxDocument
     ///     <see langword="null"/> resolver falls back to <see cref="ParseTable"/> for every
     ///     <c>&lt;p:graphicFrame&gt;</c>).
     /// </param>
+    /// <param name="resolveDiagramDrawing">
+    ///     Resolves a SmartArt (<c>.../drawingml/2006/diagram</c>) frame's <c>&lt;a:graphicData&gt;</c> to the
+    ///     path and shape tree of the drawing the file caches for it (see
+    ///     <see cref="ResolveDiagramDrawingPart"/>); the shape tree is parsed by this same walker and the node
+    ///     draws it inside the frame. Defaults to <see langword="null"/>: a SmartArt frame is then an
+    ///     unsupported kind. An OLE (<c>.../presentationml/2006/ole</c>) frame needs no resolver: it is drawn
+    ///     from its own preview picture when it has one.
+    /// </param>
     /// <returns>
     ///     The recognized shape-tree nodes, in document order. Unrecognized element kinds (for
     ///     example <c>&lt;p:nvGrpSpPr&gt;</c>, <c>&lt;p:grpSpPr&gt;</c>, or
@@ -147,10 +160,11 @@ public sealed partial class PptxDocument
     internal static IReadOnlyList<PptxShapeTreeNode> ParseShapeTree(
         XElement spTreeOrGroupElement, Func<PptxTheme> themeResolver, Func<string, XElement?>? tableStyleResolver = null,
         Func<PptxColorMap>? colorMapResolver = null, Func<XElement, Surface>? resolveBlipImage = null,
-        Func<string, XElement>? resolveChartPart = null)
+        Func<string, XElement>? resolveChartPart = null,
+        Func<XElement, (string PartPath, XElement SpTree)>? resolveDiagramDrawing = null)
     {
         var context = new ShapeTreeParseContext(
-            themeResolver, tableStyleResolver, colorMapResolver, resolveBlipImage, resolveChartPart);
+            themeResolver, tableStyleResolver, colorMapResolver, resolveBlipImage, resolveChartPart, resolveDiagramDrawing);
         return ParseShapeTreeCore(spTreeOrGroupElement, context, 0);
     }
 
@@ -177,31 +191,54 @@ public sealed partial class PptxDocument
 
         foreach (var child in spTreeOrGroupElement.Elements())
         {
+            // An mc:AlternateContent holding an OLE object's graphic frame is read through its
+            // mc:Fallback, the branch that carries the preview picture; any other kind is ignored.
+            var element = child.Name == MarkupCompatibilityNamespace + "AlternateContent"
+                ? TryGetOleFallbackFrame(child)
+                : child;
+
             // Any other element kind (<p:nvGrpSpPr>, <p:grpSpPr>, <p:contentPart>, or anything
             // unrecognized) is silently skipped.
-            if (ClassifyShapeTreeElement(child) is not { } kind)
+            if (element is null || ClassifyShapeTreeElement(element) is not { } kind)
             {
                 continue;
             }
 
             if (kind == PptxElementKind.Group)
             {
-                nodes.Add(ParseGroupNode(child, context, depth));
+                nodes.Add(ParseGroupNode(element, context, depth));
                 continue;
             }
 
             try
             {
-                nodes.Add(ParseLeafNode(child, kind, context));
+                nodes.Add(ParseLeafNode(element, kind, context, depth));
             }
             catch (Exception ex) when (IsContainable(ex))
             {
-                nodes.Add(new PptxSkippedShapeNode(child, kind, ex));
+                nodes.Add(new PptxSkippedShapeNode(element, kind, ex));
             }
         }
 
         return nodes;
     }
+
+    /// <summary>
+    ///     Finds, inside an <c>mc:AlternateContent</c>, the OLE object's <c>&lt;p:graphicFrame&gt;</c> of its
+    ///     <c>mc:Fallback</c> branch. PowerPoint writes an embedded object twice: the <c>mc:Choice</c> branch
+    ///     (understood only by readers that process the VML <c>Requires</c> namespace) names the object, and the
+    ///     <c>mc:Fallback</c> branch carries the same frame with the preview picture. This reader understands
+    ///     none of the vendor namespaces, so it takes the fallback - but only for an OLE frame: other
+    ///     alternate content stays ignored, as it always was.
+    /// </summary>
+    /// <param name="alternateContent">The <c>mc:AlternateContent</c> element.</param>
+    /// <returns>The fallback's OLE graphic frame, or <see langword="null"/>.</returns>
+    private static XElement? TryGetOleFallbackFrame(XElement alternateContent) =>
+        alternateContent.Element(MarkupCompatibilityNamespace + "Fallback")?
+            .Elements(PresentationNamespace + "graphicFrame")
+            .FirstOrDefault(frame =>
+                ((string?)frame.Element(DrawingNamespace + "graphic")?.Element(DrawingNamespace + "graphicData")?.Attribute("uri"))?
+                    .EndsWith("/ole", StringComparison.Ordinal) == true);
 
     /// <summary>
     ///     Classifies a shape-tree child element, or returns <see langword="null"/> for an element
@@ -234,31 +271,55 @@ public sealed partial class PptxDocument
     /// <param name="element">The element.</param>
     /// <param name="kind">The element's kind (never <see cref="PptxElementKind.Group"/>).</param>
     /// <param name="context">See <see cref="ParseShapeTree"/>'s matching parameters.</param>
+    /// <param name="depth">The number of group levels already entered.</param>
     /// <returns>The node.</returns>
-    private static PptxShapeTreeNode ParseLeafNode(XElement element, PptxElementKind kind, ShapeTreeParseContext context) =>
+    private static PptxShapeTreeNode ParseLeafNode(XElement element, PptxElementKind kind, ShapeTreeParseContext context, int depth) =>
         kind switch
         {
             PptxElementKind.Shape => new PptxSpShapeNode(element, PptxPlaceholderParser.TryParsePlaceholder(element)),
             PptxElementKind.Picture => new PptxPictureShapeNode(element),
             PptxElementKind.Connector => new PptxConnectorShapeNode(element),
-            _ => ParseGraphicFrameNode(element, context),
+            _ => ParseGraphicFrameNode(element, context, depth),
         };
 
     /// <summary>
-    ///     Parses a <c>&lt;p:graphicFrame&gt;</c> into a table or chart node.
+    ///     Parses a <c>&lt;p:graphicFrame&gt;</c> into a table, chart, OLE-preview, or SmartArt-drawing node.
     /// </summary>
     /// <param name="graphicFrame">The <c>&lt;p:graphicFrame&gt;</c> element.</param>
     /// <param name="context">See <see cref="ParseShapeTree"/>'s matching parameters.</param>
+    /// <param name="depth">The number of group levels already entered.</param>
     /// <returns>The graphic-frame node.</returns>
-    /// <exception cref="PptxUnsupportedFeatureException">Thrown for a kind that is not a table and not a supported chart.</exception>
-    /// <exception cref="InvalidDataException">Thrown when the table or chart is malformed.</exception>
-    private static PptxGraphicFrameShapeNode ParseGraphicFrameNode(XElement graphicFrame, ShapeTreeParseContext context)
+    /// <exception cref="PptxUnsupportedFeatureException">
+    ///     Thrown for a kind that is not a table, not a supported chart, not an OLE object with a preview
+    ///     picture, and not a SmartArt diagram with a cached drawing.
+    /// </exception>
+    /// <exception cref="InvalidDataException">Thrown when the table, chart, or drawing is malformed.</exception>
+    private static PptxGraphicFrameShapeNode ParseGraphicFrameNode(XElement graphicFrame, ShapeTreeParseContext context, int depth)
     {
         var graphicData = graphicFrame.Element(DrawingNamespace + "graphic")?.Element(DrawingNamespace + "graphicData");
         var uri = (string?)graphicData?.Attribute("uri") ?? string.Empty;
         if (context.ResolveChartPart is not null && graphicData is not null && uri.EndsWith("/chart", StringComparison.Ordinal))
         {
             return new PptxGraphicFrameShapeNode(graphicFrame, Table: null, Chart: ParseChart(graphicData, context.ResolveChartPart));
+        }
+
+        // OLE object: draw the preview picture the file carries (without one, the kind is unsupported).
+        if (graphicData is not null && uri.EndsWith("/ole", StringComparison.Ordinal) &&
+            TryCreateOlePreview(graphicFrame, graphicData) is { } preview)
+        {
+            return new PptxGraphicFrameShapeNode(graphicFrame, Table: null, Chart: null, Preview: preview);
+        }
+
+        // SmartArt: draw the drawing the file caches, parsed by this same walker. Its shapes' relationships
+        // belong to the drawing part, and it has no tables, charts, or nested diagrams of its own.
+        if (context.ResolveDiagramDrawing is not null && graphicData is not null &&
+            uri.EndsWith("/diagram", StringComparison.Ordinal))
+        {
+            var (drawingPartPath, spTree) = context.ResolveDiagramDrawing(graphicData);
+            var drawingContext = context with { ResolveBlipImage = null, ResolveChartPart = null, ResolveDiagramDrawing = null };
+            var children = ParseShapeTreeCore(spTree, drawingContext, depth + 1);
+            return new PptxGraphicFrameShapeNode(
+                graphicFrame, Table: null, Chart: null, Diagram: new PptxDiagramDrawing(drawingPartPath, children));
         }
 
         return new PptxGraphicFrameShapeNode(
