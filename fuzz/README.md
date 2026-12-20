@@ -134,8 +134,8 @@ dotnet fuzz/bin/plain/DemaConsulting.CanvasNet.Fuzz.dll replay svg fuzz/work/cra
 
 ## Findings
 
-There is no open finding: `fuzz/crashes/{target}/` is empty. The first smoke run of the harness (30 seconds per target)
-found two defects of CanvasNet, both fixed and kept as regression seeds that the replay tests run:
+There is no open finding: `fuzz/crashes/{target}/` is empty. Every defect that the harness found in CanvasNet is fixed
+and kept as a regression seed that the replay tests run:
 
 - `codecs`: `corpus/codecs/regression-jpeg-progressive-scan-parameters.seed` (602 bytes). A progressive JPEG scan header
   with a spectral selection end above 63 made the AC refinement index outside the 64-entry coefficient block
@@ -148,9 +148,21 @@ found two defects of CanvasNet, both fixed and kept as regression seeds that the
   Type 2 charstring that draws before its first `moveto` made the path builder throw `InvalidOperationException`. Every
   line, curve, and flex operator now needs an open subpath and otherwise throws `InvalidDataException`, the loader's
   documented exception. Unit tests: `CffCharstringInterpreterTests`.
+- `office`: `corpus/office/regression-encrypted-zip-entry.seed` (2.7 KB, a Visio drawing). A part with an unsupported
+  encryption method made `ZipArchiveEntry.Open` throw `NotSupportedException` (.NET 11), which no layer of the Office
+  readers documents. `OpcPackage` now maps it to `OpcFormatException`, which the PowerPoint and Visio readers report as
+  `InvalidDataException`. Unit tests: `OpcPackageTests`. The same entry made the FileAssert fuzz campaign fail too.
+- `pdf`: `corpus/pdf/regression-huge-media-box-matrix-overflow.seed` (1 KB). A `/MediaBox` with a coordinate of 1e100
+  points is a finite number for PdfKit, but overflowed to infinity in single precision, so the base matrix was NaN and
+  PdfKit's matrix constructor threw `ArgumentOutOfRangeException`. The bridge now treats a page box with a coordinate
+  beyond one million points as unusable and substitutes US Letter, like it does for an empty box. Unit tests:
+  `PdfDocumentPageSizeTests`. The defect was in the bridge, not in PdfKit.
 
-After the fixes, one run of 60 seconds per target found nothing more: `codecs` 45,349 executions and `fonts` 125,554,
-no crash.
+None of the four was a stack overflow or an out-of-memory condition: libFuzzer reports every escaped exception as
+`deadly signal`, and the replay command prints the managed stack.
+
+After the fixes, the runs under the guardrails found nothing more: 60 seconds each for `codecs` (45,349 executions) and
+`fonts` (125,554), and 120 seconds each for `office` (653,672) and `pdf` (272,553).
 
 ## Smoke run
 

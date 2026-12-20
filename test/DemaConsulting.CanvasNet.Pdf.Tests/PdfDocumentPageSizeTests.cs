@@ -277,4 +277,41 @@ public class PdfDocumentPageSizeTests
         Assert.Equal(Surface.MaxDimension, surface.Width);
         Assert.Equal((int)Math.Round(1000d / 20000d * Surface.MaxDimension), surface.Height);
     }
+
+    /// <summary>
+    ///     Test that a media box far beyond what a surface can show (found by fuzzing: a coordinate of 1e100 points
+    ///     overflowed the base matrix to NaN) is replaced by US Letter, like an empty one, and the page renders.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_GetPageInfo_HugeMediaBox_ReportsUsLetterAndRendersContent()
+    {
+        // Arrange - a coordinate that is a finite number for PdfKit but not for single precision
+        var huge = "1" + new string('7', 100);
+        using var document = OpenPdf($"/MediaBox [0 0 100 {huge}]", RedLetterContent);
+
+        // Act
+        var info = document.GetPageInfo(0);
+        using var surface = document.Render(0, 72f);
+
+        // Assert
+        Assert.Equal(new PdfPageInfo(612, 792, 0), info);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[300, 400]);
+    }
+
+    /// <summary>
+    ///     Test that a media box just inside the limit of one million points is kept, so the limit only drops boxes
+    ///     that no surface could show anyway.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_GetPageInfo_MediaBoxAtTheLimit_IsKept()
+    {
+        // Arrange
+        using var document = OpenPdf("/MediaBox [0 0 1000000 10]");
+
+        // Act
+        var info = document.GetPageInfo(0);
+
+        // Assert
+        Assert.Equal(new PdfPageInfo(1_000_000, 10, 0), info);
+    }
 }

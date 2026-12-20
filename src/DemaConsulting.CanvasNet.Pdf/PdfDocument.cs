@@ -57,8 +57,8 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         crop box (<c>/CropBox</c>, clipped to the <c>/MediaBox</c>; the media box when there is no crop
 ///         box), swapped for a rotation of 90 or 270 degrees, and <see cref="Render(int, int, int, PdfRenderOptions?)"/>
 ///         clips content to the crop box. <c>/UserUnit</c> is not applied: sizes are in default user space units
-///         (1/72 inch). A <c>/MediaBox</c> that is missing, is not a rectangle of four numbers, or is empty (no
-///         width or no height) is replaced by US Letter (<c>[0 0 612 792]</c>), as other readers do, and the crop
+///         (1/72 inch). A <c>/MediaBox</c> that is missing, is not a rectangle of four numbers, is empty (no
+///         width or no height), or has a coordinate beyond one million points is replaced by US Letter (<c>[0 0 612 792]</c>), as other readers do, and the crop
 ///         box rule then applies to that: a crop box that is empty or does not overlap the media box is ignored.
 ///     </para>
 ///     <para>

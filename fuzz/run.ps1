@@ -217,10 +217,11 @@ function Set-Guardrails {
 }
 
 function Get-CrashArtifacts {
-    # The files libFuzzer saves for a crash, a leak, an out-of-memory input, and a hang
-    param([string]$Folder)
+    # The files libFuzzer saved during this run for a crash, a leak, an out-of-memory input, and a hang; the files of an
+    # earlier run stay in the folder and are not a result of this one
+    param([string]$Folder, [datetime]$Since)
     if (-not (Test-Path $Folder)) { return @() }
-    return @(Get-ChildItem $Folder -File | Where-Object { $_.Name -match '^(crash|leak|oom|timeout)-' })
+    return @(Get-ChildItem $Folder -File | Where-Object { $_.Name -match '^(crash|leak|oom|timeout)-' -and $_.LastWriteTime -ge $Since })
 }
 
 function Invoke-Replay {
@@ -260,6 +261,7 @@ function Invoke-Fuzz {
     if ($IsLinux -and -not $Unthrottled) { $command = @('nice', '-n', '19', 'taskset', '-c', '0', $LibFuzzer) }
 
     Write-Host "Fuzzing target '$Name' for $MaxTotalTime s (max input $length bytes; one job, one worker; timeout $HangTimeoutSeconds s; rss limit $RssLimitMb MB)..."
+    $started = (Get-Date).AddSeconds(-1)
     $env:CANVASNET_FUZZ_TARGET = $Name
     $env:DOTNET_GCHeapHardLimit = $HeapHardLimit
     $env:DOTNET_gcConcurrent = '0'
@@ -276,7 +278,7 @@ function Invoke-Fuzz {
         Remove-Item Env:CANVASNET_FUZZ_TARGET, Env:DOTNET_GCHeapHardLimit, Env:DOTNET_gcConcurrent -ErrorAction SilentlyContinue
     }
 
-    return [pscustomobject]@{ Name = $Name; Exit = $exit; Log = $log; Crashes = Get-CrashArtifacts $crashes }
+    return [pscustomobject]@{ Name = $Name; Exit = $exit; Log = $log; Crashes = Get-CrashArtifacts $crashes $started }
 }
 
 function Write-Summary {
