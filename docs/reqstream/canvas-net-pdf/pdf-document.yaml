@@ -647,8 +647,9 @@ sections:
               The PdfDocument class shall end the resolution of a color space that refers back to
               itself or nests too deeply (an Indexed base, a Separation, DeviceN or Pattern base or
               alternate, a tint-transform function, an ICCBased alternate) with a malformed-data
-              note, except that a cyclic ICCBased alternate shall count as no usable alternate and
-              resolve to the device space implied by /N, without exhausting the call stack.
+              note, except that a cyclic or over-deep ICCBased alternate shall count as no usable
+              alternate and resolve to the device space implied by /N, without exhausting the call
+              stack.
             justification: |
               A crafted file of a few hundred bytes could otherwise overflow the stack, which cannot
               be caught and ends the host process; the ICCBased fallback matches the specification's
