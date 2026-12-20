@@ -50,6 +50,7 @@ sections:
               must never reach the network, and a policy must also hold for the files the linked models and charts read.
             children:
               - CanvasNet-ImageSources-FolderImageResolver-FileAccess
+              - CanvasNet-ImageSources-FolderImageResolver-ReducedGuarantees
               - CanvasNet-ImageSources-FolderImageResolver-FileUri
               - CanvasNet-ImageSources-FolderImageResolver-UriReference
               - CanvasNet-ImageSources-FolderImageResolver-PolicyPropagation

@@ -16,8 +16,11 @@ instead of in about 1,700 lines of CanvasNet P/Invoke code.
 - `Scope.Contained(baseDirectory, roots, LinkMode.Within | LinkMode.Block)` - a scope confined to roots: `Within`
   follows a link that stays inside a root (`FileAccessPolicy.UnderRoots`), `Block` refuses every link below a root
   (`FileAccessPolicy.NoSymlinks`)
-- `Scope.OpenRead` / `Scope.TryOpenRead` and `ScopedFile` (`Stream`, `FinalPath`, `Length`) - the race-safe open of a
-  regular file and the real path of the open handle in its on-disk letter case
+- `Scope.OpenRead` / `Scope.TryOpenRead` and `ScopedFile` (`Stream`, `FinalPath`, `Length`, `ReducedGuarantees`) - the
+  race-safe open of a regular file and the real path of the open handle in its on-disk letter case
+- `ScopeOptions.AcceptReducedGuarantees` with `Scope.Create` - used only for a roots policy whose root FileScope
+  refused with `PathFault.NetworkRefused` (a network share or a file system not known to be local): the host's naming
+  of the root is the consent, and the files read that way are reported as read with reduced guarantees
 - `Scope.TryGetInfo` and `Scope.TryGetRealPath` - the real location of a folder, and the real path of a path that need
   not exist yet (used for diagnostics and for the same-file check of outputs that do not exist yet)
 - `Scope.TryIsSameFile` - the same-file decision by file identity (volume and file index) of the opened entries

@@ -104,6 +104,19 @@ sections:
                   - FileAccessPolicy_AnchoredAt_AllowAllAndAnchored_ReturnTheSameInstance
                   - FileAccessPolicy_AnchoredAt_AnchorsOf_NamesTheAnchorOfTheOuterOrigin
 
+              - id: CanvasNet-Files-FileAccessPolicy-NetworkShares
+                title: >-
+                  The FileAccessPolicy class shall let a roots policy (alone or combined with the no-symlinks policy)
+                  accept reduced guarantees for an allowed root that FileScope refuses as a network share or a file
+                  system not known to be local, because the host named the root, only when the folder that holds the
+                  file lies inside an allowed root, and shall never give that consent to the no-symlinks policy alone
+                  or to the allow-all policy.
+                justification: |
+                  Naming a root is the host's explicit choice, so a document on a share works under a roots policy;
+                  a folder the host did not name (where a reference merely starts) must still fail closed.
+                tests:
+                  - FileAccessPolicy_PlanFor_CarriesTheConsentOfTheRootsOnly
+
               - id: CanvasNet-Files-FileAccessPolicy-Combine
                 title: >-
                   The FileAccessPolicy class shall combine policies into one that asks them in order and returns the

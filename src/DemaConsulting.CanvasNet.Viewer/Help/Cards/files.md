@@ -10,6 +10,7 @@ aliases:
 see-also:
   - svg/embedding
   - errors
+  - shares
 ---
 
 Which files a document may reference, the `FileAccessPolicy` of a render, and

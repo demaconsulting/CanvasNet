@@ -138,13 +138,22 @@ read.
 - Any other `PathException` is `InvalidPath`.
 - An `IOException`, `UnauthorizedAccessException` or `NotSupportedException` is `Unreadable`.
 
-A scope is never created with `AcceptReducedGuarantees`, so a policy that confines files fails closed where the scope
-cannot give the guarantee: a root that does not exist, an execute-only folder, a network share or a file system
-FileScope does not know to be local, another mounted file system inside a root, and a file with more than one hard link
-(a hard link inside a root can name a file outside every root). The hint of a link refusal is "reference the file at its
-real location, or use a policy that follows links"; of an outside-roots refusal "add the folder the file is in to the
-allowed roots"; of a hard link "reference a copy of the file, or use a policy that does not confine files"; of a network
-or mount refusal "use files on a local file system inside the allowed folders".
+A scope is created with `AcceptReducedGuarantees` only when the plan carries the consent of the host (`UnderRoots` names
+its roots itself) and FileScope refused the strict scope with `PathFault.NetworkRefused`: `CreateScope` first creates
+the strict scope and creates it again with the acceptance only then (the internal `FileOpenHooks.CreateScope` replaces
+both in tests), so local roots keep every guarantee, and the open reports `OpenAttempt.ReducedGuarantees` from the
+`ScopedFile`. Otherwise a policy that confines files fails closed where the scope cannot give the guarantee: a root that
+does not exist, an execute-only folder, a network share or a file system FileScope does not know to be local under a
+plan without consent (`NoSymlinks` alone: the reason says the folder the reference starts from cannot be confined, and
+the hint names `--allow-root` with `roots,no-symlinks`, and `--file-access any`), another mounted file system inside a
+root, and a file with more than one hard link (a hard link inside a root can name a file outside every root); the last
+is not detected on a file system that is accepted with reduced guarantees. Where a scope cannot be created or refuses a
+path, `Classify` still tells a missing or non-regular entry from a refused file. The hint of a link refusal is
+"reference the file at its real location, or use a policy that follows links"; of an outside-roots refusal "add the
+folder the file is in to the allowed roots"; of a hard link "reference a copy of the file, or use a policy that does not
+confine files"; of a network refusal "name the share folder as an allowed root (...) to read it with reduced guarantees,
+or use the default policy (--file-access any)"; of a mount refusal "use files on a local file system inside the allowed
+folders".
 
 **Behavior of FileScope that the unit and its callers rely on.** A trusted scope follows links and enforces no roots;
 its file is still opened without blocking and reported with its final path. FileScope opens files with read and write

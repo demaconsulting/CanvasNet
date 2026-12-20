@@ -47,7 +47,7 @@ closed, and its files are opened by a scope that follows links.
 | Factory | Name | Rule | Confinement of the open (`PlanFor`) |
 | --- | --- | --- | --- |
 | `AllowAll` | `any` | allows every request; no real path needed | none (trusted open) |
-| `UnderRoots(roots)` | `roots` | written and real path each inside a root | the roots that existed, `Within` |
+| `UnderRoots(roots)` | `roots` | written and real path each inside a root | the roots that existed, `Within`, consent |
 | `NoSymlinks` | `no-symlinks` | real path equals the written path below the anchor | the anchor, `Block` |
 | `Combine(policies)` | parts joined with `+` | every part allows; first denial wins | the merged plans of the parts |
 | `FromDelegate(name, check)` | the given name | the function decides | none (trusted open) |
@@ -76,12 +76,32 @@ walks the path from the held root handle without following a link:
 - `AllowAll` and `FromDelegate` give no plan: the file is opened by a trusted scope that follows links, so a hard-linked
   file is read and a link is judged only by what the policy says about the real path.
 
-The scope also refuses, as `AccessDenied` before the policy is asked, a file with more than one hard link, a file on a
-network share or a file system it does not know to be local, a file on another mounted file system than the folder it
-is in, and a root it cannot confine (see *RealPath Unit Design*). The policy is still asked about the opened file, so it
+The scope also refuses, as `AccessDenied` before the policy is asked, a file with more than one hard link, a file on
+another mounted file system than the folder it is in, and a root it cannot confine (see *RealPath Unit Design*); a file
+on a network share or a file system it does not know to be local is refused too, unless the plan carries the consent
+described next. The policy is still asked about the opened file, so it
 remains the final decision; the scope only refuses earlier and without following a link that was swapped in. A denial
 of the open names no real path of the opened file, because the file behind the link is never opened: the resolver adds
 a real path resolved by name for the diagnostics only.
+
+**Network shares under named roots (`ContainmentPlan.AcceptReducedGuarantees`).** The roots of `UnderRoots` are named by
+the host, which is consent to read a file on a network share or a file system FileScope does not know to be local (on
+macOS every file system but APFS) with reduced guarantees. `UnderRoots.PlanFor` therefore sets the plan's
+`AcceptReducedGuarantees`; `RealPath.Open` first creates the strict scope and, only when FileScope refuses it with
+`PathFault.NetworkRefused` and the plan carries the consent, creates it again with
+`ScopeOptions.AcceptReducedGuarantees` (no network detection of its own). A plan whose roots are local is never created
+with the acceptance, so local roots keep every guarantee, and the containment under the roots still applies. `Combine`
+carries the consent when a consenting part has a root that holds the merged root (the deepest root holding the written
+path), so a folder another part chose (the anchor of `NoSymlinks` outside every allowed root) is never accepted on a
+share. `NoSymlinks` alone carries none: its anchor is only where a reference starts, so a share there is refused with
+the reason "the folder the reference starts from is on a network share or a file system that is not known to be local"
+and the hint to name the folder as an allowed root (`--file-access roots,no-symlinks --allow-root <folder>`,
+`FileAccessPolicy.UnderRoots`) or to use the default policy (`--file-access any`). The file the scope opened reports
+`ReducedGuarantees`; the resolver carries it on the internal `FileReference.ReducedGuarantees`, and
+`FolderImageResolver` (and the viewer's SVG flattener) report each such picture as the warning
+`image-reduced-guarantees` (`FolderImageResolver.ReducedGuaranteesCode`), which names the link and no host path (the
+detail holds them) and is not an error in strict mode. The internal `FileOpenHooks` can replace the scope factory and
+the reported flag, so the tests simulate a share (CI has none).
 
 **Pre-open snapshot.** A built-in policy never resolves a folder by name after a file was opened. The internal
 `AnchorsOf(requestedPath, baseDirectory)` names the trusted folders a policy compares against (`NoSymlinks`: its anchor;

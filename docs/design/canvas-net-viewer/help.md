@@ -44,7 +44,7 @@ listing every problem with its file, line, and rule; the unit tests build the ca
 adds the source and the tag vocabulary of `HelpTags` to a `HelpCatalogBuilder`, so every catalog that holds the library
 cards applies the same vocabulary.
 
-**CanvasNetHelp.RootIds** and **HelpTags** (provided): the sixteen root cards in order, and the format and scope tags.
+**CanvasNetHelp.RootIds** and **HelpTags** (provided): the seventeen root cards in order, and the format and scope tags.
 
 **The catalog of HelpCards** (provided through `Catalog`): `Cards`, `Roots`, `Find(path)`, `Resolve(path)`,
 `GetChildren`, `GetSeeAlso`, `FindExample`, `Filter(includeTags, excludeTags)`, `FilterSource`, `Search`, `Suggest`,

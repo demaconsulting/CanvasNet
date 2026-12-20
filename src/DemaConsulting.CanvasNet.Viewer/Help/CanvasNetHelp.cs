@@ -59,7 +59,7 @@ public static class CanvasNetHelp
 
     /// <summary>
     ///     Gets the identifiers of the root cards of the library, in the order they are listed: the ten formats, then
-    ///     style, composition, positions, errors, limits, and files.
+    ///     style, composition, positions, errors, limits, files, and shares.
     /// </summary>
     /// <remarks>
     ///     <see cref="Catalog"/> is built with exactly these roots expected, so a root card cannot be added or removed
@@ -68,7 +68,7 @@ public static class CanvasNetHelp
     public static IReadOnlyList<string> RootIds { get; } = Array.AsReadOnly(
     [
         "scad", "vega-lite", "mermaid", "plantuml", "mathml", "svg", "pdf", "pptx", "vsdx", "raster",
-        "style", "composition", "positions", "errors", "limits", "files"
+        "style", "composition", "positions", "errors", "limits", "files", "shares"
     ]);
 
     /// <summary>

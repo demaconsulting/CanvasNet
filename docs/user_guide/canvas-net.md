@@ -2265,9 +2265,15 @@ inside a `FromDelegate` function, where it cannot know its starting folder in ad
 **Hard links, network and mounted file systems.** Under `UnderRoots` and `NoSymlinks` (alone or combined) a file with
 more than one hard link is refused (`AccessDenied`, the file has more than one hard link): a hard link inside an
 allowed folder can be another name for a file outside every allowed folder, and the name gives no way to tell. A
-file on a network share, on a file system that is not known to be local, or on another mounted file system than the
-folder it is in (a bind mount inside an allowed folder) is refused for the same reason, and so is a policy whose allowed
-folder is on such a file system: the guarantees of the confined open cannot be given there, so the policy fails closed.
+file on another mounted file system than the folder it is in (a bind mount inside an allowed folder) is refused for the
+same reason. A **network share** (or a file system that is not known to be local) is different under `UnderRoots`, alone
+or combined: naming a root that is on one is your consent, so the files under it are read with **reduced guarantees**.
+They are still confined to the allowed folders, but the checks that need a local file system (the refusal of a hard
+link, the guard against a link swapped in during the open) may not hold, so `FolderImageResolver` reports each picture
+read that way as the warning `image-reduced-guarantees` (`FolderImageResolver.ReducedGuaranteesCode`; the picture is
+drawn). A local root keeps every guarantee. `NoSymlinks` alone has no root you named, so a starting folder on a share is
+refused (`AccessDenied`, with a hint to use `UnderRoots` or the default policy), and a folder you did not name is never
+accepted on a share.
 The default policy and a policy made with `FromDelegate` are not confined and read hard-linked files and files on any
 file system. Earlier releases read hard-linked files under every policy.
 
@@ -2916,9 +2922,11 @@ What changed:
     and `CANVASNET_ROOTS`. See *File Access* in the tool user guide and `canvasnet help files`.
 11. **File access runs on FileScope (0.3.0).** The confinement of the built-in policies is now enforced by the open
     itself (`DemaConsulting.FileScope`, a new dependency of the core package): a link swapped in below an allowed folder
-    is refused as the path is opened, and under `UnderRoots` and `NoSymlinks` a file with more than one hard link, a
-    file on a network share or a file system that is not known to be local, and a file in an allowed folder that cannot
-    be resolved are denied (`AccessDenied`), where earlier releases read them. The default policy and `FromDelegate` are
+    is refused as the path is opened, and under `UnderRoots` and `NoSymlinks` a file with more than one hard link and a
+    file in an allowed folder that cannot be resolved are denied (`AccessDenied`), where earlier releases read them. A
+    file on a network share or a file system that is not known to be local is denied under `NoSymlinks` alone; under
+    `UnderRoots` it is read with reduced guarantees when you named a root on it, and `FolderImageResolver` reports each
+    picture read that way as the warning `image-reduced-guarantees`. The default policy and `FromDelegate` are
     not confined and behave as before, except that a file opened by the resolver can no longer be renamed or deleted by
     another process on Windows while it is being read, and the `\\?\Volume{GUID}\` form of a base directory is
     `InvalidPath`. The public types and the failure kinds are unchanged; the output files of the tool and the viewer are

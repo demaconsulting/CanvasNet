@@ -114,6 +114,14 @@ the inner one; a null origin is rejected. An anchored `roots+no-symlinks` policy
 directory is a folder below `outer`, the anchor of `outer` as the only folder to capture before the open, where plain
 `NoSymlinks` names the nested folder, so the nested resolver captures exactly what the anchored check compares against.
 
+##### CanvasNet-Files-FileAccessPolicy-NetworkShares: Named Roots Consent to a Share
+
+**Tests**: `FileAccessPolicy_PlanFor_CarriesTheConsentOfTheRootsOnly`
+
+The plan of `UnderRoots` carries the consent to read with reduced guarantees; the plan of `NoSymlinks` alone and the
+absent plan of `AllowAll` do not; the plan of `roots+no-symlinks` carries it when its merged root lies inside an allowed
+root, and not when the folder a reference starts from is outside every allowed root.
+
 ##### CanvasNet-Files-FileAccessPolicy-Combine: Composition
 
 **Tests**: `FileAccessPolicy_Combine_FirstDenialWinsAndNamesAreJoined`,

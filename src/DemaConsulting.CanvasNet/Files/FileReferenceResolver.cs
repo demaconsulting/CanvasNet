@@ -456,7 +456,7 @@ public sealed partial class FileReferenceResolver
         }
 
         _hooks?.BeforeOpen?.Invoke(candidate.Key);
-        var attempt = RealPath.Open(candidate.Key, plan);
+        var attempt = RealPath.Open(candidate.Key, plan, _hooks);
         if (attempt.Failure == OpenFailure.Refused)
         {
             throw Denied(
@@ -508,7 +508,7 @@ public sealed partial class FileReferenceResolver
         // A restrictive policy confines the open itself: the scope walks the path from the held roots without following
         // a link, so what is opened is inside the allowed folders whatever happens to the names meanwhile. The top-level
         // file a host named is opened without confinement (the policy never judges it)
-        var attempt = RealPath.Open(key, exempt ? null : _policy.PlanFor(key, candidate.Origin));
+        var attempt = RealPath.Open(key, exempt ? null : _policy.PlanFor(key, candidate.Origin), _hooks);
         switch (attempt.Failure)
         {
             case OpenFailure.Missing:
@@ -565,7 +565,8 @@ public sealed partial class FileReferenceResolver
             CheckPolicy(candidate, shown, relativeTo, realPath, snapshot);
         }
 
-        var outcome = Read(file.Stream, candidate, realPath);
+        var reduced = _hooks?.ReducedGuaranteesOf is { } reducedOf ? reducedOf(key) : attempt.ReducedGuarantees;
+        var outcome = Read(file.Stream, candidate, realPath, reduced);
         return exempt && outcome.File is not null ? outcome with { Exempt = true } : outcome;
     }
 
@@ -604,8 +605,9 @@ public sealed partial class FileReferenceResolver
     /// <param name="stream">The stream of the open file; disposed by the caller.</param>
     /// <param name="candidate">The candidate: its key and the origin of its chain.</param>
     /// <param name="realPath">The real path, or <see langword="null"/>.</param>
+    /// <param name="reducedGuarantees">Whether the file was opened with reduced guarantees.</param>
     /// <returns>The outcome.</returns>
-    private Outcome Read(Stream stream, Candidate candidate, string? realPath)
+    private Outcome Read(Stream stream, Candidate candidate, string? realPath, bool reducedGuarantees)
     {
         // Once the file is open it exists: a failure while reading it - even one spelled "not found" - is a read failure
         try
@@ -615,7 +617,7 @@ public sealed partial class FileReferenceResolver
             return bytes is null
                 ? Outcome.Failed(FileReferenceFailureKind.TooLarge, realPath, null)
                 : new Outcome(
-                    new FileReference(key, realPath, Path.GetDirectoryName(key)!, bytes, false, candidate.Origin),
+                    new FileReference(key, realPath, Path.GetDirectoryName(key)!, bytes, false, candidate.Origin, reducedGuarantees),
                     null,
                     realPath,
                     null);

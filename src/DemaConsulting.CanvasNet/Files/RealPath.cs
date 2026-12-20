@@ -11,7 +11,13 @@ namespace DemaConsulting.CanvasNet.Files;
 ///     <see cref="LinkMode.Within"/> follows a link that stays inside a root and refuses one that leaves it;
 ///     <see cref="LinkMode.Block"/> refuses every link below a root.
 /// </param>
-internal sealed record ContainmentPlan(IReadOnlyList<string> Roots, LinkMode LinkMode);
+/// <param name="AcceptReducedGuarantees">
+///     <see langword="true"/> when the host named the roots itself (an allowed root of <c>UnderRoots</c>), which counts as
+///     consent to read a file on a network share or a file system FileScope does not know to be local with reduced
+///     guarantees; the open then retries a scope that was refused for that reason with the guarantees accepted. Without
+///     it (<c>NoSymlinks</c> alone, whose folder is only where a reference starts) such a root fails closed.
+/// </param>
+internal sealed record ContainmentPlan(IReadOnlyList<string> Roots, LinkMode LinkMode, bool AcceptReducedGuarantees = false);
 
 /// <summary>
 ///     Why an open did not deliver a file.
@@ -45,14 +51,19 @@ internal enum OpenFailure
 /// <param name="Reason">For <see cref="OpenFailure.Refused"/>, the reason phrase; it names no host path.</param>
 /// <param name="Hint">For <see cref="OpenFailure.Refused"/>, the one fix suggested, or <see langword="null"/>.</param>
 /// <param name="Cause">The underlying exception of a failure, if any.</param>
-internal sealed record OpenAttempt(ScopedFile? File, OpenFailure Failure, string? Reason, string? Hint, Exception? Cause)
+/// <param name="ReducedGuarantees">
+///     <see langword="true"/> when the file was opened with reduced guarantees (it, or a root, is on a network share or a
+///     file system that is not known to be local, and the plan accepted that).
+/// </param>
+internal sealed record OpenAttempt(
+    ScopedFile? File, OpenFailure Failure, string? Reason, string? Hint, Exception? Cause, bool ReducedGuarantees = false)
 {
     /// <summary>
     ///     Creates the attempt of a file that was opened.
     /// </summary>
     /// <param name="file">The opened file.</param>
     /// <returns>The attempt.</returns>
-    public static OpenAttempt Opened(ScopedFile file) => new(file, OpenFailure.None, null, null, null);
+    public static OpenAttempt Opened(ScopedFile file) => new(file, OpenFailure.None, null, null, null, file.ReducedGuarantees);
 
     /// <summary>
     ///     Creates the attempt of a failure.
@@ -97,6 +108,10 @@ internal static partial class RealPath
     /// <summary>The hint of a refusal that a policy that follows links does not make.</summary>
     private const string LinkHint = "reference the file at its real location, or use a policy that follows links";
 
+    /// <summary>The hint of a refusal for a network share or a file system that is not known to be local.</summary>
+    private const string NetworkHint =
+        "name the share folder as an allowed root (--file-access roots,no-symlinks --allow-root <folder>, or FileAccessPolicy.UnderRoots) to read it with reduced guarantees, or use the default policy (--file-access any)";
+
     /// <summary>
     ///     Opens a regular file for reading through a FileScope scope, and reports the file or the reason it was not
     ///     delivered. A scope that follows links and enforces no roots is used when there is no plan.
@@ -107,13 +122,25 @@ internal static partial class RealPath
     /// </remarks>
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="plan">The confinement the policy asks for, or <see langword="null"/> for a trusted open.</param>
+    /// <param name="hooks">The test seam that creates the scope, or <see langword="null"/> (production code passes none).</param>
     /// <returns>The attempt; the caller disposes <see cref="OpenAttempt.File"/>.</returns>
-    internal static OpenAttempt Open(string fullPath, ContainmentPlan? plan)
+    internal static OpenAttempt Open(string fullPath, ContainmentPlan? plan, FileOpenHooks? hooks = null)
     {
         Scope scope;
         try
         {
-            scope = CreateScope(plan);
+            scope = CreateScope(plan, hooks);
+        }
+        catch (PathAccessException ex) when (ex.Fault == PathFault.NetworkRefused)
+        {
+            // The scope was refused for a root on a network share or a file system it does not know to be local, and the
+            // plan did not name that root itself (NoSymlinks alone): nothing can be guaranteed, so the file is refused,
+            // after the entry is told apart as for every refusal
+            return Classify(fullPath) ?? OpenAttempt.Failed(
+                OpenFailure.Refused,
+                ex,
+                "the folder the reference starts from is on a network share or a file system that is not known to be local, so it cannot be confined",
+                NetworkHint);
         }
         catch (Exception ex) when (ex is PathException or PathAccessException)
         {
@@ -248,12 +275,58 @@ internal static partial class RealPath
     }
 
     /// <summary>
-    ///     Creates the scope of one open.
+    ///     Creates the scope of one open. A scope that FileScope refuses because a root is on a network share or a file
+    ///     system it does not know to be local is created again with the guarantees accepted when the plan names its roots
+    ///     itself (the host's own choice of the root is the consent); every other refusal is raised as it is. A scope that
+    ///     needs no such acceptance is never created with it, so local roots keep every guarantee.
     /// </summary>
     /// <param name="plan">The confinement, or <see langword="null"/> for a trusted scope.</param>
+    /// <param name="hooks">The test seam that creates the scope, or <see langword="null"/>.</param>
     /// <returns>The scope; the caller disposes it.</returns>
-    private static Scope CreateScope(ContainmentPlan? plan) =>
-        plan is null ? Scope.Trusted(ScopeBase) : Scope.Contained(ScopeBase, plan.Roots, plan.LinkMode);
+    private static Scope CreateScope(ContainmentPlan? plan, FileOpenHooks? hooks)
+    {
+        if (plan is null)
+        {
+            return Scope.Trusted(ScopeBase);
+        }
+
+        try
+        {
+            return Build(plan, false, hooks);
+        }
+        catch (PathAccessException ex) when (plan.AcceptReducedGuarantees && ex.Fault == PathFault.NetworkRefused)
+        {
+            return Build(plan, true, hooks);
+        }
+    }
+
+    /// <summary>
+    ///     Builds a contained scope of a plan.
+    /// </summary>
+    /// <param name="plan">The confinement.</param>
+    /// <param name="acceptReducedGuarantees">Whether the scope accepts reduced guarantees.</param>
+    /// <param name="hooks">The test seam that creates the scope, or <see langword="null"/>.</param>
+    /// <returns>The scope.</returns>
+    private static Scope Build(ContainmentPlan plan, bool acceptReducedGuarantees, FileOpenHooks? hooks)
+    {
+        if (hooks?.CreateScope is { } create)
+        {
+            return create(plan, acceptReducedGuarantees);
+        }
+
+        if (!acceptReducedGuarantees)
+        {
+            return Scope.Contained(ScopeBase, plan.Roots, plan.LinkMode);
+        }
+
+        return Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = ScopeBase,
+            Roots = plan.Roots,
+            LinkMode = plan.LinkMode,
+            AcceptReducedGuarantees = true,
+        });
+    }
 
     /// <summary>
     ///     Gets the base folder of every scope: the root of the system drive (<c>/</c> elsewhere). Every path given to a
@@ -342,10 +415,15 @@ internal static partial class RealPath
             ex,
             "the file has more than one hard link, so it may be another name for a file outside the allowed folders",
             "reference a copy of the file, or use a policy that does not confine files"),
-        PathFault.NetworkRefused or PathFault.MountCrossing => OpenAttempt.Failed(
+        PathFault.NetworkRefused => OpenAttempt.Failed(
             OpenFailure.Refused,
             ex,
-            "the file is on a network share, on a file system that is not known to be local, or on another mounted file system than the folder it is in",
+            "the file is on a network share or on a file system that is not known to be local, so its folders cannot be confined",
+            NetworkHint),
+        PathFault.MountCrossing => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "the file is on another mounted file system than the folder it is in",
             "use files on a local file system inside the allowed folders"),
         _ => OpenAttempt.Failed(OpenFailure.Refused, ex, "the file-access scope refused the file", null),
     };

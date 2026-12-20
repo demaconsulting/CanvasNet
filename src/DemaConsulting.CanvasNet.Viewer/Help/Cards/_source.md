@@ -20,6 +20,7 @@ children:
   - errors
   - limits
   - files
+  - shares
 ---
 
 The help cards of the CanvasNet Viewer library: what to write in each format,

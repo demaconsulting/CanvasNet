@@ -853,7 +853,8 @@ across all target frameworks, with one documented exception: the `Files` subsyst
 race-free file-access check needs. It obtains both from the `DemaConsulting.FileScope` package (see
 *DemaConsulting.FileScope OTS Integration Design*, `ots/file-scope.md`), through the `RealPath` unit alone (see
 *RealPath Unit Design*); no CanvasNet unit calls the operating system directly. Where the package cannot give a
-guarantee, the default file-access policy still works and every restrictive policy refuses the file (fail closed).
+guarantee, the default file-access policy still works and every restrictive policy refuses the file (fail closed),
+except that a root the host named in `UnderRoots` on a network share is read with reduced guarantees and reported.
 No other platform-specific native interop or framework-version-specific feature
 is used.
 

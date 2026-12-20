@@ -212,9 +212,12 @@ public abstract partial class FileAccessPolicy
         ///     Every root that existed when the policy was created, as written: the open stays inside them and follows a
         ///     link only while it stays inside one. The real location of each root that the policy compares against was
         ///     captured when it was created, so a root renamed and replaced by a link later still cannot widen the policy.
+        ///     The roots are named by the host, which is consent to read a file on a network share or a file system that
+        ///     is not known to be local with reduced guarantees (<see cref="ContainmentPlan.AcceptReducedGuarantees"/>);
+        ///     the open reports such a read.
         /// </remarks>
         internal override ContainmentPlan? PlanFor(string requestedPath, string baseDirectory) =>
-            new([.. _roots.Where(root => root.Canonical is not null).Select(root => root.Lexical)], LinkMode.Within);
+            new([.. _roots.Where(root => root.Canonical is not null).Select(root => root.Lexical)], LinkMode.Within, true);
 
         /// <inheritdoc/>
         public override FileAccessDecision Check(FileAccessRequest request)
@@ -435,7 +438,13 @@ public abstract partial class FileAccessPolicy
                 .Where(root => RealPath.IsUnderAsWritten(requestedPath, root))
                 .OrderByDescending(root => root.Length)
                 .FirstOrDefault() ?? roots[0];
-            return new ContainmentPlan([deepest], plans.Any(plan => plan.LinkMode == LinkMode.Block) ? LinkMode.Block : LinkMode.Within);
+
+            // The consent of a policy that names its roots covers the merged root only when that root lies inside one of
+            // them; a folder another part chose is never accepted with reduced guarantees on its account
+            var accept = plans.Any(plan => plan.AcceptReducedGuarantees
+                && plan.Roots.Any(root => RealPath.IsUnderAsWritten(deepest, root)));
+            return new ContainmentPlan(
+                [deepest], plans.Any(plan => plan.LinkMode == LinkMode.Block) ? LinkMode.Block : LinkMode.Within, accept);
         }
 
         /// <inheritdoc/>

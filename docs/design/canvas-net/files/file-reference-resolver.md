@@ -126,7 +126,9 @@ file; with `MaxFiles` set, no more than that many distinct keys are opened or re
     resolved by name for the diagnostics only (`RealPath.TryGetRealPathForDiagnostics`; the file behind a refused link
     is never opened, so there is no opened file's real path), not remembered (the policy is asked again next time). The
     reasons are an outside link or path, a refused link, a hard-linked file, a network share or file system the scope
-    cannot confine, another mounted file system, and a root that cannot be confined; no host path is in the text.
+    cannot confine (only under a plan without the consent of named roots: a roots policy reads such a root with reduced
+    guarantees, which the opened file reports and `FileReference.ReducedGuarantees` carries), another mounted file
+    system, and a root that cannot be confined; no host path is in the text.
   - `InvalidPath` - `InvalidPath` with the reason "the path form is not permitted", remembered per key.
   - `Unreadable` - `CannotRead` with the cause, which ends the search, remembered per key.
 

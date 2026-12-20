@@ -2,7 +2,7 @@
 # Software Unit Requirements for the CanvasNetHelp Class
 #
 # The CanvasNetHelp class is the public entry point of the help cards of the library: short Markdown cards with YAML
-# front matter, one per subject, under sixteen root cards - the quick reference for each format the library reads
+# front matter, one per subject, under seventeen root cards - the quick reference for each format the library reads
 # (what is supported and what is not, the library options that apply, the diagnostics and what strict mode does with
 # them, and the known differences from the original program), guidance on making pictures look good, on composing them,
 # and on the positions of their features, the errors, the limits, and the files a document may read - with tiny
@@ -18,10 +18,10 @@ sections:
     requirements:
       - id: CanvasNetViewer-Help-CanvasNetHelp-Catalog
         title: >-
-          The CanvasNetHelp class shall provide the library catalog, built once on first use from content shipped
-          inside the library and the same for every caller on every thread, whose root cards are scad, vega-lite,
-          mermaid, plantuml, mathml, svg, pdf, pptx, vsdx, raster, style, composition, positions, errors, limits, and
-          files in that order, shall provide the library cards as a named source that a host can import into its own,
+          The CanvasNetHelp class shall provide the library catalog, built once on first use from content shipped inside
+          the library and the same for every caller on every thread, whose root cards are scad, vega-lite, mermaid,
+          plantuml, mathml, svg, pdf, pptx, vsdx, raster, style, composition, positions, errors, limits, files, and
+          shares in that order, shall provide the library cards as a named source that a host can import into its own,
           and shall resolve a card by a path of names or aliases ignoring case.
         justification: |
           A host must find a card by the same paths a person types; a fixed order of the roots makes the tree read the

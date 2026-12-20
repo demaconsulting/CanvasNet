@@ -209,6 +209,25 @@ sections:
                   - FileReferenceResolver_Resolve_DirectoryLinkStayingInsideTheRoots_IsAllowed
                   - FileReferenceResolver_Resolve_DirectoryLinkUnderAllowAll_IsFollowed
 
+              - id: CanvasNet-Files-FileReferenceResolver-NetworkShares
+                title: >-
+                  The FileReferenceResolver class shall read a file under a roots policy whose root FileScope refuses
+                  as a network share or a file system not known to be local by creating the confined scope again with
+                  the guarantees accepted (the strict scope is tried first, so local roots keep every guarantee),
+                  keep the containment under the allowed roots, report the file as read with reduced guarantees, and
+                  refuse such a folder under the no-symlinks policy alone with AccessDenied and a hint that names an
+                  allowed root and the default policy.
+                justification: |
+                  Documents on a share are a normal use; the host's naming of the root is the consent, the reported
+                  flag lets the caller warn, and the policy that names no root must not be weakened.
+                tests:
+                  - FileReferenceResolver_Resolve_NetworkRootUnderRoots_IsReadWithReducedGuarantees
+                  - FileReferenceResolver_Resolve_NetworkRootUnderRoots_StillDeniesAFileOutsideTheRoots
+                  - FileReferenceResolver_Resolve_NetworkRootUnderRootsAndNoSymlinks_IsReadWithReducedGuarantees
+                  - FileReferenceResolver_Resolve_LocalRootUnderRoots_StaysStrict
+                  - FileReferenceResolver_Resolve_NetworkFolderUnderNoSymlinks_IsDeniedWithAHint
+                  - FileReferenceResolver_Resolve_AllowAll_NeverCreatesAConfinedScope
+
               - id: CanvasNet-Files-FileReferenceResolver-ExactCase
                 title: >-
                   The FileReferenceResolver class shall give a policy that needs the real path that path as the

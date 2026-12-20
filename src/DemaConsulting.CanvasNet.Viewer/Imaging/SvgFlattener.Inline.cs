@@ -428,6 +428,13 @@ public static partial class SvgFlattener
                 return Unresolved(href, origin, "the file was not found");
             }
 
+            // A file read from a network share (or a file system not known to be local) that the host allowed by naming its
+            // root was read with reduced guarantees: say so
+            if (file.ReducedGuarantees)
+            {
+                _sourceNotes.Add(FolderImageResolver.DescribeReducedGuarantees(href, file, origin));
+            }
+
             var identity = Identity(file);
             if (chain.Contains(identity, _files.KeyComparer))
             {

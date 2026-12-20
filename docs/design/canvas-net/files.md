@@ -44,12 +44,15 @@ default). Hosts that let untrusted parties create symbolic links in folders docu
 contained policy (`UnderRoots`, `NoSymlinks`) refuses a share at the open itself (see below), which `AllowAll` cannot.
 
 Contained policies (`UnderRoots`, `NoSymlinks`, and a `Combine` of them) fail closed where the scope cannot give its
-guarantee: they refuse a file with more than one hard link (a hard link inside an allowed folder can be another name
-for a file outside it; `AllowAll` and a function policy still read such a file), a file on a network share or on a file
-system FileScope does not know to be local, a file on another mounted file system than the folder it is in, a root
-that does not exist or cannot be resolved (including an execute-only folder, which FileScope cannot resolve), and a
-short (8.3) name. A scope is never created with reduced guarantees, so these files are `AccessDenied` instead of being
-read unconfined.
+guarantee: they refuse a file with more than one hard link (a hard link inside an allowed folder can be another name for
+a file outside it; `AllowAll` and a function policy still read such a file), a file on a network share or on a file
+system FileScope does not know to be local, a file on another mounted file system than the folder it is in, a root that
+does not exist or cannot be resolved (including an execute-only folder, which FileScope cannot resolve), and a short
+(8.3) name. A scope is created with reduced guarantees only for a root the host named in `UnderRoots` that is on a
+network share or a file system FileScope does not know to be local (the host's naming of the root is the consent); every
+other file in this list is `AccessDenied` instead of being read unconfined. A file read that way is reported (the
+warning `image-reduced-guarantees` of `FolderImageResolver`), and `NoSymlinks` alone, which names no root, still refuses
+a share.
 
 Exact letter case: the real path of an opened file is compared with the allowed folders exactly, letter case included,
 on every platform, because a folder may be case-sensitive even on Windows (per-directory case sensitivity) and macOS
