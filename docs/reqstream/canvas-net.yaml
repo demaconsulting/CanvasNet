@@ -1950,8 +1950,8 @@ sections:
         children:
           - CanvasNet-Rendering-TransformStack
         tests:
-          - Canvas_Save_ThenRestore_RestoresPreviousTransform
-          - Canvas_FillPath_NoTransform_ProducesByteIdenticalOutputToPathFillerFill
+          - DrawingContext_Save_ThenRestore_RestoresPreviousTransform
+          - DrawingContext_FillPath_NoTransform_ProducesByteIdenticalOutputToPathFillerFill
 
       - id: CanvasNet-Lib-RenderingTextRendering
         title: >-
