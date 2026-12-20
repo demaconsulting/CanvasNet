@@ -367,6 +367,8 @@ input-files:
   - docs/design/ots/tools/textlint.md
   - docs/design/ots/tools/lintmark.md
   - docs/design/ots/tools/sonarscanner.md
+  - docs/design/ots/tools/sharpfuzz.md
+  - docs/design/ots/tools/libfuzzer.md
   - docs/design/shared.md
   - docs/design/shared/pdf-kit.md
 template: template.html

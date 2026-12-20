@@ -184,6 +184,19 @@ public sealed partial class PdfDocument
         return pages.Count == 0 ? throw CreateNoPagesException() : pages;
     }
 
+    /// <summary>The largest coordinate, in points, of a page box that is used (about 350 meters); a box beyond it is treated as unusable.</summary>
+    private const double MaxPageBoxCoordinate = 1_000_000;
+
+    /// <summary>
+    ///     Determines whether a page box can be displayed: it has a width and a height, and its coordinates are finite and
+    ///     small enough that the page size and the base matrix stay finite in single precision (a media box of
+    ///     <c>1e100</c> points is a number PdfKit reads as a finite value, but no surface can show it).
+    /// </summary>
+    private static bool IsUsableBox(Kit.PdfRectangle box) =>
+        box.Width > 0 && box.Height > 0
+        && Math.Abs(box.Left) <= MaxPageBoxCoordinate && Math.Abs(box.Right) <= MaxPageBoxCoordinate
+        && Math.Abs(box.Bottom) <= MaxPageBoxCoordinate && Math.Abs(box.Top) <= MaxPageBoxCoordinate;
+
     /// <summary>The width of the US Letter page, in points, that stands in for a page without a usable media box.</summary>
     private const double FallbackPageWidth = 612;
 
@@ -193,7 +206,7 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Works out the box of a page that is displayed: its crop box, clipped to its media box. PdfKit already
     ///     substitutes US Letter for a media box that is missing or not a rectangle of four numbers; this method
-    ///     does the same for one that is empty (no width or no height), as other readers do, and then applies the
+    ///     does the same for one that is empty (no width or no height) or beyond <see cref="MaxPageBoxCoordinate"/>, as other readers do, and then applies the
     ///     crop-box rule to the substitute - a crop box that is empty or does not overlap the media box is ignored.
     ///     A media box the page itself declares always wins over an inherited one, even when it is empty, so an empty
     ///     one is replaced by US Letter and never by an ancestor's.
@@ -204,11 +217,11 @@ public sealed partial class PdfDocument
     private static Kit.PdfRectangle ResolveDisplayBox(Kit.PdfDocument kit, Kit.PdfPage page)
     {
         var media = page.MediaBox;
-        if (media.Width > 0 && media.Height > 0)
+        if (IsUsableBox(media))
         {
-            // A usable media box: PdfKit has already limited the crop box to it; an empty crop box is still no box
+            // A usable media box: PdfKit has already limited the crop box to it; an unusable crop box is still no box
             var crop = page.CropBox;
-            return crop.Width > 0 && crop.Height > 0 ? crop : media;
+            return IsUsableBox(crop) ? crop : media;
         }
 
         // An empty media box is replaced by US Letter; PdfKit limited the crop box to the empty box, so the effective

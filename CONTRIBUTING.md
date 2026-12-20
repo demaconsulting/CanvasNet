@@ -224,6 +224,25 @@ When a platform requirement cites a new test with a framework filter, tag the te
 budget tests out of the subset. Each test project needs at least one `Platform` test, because a test module that
 runs no test fails the CI step.
 
+#### Fuzz Testing
+
+The decoders and parsers are also fuzz tested (SharpFuzz and libFuzzer) with five targets: `codecs`, `svg`, `office`,
+`fonts`, and `pdf`. The harness is in `fuzz/`, outside the solution, so the normal build never builds it; what the
+normal build does run is the replay of every committed seed (`Fuzz/FuzzCorpusReplayTests.cs` in five test projects),
+so a defect that the fuzzer found once cannot return.
+
+```bash
+pwsh ./fuzz/run.ps1 -Help                            # the guardrails and every option
+pwsh ./fuzz/run.ps1 -Target svg -MaxTotalTime 30     # ONE target, for 30 seconds
+```
+
+The script runs one target per call, with one job and one worker, a 2 GiB memory limit, a 10-second limit per input,
+and, because the machine is usually shared, Idle priority on one core (`nice -n 19 taskset -c 0` on Linux). Do not run
+it at the same time as a build or a test run. A weekly workflow (`.github/workflows/fuzz.yaml`) runs longer; it does
+not run on pull requests. When the fuzzer finds a defect, keep the input and follow the triage steps in
+[`fuzz/README.md`](fuzz/README.md): the minimized input becomes `fuzz/corpus/{target}/regression-{description}.seed`
+together with a unit test for the fix.
+
 ## Documentation
 
 ### Markdown Guidelines

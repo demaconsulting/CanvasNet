@@ -334,6 +334,24 @@ if ($run.format) {
 }
 
 # [PROJECT-SPECIFIC] Add additional format verification checks here.
+# The fuzz harness is outside the solution, so the solution-wide dotnet format above never sees it. It is verified
+# here, always as a whole (it is small). The TargetFrameworks property is needed to restore the multi-targeted
+# CanvasNet projects that it references on a machine without the .NET 11 SDK.
+if ($run.format) {
+    Write-Host "Linting: dotnet format (fuzz harness)..."
+    $fuzzProject = 'fuzz/DemaConsulting.CanvasNet.Fuzz/DemaConsulting.CanvasNet.Fuzz.csproj'
+    dotnet restore $fuzzProject -p:TargetFrameworks=net10.0 > $null
+    if ($LASTEXITCODE -ne 0) {
+        $lintError = $true
+    } else {
+        $fuzzOutput = dotnet format $fuzzProject --verify-no-changes --no-restore 2>&1
+        $fuzzOutput | ForEach-Object { Write-Host $_ }
+        if ($LASTEXITCODE -ne 0 -or (($fuzzOutput | ForEach-Object { "$_" }) -join "`n") -match ': error [A-Z0-9]+:') {
+            $lintError = $true
+            Write-Host "dotnet format found formatting issues in the fuzz harness; run fix.ps1 locally and commit the results."
+        }
+    }
+}
 # Example (clang-format check for C/C++):
 #   Get-ChildItem -Recurse -Include "*.cpp","*.hpp","*.h" | ForEach-Object {
 #       $result = clang-format --dry-run --Werror $_.FullName 2>&1

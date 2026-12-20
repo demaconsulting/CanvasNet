@@ -134,4 +134,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Fuzz Corpus Replay: the pdf target of the fuzz harness (fuzz/DemaConsulting.CanvasNet.Fuzz) is compiled into this
+       assembly from its source file, so its seed corpus is replayed on every test run through the same code the
+       fuzzer drives, without a dependency on the fuzzing libraries. The seeds are copied next to the tests. -->
+  <ItemGroup>
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\FuzzTargetAction.cs" Link="Fuzz\Targets\FuzzTargetAction.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\CorpusReplay.cs" Link="Fuzz\Targets\CorpusReplay.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\PdfTarget.cs" Link="Fuzz\Targets\PdfTarget.cs" />
+    <None Include="..\..\fuzz\corpus\pdf\**\*.seed" Link="Fuzz\Corpus\pdf\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

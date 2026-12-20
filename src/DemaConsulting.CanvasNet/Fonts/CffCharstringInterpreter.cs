@@ -259,6 +259,11 @@ internal static class CffCharstringInterpreter
                 }
 
                 pos++;
+                if (b0 is 5 or 6 or 7 or 8 or 24 or 25 or 26 or 27 or 30 or 31)
+                {
+                    RequireOpenPath();
+                }
+
                 switch (b0)
                 {
                     case 1:
@@ -319,6 +324,11 @@ internal static class CffCharstringInterpreter
             }
 
             var b1 = _data[pos + 1];
+            if (b1 is >= 34 and <= 37)
+            {
+                RequireOpenPath();
+            }
+
             switch (b1)
             {
                 case 0: // dotsection (deprecated no-op)
@@ -335,6 +345,20 @@ internal static class CffCharstringInterpreter
             }
 
             return pos + 2;
+        }
+
+        /// <summary>
+        ///     Throws unless a subpath is open: every line, curve, and flex operator extends the current subpath, which
+        ///     only a preceding moveto operator starts (Adobe Technical Note #5177, section 4.1). The path builder would
+        ///     otherwise fail with an <see cref="InvalidOperationException"/> that the font loader does not document.
+        /// </summary>
+        /// <exception cref="InvalidDataException">Thrown when no moveto operator precedes the drawing operator.</exception>
+        private void RequireOpenPath()
+        {
+            if (!_hasOpenPath)
+            {
+                throw new InvalidDataException("CFF charstring draws before its first moveto operator.");
+            }
         }
 
         /// <summary>

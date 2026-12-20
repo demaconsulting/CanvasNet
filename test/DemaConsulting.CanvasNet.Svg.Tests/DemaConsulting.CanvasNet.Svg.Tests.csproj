@@ -108,4 +108,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Fuzz Corpus Replay: the svg target of the fuzz harness (fuzz/DemaConsulting.CanvasNet.Fuzz) is compiled into this
+       assembly from its source file, so its seed corpus is replayed on every test run through the same code the
+       fuzzer drives, without a dependency on the fuzzing libraries. The seeds are copied next to the tests. -->
+  <ItemGroup>
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\FuzzTargetAction.cs" Link="Fuzz\Targets\FuzzTargetAction.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\CorpusReplay.cs" Link="Fuzz\Targets\CorpusReplay.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\SvgTarget.cs" Link="Fuzz\Targets\SvgTarget.cs" />
+    <None Include="..\..\fuzz\corpus\svg\**\*.seed" Link="Fuzz\Corpus\svg\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

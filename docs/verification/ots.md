@@ -32,12 +32,14 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 | --- | --- |
 | BuildMark | Self-validation CLI suite plus pipeline evidence via build-notes document |
 | FileAssert | Self-validation CLI suite plus transitive evidence from document assertions |
+| LibFuzzer | Indirect evidence: the replay of every committed fuzz seed (and regression seed) by the unit tests |
 | LintMark | Self-validation CLI suite plus the lint gate of `lint.ps1 -All` |
 | Pandoc | Pipeline evidence: FileAssert assertions on each generated HTML document |
 | ReqStream | Self-validation CLI suite plus pipeline evidence via --enforce traceability |
 | ReviewMark | Self-validation CLI suite plus pipeline evidence via review plan/report |
 | SarifMark | Self-validation CLI suite plus pipeline evidence via SARIF markdown report |
 | SbomMark | Self-validation CLI suite plus FileAssert assertions on the SBOMs embedded in the packages |
+| SharpFuzz | Indirect evidence: the unit tests replay the fuzz targets that it instruments over the committed seeds |
 | SonarMark | Self-validation CLI suite plus pipeline evidence via SonarCloud report |
 | SonarScanner | Pipeline evidence: FileAssert assertion on the submitted analysis task file |
 | SysML2Tools | Self-validation CLI suite plus pipeline evidence via lint and rendered SVGs |

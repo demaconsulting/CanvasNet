@@ -1479,4 +1479,70 @@ public class CffCharstringInterpreterTests
             Assert.Equal(subpathWithout.Commands[i].EndPoint, subpathWith.Commands[i].EndPoint);
         }
     }
+
+    /// <summary>
+    ///     Proves that every line, curve, and flex operator that runs before the first moveto operator ends in
+    ///     the documented <see cref="InvalidDataException"/> (found by fuzzing: the path builder's
+    ///     <see cref="InvalidOperationException"/> used to escape the font loader).
+    /// </summary>
+    /// <param name="op">The operator (an escape operator is 1200 plus its second byte).</param>
+    /// <param name="operandCount">The number of operands that make the operator otherwise valid.</param>
+    [Theory]
+    [InlineData(5, 2)] // rlineto
+    [InlineData(6, 1)] // hlineto
+    [InlineData(7, 1)] // vlineto
+    [InlineData(8, 6)] // rrcurveto
+    [InlineData(24, 8)] // rcurveline
+    [InlineData(25, 8)] // rlinecurve
+    [InlineData(26, 4)] // vvcurveto
+    [InlineData(27, 4)] // hhcurveto
+    [InlineData(30, 4)] // vhcurveto
+    [InlineData(31, 4)] // hvcurveto
+    [InlineData(1234, 7)] // hflex
+    [InlineData(1235, 13)] // flex
+    [InlineData(1236, 9)] // hflex1
+    [InlineData(1237, 11)] // flex1
+    public void CffCharstringInterpreter_DrawingOperatorBeforeMoveTo_ThrowsInvalidDataException(int op, int operandCount)
+    {
+        // Arrange - the operator with valid operands, and no moveto before it
+        var cs = Build(buf =>
+        {
+            for (var i = 0; i < operandCount; i++)
+            {
+                Number(buf, 10);
+            }
+
+            Op(buf, op);
+            Op(buf, 14); // endchar
+        });
+
+        // Act and Assert
+        var exception = Assert.Throws<InvalidDataException>(() => Decode(cs));
+        Assert.Contains("moveto", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a drawing operator in a subroutine that is called before the first moveto operator ends in
+    ///     <see cref="InvalidDataException"/> too, because the check is on the interpreter state, not on the
+    ///     charstring.
+    /// </summary>
+    [Fact]
+    public void CffCharstringInterpreter_SubroutineDrawsBeforeMoveTo_ThrowsInvalidDataException()
+    {
+        // Arrange - a charstring whose only content is a call of a subroutine that draws a line
+        var data = new List<byte>();
+        Number(data, 10);
+        Number(data, 20);
+        Op(data, 5); // rlineto
+        Op(data, 11); // return
+        var subrLength = data.Count;
+        Number(data, -107); // subroutine index 0 with the bias of 107 for fewer than 1240 subroutines
+        Op(data, 10); // callsubr
+        Op(data, 14); // endchar
+        var bytes = data.ToArray();
+
+        // Act and Assert
+        Assert.Throws<InvalidDataException>(() => CffCharstringInterpreter.Decode(
+            bytes, (subrLength, bytes.Length - subrLength), [], [(0, subrLength)]));
+    }
 }

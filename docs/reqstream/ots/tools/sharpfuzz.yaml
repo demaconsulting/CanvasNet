@@ -1,0 +1,36 @@
+---
+# SharpFuzz OTS Software Requirements
+#
+# Requirements for the SharpFuzz instrumentation tool and library used to fuzz the decoders and parsers of CanvasNet.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: SharpFuzz Requirements
+        requirements:
+          - id: CanvasNet-OTS-SharpFuzz-Instrumentation
+            title: >-
+              SharpFuzz shall instrument the CanvasNet and PdfKit assemblies so that a coverage-guided fuzzer can
+              drive the decoder and parser entry points.
+            justification: |
+              Coverage-guided fuzzing finds the inputs that crash, hang, or exhaust a decoder only when the fuzzer
+              can see which branches an input reaches. The SharpFuzz command line tool rewrites the CanvasNet
+              assemblies and the PdfKit assemblies to report that coverage, and the SharpFuzz library connects a
+              fuzz target to the fuzzing driver. The tool has no self-validation and runs only when a developer
+              runs fuzz/run.ps1 and in the scheduled fuzz workflow, so the evidence that the build records is that
+              every fuzz target, the code that SharpFuzz instruments, runs over its committed corpus without a
+              defect, and that no target is left without a corpus.
+            tags: [ots]
+            # Test IDs below are CanvasNet's own tests (Fuzz/FuzzCorpusReplayTests.cs in five test projects), which
+            # compile the fuzz targets into the test assemblies and replay the committed seed corpora. Each ID
+            # matches a TestCase Name in the test TRX output (artifacts/**/*.trx in CI); ReqStream consumes the
+            # artifacts/**/*.trx glob.
+            tests:
+              - FuzzCorpus_Replay_Codecs_EveryInputIsHandled
+              - FuzzCorpus_Replay_Fonts_EveryInputIsHandled
+              - FuzzCorpus_Replay_Svg_EveryInputIsHandled
+              - FuzzCorpus_Replay_OfficePptx_EveryInputIsHandled
+              - FuzzCorpus_Replay_OfficeVsdx_EveryInputIsHandled
+              - FuzzCorpus_Replay_Pdf_EveryInputIsHandled
+              - FuzzCorpus_Seeds_Codecs_CoverEveryFormat
+              - FuzzCorpus_Replay_TargetThrows_ReportsDefectNamingSeed

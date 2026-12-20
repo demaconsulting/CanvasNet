@@ -40,12 +40,14 @@ CI workflow. None of them is linked into, or shipped with, the compiled packages
 | --- | --- |
 | BuildMark | Generates build-notes documentation from GitHub Actions metadata |
 | FileAssert | Validates generated documents (HTML/PDF) against acceptance criteria |
+| LibFuzzer | Generates the inputs of the fuzz campaign and saves every input that crashes, hangs, or exhausts memory |
 | LintMark | Lints and auto-fixes the Markdown files |
 | Pandoc | Converts Markdown documentation to HTML |
 | ReqStream | Enforces requirements-to-test traceability |
 | ReviewMark | Enforces file review coverage and currency |
 | SarifMark | Converts CodeQL SARIF results into a markdown report |
 | SbomMark | Embeds, verifies, checks, and reports the SBOMs of the packages |
+| SharpFuzz | Instruments the assemblies under test for the fuzz campaign and connects the fuzz targets to LibFuzzer |
 | SonarMark | Generates a SonarCloud quality report |
 | SonarScanner | Submits the static analysis and coverage of the build to SonarCloud |
 | SysML2Tools | Validates the SysML2 architecture model and renders its views to SVG |

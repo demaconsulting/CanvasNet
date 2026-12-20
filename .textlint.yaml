@@ -1265,6 +1265,21 @@ words:
   - nestings
   - shopt
   - unidirectionality
+  # Fuzz testing: the SharpFuzz tool and the libFuzzer driver, the Linux taskset command, the dnlib library that
+  # SharpFuzz uses, the run.ps1 switch -Unthrottled, the pangram-like test string of the fonts target, and the names of
+  # the PngSuite, PPTX, and PDF fixtures that the seeds are copied from
+  - sharpfuzz
+  - libfuzzer
+  - taskset
+  - dnlib
+  - Unthrottled
+  - Hamburgefonstiv
+  - Qjxz
+  - cdhn
+  - groupshape
+  - xobject
+  - devicergb
+  - cidfonttype
   # Names from the formats CanvasNet reads: the ColorBrewer/Vega 'greys' and 'warmGreys' color schemes, the Mermaid
   # 'datastore' shape, the VBScript 'msgbox' call in the unsafe-link test vectors, and the JPEG 2000 marker segment
   # parameter names (SPcod, Epoc, Spoc) and the integer sample plane of the test encoder
