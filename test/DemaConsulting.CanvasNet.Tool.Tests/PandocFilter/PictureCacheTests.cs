@@ -279,19 +279,34 @@ public class PictureCacheTests
 
         File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         var restore = new Unprotect(folder);
-        var probe = Path.Join(folder, "probe");
+        var enforced = false;
         try
         {
-            File.WriteAllText(probe, "x");
+            var probe = Path.Join(folder, "probe");
+            try
+            {
+                File.WriteAllText(probe, "x");
+                File.Delete(probe);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                enforced = true;
+            }
         }
-        catch (UnauthorizedAccessException)
+        finally
         {
-            return restore;
+            // Whatever happened, the folder is writable again unless the caller takes the protection over
+            if (!enforced)
+            {
+                restore.Dispose();
+            }
         }
 
-        File.Delete(probe);
-        restore.Dispose();
-        Assert.Skip("The permissions of a folder are not enforced for this user.");
+        if (!enforced)
+        {
+            Assert.Skip("The permissions of a folder are not enforced for this user.");
+        }
+
         return restore;
     }
 
