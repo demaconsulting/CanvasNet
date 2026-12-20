@@ -90,9 +90,9 @@ normalized by the engine to a `CannotRead` failure and reported as the located "
 token is an `OperationCanceledException`, never wrapped (also when the callback raises it), thrown before any request or
 file access and between files and chunks.
 
-**Behavior note.** Moving from the core `SandboxedFileResolver` to `FileReferenceResolver` changed the default: data
-files are no longer confined to the base directory and data paths, `..`, absolute paths, local `file:` URIs and links
-are followed under `AllowAll`, and a host restores the confinement with
+**Behavior note.** Moving from the former core `SandboxedFileResolver` to `FileReferenceResolver` changed the default:
+data files are no longer confined to the base directory and data paths, `..`, absolute paths, local `file:` URIs and
+links are followed under `AllowAll`, and a host restores the confinement with
 `FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(...), FileAccessPolicy.NoSymlinks)`. A dangling link is now a
 missing file; a control character is still `char.IsControl` (C0, DEL and C1).
 

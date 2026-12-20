@@ -37,8 +37,9 @@ escape.
 **ReadInput(file)**: the bytes of the file, or all of standard input read as raw bytes from
 `Console.OpenStandardInput()`, never through the console's text encoding, which would corrupt non-ASCII text.
 
-**WriteOutput(context, file, bytes)**: writes the bytes to the file, after creating its missing folders with
-`PathHelpers.CreateParentDirectory`, or as raw bytes to `Console.OpenStandardOutput()`
+**WriteOutput(context, file, bytes)**: writes the bytes to the file with FileScope's `Scope.WriteFile` (a trusted
+scope: the folders of the file are created when missing, and the file is replaced atomically, so a reader sees the old
+file or the complete new one and a failure keeps the old content), or as raw bytes to `Console.OpenStandardOutput()`
 unless `--silent` is given. Nothing is written unless the run succeeded.
 
 #### Error Handling
@@ -56,6 +57,7 @@ that fails. The registry reports them as expected errors with exit code 1, with 
 - **PandocFilterEngine**, **ToolPictureDrawer**, and **FilterSettings** (`PandocFilter` subsystem) - the filter, the
   drawing of a picture, and the inputs of the run.
 - **PandocFilterShim** (`PandocFilter` subsystem) - the embedded shim, `Write`, and `CheckProtocol`.
+- **DemaConsulting.FileScope** (OTS) - a trusted `Scope`: `WriteFile` writes the output file (creating its folders).
 - **ArgumentReader**, **ResultWriter**, and **Context** - the grammar, the JSON document, and the output channels.
 
 #### Callers

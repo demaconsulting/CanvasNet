@@ -5,11 +5,8 @@ namespace DemaConsulting.CanvasNet.Files;
 ///     reference. <see cref="FileReferenceResolver"/> reads a referenced file - relative, with <c>..</c>, or absolute,
 ///     as Pandoc does - after a <see cref="FileAccessPolicy"/> chosen by the host approved the file that was actually
 ///     opened; <see cref="FileReferenceOptions"/> configures it, <see cref="FileReference"/> is the result, and
-///     <see cref="FileReferenceException"/> with its <see cref="FileReferenceFailureKind"/> reports a refusal.
-///     <see cref="SandboxedFileResolver"/> is the folder sandbox of earlier versions, now an obsolete facade kept for one
-///     release (with <see cref="SandboxOptions"/>, <see cref="SandboxedFile"/>, <see cref="SandboxException"/> and
-///     <see cref="SandboxFailureKind"/>): it confines an untrusted relative path to caller-chosen directories without
-///     following links, which <see cref="FileReferenceResolver"/> does with
+///     <see cref="FileReferenceException"/> with its <see cref="FileReferenceFailureKind"/> reports a refusal. To confine
+///     an untrusted relative path to a folder without following links, use
 ///     <c>FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(folder), FileAccessPolicy.NoSymlinks)</c>. The namespace
 ///     has no dependency on any other CanvasNet namespace.
 /// </summary>
@@ -30,7 +27,7 @@ namespace DemaConsulting.CanvasNet.Files;
 ///         <see cref="FileReferenceResolver"/> is what <see cref="DemaConsulting.CanvasNet.ImageSources"/> uses for the
 ///         files a document links to, and what the OpenSCAD and Vega-Lite packages (<c>DemaConsulting.CanvasNet.Scad</c>,
 ///         <c>DemaConsulting.CanvasNet.VegaLite</c>) use for the files a model or a chart includes, each under the policy
-///         its caller chose (every regular local file by default). No part of the library uses the sandbox any longer.
+///         its caller chose (every regular local file by default).
 ///     </para>
 /// </remarks>
 /// <example>

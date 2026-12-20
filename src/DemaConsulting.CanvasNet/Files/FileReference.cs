@@ -23,8 +23,15 @@ public sealed class FileReference
     /// <param name="content">The bytes of the file.</param>
     /// <param name="isLogical">Whether the file came from a resolver callback.</param>
     /// <param name="origin">The host-chosen directory the chain of references started from, or <see langword="null"/> in resolver-callback mode.</param>
+    /// <param name="reducedGuarantees">Whether the file was opened with reduced guarantees (a network share or a file system not known to be local).</param>
     internal FileReference(
-        string key, string? realPath, string directory, ReadOnlyMemory<byte> content, bool isLogical, string? origin)
+        string key,
+        string? realPath,
+        string directory,
+        ReadOnlyMemory<byte> content,
+        bool isLogical,
+        string? origin,
+        bool reducedGuarantees = false)
     {
         Key = key;
         RealPath = realPath;
@@ -32,6 +39,7 @@ public sealed class FileReference
         Content = content;
         IsLogical = isLogical;
         Origin = origin;
+        ReducedGuarantees = reducedGuarantees;
     }
 
     /// <summary>
@@ -74,4 +82,13 @@ public sealed class FileReference
     ///     trusted: it never comes from a document.
     /// </summary>
     internal string? Origin { get; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the file was read with reduced guarantees: it (or a root of the file-access
+    ///     policy) is on a network share or a file system that is not known to be local, which the host accepted by
+    ///     naming the root itself. The checks that need a local file system (the refusal of a hard link, the guard
+    ///     against a link swapped in during the open) may not hold for such a file, so a consumer that reports to a user
+    ///     warns about it.
+    /// </summary>
+    public bool ReducedGuarantees { get; }
 }

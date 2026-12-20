@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Tool.Commands;
+using DemaConsulting.FileScope;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.TestResults.IO;
 
@@ -1748,21 +1749,22 @@ internal static class Validation
     /// </summary>
     private sealed class TemporaryDirectory : IDisposable
     {
+        /// <summary>The FileScope scratch folder: unique, owner-only on Linux and macOS, never in the working directory.</summary>
+        private readonly ScratchDirectory _scratch;
+
         /// <summary>
         ///     Gets the path to the temporary directory.
         /// </summary>
-        public string DirectoryPath { get; }
+        public string DirectoryPath => _scratch.Path;
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="TemporaryDirectory"/> class.
         /// </summary>
         public TemporaryDirectory()
         {
-            DirectoryPath = PathHelpers.SafePathCombine(Path.GetTempPath(), $"canvasnet_validation_{Guid.NewGuid()}");
-
             try
             {
-                Directory.CreateDirectory(DirectoryPath);
+                _scratch = ScratchDirectory.Create("canvasnet_validation_");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
@@ -1771,21 +1773,8 @@ internal static class Validation
         }
 
         /// <summary>
-        ///     Deletes the temporary directory and all its contents.
+        ///     Deletes the temporary directory and all its contents, without following a link and without throwing.
         /// </summary>
-        public void Dispose()
-        {
-            try
-            {
-                if (Directory.Exists(DirectoryPath))
-                {
-                    Directory.Delete(DirectoryPath, true);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Ignore cleanup errors during disposal
-            }
-        }
+        public void Dispose() => _scratch.Dispose();
     }
 }

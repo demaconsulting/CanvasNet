@@ -55,12 +55,16 @@ sections:
                   format, selecting the rows of a JSON file by a dotted format.property path (also through
                   an array index), reading each distinct file once per call, and keeping the JSON types of
                   a JSON file. A resolver failure (not found, cannot be read, denied by the file-access
-                  policy) is reported with the location of the url.
+                  policy) is reported with the location of the url; a file the resolver read with reduced guarantees
+                  (on a network share that a roots policy accepted) is loaded and reported as the warning
+                  vl-data-reduced-guarantees at the url.
                 justification: |
                   Local files are the data source of most real charts; the format rules must be the ones
-                  Vega-Lite documents so that a specification means the same thing in both.
+                  Vega-Lite documents so that a specification means the same thing in both, and a host that accepted
+                  a share must be told when a file was read without the checks of a local file system.
                 tests:
                   - DataLoader_Load_LocalCsvUrlUsesRelativeFile
+                  - DataLoader_Load_FileReadWithReducedGuarantees_IsLoadedWithAWarning
                   - DataLoader_InferFormatType_UsesTheExtension
                   - DataLoader_Load_JsonPropertyAndExplicitParseAreApplied
                   - DataLoader_Load_FileIsReadOnceWhenNamedAgain

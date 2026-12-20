@@ -232,23 +232,24 @@ An unresolved link is never an exception: it is a warning with the code `svg-ima
 `image '{href}' was not drawn: {reason}`. A link the file-access policy denied (or could not apply, because the real
 path of the file cannot be determined) is the warning `image-access-denied` (`AccessDeniedCode`) with the message
 `image '{href}' was not drawn: access denied by the file-access policy '{name}': {reason}. Hint: {hint}`; nothing is
-read or drawn and the render carries on. Its message names only the link as written, the policy, and the policy's
-reason and hint (the built-in reasons name no host directory); the host paths go only to `ImageSourceDiagnostic.Detail`
+read or drawn and the render carries on. Its message names only the link as written, the policy, and the policy's reason
+and hint (the built-in reasons name no host directory); the host paths go only to `ImageSourceDiagnostic.Detail`
 (`reference=…; requested=…; real=…; policy=…`), which a service that returns diagnostics to untrusted authors should
-redact. A fragment over its limits, or a page a source refuses, is an unsupported note
-with the code `image-fragment-invalid` or the code of the `ImageSourceRefusedException` (`image-page-out-of-range`),
-and an unknown or duplicate parameter is a warning; none of them is an exception, and none stops the render.
-A picture that does not fit in the pixel budget is the warning
-`svg-image-too-large` with the message `image '{href}' was not drawn: it needs {n} pixels but only {m} of the budget of
-{budget} pixels remain`. Both carry the origin of the scope that contains the link (the file that holds it). A found
-file
-that its source cannot draw is `ImageSourceException`.
-Cancellation
-(from the resolver's own checks, the file engine, or a source) passes through as `OperationCanceledException`. A direct
-render
-throws the exceptions listed above, and `ImageSourceBudgetException` for an over-budget picture. Invalid construction
-arguments (a null sequence, an empty or white-space folder, a negative limit, an
-invalid claim) are `ArgumentNullException`, `ArgumentException`, or `ArgumentOutOfRangeException`.
+redact. A file read with reduced guarantees (it is on a network share or a file system not known to be local, which an
+`UnderRoots` policy accepted by naming the root; `FileReference.ReducedGuarantees`) is drawn and is the warning
+`image-reduced-guarantees` (`ReducedGuaranteesCode`, `DescribeReducedGuarantees`, shared with the SVG flattener of the
+Viewer) with the message `image '{href}' was read with reduced guarantees (network or unknown file system)`, once for
+every access; its detail holds the requested and real paths, and strict mode does not make it an error. A fragment over
+its limits, or a page a source refuses, is an unsupported note with the code `image-fragment-invalid` or the code of the
+`ImageSourceRefusedException` (`image-page-out-of-range`), and an unknown or duplicate parameter is a warning; none of
+them is an exception, and none stops the render. A picture that does not fit in the pixel budget is the warning
+`svg-image-too-large` with the message
+`image '{href}' was not drawn: it needs {n} pixels but only {m} of the budget of {budget} pixels remain`. Both carry the
+origin of the scope that contains the link (the file that holds it). A found file that its source cannot draw is
+`ImageSourceException`. Cancellation (from the resolver's own checks, the file engine, or a source) passes through as
+`OperationCanceledException`. A direct render throws the exceptions listed above, and `ImageSourceBudgetException` for
+an over-budget picture. Invalid construction arguments (a null sequence, an empty or white-space folder, a negative
+limit, an invalid claim) are `ArgumentNullException`, `ArgumentException`, or `ArgumentOutOfRangeException`.
 
 #### Dependencies
 

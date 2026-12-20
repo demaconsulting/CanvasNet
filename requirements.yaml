@@ -49,7 +49,6 @@ includes:
   - docs/reqstream/canvas-net/files/file-reference-resolver.yaml
   - docs/reqstream/canvas-net/files/file-access-policy.yaml
   - docs/reqstream/canvas-net/files/real-path.yaml
-  - docs/reqstream/canvas-net/files/sandboxed-file-resolver.yaml
   - docs/reqstream/canvas-net/image-sources.yaml
   - docs/reqstream/canvas-net/image-sources/image-source-contract.yaml
   - docs/reqstream/canvas-net/image-sources/folder-image-resolver.yaml
@@ -393,6 +392,7 @@ includes:
   - docs/reqstream/ots/tools/lintmark.yaml
   - docs/reqstream/ots/tools/sonarscanner.yaml
   - docs/reqstream/ots/system-numerics-tensors.yaml
+  - docs/reqstream/ots/file-scope.yaml
   - docs/reqstream/shared/pdf-kit.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/help-cards.yaml

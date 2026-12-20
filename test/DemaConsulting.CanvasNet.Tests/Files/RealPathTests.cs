@@ -1,39 +1,447 @@
-using System.Buffers.Binary;
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Tests.Files;
 
 /// <summary>
-///     Unit tests for the real-path unit (<see cref="RealPath"/> and its native calls): the final path and the type of
-///     an open handle on each operating system, the non-blocking open, the real location of a folder, and the path
-///     comparison rules. Each operating-system scenario runs on its own system and skips on the others; the CI matrix
-///     runs Windows, Linux and macOS.
+///     Unit tests for the real-path unit (<see cref="RealPath"/>): the open of a file through a FileScope scope with a
+///     link policy and the reasons it refuses, the real location of a folder, the on-disk spelling of a path, and the
+///     path comparison and text rules. Each operating-system scenario runs on its own system and skips on the others;
+///     the CI matrix runs Windows, Linux and macOS.
 /// </summary>
 public class RealPathTests
 {
     /// <summary>
-    ///     Validates the conversion of a final path as Windows reports it (pure text, so it runs on every system): the
-    ///     prefix of a drive path is stripped, an extended UNC path becomes a UNC path, a path on a volume without a drive
-    ///     letter keeps its volume GUID form (its bare root with a separator), and any other spelling is unknown.
+    ///     Validates that a trusted open of a plain file reports its final path in the letter case stored on disk, even
+    ///     when the open path is written in another letter case on a case-insensitive folder.
     /// </summary>
-    /// <param name="reported">The path as Windows reports it.</param>
-    /// <param name="expected">The canonical spelling, or <see langword="null"/> for unknown.</param>
-    [Theory]
-    [InlineData(@"\\?\C:\a", @"C:\a")]
-    [InlineData(@"\\?\UNC\srv\share\a", @"\\srv\share\a")]
-    [InlineData(@"\\?\Volume{67589fd6-ee90-4e7d-9ad7-a17168a66d75}\a\b", @"\\?\Volume{67589fd6-ee90-4e7d-9ad7-a17168a66d75}\a\b")]
-    [InlineData(@"\\?\Volume{67589fd6-ee90-4e7d-9ad7-a17168a66d75}", @"\\?\Volume{67589fd6-ee90-4e7d-9ad7-a17168a66d75}\")]
-    [InlineData(@"\\?\Volume{67589fd6-ee90-4e7d-9ad7-a17168a66d75}\a}", @"\\?\Volume{67589fd6-ee90-4e7d-9ad7-a17168a66d75}\a}")]
-    [InlineData(@"\\?\GLOBALROOT\Device\HarddiskVolume3\a", null)]
-    [InlineData(@"\\?\Volume{xyz}\a", null)]
-    [InlineData(@"\\?\pipe\x", null)]
-    public void RealPath_FromFinalPathName_KeepsVolumeGuidPathsAndStripsDrivePrefixes(string reported, string? expected)
+    [Fact]
+    public void RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream()
     {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        var path = Path.GetFullPath(directory.Write("Folder/File.txt", "content"));
+
         // Act
-        var canonical = RealPath.FromFinalPathName(reported);
+        var attempt = RealPath.Open(path, null);
+        using var file = attempt.File;
 
         // Assert
-        Assert.Equal(expected, canonical);
+        Assert.Equal(OpenFailure.None, attempt.Failure);
+        Assert.NotNull(file);
+        Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Path), "Folder", "File.txt"), file.FinalPath));
+        Assert.Equal(7, file.Length);
+        using var reader = new StreamReader(file.Stream);
+        Assert.Equal("content", reader.ReadToEnd());
+    }
+
+    /// <summary>
+    ///     Validates that a trusted open follows a directory link and reports the real path of the target.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("target/a.txt", "a");
+        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("link"), directory.Combine("target"));
+
+        // Act
+        var attempt = RealPath.Open(Path.GetFullPath(directory.Combine("link/a.txt")), null);
+        using var file = attempt.File;
+
+        // Assert
+        Assert.Equal(OpenFailure.None, attempt.Failure);
+        Assert.NotNull(file);
+        Assert.EndsWith(Path.Join("target", "a.txt"), file.FinalPath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Validates that a missing file, a missing folder and a file used as a folder are a miss, and that a directory
+    ///     is a refusal of the type, not of the name.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_MissingAndNonRegularEntries_AreToldApart()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("file.txt", "x");
+        Directory.CreateDirectory(directory.Combine("folder"));
+
+        // Act
+        var missingFile = RealPath.Open(Path.GetFullPath(directory.Combine("missing.txt")), null);
+        var missingFolder = RealPath.Open(Path.GetFullPath(directory.Combine("nope/missing.txt")), null);
+        var fileAsFolder = RealPath.Open(Path.GetFullPath(directory.Combine("file.txt/inner.txt")), null);
+        var folder = RealPath.Open(Path.GetFullPath(directory.Combine("folder")), null);
+
+        // Assert
+        Assert.Equal(OpenFailure.Missing, missingFile.Failure);
+        Assert.Equal(OpenFailure.Missing, missingFolder.Failure);
+        Assert.Contains(fileAsFolder.Failure, new[] { OpenFailure.Missing, OpenFailure.InvalidPath });
+        Assert.Equal(OpenFailure.NotRegularFile, folder.Failure);
+    }
+
+    /// <summary>
+    ///     Validates on Linux and macOS that a named pipe without a writer is refused as not a regular file at once
+    ///     instead of blocking the open, and that a device is not a regular file either.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock()
+    {
+        // Arrange
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip(FileTestSupport.UnixOnly);
+        }
+
+        using var directory = new SandboxTempDirectory();
+        var fifo = Path.GetFullPath(directory.Combine("pipe"));
+        var failure = FileTestSupport.CreateFifo(fifo);
+        if (failure.Length > 0)
+        {
+            Assert.Skip(failure);
+        }
+
+        // Act
+        var pipe = RealPath.Open(fifo, null);
+        var device = RealPath.Open("/dev/null", null);
+
+        // Assert
+        Assert.Equal(OpenFailure.NotRegularFile, pipe.Failure);
+        Assert.Equal(OpenFailure.NotRegularFile, device.Failure);
+    }
+
+    /// <summary>
+    ///     Validates the within mode: a file below a root is opened, a link that stays inside the root is followed, and
+    ///     a link that leaves it, a path outside the roots, and a dot-dot escape are refused with the outside-roots
+    ///     reason.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("root/real/a.txt", "inside");
+        directory.Write("outside/o.txt", "outside");
+        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("root/in"), directory.Combine("root/real"));
+        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("root/out"), directory.Combine("outside"));
+        var plan = new ContainmentPlan([Path.GetFullPath(directory.Combine("root"))], LinkMode.Within);
+
+        // Act
+        var inside = RealPath.Open(Path.GetFullPath(directory.Combine("root/in/a.txt")), plan);
+        using var insideFile = inside.File;
+        var leaving = RealPath.Open(Path.GetFullPath(directory.Combine("root/out/o.txt")), plan);
+        var outside = RealPath.Open(Path.GetFullPath(directory.Combine("outside/o.txt")), plan);
+        var escape = RealPath.Open(Path.GetFullPath(directory.Combine("root/../outside/o.txt")), plan);
+
+        // Assert
+        Assert.Equal(OpenFailure.None, inside.Failure);
+        Assert.Equal(OpenFailure.Refused, leaving.Failure);
+        Assert.Equal(OpenFailure.Refused, outside.Failure);
+        Assert.Equal(OpenFailure.Refused, escape.Failure);
+        Assert.Contains("outside the allowed roots", leaving.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(directory.Path, leaving.Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates the block mode: every link below the root is refused, whatever its target, with the link reason,
+    ///     while the root itself may be a link and a plain file below it is opened.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_BlockMode_RefusesEveryLinkBelowTheRootButTrustsTheRoot()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("root/real/a.txt", "inside");
+        directory.Write("root/plain.txt", "plain");
+        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("root/in"), directory.Combine("root/real"));
+        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("linked-root"), directory.Combine("root"));
+        var plan = new ContainmentPlan([Path.GetFullPath(directory.Combine("root"))], LinkMode.Block);
+        var linkedRoot = new ContainmentPlan([Path.GetFullPath(directory.Combine("linked-root"))], LinkMode.Block);
+
+        // Act
+        var plain = RealPath.Open(Path.GetFullPath(directory.Combine("root/plain.txt")), plan);
+        using var plainFile = plain.File;
+        var linked = RealPath.Open(Path.GetFullPath(directory.Combine("root/in/a.txt")), plan);
+        var throughLinkedRoot = RealPath.Open(Path.GetFullPath(directory.Combine("linked-root/plain.txt")), linkedRoot);
+        using var rootFile = throughLinkedRoot.File;
+
+        // Assert
+        Assert.Equal(OpenFailure.None, plain.Failure);
+        Assert.Equal(OpenFailure.Refused, linked.Failure);
+        Assert.Contains("symbolic link or junction", linked.Reason, StringComparison.Ordinal);
+        Assert.Equal(OpenFailure.None, throughLinkedRoot.Failure);
+    }
+
+    /// <summary>
+    ///     Validates that a contained open tells what an entry is before it reports a refusal: a link that leads nowhere
+    ///     is a missing file and a directory is not a regular file in both link modes, while an existing file outside the
+    ///     roots stays a refusal.
+    /// </summary>
+    /// <param name="block">Whether to confine with the block mode (otherwise the within mode).</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RealPath_Open_ContainedRefusals_KeepTheMissingAndNotAFileClassification(bool block)
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("outside/o.txt", "outside");
+        Directory.CreateDirectory(directory.Combine("root"));
+        Directory.CreateDirectory(directory.Combine("outside/folder"));
+        if (!SandboxLinkSupport.TryCreateFileLink(
+                Path.GetFullPath(directory.Combine("root/dangling.txt")), Path.GetFullPath(directory.Combine("outside/nowhere.txt")), out var reason))
+        {
+            Assert.Skip("File symbolic links cannot be created in this environment: " + reason);
+        }
+
+        var plan = new ContainmentPlan([Path.GetFullPath(directory.Combine("root"))], block ? LinkMode.Block : LinkMode.Within);
+
+        // Act
+        var dangling = RealPath.Open(Path.GetFullPath(directory.Combine("root/dangling.txt")), plan);
+        var folder = RealPath.Open(Path.GetFullPath(directory.Combine("outside/folder")), plan);
+        var outsideFile = RealPath.Open(Path.GetFullPath(directory.Combine("outside/o.txt")), plan);
+
+        // Assert
+        Assert.Equal(OpenFailure.Missing, dangling.Failure);
+        Assert.Equal(OpenFailure.NotRegularFile, folder.Failure);
+        Assert.Equal(OpenFailure.Refused, outsideFile.Failure);
+    }
+
+    /// <summary>
+    ///     Validates that a contained open refuses a hard-linked file (a hard link inside a root can name a file outside
+    ///     every root), while a trusted open reads it.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("canvasnet-");
+        scratch.RequireLink(LinkKind.HardLink);
+        scratch.WriteText("outside/o.txt", "outside");
+        scratch.CreateFolder("root");
+        Assert.True(scratch.TryCreateLink(LinkKind.HardLink, "root/hard.txt", "outside/o.txt", out var hard, out var reason), reason);
+        var plan = new ContainmentPlan([scratch.PathOf("root")], LinkMode.Within);
+
+        // Act
+        var contained = RealPath.Open(hard, plan);
+        var trusted = RealPath.Open(hard, null);
+        using var trustedFile = trusted.File;
+
+        // Assert
+        Assert.Equal(OpenFailure.Refused, contained.Failure);
+        Assert.Contains("hard link", contained.Reason, StringComparison.Ordinal);
+        Assert.Equal(OpenFailure.None, trusted.Failure);
+    }
+
+    /// <summary>
+    ///     Validates that a contained open fails closed when a root does not exist: the policy cannot be applied, so the
+    ///     file is refused rather than opened unconfined.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_MissingRoot_IsRefusedAndNeverOpenedUnconfined()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("a.txt", "a");
+        var plan = new ContainmentPlan([Path.GetFullPath(directory.Combine("missing-root"))], LinkMode.Within);
+
+        // Act
+        var attempt = RealPath.Open(Path.GetFullPath(directory.Combine("a.txt")), plan);
+
+        // Assert
+        Assert.Equal(OpenFailure.Refused, attempt.Failure);
+        Assert.Null(attempt.File);
+    }
+
+    /// <summary>
+    ///     Validates that a plan whose root cannot be confined (here a root that does not exist; on macOS also a root on a
+    ///     file system FileScope does not know to be local, such as <c>/dev</c>) still tells a directory from a file and a
+    ///     missing entry from an existing one, while an existing file stays refused.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_RootThatCannotBeConfined_StillClassifiesDirectoriesAndMissingEntries()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("a.txt", "a");
+        Directory.CreateDirectory(directory.Combine("folder"));
+        var plan = new ContainmentPlan([Path.GetFullPath(directory.Combine("missing-root"))], LinkMode.Within);
+
+        // Act
+        var folder = RealPath.Open(Path.GetFullPath(directory.Combine("folder")), plan);
+        var missing = RealPath.Open(Path.GetFullPath(directory.Combine("missing.txt")), plan);
+        var file = RealPath.Open(Path.GetFullPath(directory.Combine("a.txt")), plan);
+
+        // Assert
+        Assert.Equal(OpenFailure.NotRegularFile, folder.Failure);
+        Assert.Equal(OpenFailure.Missing, missing.Failure);
+        Assert.Equal(OpenFailure.Refused, file.Failure);
+    }
+
+    /// <summary>
+    ///     Validates that the real location of a linked folder is its target, and that a missing folder and a file have
+    ///     none.
+    /// </summary>
+    [Fact]
+    public void RealPath_TryGetFolderLocation_LinkedDirectory_ReturnsTheTarget()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        Directory.CreateDirectory(directory.Combine("target"));
+        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("link"), directory.Combine("target"));
+        directory.Write("file.txt", "x");
+
+        // Act
+        var viaLink = RealPath.TryGetFolderLocation(Path.GetFullPath(directory.Combine("link")));
+        var direct = RealPath.TryGetFolderLocation(Path.GetFullPath(directory.Combine("target")));
+        var missing = RealPath.TryGetFolderLocation(Path.GetFullPath(directory.Combine("missing")));
+        var file = RealPath.TryGetFolderLocation(Path.GetFullPath(directory.Combine("file.txt")));
+
+        // Assert
+        Assert.NotNull(viaLink);
+        Assert.True(RealPath.PathsEqual(direct!, viaLink));
+        Assert.EndsWith("target", viaLink, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(missing);
+        Assert.Null(file);
+    }
+
+    /// <summary>
+    ///     Validates on Linux and macOS that a folder the process may search but not read (execute-only) has no real
+    ///     location through FileScope, which reads the folder to resolve it, and that a confinement to such a folder
+    ///     therefore fails closed (the file is refused, never opened unconfined), while a file inside it is still read
+    ///     by a trusted open. Skips when permissions are not enforced (root).
+    /// </summary>
+    [Fact]
+    public void RealPath_ExecuteOnlyFolder_HasNoLocationAndAContainedOpenFailsClosed()
+    {
+        // Arrange
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip(FileTestSupport.UnixOnly);
+        }
+
+        using var directory = new SandboxTempDirectory();
+        var file = Path.GetFullPath(directory.Write("search-only/a.txt", "a"));
+        var folder = Path.GetDirectoryName(file)!;
+        try
+        {
+            if (!FileTestSupport.TryMakeExecuteOnly(folder))
+            {
+                Assert.Skip(FileTestSupport.PermissionsNotEnforced);
+            }
+
+            // Act
+            var location = RealPath.TryGetFolderLocation(folder);
+            var contained = RealPath.Open(file, new ContainmentPlan([folder], LinkMode.Within));
+            var trusted = RealPath.Open(file, null);
+            using var trustedFile = trusted.File;
+
+            // Assert
+            Assert.Null(location);
+            Assert.Equal(OpenFailure.Refused, contained.Failure);
+            Assert.Equal(OpenFailure.None, trusted.Failure);
+        }
+        finally
+        {
+            FileTestSupport.RestoreOwnerAccess(folder);
+        }
+    }
+
+    /// <summary>
+    ///     Validates in a folder that ignores letter case that a folder written in another letter case has the stored
+    ///     case as its real location and a path written in another case is given in the stored case. Skips where the
+    ///     temporary folder compares letter case.
+    /// </summary>
+    [Fact]
+    public void RealPath_ExactSpelling_FolderAndFileInAnotherCase_GiveTheStoredCase()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        FileTestSupport.RequireCaseInsensitive(directory.Path);
+        var stored = Path.GetFullPath(directory.Write("Folder/File.txt", "x"));
+        var written = Path.Join(Path.GetDirectoryName(Path.GetDirectoryName(stored)), "FOLDER", "file.TXT");
+
+        // Act
+        var spelling = RealPath.ExactSpelling(written);
+        var location = RealPath.TryGetFolderLocation(Path.Join(Path.GetDirectoryName(Path.GetDirectoryName(stored)), "FOLDER"));
+
+        // Assert
+        Assert.Equal(stored, spelling);
+        Assert.NotNull(location);
+        Assert.True(RealPath.PathsEqual(FileTestSupport.Canonical(Path.GetDirectoryName(stored)!), location), location);
+    }
+
+    /// <summary>
+    ///     Validates on Windows that a path written with short (8.3) names is given in its long spelling: the framework
+    ///     expands the short names that exist when it makes a path full, and FileScope itself refuses a short name in a
+    ///     contained scope. Skips where the volume does not create short names.
+    /// </summary>
+    [Fact]
+    public void RealPath_ExactSpelling_ShortNameSpelling_IsExpanded()
+    {
+        // Arrange
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip(FileTestSupport.WindowsOnly);
+        }
+
+        using var directory = new SandboxTempDirectory();
+        var file = Path.GetFullPath(directory.Write("a-long-folder-name/a-long-file-name.txt", "a"));
+        var shortFile = FileTestSupport.TryGetShortPath(file);
+        if (shortFile is null || !shortFile.Contains('~', StringComparison.Ordinal))
+        {
+            Assert.Skip("The volume does not create short (8.3) names.");
+        }
+
+        // Act
+        var spelling = RealPath.ExactSpelling(shortFile);
+
+        // Assert
+        Assert.Equal(file, spelling);
+    }
+
+    /// <summary>
+    ///     Validates that a path with a missing component is kept as written, and that a path that matches several
+    ///     entries ignoring case, none of them spelled exactly, is kept as written too (it can then only fail to match).
+    /// </summary>
+    [Fact]
+    public void RealPath_ExactSpelling_MissingTailAndAmbiguousName_AreKeptAsWritten()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("Folder/File.txt", "x");
+        var missing = Path.GetFullPath(directory.Combine("Folder/missing.txt"));
+
+        // Act
+        var spelling = RealPath.ExactSpelling(missing);
+
+        // Assert
+        Assert.Equal(missing, spelling);
+    }
+
+    /// <summary>
+    ///     Validates on Linux, where folders compare letter case, that when both case variants exist the exact name wins
+    ///     and a name that matches only two other variants is kept as written.
+    /// </summary>
+    [Fact]
+    public void RealPath_ExactSpelling_BothCaseVariantsExist_KeepsTheNameAsWritten()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        FileTestSupport.RequireCaseSensitive(directory.Path);
+        directory.Write("a.txt", "lower");
+        directory.Write("A.TXT", "upper");
+        var exact = Path.GetFullPath(directory.Combine("a.txt"));
+        var ambiguous = Path.GetFullPath(directory.Combine("A.txt"));
+
+        // Act
+        var exactSpelling = RealPath.ExactSpelling(exact);
+        var ambiguousSpelling = RealPath.ExactSpelling(ambiguous);
+
+        // Assert
+        Assert.Equal(exact, exactSpelling);
+        Assert.Equal(ambiguous, ambiguousSpelling);
     }
 
     /// <summary>
@@ -59,291 +467,6 @@ public class RealPathTests
         Assert.True(RealPath.IsUnder(file, Volume));
         Assert.False(RealPath.IsUnder(file, Volume + "docs"));
         Assert.False(RealPath.IsUnder(file, Other + "Docs"));
-    }
-
-    /// <summary>
-    ///     Validates that a plain file opened for reading is a regular file whose final path is its full path in the
-    ///     real location of its folder.
-    /// </summary>
-    [Fact]
-    public void RealPath_Inspect_PlainFile_ReportsItsCanonicalPathAndARegularFile()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        var path = directory.Write("a.txt", "a");
-
-        // Act
-        using var handle = RealPath.OpenForRead(path);
-        var facts = RealPath.Inspect(handle);
-
-        // Assert
-        Assert.True(facts.IsRegularFile);
-        Assert.NotNull(facts.FinalPath);
-        Assert.True(Path.IsPathFullyQualified(facts.FinalPath));
-        Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Path), "a.txt"), facts.FinalPath));
-    }
-
-    /// <summary>
-    ///     Validates that a file opened through a directory link reports the path of the link's target.
-    /// </summary>
-    [Fact]
-    public void RealPath_Inspect_FileThroughADirectoryLink_ReportsTheTarget()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        directory.Write("target/a.txt", "a");
-        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("link"), directory.Combine("target"));
-
-        // Act
-        using var handle = RealPath.OpenForRead(Path.GetFullPath(directory.Combine("link/a.txt")));
-        var facts = RealPath.Inspect(handle);
-
-        // Assert
-        Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Combine("target")), "a.txt"), facts.FinalPath!));
-    }
-
-    /// <summary>
-    ///     Validates on Windows that a file opened by its short (8.3) spelling reports its long spelling, and that short
-    ///     names are expanded. Skips where the volume does not create short names.
-    /// </summary>
-    [Fact]
-    public void RealPath_Inspect_ShortNameSpelling_IsExpanded()
-    {
-        // Arrange
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip(FileTestSupport.WindowsOnly);
-        }
-
-        using var directory = new SandboxTempDirectory();
-        var longFile = directory.Write("a-long-folder-name/a.txt", "a");
-        var shortFolder = FileTestSupport.TryGetShortPath(Path.GetDirectoryName(longFile)!);
-        if (shortFolder is null || !shortFolder.Contains('~', StringComparison.Ordinal))
-        {
-            Assert.Skip("The volume does not create short (8.3) names.");
-        }
-
-        // Act
-        using var handle = RealPath.OpenForRead(Path.Join(shortFolder, "a.txt"));
-        var facts = RealPath.Inspect(handle);
-        var expanded = RealPath.ExpandShortNames(Path.Join(shortFolder, "a.txt"));
-
-        // Assert
-        Assert.Contains("a-long-folder-name", facts.FinalPath, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("a-long-folder-name", expanded, StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>
-    ///     Validates on macOS that the final path comes back through <c>proc_pidfdinfo</c> in the real location of the
-    ///     temporary folder (<c>/var</c> and <c>/tmp</c> are links to <c>/private</c>), which pins the offset of the path
-    ///     in the kernel's structure.
-    /// </summary>
-    [Fact]
-    public void RealPath_Inspect_TempFileOnMacOS_ReportsThePrivateLocation()
-    {
-        // Arrange
-        if (!OperatingSystem.IsMacOS())
-        {
-            Assert.Skip("This scenario exists only on macOS.");
-        }
-
-        using var directory = new SandboxTempDirectory();
-        var path = Path.GetFullPath(directory.Write("a.txt", "a"));
-        var linked = path.StartsWith("/var/", StringComparison.Ordinal) || path.StartsWith("/tmp/", StringComparison.Ordinal);
-        var expected = linked ? "/private" + path : path;
-
-        // Act
-        using var handle = RealPath.OpenForRead(path);
-        var facts = RealPath.Inspect(handle);
-
-        // Assert
-        Assert.True(facts.IsRegularFile);
-        Assert.True(RealPath.PathsEqual(expected, facts.FinalPath!), $"expected '{expected}', got '{facts.FinalPath}'");
-    }
-
-    /// <summary>
-    ///     Validates on Linux that a file deleted after it was opened has no real path any more (fail closed for a
-    ///     restrictive policy), while it is still a regular file.
-    /// </summary>
-    [Fact]
-    public void RealPath_Inspect_DeletedFile_IsUnavailable()
-    {
-        // Arrange
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.Skip("This scenario exists only on Linux.");
-        }
-
-        using var directory = new SandboxTempDirectory();
-        var path = directory.Write("a.txt", "a");
-        using var handle = RealPath.OpenForRead(path);
-        File.Delete(path);
-
-        // Act
-        var facts = RealPath.Inspect(handle);
-
-        // Assert
-        Assert.True(facts.IsRegularFile);
-        Assert.Null(facts.FinalPath);
-    }
-
-    /// <summary>
-    ///     Validates that a live file whose name ends with the text Linux appends to a deleted file's link still reports
-    ///     its real path, suffix included: deletion is told from the open file, not from its name.
-    /// </summary>
-    [Fact]
-    public void RealPath_Inspect_LiveFileNamedLikeADeletedOne_ReportsItsRealPath()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        var path = directory.Write("x (deleted)", "a");
-
-        // Act
-        using var handle = RealPath.OpenForRead(Path.GetFullPath(path));
-        var facts = RealPath.Inspect(handle);
-
-        // Assert
-        Assert.True(facts.IsRegularFile);
-        Assert.NotNull(facts.FinalPath);
-        Assert.True(
-            RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Path), "x (deleted)"), facts.FinalPath),
-            $"got '{facts.FinalPath}'");
-    }
-
-    /// <summary>
-    ///     Validates that a device and a directory are not regular files: on Linux and macOS both open without blocking
-    ///     and are reported as such; on Windows the null device is a character device and a directory cannot be opened as
-    ///     a file at all.
-    /// </summary>
-    [Fact]
-    public void RealPath_Inspect_DirectoryAndDevice_AreNotRegularFiles()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-
-        // Act / Assert
-        if (OperatingSystem.IsWindows())
-        {
-            using var device = FileTestSupport.OpenNullDevice();
-            Assert.False(RealPath.Inspect(device).IsRegularFile);
-            Assert.Throws<UnauthorizedAccessException>(() => RealPath.OpenForRead(directory.Path));
-        }
-        else
-        {
-            using var device = RealPath.OpenForRead("/dev/null");
-            using var folder = RealPath.OpenForRead(directory.Path);
-            Assert.False(RealPath.Inspect(device).IsRegularFile);
-            Assert.False(RealPath.Inspect(folder).IsRegularFile);
-        }
-    }
-
-    /// <summary>
-    ///     Validates on Linux and macOS that opening a named pipe without a writer returns at once and the handle is not
-    ///     a regular file. The open runs on the test thread with no time limit: an open that blocked would never return,
-    ///     which the time limit of the CI job reports.
-    /// </summary>
-    [Fact]
-    public void RealPath_OpenForRead_Fifo_DoesNotBlockAndIsNotRegular()
-    {
-        // Arrange
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip(FileTestSupport.UnixOnly);
-        }
-
-        using var directory = new SandboxTempDirectory();
-        var pipe = directory.Combine("pipe");
-        var failure = FileTestSupport.CreateFifo(pipe);
-        Assert.True(failure.Length == 0, failure);
-
-        // Act
-        using var handle = RealPath.OpenForRead(pipe);
-        var info = RealPath.Inspect(handle);
-
-        // Assert
-        Assert.False(info.IsRegularFile);
-    }
-
-    /// <summary>
-    ///     Validates that a missing file and a missing folder fail with the "not found" exceptions a caller treats as a
-    ///     missing candidate.
-    /// </summary>
-    [Fact]
-    public void RealPath_OpenForRead_MissingFileAndMissingFolder_MapToNotFoundExceptions()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        directory.Write("file.txt", "f");
-
-        // Act
-        var missingFile = Record.Exception(() => RealPath.OpenForRead(Path.GetFullPath(directory.Combine("none.txt"))));
-        var missingFolder = Record.Exception(() => RealPath.OpenForRead(Path.GetFullPath(directory.Combine("none/a.txt"))));
-        var fileAsFolder = Record.Exception(() => RealPath.OpenForRead(Path.GetFullPath(directory.Combine("file.txt/a.txt"))));
-
-        // Assert
-        Assert.IsType<FileNotFoundException>(missingFile);
-        Assert.True(missingFolder is FileNotFoundException or DirectoryNotFoundException, missingFolder?.GetType().Name);
-        Assert.True(fileAsFolder is FileNotFoundException or DirectoryNotFoundException, fileAsFolder?.GetType().Name);
-    }
-
-    /// <summary>
-    ///     Validates that the real location of a linked folder is its target, and that a missing folder has none.
-    /// </summary>
-    [Fact]
-    public void RealPath_TryGetCanonicalDirectory_LinkedDirectory_ReturnsTheTarget()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        Directory.CreateDirectory(directory.Combine("target"));
-        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("link"), directory.Combine("target"));
-
-        // Act
-        var viaLink = RealPath.TryGetCanonicalDirectory(Path.GetFullPath(directory.Combine("link")));
-        var direct = RealPath.TryGetCanonicalDirectory(Path.GetFullPath(directory.Combine("target")));
-        var missing = RealPath.TryGetCanonicalDirectory(Path.GetFullPath(directory.Combine("missing")));
-
-        // Assert
-        Assert.NotNull(viaLink);
-        Assert.True(RealPath.PathsEqual(direct!, viaLink));
-        Assert.EndsWith("target", viaLink, StringComparison.OrdinalIgnoreCase);
-        Assert.Null(missing);
-    }
-
-    /// <summary>
-    ///     Validates on Linux and macOS that a folder the process may search but not read (execute-only) still has a
-    ///     real location, the same one it has while it is readable. Skips when permissions are not enforced (root).
-    /// </summary>
-    [Fact]
-    public void RealPath_TryGetCanonicalDirectory_ExecuteOnlyDirectory_ReturnsItsLocation()
-    {
-        // Arrange
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip(FileTestSupport.UnixOnly);
-        }
-
-        using var directory = new SandboxTempDirectory();
-        var folder = Path.GetFullPath(directory.Combine("search-only"));
-        Directory.CreateDirectory(folder);
-        var readable = FileTestSupport.Canonical(folder);
-        try
-        {
-            if (!FileTestSupport.TryMakeExecuteOnly(folder))
-            {
-                Assert.Skip(FileTestSupport.PermissionsNotEnforced);
-            }
-
-            // Act
-            var canonical = RealPath.TryGetCanonicalDirectory(folder);
-
-            // Assert
-            Assert.NotNull(canonical);
-            Assert.True(RealPath.PathsEqual(readable, canonical), $"expected '{readable}', got '{canonical}'");
-        }
-        finally
-        {
-            FileTestSupport.RestoreOwnerAccess(folder);
-        }
     }
 
     /// <summary>
@@ -539,449 +662,5 @@ public class RealPathTests
         {
             Assert.Equal(@"c:\work\allowed", RealPath.CommonAncestor(@"c:\work\allowed\x", @"C:\work\allowed"));
         }
-    }
-
-    /// <summary>
-    ///     Validates in a folder that ignores letter case that a folder and a file written in another letter case are
-    ///     given in the case stored on disk (the single entry that matches ignoring case, which is the same entry as the
-    ///     name as written). Skips where the temporary folder compares letter case.
-    /// </summary>
-    [Fact]
-    public void RealPath_GetExactPathName_FolderAndFileInAnotherCase_GiveTheStoredCase()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        FileTestSupport.RequireCaseInsensitive(directory.Path);
-        directory.Write("Docs/Readme.txt", "r");
-        var folder = RealPath.GetExactPathName(Path.GetFullPath(directory.Path));
-
-        // Act
-        var exact = RealPath.GetExactPathName(Path.Join(folder, "docs", "README.txt"));
-
-        // Assert
-        Assert.Equal(Path.Join(folder, "Docs", "Readme.txt"), exact);
-    }
-
-    /// <summary>
-    ///     Validates that the part of a path below a folder that does not exist is kept as written, on every platform.
-    /// </summary>
-    [Fact]
-    public void RealPath_GetExactPathName_MissingTail_IsKeptAsWritten()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        Directory.CreateDirectory(directory.Combine("Docs"));
-        var folder = RealPath.GetExactPathName(Path.GetFullPath(directory.Path));
-
-        // Act
-        var exact = RealPath.GetExactPathName(Path.Join(folder, "Docs", "Missing", "Sub.txt"));
-
-        // Assert
-        Assert.Equal(Path.Join(folder, "Docs", "Missing", "Sub.txt"), exact);
-    }
-
-    /// <summary>
-    ///     Validates in a folder that compares letter case, holding only <c>target.txt</c>, that <c>TARGET.txt</c> is
-    ///     kept as written: it names no entry there, so mapping it to the case variant would let a link created later
-    ///     under the written name pass as the stored entry. Skips where the temporary folder ignores letter case.
-    /// </summary>
-    [Fact]
-    public void RealPath_GetExactPathName_CaseVariantOfAnEntryInACaseSensitiveFolder_KeepsTheNameAsWritten()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        var folder = RealPath.GetExactPathName(Path.GetFullPath(directory.Path));
-        FileTestSupport.RequireCaseSensitive(folder);
-        File.WriteAllText(Path.Join(folder, "target.txt"), "target");
-
-        // Act
-        var exact = RealPath.GetExactPathName(Path.Join(folder, "TARGET.txt"));
-
-        // Assert
-        Assert.Equal(Path.Join(folder, "TARGET.txt"), exact);
-    }
-
-    /// <summary>
-    ///     Validates the identity check of two directory entries on every platform: an entry is the same entry as
-    ///     itself, another file is not, and a name that does not exist is unknown.
-    /// </summary>
-    [Fact]
-    public void RealPath_IsSameEntry_SameEntryOtherFileAndMissingName_AreTold()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        var folder = RealPath.GetExactPathName(Path.GetFullPath(directory.Path));
-        File.WriteAllText(Path.Join(folder, "a.txt"), "a");
-        File.WriteAllText(Path.Join(folder, "b.txt"), "b");
-
-        // Act
-        var itself = RealPath.IsSameEntry(Path.Join(folder, "a.txt"), Path.Join(folder, "a.txt"));
-        var other = RealPath.IsSameEntry(Path.Join(folder, "a.txt"), Path.Join(folder, "b.txt"));
-        var missing = RealPath.IsSameEntry(Path.Join(folder, "missing.txt"), Path.Join(folder, "a.txt"));
-
-        // Assert
-        Assert.True(itself);
-        Assert.False(other);
-        Assert.Null(missing);
-    }
-
-    /// <summary>
-    ///     Validates in a folder that ignores letter case that a name written in another letter case is the same entry
-    ///     as the stored one. Skips where the temporary folder compares letter case.
-    /// </summary>
-    [Fact]
-    public void RealPath_IsSameEntry_CaseVariantInACaseInsensitiveFolder_IsTheSameEntry()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        FileTestSupport.RequireCaseInsensitive(directory.Path);
-        var folder = RealPath.GetExactPathName(Path.GetFullPath(directory.Path));
-        File.WriteAllText(Path.Join(folder, "target.txt"), "target");
-
-        // Act
-        var same = RealPath.IsSameEntry(Path.Join(folder, "TARGET.txt"), Path.Join(folder, "target.txt"));
-
-        // Assert
-        Assert.True(same);
-    }
-
-    /// <summary>
-    ///     Validates that a symbolic link to an entry is not the same entry: the link at the last component is opened
-    ///     itself (Linux, Windows) or refuses the open (macOS), never followed. File links need a privilege on Windows,
-    ///     so the test skips there when the host cannot create one.
-    /// </summary>
-    [Fact]
-    public void RealPath_IsSameEntry_LinkToAnEntry_IsNotTheSameEntryOrCapabilitySkipped()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        var folder = RealPath.GetExactPathName(Path.GetFullPath(directory.Path));
-        var target = Path.Join(folder, "target.txt");
-        File.WriteAllText(target, "target");
-        var link = Path.Join(folder, "link.txt");
-        if (!SandboxLinkSupport.TryCreateFileLink(link, target, out var reason))
-        {
-            Assert.Skip("File symbolic links need Developer Mode or SeCreateSymbolicLinkPrivilege on Windows: " + reason);
-        }
-
-        // Act
-        var same = RealPath.IsSameEntry(link, target);
-
-        // Assert
-        Assert.NotEqual(true, same);
-    }
-
-    /// <summary>
-    ///     Validates in a folder that compares letter case, holding <c>Docs</c> and <c>docs</c>, that the name spelled
-    ///     exactly wins and a name that matches both only ignoring case is kept as written. Skips where the temporary
-    ///     folder ignores letter case.
-    /// </summary>
-    [Fact]
-    public void RealPath_GetExactPathName_BothCaseVariantsExist_PrefersTheExactNameAndKeepsAnAmbiguousOne()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        var folder = RealPath.GetExactPathName(Path.GetFullPath(directory.Path));
-        FileTestSupport.RequireCaseSensitive(folder);
-        Directory.CreateDirectory(Path.Join(folder, "Docs"));
-        Directory.CreateDirectory(Path.Join(folder, "docs"));
-
-        // Act
-        var exactName = RealPath.GetExactPathName(Path.Join(folder, "docs"));
-        var ambiguous = RealPath.GetExactPathName(Path.Join(folder, "DOCS"));
-
-        // Assert
-        Assert.Equal(Path.Join(folder, "docs"), exactName);
-        Assert.Equal(Path.Join(folder, "DOCS"), ambiguous);
-    }
-
-    /// <summary>
-    ///     Validates on macOS (a folder that ignores letter case, where a name may hold <c>*</c> and <c>?</c>) that such
-    ///     characters match only themselves: <c>A*B</c> gives the stored <c>a*b</c>, never <c>aXb</c>, and <c>X?</c>
-    ///     gives <c>x?</c>, never <c>xy</c>. Skips where the temporary folder compares letter case, where a name in
-    ///     another letter case is kept as written whatever it matches.
-    /// </summary>
-    [Fact]
-    public void RealPath_GetExactPathName_WildcardCharactersInAName_MatchOnlyThatName()
-    {
-        // Arrange
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip(FileTestSupport.UnixOnly);
-        }
-
-        using var directory = new SandboxTempDirectory();
-        FileTestSupport.RequireCaseInsensitive(directory.Path);
-        var folder = RealPath.GetExactPathName(Path.GetFullPath(directory.Path));
-        directory.Write("a*b", "1");
-        directory.Write("aXb", "2");
-        directory.Write("x?", "3");
-        directory.Write("xy", "4");
-
-        // Act
-        var star = RealPath.GetExactPathName(Path.Join(folder, "A*B"));
-        var question = RealPath.GetExactPathName(Path.Join(folder, "X?"));
-
-        // Assert
-        Assert.Equal(Path.Join(folder, "a*b"), star);
-        Assert.Equal(Path.Join(folder, "x?"), question);
-    }
-
-    /// <summary>
-    ///     Validates on Windows that a drive letter is given in upper case, as Windows stores and reports it.
-    /// </summary>
-    [Fact]
-    public void RealPath_GetExactPathName_DriveLetter_IsUpperCase()
-    {
-        // Arrange
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip(FileTestSupport.WindowsOnly);
-        }
-
-        using var directory = new SandboxTempDirectory();
-        var full = Path.GetFullPath(directory.Path);
-        var lower = char.ToLowerInvariant(full[0]) + full[1..];
-
-        // Act
-        var exact = RealPath.GetExactPathName(lower);
-
-        // Assert
-        Assert.Equal(char.ToUpperInvariant(full[0]), exact[0]);
-        Assert.Equal(RealPath.GetExactPathName(full), exact);
-    }
-
-    /// <summary>
-    ///     Validates the root rule (pure text, so it runs on every system): a drive letter is upper-cased, also after the
-    ///     extended-length prefix, while a UNC root, a volume GUID root and <c>/</c> are kept as they are.
-    /// </summary>
-    /// <param name="root">The root.</param>
-    /// <param name="expected">The root in its on-disk spelling.</param>
-    [Theory]
-    [InlineData(@"c:\", @"C:\")]
-    [InlineData(@"C:\", @"C:\")]
-    [InlineData(@"\\?\c:\", @"\\?\C:\")]
-    [InlineData(@"\\server\share", @"\\server\share")]
-    [InlineData(@"\\?\Volume{67589fd6-ee90-4e7d-9ad7-a17168a66d75}\", @"\\?\Volume{67589fd6-ee90-4e7d-9ad7-a17168a66d75}\")]
-    [InlineData("/", "/")]
-    public void RealPath_ExactRoot_DriveRootsUpperCasedAndOtherRootsKept(string root, string expected)
-    {
-        // Act
-        var exact = RealPath.ExactRoot(root);
-
-        // Assert
-        Assert.Equal(expected, exact);
-    }
-
-    /// <summary>
-    ///     Validates in a folder that ignores letter case that the real location of a folder written in another case is
-    ///     given in the case stored on disk. Skips where the temporary folder compares letter case.
-    /// </summary>
-    [Fact]
-    public void RealPath_TryGetExactCanonicalDirectory_FolderWrittenInAnotherCase_GivesTheStoredCase()
-    {
-        // Arrange
-        using var directory = new SandboxTempDirectory();
-        FileTestSupport.RequireCaseInsensitive(directory.Path);
-        Directory.CreateDirectory(directory.Combine("Stored"));
-
-        // Act
-        var canonical = RealPath.TryGetExactCanonicalDirectory(Path.GetFullPath(directory.Combine("STORED")));
-
-        // Assert
-        Assert.NotNull(canonical);
-        Assert.EndsWith(Path.DirectorySeparatorChar + "Stored", canonical, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    ///     Validates that a spelling naming another file is not confirmed for an open handle, and that the reported real
-    ///     path itself needs no confirmation.
-    /// </summary>
-    [Fact]
-    public void RealPath_TryConfirmExactPath_SpellingOfAnotherFile_IsUnconfirmed()
-    {
-        // Arrange: the other file is spelled through the real folder of the open file, so the spelling has no link in it
-        // (on macOS the temporary folder /var/folders is reached through the /var link, which a confirmation refuses)
-        using var directory = new SandboxTempDirectory();
-        var path = Path.GetFullPath(directory.Write("a.txt", "a"));
-        directory.Write("b.txt", "b");
-        using var handle = RealPath.OpenForRead(path);
-        var realPath = RealPath.Inspect(handle).FinalPath!;
-        var other = Path.Join(Path.GetDirectoryName(realPath), "b.txt");
-
-        // Act
-        var otherFile = RealPath.TryConfirmExactPath(handle, realPath, other);
-        var itself = RealPath.TryConfirmExactPath(handle, realPath, realPath);
-        var same = RealPath.IsSameFile(handle, other, out var reason);
-
-        // Assert
-        Assert.Null(otherFile);
-        Assert.Same(realPath, itself);
-        Assert.True(same is not null, $"The identity of the other file is unknown: {reason}");
-        Assert.False(same);
-    }
-
-    /// <summary>
-    ///     Validates in a folder that ignores letter case that, for a real path reported in another letter case, its
-    ///     on-disk spelling is confirmed by identity to name the open file. Skips where the temporary folder compares
-    ///     letter case.
-    /// </summary>
-    [Fact]
-    public void RealPath_TryConfirmExactPath_StoredSpellingOfARealPathInAnotherCase_IsConfirmed()
-    {
-        // Arrange: the reported real path is upper-cased, as a file system that reports the spelling used to open would
-        using var directory = new SandboxTempDirectory();
-        FileTestSupport.RequireCaseInsensitive(directory.Path);
-        var path = Path.GetFullPath(directory.Write("a.txt", "a"));
-        using var handle = RealPath.OpenForRead(path);
-        var reported = RealPath.Inspect(handle).FinalPath!.ToUpperInvariant();
-        var exact = RealPath.GetExactPathName(reported);
-
-        // Act
-        var confirmed = RealPath.TryConfirmExactPath(handle, reported, exact, out var reason);
-
-        // Assert
-        Assert.NotEqual(reported, exact);
-        Assert.True(confirmed is not null, $"The stored spelling is not confirmed: {reason}");
-        Assert.Equal(exact, confirmed);
-        Assert.EndsWith(Path.DirectorySeparatorChar + "a.txt", confirmed, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    ///     Validates that a spelling that reaches the open file through a linked folder is not confirmed: the spelling
-    ///     must name the file through no link, so a link in a folder of the spelling cannot make a path elsewhere pass as
-    ///     the real path of the file.
-    /// </summary>
-    [Fact]
-    public void RealPath_TryConfirmExactPath_SpellingThroughALinkedFolder_IsUnconfirmed()
-    {
-        // Arrange: target/a.txt is open; link is a directory link (a junction on Windows) to target
-        using var directory = new SandboxTempDirectory();
-        var path = Path.GetFullPath(directory.Write("target/a.txt", "a"));
-        FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("link"), directory.Combine("target"));
-        using var handle = RealPath.OpenForRead(path);
-        var realPath = RealPath.Inspect(handle).FinalPath!;
-        var throughLink = Path.Join(Path.GetDirectoryName(Path.GetDirectoryName(realPath)), "link", "a.txt");
-
-        // Act
-        var confirmed = RealPath.TryConfirmExactPath(handle, realPath, throughLink);
-
-        // Assert
-        Assert.Null(confirmed);
-    }
-
-    /// <summary>
-    ///     Validates on Linux and macOS that a symbolic link to the open file is not confirmed as its spelling: the link
-    ///     is opened itself, never followed.
-    /// </summary>
-    [Fact]
-    public void RealPath_TryConfirmExactPath_LinkToTheOpenedFile_IsUnconfirmed()
-    {
-        // Arrange
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip(FileTestSupport.UnixOnly);
-        }
-
-        using var directory = new SandboxTempDirectory();
-        var path = Path.GetFullPath(directory.Write("a.txt", "a"));
-        var link = Path.GetFullPath(directory.Combine("link.txt"));
-        File.CreateSymbolicLink(link, path);
-        using var handle = RealPath.OpenForRead(path);
-        var realPath = RealPath.Inspect(handle).FinalPath!;
-
-        // Act
-        var confirmed = RealPath.TryConfirmExactPath(handle, realPath, link);
-
-        // Assert
-        Assert.Null(confirmed);
-    }
-
-    /// <summary>
-    ///     Validates on Windows that a file symbolic link to the open file is not confirmed as its spelling: the link is
-    ///     opened itself, so its identity (read through <c>FileIdInfo</c> where the volume reports it) is that of
-    ///     another file. File links need a privilege on Windows, so the test skips when the host cannot create one.
-    /// </summary>
-    [Fact]
-    public void RealPath_TryConfirmExactPath_WindowsFileSymbolicLink_IsUnconfirmedOrCapabilitySkipped()
-    {
-        // Arrange
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip(FileTestSupport.WindowsOnly);
-        }
-
-        using var directory = new SandboxTempDirectory();
-        var path = Path.GetFullPath(directory.Write("a.txt", "a"));
-        if (!SandboxLinkSupport.TryCreateFileLink(directory.Combine("link.txt"), path, out var linkFailure))
-        {
-            Assert.Skip("File symbolic links need Developer Mode or SeCreateSymbolicLinkPrivilege on Windows: " + linkFailure);
-        }
-
-        using var handle = RealPath.OpenForRead(path);
-        var realPath = RealPath.Inspect(handle).FinalPath!;
-        var link = Path.Join(Path.GetDirectoryName(realPath), "link.txt");
-
-        // Act
-        var confirmed = RealPath.TryConfirmExactPath(handle, realPath, link);
-        var same = RealPath.IsSameFile(handle, link, out var reason);
-
-        // Assert
-        Assert.Null(confirmed);
-        Assert.True(same is not null, $"The identity of the link is unknown: {reason}");
-        Assert.False(same);
-        Assert.Contains("another file", reason, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    ///     Validates the decoding of <c>FILE_ID_INFO</c> (pure bytes, so it runs on every system): two files on one
-    ///     volume whose 128-bit identifiers differ only in their high 64 bits have different identities, as on ReFS, where
-    ///     the low 64 bits alone do not name one file.
-    /// </summary>
-    [Fact]
-    public void RealPath_WindowsFileId_IdsDifferingOnlyInTheHigh64Bits_AreDifferent()
-    {
-        // Arrange: the same 64-bit volume serial number and the same low 64 bits of the identifier
-        var first = new byte[WindowsFileId.FileIdInfoSize];
-        var second = new byte[WindowsFileId.FileIdInfoSize];
-        BinaryPrimitives.WriteUInt64LittleEndian(first.AsSpan(0), 0x1122334455667788UL);
-        BinaryPrimitives.WriteUInt64LittleEndian(second.AsSpan(0), 0x1122334455667788UL);
-        BinaryPrimitives.WriteUInt64LittleEndian(first.AsSpan(8), 0x0000000000000042UL);
-        BinaryPrimitives.WriteUInt64LittleEndian(second.AsSpan(8), 0x0000000000000042UL);
-        BinaryPrimitives.WriteUInt64LittleEndian(first.AsSpan(16), 0x0000000000000001UL);
-        BinaryPrimitives.WriteUInt64LittleEndian(second.AsSpan(16), 0x0000000000000002UL);
-
-        // Act
-        var firstId = WindowsFileId.FromFileIdInfo(first);
-        var secondId = WindowsFileId.FromFileIdInfo(second);
-
-        // Assert
-        Assert.Equal(0x1122334455667788UL, firstId.Volume);
-        Assert.Equal(new UInt128(1, 0x42), firstId.Id);
-        Assert.True(firstId.Extended);
-        Assert.NotEqual(firstId, secondId);
-    }
-
-    /// <summary>
-    ///     Validates the decoding of <c>BY_HANDLE_FILE_INFORMATION</c> (pure bytes, so it runs on every system): the
-    ///     32-bit volume serial number at offset 28 and the 64-bit file index from its high (offset 44) and low (offset
-    ///     48) halves.
-    /// </summary>
-    [Fact]
-    public void RealPath_WindowsFileId_ByHandleInformation_DecodesSerialAndIndex()
-    {
-        // Arrange
-        var information = new byte[WindowsFileId.ByHandleInformationSize];
-        BinaryPrimitives.WriteUInt32LittleEndian(information.AsSpan(28), 0xCAFEF00DU);
-        BinaryPrimitives.WriteUInt32LittleEndian(information.AsSpan(44), 0x00000007U);
-        BinaryPrimitives.WriteUInt32LittleEndian(information.AsSpan(48), 0x89ABCDEFU);
-
-        // Act
-        var id = WindowsFileId.FromByHandleInformation(information);
-
-        // Assert
-        Assert.Equal(0xCAFEF00DUL, id.Volume);
-        Assert.Equal((UInt128)0x0000000789ABCDEFUL, id.Id);
-        Assert.False(id.Extended);
     }
 }

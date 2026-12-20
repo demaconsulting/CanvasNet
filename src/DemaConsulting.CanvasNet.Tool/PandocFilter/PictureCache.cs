@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Tool.PandocFilter;
 
@@ -221,45 +222,31 @@ internal static class PictureCache
     /// <param name="path">The file.</param>
     /// <param name="content">The text, written as UTF-8 without a byte order mark.</param>
     /// <exception cref="ToolException">
-    ///     Thrown with <see cref="ErrorCodes.PandocFilterError"/> when the temporary file cannot be written, or the file is
-    ///     not there after the rename failed.
+    ///     Thrown with <see cref="ErrorCodes.PandocFilterError"/> when the file cannot be written.
     /// </exception>
-    /// <remarks>A file that is there already holds the same text: its name is a hash of it.</remarks>
+    /// <remarks>
+    ///     A file that is there already holds the same text: its name is a hash of it. FileScope writes the file through
+    ///     a temporary file in its folder and renames it into place in one step (creating missing folders), so a reader
+    ///     never sees a partial file, and a write that fails leaves no temporary file and no new file. When another
+    ///     build writes the same file at the same time, one replaces the other with the same text.
+    /// </remarks>
     internal static void WriteTextAtomically(string path, string content)
-    {
-        WriteTextAtomically(path, content, File.WriteAllBytes);
-    }
-
-    /// <summary>
-    ///     Writes a text file atomically unless it exists, writing the temporary file with the given writer.
-    /// </summary>
-    /// <param name="path">The file.</param>
-    /// <param name="content">The text, written as UTF-8 without a byte order mark.</param>
-    /// <param name="write">Writes bytes to a new file (<see cref="File.WriteAllBytes(string, byte[])"/>, or a test's writer).</param>
-    /// <exception cref="ToolException">
-    ///     Thrown with <see cref="ErrorCodes.PandocFilterError"/> when the temporary file cannot be written (it is removed
-    ///     first), or the file is not there after the rename failed.
-    /// </exception>
-    internal static void WriteTextAtomically(string path, string content, Action<string, byte[]> write)
     {
         if (FilterPaths.FileExists(path))
         {
             return;
         }
 
-        var partial = $"{path}.{RandomDigits()}.partial";
         try
         {
-            write(partial, Encoding.UTF8.GetBytes(content));
+            using var scope = Scope.Trusted();
+            scope.WriteFile(path, Encoding.UTF8.GetBytes(content));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+            or PathException or PathAccessException)
         {
-            // A write that failed after the file was created (a full disk, say) must not leave the temporary file behind
-            Delete(partial);
-            throw new ToolException(ErrorCodes.PandocFilterError, $"could not write {partial}", null, ex);
+            throw new ToolException(ErrorCodes.PandocFilterError, $"could not write {path}", null, ex);
         }
-
-        Commit(partial, path, $"could not write {path}");
     }
 
     /// <summary>
@@ -269,7 +256,10 @@ internal static class PictureCache
     /// <param name="partial">The temporary file.</param>
     /// <param name="target">The cache file.</param>
     /// <param name="failure">The message when neither the rename worked nor the file is there.</param>
-    /// <exception cref="ToolException">Thrown with <see cref="ErrorCodes.PandocFilterError"/> and <paramref name="failure"/>.</exception>
+    /// <exception cref="ToolException">
+    ///     Thrown with <see cref="ErrorCodes.PandocFilterError"/> and <paramref name="failure"/> when neither the rename
+    ///     worked nor the file is there, and when the temporary file cannot be removed.
+    /// </exception>
     internal static void Commit(string partial, string target, string failure)
     {
         try
@@ -279,8 +269,16 @@ internal static class PictureCache
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Another build wrote the same file first, or the rename failed: either way the partial file goes
-            Delete(partial);
+            // Another build wrote the same file first, or the rename failed: either way the partial file goes, and one that
+            // cannot be removed is an error, never a success that leaves it behind
+            if (RemovePartial(partial) is { } left)
+            {
+                throw new ToolException(
+                    ErrorCodes.PandocFilterError,
+                    FilterPaths.FileExists(target) ? left : $"{failure}; {left}",
+                    null,
+                    ex);
+            }
         }
 
         if (!FilterPaths.FileExists(target))
@@ -300,19 +298,38 @@ internal static class PictureCache
     }
 
     /// <summary>
-    ///     Deletes a file when it exists, ignoring a failure (<c>os.remove</c>).
+    ///     Removes a temporary file when it exists (<c>os.remove</c>) and throws when it cannot be removed, so a
+    ///     <c>.partial.*</c> file is never left behind silently.
     /// </summary>
     /// <param name="path">The file.</param>
+    /// <exception cref="ToolException">Thrown with <see cref="ErrorCodes.PandocFilterError"/> when the file is still there.</exception>
     internal static void Delete(string path)
+    {
+        if (RemovePartial(path) is { } left)
+        {
+            throw new ToolException(ErrorCodes.PandocFilterError, left);
+        }
+    }
+
+    /// <summary>
+    ///     Removes a temporary file when it exists and tells why it could not be removed, for a caller that already has a
+    ///     failure to report and must not mask it.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns><see langword="null"/> when the file is gone, otherwise the sentence that says it could not be removed.</returns>
+    internal static string? RemovePartial(string path)
     {
         try
         {
-            File.Delete(path);
+            using var scope = Scope.Trusted();
+            scope.TryDelete(path, out _);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
         {
-            // Nothing to do: a partial file left behind is harmless, as no name of the cache ends in .partial.*
+            // Whether the file is still there is what the caller needs; the exception adds nothing to it
         }
+
+        return File.Exists(path) ? $"could not remove the temporary file {path}" : null;
     }
 
     /// <summary>

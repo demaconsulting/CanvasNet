@@ -16,12 +16,12 @@ sections:
       - id: CanvasNetTool-Commands-HelpTopics-Catalog
         title: >-
           The HelpTopics class shall provide a tree of help cards made of the library cards of the Viewer, the tool's
-          own cards, and the tool's command-line sections of library cards, whose root cards are the eighteen topics
+          own cards, and the tool's command-line sections of library cards, whose root cards are the nineteen topics
           scad, vega-lite, mermaid, plantuml, mathml, svg, pdf, pptx, vsdx, raster, style, composition, positions,
-          errors, limits, files, json, and pandoc, in that fixed order, each card with a title, a one-line summary,
-          tags, and a body, shall resolve a card by a path of names or aliases (a root, then a card below each previous
-          one, ignoring case, with the words separate or joined by a slash), and shall give no root a name or alias
-          that is the name or alias of another root, of a command, or of the help subjects help and topics.
+          errors, limits, files, shares, json, and pandoc, in that fixed order, each card with a title, a one-line
+          summary, tags, and a body, shall resolve a card by a path of names or aliases (a root, then a card below each
+          previous one, ignoring case, with the words separate or joined by a slash), and shall give no root a name or
+          alias that is the name or alias of another root, of a command, or of the help subjects help and topics.
         justification: |
           A person or an agent learns the formats and the limits of the tool from the tool itself, offline and in the
           version it has installed; the knowledge about the formats is shared with the library, and stable names and

@@ -510,15 +510,6 @@ another folder inside `docs` (so only the no-symlinks part can refuse), a refere
 referrer's folder. A `FromDelegate("only-txt", ...)` policy reads a `.txt` file and denies a `.bin` file naming
 `only-txt`, without its reason in the message.
 
-### Integration: A Link Swapped Into the Sandbox Before the Open Is Refused
-
-**Test**: `CanvasNet_SystemIntegration_SandboxedFiles_LinkSwappedInBeforeTheOpenIsRefused` (Windows, Linux, macOS)
-
-Exercises the folder sandbox with the tree changed inside its `BeforeOpen` seam: after the link check, the folder of
-the file is moved aside and replaced by a junction or symbolic link to an outside folder; the resolve is
-`SandboxException` with `ThroughLink` naming `sub/a.txt`, and its message contains no host directory. The sandbox is
-obsolete and no part of the library uses it; the scenario stays until it is removed.
-
 ### Integration: Linked Images Follow Parent, Absolute, and File URI Links by Default
 
 **Test**: `CanvasNet_SystemIntegration_LinkedImages_DefaultFollowsParentAbsoluteAndFileUriLinks`

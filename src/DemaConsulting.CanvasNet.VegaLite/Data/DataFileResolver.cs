@@ -9,7 +9,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Data;
 /// <param name="Key">The identity of the file (its normalized full path, or its normalized logical path in resolver mode).</param>
 /// <param name="Display">The name shown in messages: the path as the specification wrote it, with forward slashes.</param>
 /// <param name="Text">The text of the file, decoded as strict UTF-8 without the byte-order mark.</param>
-internal sealed record DataFile(string Key, string Display, string Text);
+/// <param name="ReducedGuarantees">Whether the file was read with reduced guarantees (a network share or a file system not known to be local).</param>
+internal sealed record DataFile(string Key, string Display, string Text, bool ReducedGuarantees = false);
 
 /// <summary>
 ///     Finds and reads the local data files that a chart names with <c>data.url</c>, under the file-access policy of
@@ -147,7 +148,7 @@ internal sealed class DataFileResolver
             return cached;
         }
 
-        var file = new DataFile(found.Key, display, Decode(found.Content.Span, display, location));
+        var file = new DataFile(found.Key, display, Decode(found.Content.Span, display, location), found.ReducedGuarantees);
         _files[found.Key] = file;
         return file;
     }

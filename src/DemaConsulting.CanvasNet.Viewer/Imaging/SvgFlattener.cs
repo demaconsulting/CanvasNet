@@ -7,6 +7,7 @@ using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 using DemaConsulting.CanvasNet.Svg.Serialization;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -898,11 +899,13 @@ public static partial class SvgFlattener
         using var staged = new ImageWriter.StagedOutput(temporary, fullPath, outputPath, noClobber);
         try
         {
-            Directory.CreateDirectory(directory);
-            using var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            // FileScope creates the temporary file exclusively (and its missing folders) without following a link
+            using var scope = Scope.Trusted();
+            using var stream = scope.CreateNew(temporary);
             stream.Write(content);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or PathException
+            or PathAccessException)
         {
             throw new ViewerException(
                 ErrorCodes.OutputWriteFailed,

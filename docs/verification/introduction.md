@@ -38,8 +38,8 @@ constituent software items, specifically:
   `PathStroker`, `GradientPaint`, and `TilePaint`
 - **Fonts (Subsystem)** — TrueType (`glyf`-based) SFNT font loading and glyph-outline extraction:
   `TrueTypeFont` and `SystemFontCatalog`
-- **Files (Subsystem)** — Access to referenced files: the `FileReferenceResolver`, `FileAccessPolicy`, `RealPath`,
-  and the obsolete `SandboxedFileResolver` units and their supporting types
+- **Files (Subsystem)** — Access to referenced files: the `FileReferenceResolver`, `FileAccessPolicy`, and `RealPath`
+  units and their supporting types
 - **ImageSources (Subsystem)** — Linked-picture support: the `ImageSourceContract`, `FolderImageResolver`, and
   `RasterImageSource` units and their supporting types
 - **Positions (Subsystem)** — Feature positions of a rendered picture: the `ImagePosition`, `PositionSelector`, and
@@ -167,6 +167,8 @@ The following OTS items are also covered (see *OTS Verification Evidence* (`ots.
 
 - Runtime OTS items, shipped with the packages:
   - **System.Numerics.Tensors** — vectorized bulk pixel-arithmetic runtime library
+  - **DemaConsulting.FileScope** — safe file and path access runtime library (confined open with a link policy, real
+    path of an open file, same-file by identity, atomic writes)
   - **DemaConsulting.TestResults** — self-validation result recording and TRX/JUnit serialization library of the
     tool package
   - **DemaConsulting.HelpCards** — help-card library of the Viewer and tool packages

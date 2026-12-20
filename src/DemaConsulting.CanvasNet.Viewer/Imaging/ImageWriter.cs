@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -62,10 +63,12 @@ public sealed record WriteResult(string Path, OutputFormat Format, int Width, in
 /// <remarks>
 ///     <para>
 ///         The format comes from the <c>--format</c> option or else from the file name extension. The image is
-///         encoded to a temporary file in the target directory and then moved over the target, so a failure while
+///         encoded to a temporary file in the target directory (created exclusively through FileScope) and then moved
+///         over the target, so a failure while
 ///         encoding never leaves a half-written output and an existing output is only replaced by a complete one. The
 ///         target is overwritten unless <see cref="WriteOptions.NoClobber"/> is set, and an output that is the same
-///         file as the input (by path, after link resolution) is always refused. A missing target directory is created.
+///         file as the input (by file identity, so also through a link or a hard link) is always refused. A missing
+///         target directory is created.
 ///     </para>
 ///     <para>
 ///         The encoders are deterministic, so the same pixels written with the same options are the same bytes.
@@ -84,9 +87,6 @@ public static class ImageWriter
 
     /// <summary>The JPEG quality setting used when none is given.</summary>
     public const int DefaultQuality = 90;
-
-    /// <summary>The most links followed, one after another, when a path is resolved; the same limit as the operating system's.</summary>
-    private const int MaxLinkDepth = 40;
 
     /// <summary>
     ///     The output format of each file name extension (lower case, with the dot).
@@ -465,8 +465,10 @@ public static class ImageWriter
         var staged = new StagedOutput(temporary, fullPath, outputPath, noClobber);
         try
         {
-            Directory.CreateDirectory(directory);
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            // FileScope creates the temporary file exclusively (and its missing folders) without following a link, so a
+            // link planted at the name is never written through
+            using var scope = Scope.Trusted();
+            using (var stream = scope.CreateNew(temporary))
             {
                 encode(stream);
             }
@@ -474,12 +476,14 @@ public static class ImageWriter
             staged.Result = new WriteResult(outputPath, format, width, height, new FileInfo(temporary).Length, flattened);
             return staged;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or PathException
+            or PathAccessException)
         {
-            staged.Dispose();
+            // The temporary file is removed here, and one that cannot be removed is named in the error
+            var left = TryDelete(staged.Temporary) ? string.Empty : $" The temporary file '{staged.Temporary}' could not be removed.";
             throw new ViewerException(
                 ErrorCodes.OutputWriteFailed,
-                $"The output '{outputPath}' cannot be written: {ex.Message}",
+                $"The output '{outputPath}' cannot be written: {ex.Message}{left}",
                 null,
                 ex);
         }
@@ -513,12 +517,14 @@ public static class ImageWriter
     ///         new file is deleted and a backup is restored over whatever now holds the name (a target that did not
     ///         exist is left absent, and one whose backup rename failed has nothing to restore). Every restore is
     ///         attempted even when another fails. The remaining temporary files are deleted and the original error
-    ///         is reported, so the set is published completely or not at all. On success the backups are deleted;
-    ///         failing to delete one is ignored.
+    ///         is reported, so the set is published completely or not at all. On success the backups are deleted.
     ///     </para>
     ///     <para>
-    ///         The one residual case is a failure to restore a backup: the error then also names the backup file, which
-    ///         still holds the previous content of that target.
+    ///         A cleanup that fails is never silent. A failure to restore a backup names the backup file, which still holds
+    ///         the previous content of that target; a temporary file that cannot be removed after a failure is named in the
+    ///         same error, after the original one (which stays the cause); and a backup that cannot be removed after every
+    ///         output was published fails the call with <c>output-write-failed</c>, whose message says the outputs were
+    ///         written and names the backup.
     ///     </para>
     /// </remarks>
     internal static void PublishAll(IReadOnlyList<StagedOutput> outputs, Action<PublishStep, int>? beforeStep = null)
@@ -587,9 +593,23 @@ public static class ImageWriter
                 output.MarkCommitted();
             }
 
-            foreach (var backup in backups.OfType<string>())
+            // Every output is published; a backup that cannot be removed still holds the previous content of its target
+            // and is reported, so no file is left behind unannounced
+            var leftBackups = new List<string>();
+            for (var index = 0; index < backups.Length; index++)
             {
-                TryDelete(backup);
+                if (backups[index] is { } backup && !Remove(backup, PublishStep.RemoveBackup, index, beforeStep))
+                {
+                    leftBackups.Add($"'{backup}'");
+                }
+            }
+
+            if (leftBackups.Count > 0)
+            {
+                throw new ViewerException(
+                    ErrorCodes.OutputWriteFailed,
+                    $"The outputs were written, but the backup of the previous content could not be removed: {string.Join(", ", leftBackups)}.",
+                    "Remove the backup file yourself, or restore it over the output to get the previous content back.");
             }
 
             return;
@@ -622,21 +642,33 @@ public static class ImageWriter
             }
         }
 
-        foreach (var output in outputs)
+        // A temporary file that is already moved into place is gone; one that cannot be removed is reported
+        var leftTemporaries = new List<string>();
+        for (var index = 0; index < outputs.Count; index++)
         {
-            output.Dispose();
+            if (!Remove(outputs[index].Temporary, PublishStep.RemoveTemporary, index, beforeStep))
+            {
+                leftTemporaries.Add($"'{outputs[index].Temporary}'");
+            }
         }
 
-        if (notRestored.Count == 0)
+        if (notRestored.Count == 0 && leftTemporaries.Count == 0)
         {
             throw failure;
         }
 
-        throw new ViewerException(
-            failure.Code,
-            $"{failure.Message} Rolling back also failed for {string.Join(", ", notRestored)}.",
-            failure.Hint,
-            failure);
+        var detail = new List<string>();
+        if (notRestored.Count > 0)
+        {
+            detail.Add($"Rolling back also failed for {string.Join(", ", notRestored)}.");
+        }
+
+        if (leftTemporaries.Count > 0)
+        {
+            detail.Add($"The temporary file could not be removed: {string.Join(", ", leftTemporaries)}.");
+        }
+
+        throw new ViewerException(failure.Code, $"{failure.Message} {string.Join(' ', detail)}", failure.Hint, failure);
     }
 
     /// <summary>
@@ -649,22 +681,53 @@ public static class ImageWriter
 
         /// <summary>Moving the temporary file into place.</summary>
         Move,
+
+        /// <summary>Deleting the backup of a target after every output was published.</summary>
+        RemoveBackup,
+
+        /// <summary>Deleting what is left of a temporary file after a failure.</summary>
+        RemoveTemporary,
     }
 
     /// <summary>
-    ///     Deletes a file, ignoring failure.
+    ///     Removes a file through FileScope and tells whether it is gone.
     /// </summary>
     /// <param name="path">The file.</param>
-    private static void TryDelete(string path)
+    /// <param name="step">The step, for the test seam.</param>
+    /// <param name="index">The index of the output, for the test seam.</param>
+    /// <param name="beforeStep">The test seam of <see cref="PublishAll"/>; a failure it throws is a failed removal.</param>
+    /// <returns><see langword="true"/> when the file no longer exists; <see langword="false"/> when it could not be removed.</returns>
+    private static bool Remove(string path, PublishStep step, int index, Action<PublishStep, int>? beforeStep)
     {
         try
         {
-            File.Delete(path);
+            beforeStep?.Invoke(step, index);
+            return TryDelete(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            // A leftover backup must not fail a command whose outputs were all published
+            return false;
         }
+    }
+
+    /// <summary>
+    ///     Deletes a file through FileScope and tells whether it is gone.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns><see langword="true"/> when the file no longer exists after the attempt.</returns>
+    private static bool TryDelete(string path)
+    {
+        try
+        {
+            using var scope = Scope.Trusted();
+            scope.TryDelete(path, out _);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
+        {
+            // Whether the file is still there is what the caller needs; the exception adds nothing to it
+        }
+
+        return !File.Exists(path);
     }
 
     /// <summary>
@@ -746,14 +809,7 @@ public static class ImageWriter
             }
 
             // Nothing is left behind when the encode or the move failed
-            try
-            {
-                File.Delete(Temporary);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // The temporary file is only a leftover; failing to remove it must not hide the real result
-            }
+            TryDelete(Temporary);
         }
     }
 
@@ -789,22 +845,21 @@ public static class ImageWriter
     /// <param name="first">The first path.</param>
     /// <param name="second">The second path.</param>
     /// <returns>
-    ///     <see langword="true"/> when both paths are identical after full-path normalization and symbolic link or
-    ///     junction resolution.
+    ///     <see langword="true"/> when both paths are identical after full-path normalization, when both name an existing
+    ///     file with the same file identity, or when they have the same real path.
     /// </returns>
     /// <remarks>
     ///     <para>
-    ///         The check compares path names; it does not compare file identity, so it does not detect a hard link (a
-    ///         second directory entry for the same file). That is safe: the input is read and decoded completely
-    ///         before any output is written, and an output is written to a new temporary file and then moved over the
-    ///         target name, which replaces that directory entry rather than writing into the existing file. An output
-    ///         name that is a hard link to the input therefore receives a new file, and the input keeps its content.
+    ///         FileScope compares the file identity (volume and file index) of the two opened entries, so two names for
+    ///         one file are detected whatever makes them two: a symbolic link or junction (to the file or to any parent
+    ///         directory), a hard link (a second directory entry for the same file), or a different letter case on a
+    ///         case-insensitive volume. The identity is read from the opened handles, not from the names.
     ///     </para>
     ///     <para>
-    ///         Windows and macOS file systems are case-insensitive by default, so their paths are compared ignoring
-    ///         case; this errs on the side of refusing, which is harmless. Symbolic links and junctions (to files or
-    ///         to any parent directory) are resolved before the comparison, so two paths that reach the same file
-    ///         through a link are detected.
+    ///         A path that does not exist yet has no identity, so two paths are also compared by their real paths (the
+    ///         real path of the deepest existing folder followed by the rest as written), which finds two outputs that
+    ///         reach one new file through a linked folder. Windows and macOS file systems are case-insensitive by
+    ///         default, so written paths are compared ignoring case; this errs on the side of refusing, which is harmless.
     ///     </para>
     /// </remarks>
     private static bool IsSameFile(string first, string second)
@@ -812,49 +867,30 @@ public static class ImageWriter
         var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
-        return string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), comparison)
-            || string.Equals(ResolveLinks(first), ResolveLinks(second), comparison);
-    }
-
-    /// <summary>
-    ///     Resolves symbolic links in every component of a path.
-    /// </summary>
-    /// <param name="path">The path to resolve.</param>
-    /// <param name="depth">How many links have been followed to reach this path; bounds a chain of links.</param>
-    /// <returns>The full path with links replaced by their final targets; the plain full path when resolution fails.</returns>
-    /// <remarks>
-    ///     The target of a link is itself resolved, because the target text may name a path that goes through a link.
-    ///     This is the normal case on macOS, where the temporary folder <c>/var/...</c> is reached through the link
-    ///     <c>/var</c> to <c>/private/var</c>: a link in that folder stores a target that begins with <c>/var</c>.
-    /// </remarks>
-    private static string ResolveLinks(string path, int depth = 0)
-    {
-        var full = Path.GetFullPath(path);
-        if (depth > MaxLinkDepth)
+        var firstFull = Path.GetFullPath(first);
+        var secondFull = Path.GetFullPath(second);
+        if (string.Equals(firstFull, secondFull, comparison))
         {
-            return full;
+            return true;
         }
 
         try
         {
-            var root = Path.GetPathRoot(full) ?? string.Empty;
-            var current = root;
-            var separators = new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
-            foreach (var segment in full[root.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
+            using var scope = Scope.Trusted();
+            if (File.Exists(firstFull) && File.Exists(secondFull)
+                && scope.TryIsSameFile(firstFull, secondFull, out var same, out _) && same)
             {
-                current = Path.Join(current, segment);
-                FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
-                if (info.LinkTarget != null && info.ResolveLinkTarget(true) is { } target)
-                {
-                    current = ResolveLinks(target.FullName, depth + 1);
-                }
+                return true;
             }
 
-            return current;
+            return scope.TryGetRealPath(firstFull, out var firstReal, out _)
+                && scope.TryGetRealPath(secondFull, out var secondReal, out _)
+                && string.Equals(firstReal, secondReal, comparison);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
         {
-            return full;
+            // What cannot be resolved cannot be told to be the same file; the written paths already differ
+            return false;
         }
     }
 }

@@ -168,7 +168,7 @@ public class PlantUmlRecordsAndExceptionsTests
             .ToList();
 
         // Act / Assert
-        Assert.Equal(17, codes.Count);
+        Assert.Equal(18, codes.Count);
         Assert.All(codes, code => Assert.Matches("^plantuml-[a-z-]+$", code));
         Assert.Equal(codes.Count, codes.Distinct(StringComparer.Ordinal).Count());
     }

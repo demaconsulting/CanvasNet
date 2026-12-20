@@ -9,7 +9,9 @@ of the fields and parts joined with `\n\0\n`, with `canvasnet.lua 17`), so they 
 test's remarks also record the version 16 keys of the same inputs and that a run of the version 16 Lua filter and of
 the `pandoc-filter` command built with the key version set to 16 wrote identical cache names. Nothing is stubbed: the
 atomic writes and the commit run against real files in a temporary directory created with the `TempDirectory` helper
-of the test project.
+of the test project. The text writes go through the OTS library FileScope (`Scope.WriteFile`), whose atomic
+replacement is evidenced by the effects on the folder; FileScope has no atomic no-clobber publish, so the commit of
+a picture (the rename without overwrite) is the unit's own code and is verified here.
 
 #### Test Environment
 
@@ -19,9 +21,11 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - The key version is 17 and the keys of fixed inputs equal the golden values of the Lua composition.
-- The stems and the names of pictures, copies, markers, code block sources, and partial files follow the Lua filter.
-- An atomic write leaves exactly the finished file, an existing file is kept, a failed write leaves no temporary file,
-  a lost race keeps the other copy, and a failed commit with nothing there is a `pandoc-filter-error`.
+- The stems and the names of pictures, copies, markers, code block sources, and partial files of pictures follow the Lua
+  filter.
+- An atomic write of a text file leaves exactly the finished file, an existing file is kept, a failed write leaves no
+  temporary file and no new file, a lost race of a picture commit keeps the other copy, and a failed commit with
+  nothing there is a `pandoc-filter-error`.
 
 #### Test Scenarios
 
@@ -47,14 +51,26 @@ SHA-1 of `canvasnet.lua vegalite block\n` and its text with `.vl.json`, and the 
 `canvasnet.lua scad block\n` and its text with `.scad`; `KindOf` reads each name as its kind.
 **PictureCache_WriteTextAtomically_NewAndExisting_WritesOnce**: a new file holds the UTF-8 bytes of `é\n` without a byte
 order mark, an existing file keeps its text `kept` instead of `replaced`, and the folder holds only the two files, with
-no partial file left.
+no temporary file left.
 
-**PictureCache_WriteTextAtomically_WriteFailsAfterCreate_RemovesThePartialFile**: a writer that creates the temporary
-file and then throws `IOException` (as a full disk would) makes the write fail with `pandoc-filter-error`, the message
-`could not write <partial>`, and the `IOException` as the inner exception, and the folder is left empty: neither the
-temporary file nor the target is there.
+**PictureCache_WriteTextAtomically_NewFile_LeavesOnlyTheFile**: a text written two missing folder levels deep creates
+the folders (FileScope creates them) and the file is the only entry of its folder, so FileScope's atomic write leaves
+no temporary file beside the finished one.
+
+**PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind**: a file standing where a folder of
+the target path must be makes the write fail with `pandoc-filter-error`, the message `could not write <path>` (the
+target, not a temporary file: texts have no `.partial` of their own any more), and an inner exception; the folder
+still holds only the file in the way, so neither a temporary file nor the target is left. The write is real: there is
+no write seam, so a failure is provoked with the file system, as for `ImageWriter`.
 
 **PictureCache_Commit_LostRaceKeepsTheOtherCopy_NothingThereThrows**: when the target was written first by another
 build, the commit keeps its content and removes the partial file; when the partial file does not exist and neither does
 the target, the commit throws `ToolException` with the code `pandoc-filter-error` and the given message
 `could not write x`.
+
+**PictureCache_Commit_LostRaceAndPartialCannotBeRemoved_ThrowsAndNamesThePartial** and
+**PictureCache_Delete_FileCannotBeRemoved_ThrowsAndRemovePartialSaysSo**: a partial file that cannot be removed (an
+exclusive open handle on Windows, a read-only folder elsewhere; skipped where permissions are not enforced) fails the
+commit with `pandoc-filter-error` and `could not remove the temporary file <path>` although the other copy is kept,
+`Delete` throws the same error, `RemovePartial` returns the sentence (and `null` for an absent file), and the partial
+file is still there for the test to find.

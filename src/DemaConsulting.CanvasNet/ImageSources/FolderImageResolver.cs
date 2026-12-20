@@ -108,6 +108,13 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     public const string AccessDeniedCode = "image-access-denied";
 
     /// <summary>
+    ///     The code of the warning <see cref="Diagnostics"/> holds for a picture that was read with reduced guarantees:
+    ///     the file is on a network share or a file system that is not known to be local, and the host allowed it by
+    ///     naming its root in <see cref="FileAccessPolicy.UnderRoots(IEnumerable{string})"/>. The picture is drawn.
+    /// </summary>
+    public const string ReducedGuaranteesCode = "image-reduced-guarantees";
+
+    /// <summary>
     ///     The code of the warning <see cref="Diagnostics"/> holds for a link that was not drawn because the picture does
     ///     not fit in the pixel budget (<see cref="FolderImageResolverOptions.MaxDecodedPixels"/>): nothing was
     ///     allocated for it and nothing is drawn, and the render carries on.
@@ -783,6 +790,13 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             return Unresolved(scope, href, "the file was not found");
         }
 
+        // A file read from a network share (or a file system not known to be local) that the host allowed by naming its
+        // root was read with reduced guarantees: say so, once for every access
+        if (file.ReducedGuarantees)
+        {
+            ReportReducedGuarantees(scope, href, file);
+        }
+
         // The name of the file the engine found must lead to the same source as the text of the link
         if (!ReferenceEquals(_sources.FindByExtension(file.Key), source))
         {
@@ -1070,6 +1084,42 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             });
         return null;
     }
+
+    /// <summary>
+    ///     Reports a file that was read with reduced guarantees.
+    /// </summary>
+    /// <param name="scope">The scope that contains the link; its origin goes on the note.</param>
+    /// <param name="href">The link as written.</param>
+    /// <param name="file">The file that was read.</param>
+    /// <remarks>
+    ///     The message names the link as written and no host directory; the host paths go only to
+    ///     <see cref="ImageSourceDiagnostic.Detail"/>. The picture is drawn: this only tells the user that the file was
+    ///     read from a network share or a file system that is not known to be local, where the checks that need a local
+    ///     file system (such as the refusal of a hard link) may not hold.
+    /// </remarks>
+    private void ReportReducedGuarantees(Scope scope, string href, FileReference file)
+    {
+        _diagnostics.Add(DescribeReducedGuarantees(href, file, scope.Origin));
+    }
+
+    /// <summary>
+    ///     Describes a file that was read with reduced guarantees as a <see cref="ReducedGuaranteesCode"/> note.
+    /// </summary>
+    /// <param name="href">The link as written.</param>
+    /// <param name="file">The file that was read.</param>
+    /// <param name="origin">The origin of the link, which goes on the note.</param>
+    /// <returns>The note.</returns>
+    /// <remarks>Shared with the SVG flattener of the viewer, so a picture it embeds is reported in the words of the resolver.</remarks>
+    internal static ImageSourceDiagnostic DescribeReducedGuarantees(string href, FileReference file, IReadOnlyList<string> origin) =>
+        new(
+            "svg",
+            ImageDiagnosticSeverity.Warning,
+            ReducedGuaranteesCode,
+            $"image '{href}' was read with reduced guarantees (network or unknown file system)")
+        {
+            Origin = origin,
+            Detail = $"reference={href}; requested={file.Key}; real={file.RealPath}"
+        };
 
     /// <summary>
     ///     Reports a link the file-access policy denied, or could not apply.

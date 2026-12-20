@@ -99,12 +99,18 @@ sections:
                   confining policy, including a sibling folder that merely shares a name prefix with a
                   root, or a link refused by the no-links policy) as an evaluation error located at the
                   directive that names the policy, its reason and its hint, without revealing whether
-                  the file exists, and shall report a dangling link as a missing file.
+                  the file exists, and shall report a dangling link as a missing file; it shall use a file that
+                  the engine read with reduced guarantees (on a network share that a roots policy accepted)
+                  and report it as the warning scad-include-reduced-guarantees located at its directive.
                 justification: |
                   Includes resolve the way OpenSCAD resolves them by default; a host that evaluates
                   untrusted models confines them with a policy, and an include path must then never be a
-                  way to read a file the policy denies. The author must be told which rule the path broke.
+                  way to read a file the policy denies. The author must be told which rule the path broke,
+                  and a host that accepted a share must be told when a file was read without the checks that
+                  need a local file system.
                 tests:
+                  - ScadFileResolverReducedGuarantees_Load_IncludeAndUse_AreWarnedAtTheirDirectives
+                  - ScadFileResolverReducedGuarantees_Load_LocalFile_HasNoWarning
                   - ScadFileResolver_Load_HostilePath_InResolverMode_ThrowsWithoutAskingResolver
                   - ScadFileResolver_Load_HostilePath_InFileSystemMode_Throws
                   - ScadFileResolver_Load_NeverAllowedPath_InFileSystemMode_ThrowsUnderTheDefaultPolicy

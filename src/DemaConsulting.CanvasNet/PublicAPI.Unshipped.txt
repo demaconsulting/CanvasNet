@@ -17,8 +17,8 @@ const DemaConsulting.CanvasNet.Canvas.Surface.SideBySideGap = 8 -> int
 const DemaConsulting.CanvasNet.Canvas.SurfaceStatistics.MaxColors = 32 -> int
 const DemaConsulting.CanvasNet.Canvas.SurfaceStatistics.MinColors = 1 -> int
 const DemaConsulting.CanvasNet.Files.FileReferenceOptions.DefaultMaxFileBytes = 16777216 -> long
-const DemaConsulting.CanvasNet.Files.SandboxOptions.DefaultMaxFileBytes = 16777216 -> long
 const DemaConsulting.CanvasNet.ImageSources.FolderImageResolver.AccessDeniedCode = "image-access-denied" -> string!
+const DemaConsulting.CanvasNet.ImageSources.FolderImageResolver.ReducedGuaranteesCode = "image-reduced-guarantees" -> string!
 const DemaConsulting.CanvasNet.ImageSources.FolderImageResolver.FragmentDuplicateParameterCode = "image-fragment-duplicate-parameter" -> string!
 const DemaConsulting.CanvasNet.ImageSources.FolderImageResolver.FragmentInvalidCode = "image-fragment-invalid" -> string!
 const DemaConsulting.CanvasNet.ImageSources.FolderImageResolver.FragmentUnknownParameterCode = "image-fragment-unknown-parameter" -> string!
@@ -445,6 +445,7 @@ DemaConsulting.CanvasNet.Files.FileReference.Content.get -> System.ReadOnlyMemor
 DemaConsulting.CanvasNet.Files.FileReference.Directory.get -> string!
 DemaConsulting.CanvasNet.Files.FileReference.Key.get -> string!
 DemaConsulting.CanvasNet.Files.FileReference.RealPath.get -> string?
+DemaConsulting.CanvasNet.Files.FileReference.ReducedGuarantees.get -> bool
 DemaConsulting.CanvasNet.Files.FileReferenceException
 DemaConsulting.CanvasNet.Files.FileReferenceException.FileReferenceException(DemaConsulting.CanvasNet.Files.FileReferenceFailureKind kind, string! reference, string? reason = null, System.Exception? innerException = null) -> void
 DemaConsulting.CanvasNet.Files.FileReferenceException.Hint.get -> string?
@@ -490,44 +491,6 @@ DemaConsulting.CanvasNet.Files.FileReferenceResolver.FileReferenceResolver(DemaC
 DemaConsulting.CanvasNet.Files.FileReferenceResolver.HasSource.get -> bool
 DemaConsulting.CanvasNet.Files.FileReferenceResolver.KeyComparer.get -> System.StringComparer!
 DemaConsulting.CanvasNet.Files.FileReferenceResolver.Resolve(string! reference, DemaConsulting.CanvasNet.Files.FileReference? relativeTo = null) -> DemaConsulting.CanvasNet.Files.FileReference?
-DemaConsulting.CanvasNet.Files.SandboxedFile
-DemaConsulting.CanvasNet.Files.SandboxedFile.Content.get -> System.ReadOnlyMemory<byte>
-DemaConsulting.CanvasNet.Files.SandboxedFile.Directory.get -> string!
-DemaConsulting.CanvasNet.Files.SandboxedFile.Key.get -> string!
-DemaConsulting.CanvasNet.Files.SandboxedFile.Root.get -> string!
-DemaConsulting.CanvasNet.Files.SandboxedFileResolver
-DemaConsulting.CanvasNet.Files.SandboxedFileResolver.HasSource.get -> bool
-DemaConsulting.CanvasNet.Files.SandboxedFileResolver.KeyComparer.get -> System.StringComparer!
-DemaConsulting.CanvasNet.Files.SandboxedFileResolver.Resolve(string! path, DemaConsulting.CanvasNet.Files.SandboxedFile? relativeTo = null) -> DemaConsulting.CanvasNet.Files.SandboxedFile?
-DemaConsulting.CanvasNet.Files.SandboxedFileResolver.SandboxedFileResolver(DemaConsulting.CanvasNet.Files.SandboxOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
-DemaConsulting.CanvasNet.Files.SandboxException
-DemaConsulting.CanvasNet.Files.SandboxException.Detail.get -> string?
-DemaConsulting.CanvasNet.Files.SandboxException.Kind.get -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxException.Path.get -> string!
-DemaConsulting.CanvasNet.Files.SandboxException.SandboxException(DemaConsulting.CanvasNet.Files.SandboxFailureKind kind, string! path, string? detail = null, System.Exception? innerException = null) -> void
-DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.AbsolutePath = 3 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.CannotRead = 7 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.ColonInPath = 2 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.ControlCharacter = 1 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.EmptyPath = 0 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.InvalidRoot = 9 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.LinkCheckFailed = 6 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.OutsideRoot = 4 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.ThroughLink = 5 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.TooLarge = 8 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxFailureKind.TooManyFiles = 10 -> DemaConsulting.CanvasNet.Files.SandboxFailureKind
-DemaConsulting.CanvasNet.Files.SandboxOptions
-DemaConsulting.CanvasNet.Files.SandboxOptions.BaseDirectory.get -> string?
-DemaConsulting.CanvasNet.Files.SandboxOptions.BaseDirectory.init -> void
-DemaConsulting.CanvasNet.Files.SandboxOptions.FileResolver.get -> System.Func<string!, System.IO.Stream?>?
-DemaConsulting.CanvasNet.Files.SandboxOptions.FileResolver.init -> void
-DemaConsulting.CanvasNet.Files.SandboxOptions.MaxFileBytes.get -> long
-DemaConsulting.CanvasNet.Files.SandboxOptions.MaxFileBytes.init -> void
-DemaConsulting.CanvasNet.Files.SandboxOptions.MaxFiles.get -> int?
-DemaConsulting.CanvasNet.Files.SandboxOptions.MaxFiles.init -> void
-DemaConsulting.CanvasNet.Files.SandboxOptions.SearchPaths.get -> System.Collections.Generic.IReadOnlyList<string!>!
-DemaConsulting.CanvasNet.Files.SandboxOptions.SearchPaths.init -> void
 DemaConsulting.CanvasNet.Fonts.FontDirectoryScanner
 DemaConsulting.CanvasNet.Fonts.FontNameInfo
 DemaConsulting.CanvasNet.Fonts.FontNameInfo.FamilyName.get -> string?

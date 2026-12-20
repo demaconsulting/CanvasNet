@@ -44,33 +44,35 @@ sections:
                   and CONOUT$, in any letter case and with an extension, trailing spaces or dots, or a stream suffix),
                   unless it stays under an ordinary extended-length configured directory with the same root (a drive,
                   \\?\X:\, or a volume GUID, \\?\Volume{GUID}\; any other root such as \\?\GLOBALROOT\ gets no
-                  exemption), each with a FileReferenceException of the matching kind, and shall reject a
+                  exemption, and the open itself refuses the volume GUID form as an invalid path), each with a
+                  FileReferenceException of the matching kind, and shall reject a
                   null reference with ArgumentNullException.
                 justification: |
                   These forms are never a safe local file: network paths can leak credentials, device paths and
                   alternate data streams reach things that are not files, and control characters hide the real text.
-                  Only a drive or volume root is known to map no device names.
+                  Only a drive or volume root is known to map no device names; FileScope opens a device-namespace
+                  path only in the extended-length drive form.
                 tests:
                   - FileReferenceResolver_Resolve_HostilePathText_IsRejectedWithoutAnyAccess
                   - FileReferenceResolver_Resolve_NullPath_ThrowsArgumentNullException
                   - "windows@FileReferenceResolver_Resolve_LegacyDeviceName_IsInvalidPathAndNoDeviceIsOpened"
                   - "windows@FileReferenceResolver_Resolve_LegacyDeviceNameWithExtendedLengthBaseDirectory_IsInvalidPathAndNoDeviceIsOpened"
                   - "windows@FileReferenceResolver_Resolve_DeviceNamespaceBaseDirectory_IsInvalidPathAndNothingIsOpened"
-                  - "windows@FileReferenceResolver_Resolve_VolumeGuidBaseDirectory_ReadsTheFile"
+                  - "windows@FileReferenceResolver_Resolve_VolumeGuidBaseDirectory_IsInvalidPathWhileTheDriveFormIsRead"
                   - RealPath_IsWindowsDeviceName_RecognizesEveryReservedSpelling
                   - RealPath_IsOrdinaryExtendedPath_AcceptsOnlyDriveAndVolumeRoots
 
               - id: CanvasNet-Files-FileReferenceResolver-MissingFiles
                 title: >-
                   The FileReferenceResolver class shall report a reference for which no candidate exists - including
-                  a dangling link and a file whose open reports "not found" - as no file, trying the next candidate,
-                  and shall report through HasSource whether any way of finding files is configured.
+                  a dangling link and a file that is missing in an earlier candidate - as no file, trying the next
+                  candidate, and shall report through HasSource whether any way of finding files is configured.
                 justification: |
                   A missing file is an ordinary outcome that callers handle in their own way (a warning, an error, a
                   fallback); only a refusal or a read failure is exceptional.
                 tests:
                   - FileReferenceResolver_Resolve_MissingFileAndDanglingLink_ReturnNull
-                  - FileReferenceResolver_Resolve_FileNotFoundFromOpen_TriesTheNextCandidate
+                  - FileReferenceResolver_Resolve_MissingInTheFirstCandidate_TriesTheNextCandidate
                   - FileReferenceResolver_Resolve_NoSource_ReturnsNullAndHasSourceIsFalse
 
               - id: CanvasNet-Files-FileReferenceResolver-PolicyEvaluation
@@ -168,9 +170,9 @@ sections:
                   decision; deciding on the open file against folder locations fixed before the open closes that
                   window.
                 tests:
-                  - FileReferenceResolver_Resolve_FileMovedAndFolderSwappedForOutsideLinkAfterOpen_IsAllowedWithOriginalBytes
-                  - FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsAccessDeniedUnderUnderRoots
-                  - FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsAccessDeniedUnderNoSymlinks
+                  - "ubuntu@FileReferenceResolver_Resolve_FileMovedAndFolderSwappedForOutsideLinkAfterOpen_IsAllowedWithOriginalBytes"
+                  - "macos@FileReferenceResolver_Resolve_FileMovedAndFolderSwappedForOutsideLinkAfterOpen_IsAllowedWithOriginalBytes"
+                  - FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsDeniedByAFunctionPolicy
                   - "windows@FileReferenceResolver_Resolve_RootReplacedByOutsideLinkBeforeTheOpen_IsAccessDenied"
                   - "ubuntu@FileReferenceResolver_Resolve_RootReplacedByOutsideLinkBeforeTheOpen_IsAccessDenied"
                   - "macos@FileReferenceResolver_Resolve_RootReplacedByOutsideLinkBeforeTheOpen_IsAccessDenied"
@@ -179,27 +181,87 @@ sections:
                   - FileReferenceResolver_Resolve_InjectedOutsideRealPath_IsAccessDenied
                   - FileReferenceResolver_Resolve_InjectedRealPath_IsTheOneInTheRequestAndTheResult
 
+              - id: CanvasNet-Files-FileReferenceResolver-ConfinedOpen
+                title: >-
+                  The FileReferenceResolver class shall open a referenced file under a restrictive policy through the
+                  confinement the policy asks for (the folders the file must stay in and whether a link that stays
+                  inside them is followed or every link is refused), so that a link swapped in below an allowed folder
+                  after the written path was checked is refused by the open itself, before the opened file is read or
+                  the after-open step runs, with AccessDenied carrying the reason and hint of the refusal, the policy
+                  name and no host path in its message; shall refuse with AccessDenied a file with more than one hard
+                  link under such a policy; and shall open the file of the default policy and of a policy made from a
+                  function without confinement, following links and reading a hard-linked file.
+                justification: |
+                  A name-based check before the open leaves a window in which another process can put a link where a
+                  folder was; the open that walks the path from the allowed folders without following a link closes it
+                  and never opens the file behind the link. A hard link inside an allowed folder can name a file
+                  outside every folder, which only the open can tell, so a contained policy refuses it.
+                tests:
+                  - FileReferenceResolver_Resolve_OutsideLinkUnderUnderRoots_IsRefusedByTheOpenItself
+                  - FileReferenceResolver_Resolve_OutsideLinkUnderNoSymlinks_IsRefusedByTheOpenItself
+                  - FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused
+                  - FileReferenceResolver_Resolve_HardLinkInsideTheRootToAnOutsideFile_IsRefusedUnderRoots
+                  - "windows@FileReferenceResolver_Resolve_HardLinkedTopLevelFileReferencedAgain_IsRefusedUnderRoots"
+                  - "ubuntu@FileReferenceResolver_Resolve_HardLinkedTopLevelFileReferencedAgain_IsRefusedUnderRoots"
+                  - "macos@FileReferenceResolver_Resolve_HardLinkedTopLevelFileReferencedAgain_IsRefusedUnderRoots"
+                  - FileReferenceResolver_Resolve_DirectoryLinkLeavingTheRoots_IsAccessDenied
+                  - FileReferenceResolver_Resolve_DirectoryLinkUnderNoSymlinks_IsAccessDenied
+                  - FileReferenceResolver_Resolve_DirectoryLinkStayingInsideTheRoots_IsAllowed
+                  - FileReferenceResolver_Resolve_DirectoryLinkUnderAllowAll_IsFollowed
+
+              - id: CanvasNet-Files-FileReferenceResolver-NetworkShares
+                title: >-
+                  The FileReferenceResolver class shall read a file in a folder on a network share or on a file system
+                  not known to be local when a roots policy names that folder as an allowed root, shall report each such
+                  file as read with reduced guarantees, and shall report no reduced guarantees for a file in a local
+                  folder or under the default policy.
+                justification: |
+                  Documents on a share are a normal use; the host's naming of the root is its consent, and the
+                  reported flag lets the caller warn. A local folder keeps every guarantee. How the confined open is
+                  created for such a root is a design matter (see the design of the Files subsystem).
+                tests:
+                  - FileReferenceResolver_Resolve_NetworkRootUnderRoots_IsReadWithReducedGuarantees
+                  - FileReferenceResolver_Resolve_NetworkRootUnderRootsAndNoSymlinks_IsReadWithReducedGuarantees
+                  - FileReferenceResolver_Resolve_LocalRootUnderRoots_StaysStrict
+                  - FileReferenceResolver_Resolve_AllowAll_NeverCreatesAConfinedScope
+
+              - id: CanvasNet-Files-FileReferenceResolver-NetworkSharesContainment
+                title: >-
+                  The FileReferenceResolver class shall keep denying a file outside the allowed roots when a root is
+                  on a network share or on a file system not known to be local.
+                justification: |
+                  Accepting reduced guarantees for a named root must not widen what is allowed.
+                tests:
+                  - FileReferenceResolver_Resolve_NetworkRootUnderRoots_StillDeniesAFileOutsideTheRoots
+
+              - id: CanvasNet-Files-FileReferenceResolver-NetworkSharesNoSymlinks
+                title: >-
+                  The FileReferenceResolver class shall refuse with AccessDenied a file whose starting folder is on a
+                  network share or on a file system not known to be local under the no-symlinks policy alone, with a
+                  hint that names an allowed root and the default policy.
+                justification: |
+                  The no-symlinks policy names no root, so nothing the host chose consents to the share; the hint tells
+                  the author the two ways out.
+                tests:
+                  - FileReferenceResolver_Resolve_NetworkFolderUnderNoSymlinks_IsDeniedWithAHint
+
               - id: CanvasNet-Files-FileReferenceResolver-ExactCase
                 title: >-
-                  The FileReferenceResolver class shall give a policy that needs the real path that path in the letter
-                  case its folders and its name have on disk, and the real location of every trusted folder in its
-                  on-disk letter case, only once that spelling of the real path is confirmed to name the open file;
-                  shall deny a file whose spelling cannot be confirmed with AccessDenied, without reading it and
-                  without remembering the denial; and shall deny the top-level file the same way when a reference
-                  reaches it later.
+                  The FileReferenceResolver class shall give a policy that needs the real path that path as the
+                  open file reports it, in the letter case its folders and its name have on disk, and the real
+                  location of every trusted folder in its on-disk letter case, so that a root, a base directory or a
+                  reference written in another letter case on a case-insensitive volume still reads the files inside
+                  it, while a name that differs only in letter case on a case-sensitive folder stays another file
+                  (never answered from the cache of its case variant).
                 justification: |
                   The built-in policies compare real paths exactly, letter case included, so a folder that differs
                   from an allowed one only in letter case stays outside it. The on-disk spelling keeps a reference or
-                  a root written in another letter case working on a case-insensitive volume; confirming it against
-                  the open file keeps the decision about the file that is read, and a spelling that cannot be
-                  confirmed fails closed.
+                  a root written in another letter case working on a case-insensitive volume, and the final path of
+                  the open file is the spelling stored on disk.
                 tests:
-                  - FileReferenceResolver_Resolve_StoredSpellingNamingAnotherFile_IsAccessDenied
-                  - FileReferenceResolver_ResolveTopLevel_StoredSpellingNamingAnotherFile_IsDeniedWhenReferenced
-                  - "windows@FileReferenceResolver_Resolve_ReportedRealPathInAnotherLetterCase_IsCorrectedToTheStoredCase"
-                  - "macos@FileReferenceResolver_Resolve_ReportedRealPathInAnotherLetterCase_IsCorrectedToTheStoredCase"
                   - "windows@FileReferenceResolver_Resolve_RootWrittenInAnotherLetterCase_ReadsTheFile"
                   - "macos@FileReferenceResolver_Resolve_RootWrittenInAnotherLetterCase_ReadsTheFile"
+                  - FileReferenceResolver_Resolve_CaseVariantSpelling_IsNotAnsweredFromTheCache
 
               - id: CanvasNet-Files-FileReferenceResolver-RealPathUnavailable
                 title: >-
@@ -215,16 +277,14 @@ sections:
               - id: CanvasNet-Files-FileReferenceResolver-RegularFile
                 title: >-
                   The FileReferenceResolver class shall refuse, under every policy and without reading it, a
-                  referenced path that is not known to be a regular file - a directory, a device, a named pipe, which
-                  shall not block the open, or a handle whose type the platform cannot tell - with NotARegularFile.
+                  referenced path that is not a regular file - a directory, a device, a named pipe, which shall not
+                  block the open - with NotARegularFile.
                 justification: |
                   A device can return endless or sensitive data and a named pipe can hang the reader; once absolute
-                  references are allowed, such paths are one reference away. A handle of unknown type may be either,
-                  so it is refused (fail closed).
+                  references are allowed, such paths are one reference away. The open delivers only a regular file,
+                  so anything else is refused (fail closed).
                 tests:
                   - FileReferenceResolver_Resolve_DirectoryAtFilePath_IsNotARegularFile
-                  - FileReferenceResolver_Resolve_UnknownFileType_IsNotARegularFileUnderEveryPolicy
-                  - "windows@FileReferenceResolver_Resolve_InjectedNulHandle_IsNotARegularFile"
                   - "ubuntu@FileReferenceResolver_Resolve_DevNull_IsNotARegularFile"
                   - "macos@FileReferenceResolver_Resolve_DevNull_IsNotARegularFile"
                   - "ubuntu@FileReferenceResolver_Resolve_Fifo_IsNotARegularFileWithoutBlocking"
@@ -232,12 +292,13 @@ sections:
 
               - id: CanvasNet-Files-FileReferenceResolver-Reading
                 title: >-
-                  The FileReferenceResolver class shall open files read-only with read, write and delete sharing,
-                  shall report an existing file whose open or read fails as CannotRead (keeping the cause and ending
-                  the search), never as missing, and shall read a file that another process holds open for writing.
+                  The FileReferenceResolver class shall open files read-only with read and write sharing, shall
+                  report an existing file whose open or read fails as CannotRead (keeping the cause and ending the
+                  search), never as missing, and shall read a file that another process holds open for writing.
                 justification: |
-                  An inaccessible file is not a missing one, and a concurrent writer or rename must not turn a read
-                  into a sharing violation.
+                  An inaccessible file is not a missing one, and a concurrent writer must not turn a read into a
+                  sharing violation. FileScope opens without delete sharing, so on Windows another process cannot
+                  rename or delete a file while it is read.
                 tests:
                   - FileReferenceResolver_Resolve_OpenFailure_IsCannotReadAndStopsTheSearch
                   - FileReferenceResolver_Resolve_FileHeldOpenByWriter_IsStillRead

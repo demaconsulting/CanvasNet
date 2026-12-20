@@ -2,6 +2,7 @@
 const DemaConsulting.CanvasNet.PlantUml.PlantUmlDiagnosticCodes.DiagnosticsSuppressed = "plantuml-diagnostics-suppressed" -> string!
 const DemaConsulting.CanvasNet.PlantUml.PlantUmlDiagnosticCodes.DiagramUnsupported = "plantuml-diagram-unsupported" -> string!
 const DemaConsulting.CanvasNet.PlantUml.PlantUmlDiagnosticCodes.IncludeFailed = "plantuml-include-failed" -> string!
+const DemaConsulting.CanvasNet.PlantUml.PlantUmlDiagnosticCodes.IncludeReducedGuarantees = "plantuml-include-reduced-guarantees" -> string!
 const DemaConsulting.CanvasNet.PlantUml.PlantUmlDiagnosticCodes.IncludeUnsupported = "plantuml-include-unsupported" -> string!
 const DemaConsulting.CanvasNet.PlantUml.PlantUmlDiagnosticCodes.LimitExceeded = "plantuml-limit-exceeded" -> string!
 const DemaConsulting.CanvasNet.PlantUml.PlantUmlDiagnosticCodes.MarkupUnsupported = "plantuml-markup-unsupported" -> string!

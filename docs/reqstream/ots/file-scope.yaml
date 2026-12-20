@@ -1,0 +1,73 @@
+---
+# DemaConsulting.FileScope OTS Software Requirements
+#
+# Requirements for the DemaConsulting.FileScope runtime library functionality. Each requirement states one observable
+# guarantee of the library that CanvasNet relies on; how CanvasNet maps and uses them is in the design of the units that
+# use them (docs/design/ots/file-scope.md). FileScope has no CLI to self-validate, so each is verified indirectly by
+# the tests of the unit that uses it.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: DemaConsulting.FileScope Requirements
+        requirements:
+          - id: CanvasNet-OTS-FileScope-ConfinedOpen
+            title: >-
+              DemaConsulting.FileScope shall open a file through a scope confined to allowed roots, following a link
+              only while it stays inside a root (or refusing every link below a root), refusing a link that leaves the
+              roots or is swapped in before the open, and refusing to create a scope for a root that does not exist.
+            justification: |
+              The Files subsystem opens every referenced file through a confined scope under a restrictive policy. A
+              check made by name can be raced by a link swapped in; the guarantee has to come from the open itself. The
+              tests of the units that use it assert the observable results with real links in real temporary trees.
+            tags: [ots]
+            tests:
+              - RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest
+              - RealPath_Open_BlockMode_RefusesEveryLinkBelowTheRootButTrustsTheRoot
+              - RealPath_Open_MissingRoot_IsRefusedAndNeverOpenedUnconfined
+              - FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused
+
+          - id: CanvasNet-OTS-FileScope-HardLinks
+            title: >-
+              DemaConsulting.FileScope shall refuse a file with more than one hard link in a confined scope, and shall
+              read it in a trusted scope.
+            justification: |
+              A hard link inside a root can name a file outside every root, which only the open can tell; the trusted
+              scope of the default policy has to keep reading such a file.
+            tags: [ots]
+            tests:
+              - RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted
+
+          - id: CanvasNet-OTS-FileScope-RealPath
+            title: >-
+              DemaConsulting.FileScope shall report the real path of the file an open handle refers to, with links
+              resolved and in the letter case stored on disk.
+            justification: |
+              The built-in policies compare the real path exactly, so it has to come from the open handle and be in the
+              spelling stored on disk.
+            tags: [ots]
+            tests:
+              - RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream
+              - RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget
+
+          - id: CanvasNet-OTS-FileScope-SameFile
+            title: >-
+              DemaConsulting.FileScope shall decide whether two paths name the same file by the identity of the opened
+              files, so that a hard link to a file is the same file.
+            justification: |
+              The output of a command must never be the input under another name; comparing file identity finds every
+              name of the input, which a comparison of paths cannot.
+            tags: [ots]
+            tests:
+              - ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile
+
+          - id: CanvasNet-OTS-FileScope-AtomicWrite
+            title: >-
+              DemaConsulting.FileScope shall write a file atomically, so that a write that fails leaves neither a
+              temporary file nor a new file.
+            justification: |
+              The Viewer and the Tool write their outputs, logs, and cache texts through it; a reader never sees a
+              partial file, and a failed write must not leave files behind.
+            tags: [ots]
+            tests:
+              - PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind

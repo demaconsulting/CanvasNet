@@ -522,6 +522,8 @@ The codes, with their kind and when each is reported:
 - **`plantuml-skinparam-ignored`**: Warning: a `skinparam` setting outside the supported subset, or with a value that
   cannot be used; the message says why.
 - **`plantuml-pragma-ignored`**: Warning: a `!pragma` line, which has no effect.
+- **`plantuml-include-reduced-guarantees`**: Warning: an `!include` file read with reduced guarantees (a network share a
+  roots policy accepted); the file is used.
 - **`plantuml-text-missing-glyph`**: Warning: a character that the font of its text does not have; it is drawn with a
   bundled fallback font, or as a box when no bundled font has it.
 - **`plantuml-diagnostics-suppressed`**: Warning: more reports than the diagnostics limit; the rest are not listed.

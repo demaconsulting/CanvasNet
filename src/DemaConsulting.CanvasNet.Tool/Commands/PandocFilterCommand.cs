@@ -1,6 +1,7 @@
 using System.Globalization;
 using DemaConsulting.CanvasNet.Tool.PandocFilter;
 using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Tool.Commands;
 
@@ -228,11 +229,13 @@ internal sealed class PandocFilterCommand : ICommand
 
         try
         {
-            // Create the folder of the output file when it does not exist, then write the file
-            PathHelpers.CreateParentDirectory(file);
-            File.WriteAllBytes(file, bytes);
+            // FileScope creates the folder of the output file when it does not exist, then writes the file atomically: a
+            // reader sees the old file or the complete new one, and a failure keeps the old content
+            using var scope = Scope.Trusted();
+            scope.WriteFile(file, bytes);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+            or PathException or PathAccessException)
         {
             throw new ToolException(ErrorCodes.OutputWriteFailed, $"The output file '{file}' cannot be written: {ex.Message}", "Check the path and its permissions.", ex);
         }

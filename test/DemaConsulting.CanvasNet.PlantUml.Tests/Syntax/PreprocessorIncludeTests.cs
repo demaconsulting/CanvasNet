@@ -171,6 +171,40 @@ public sealed class PreprocessorIncludeTests : IDisposable
     }
 
     /// <summary>
+    ///     Validates that a file read with reduced guarantees (a file on a network share that a roots policy accepted;
+    ///     CI has none, so the internal seam of the file engine reports it) is still included and is the warning
+    ///     <see cref="PlantUmlDiagnosticCodes.IncludeReducedGuarantees"/> at the directive, once for every directive that
+    ///     reads it, while the same include from a local folder reports nothing.
+    /// </summary>
+    [Fact]
+    public void PlantUmlPreprocessor_Include_ReadWithReducedGuarantees_IsAWarningAtEveryDirective()
+    {
+        // Arrange
+        Write("defs.iuml", "A -> B\n");
+        const string text = "@startuml\n!include defs.iuml\n!include_many defs.iuml\n@enduml\n";
+        var local = Run(text);
+
+        // Act
+        PreprocessedSource reduced;
+        using (FileOpenHooks.ScopedReducedGuarantees())
+        {
+            reduced = Run(text);
+        }
+
+        // Assert
+        Assert.Empty(local.Reports);
+        Assert.Equal(["A -> B", "A -> B"], reduced.Block.Statements.Where(s => s.Text.Length > 0).Select(s => s.Text));
+        Assert.Equal([2, 3], reduced.Reports.Select(r => r.Location.Line));
+        Assert.All(reduced.Reports, r =>
+        {
+            Assert.True(r.IsWarning);
+            Assert.Equal(PlantUmlDiagnosticCodes.IncludeReducedGuarantees, r.Code);
+            Assert.Contains("was read with reduced guarantees (network or unknown file system)", r.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(_folder.FullName, r.Message, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
+    /// <summary>
     ///     Writes a file of the test folder.
     /// </summary>
     /// <param name="name">The relative name.</param>

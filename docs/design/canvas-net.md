@@ -90,12 +90,8 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
   `FileReferenceException`, and `FileReferenceFailureKind` types) opens a referenced file, asks the public
   `FileAccessPolicy` unit (the hook, its built-in policies, and the `FileAccessRequest` and
   `FileAccessDecision` types) about the real path of the open file, and only then reads it; the internal
-  `RealPath` unit supplies that real path per operating system. The public, obsolete `SandboxedFileResolver`
-  unit (with its `SandboxOptions`, `SandboxedFile`, `SandboxException`, and `SandboxFailureKind` types
-  documented inline) turns an untrusted relative path into the bytes of a file inside caller-chosen
-  directories or a caller-supplied virtual file source, refusing escapes, hostile path text, and symbolic
-  links or junctions, verified on the open file; it is kept unchanged for one release and no part of the
-  library uses it any longer. `Files`
+  `RealPath` unit opens the file through `DemaConsulting.FileScope` (confined to the folders and link mode a policy
+  asks for) and supplies that real path. `Files`
   depends on no other subsystem; the `ImageSources` subsystem and the satellite systems `CanvasNetVegaLite`
   and `CanvasNetScad` use `FileReferenceResolver` through its public API. See *Files Subsystem Design*
   (`files.md`).
@@ -540,39 +536,37 @@ The system exposes the following public API to external consumers:
 
 ## Dependencies
 
-CanvasNet has one runtime OTS dependency: `System.Numerics.Tensors`, used by the `Surface`
-unit's vectorized bulk pixel operations (`PremultiplyAlpha`, `UnpremultiplyAlpha`,
-`CompositeOver`, and resampling) and by the `PathFiller` unit's `ScanlineRasterizer` (multiplying a coverage row
-by a dense clip row) for their `TensorPrimitives`-based numeric work — see *Surface Unit Design*
-(`canvas/surface.md`), *PathFiller Unit Design* (`drawing/path-filler.md`), and
-*System.Numerics.Tensors OTS Integration Design* (`ots/system-numerics-tensors.md`) for details. Every other member
-of `Surface`, and all of `BmpCodec`,
-`PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, and `Jpeg2000Codec`, are implemented exclusively against the
-.NET Base Class
-Library (`Surface`'s remaining use of `Span<T>` and `MemoryMarshal` are BCL APIs available
-natively on every target framework; `BmpCodec` uses only `System.IO` types; `PngCodec` and
-`TiffCodec` additionally use `System.IO.Compression.DeflateStream`; `JpegCodec` additionally uses
-`System.Numerics.Vector<T>` for optional SIMD acceleration; `GifCodec` uses only `System.IO`
-types; all of these are BCL APIs available on
-every target framework, with no additional runtime NuGet package required). The `Geometry`
-subsystem introduces zero new runtime NuGet dependencies: it is implemented entirely against
-`System.Numerics.Vector2` and `System.Numerics.Matrix3x2`, which are in-box BCL types available
-natively on every target framework this library supports (net10.0, net11.0) — no custom
-point/vector wrapper types were introduced; this includes `CornerRoundEffect`, which is
-implemented entirely in terms of `Geometry.Path`/`PathBuilder`. The `Drawing` subsystem likewise introduces no further
-runtime NuGet dependency: `PathFiller`, `FillRule`, `EdgeFlattener`, `ScanlineRasterizer`, `PathStroker`, `LineCap`,
-`LineJoin`, `StrokeStyle`, `StrokePathFlattener`, `DashSplitter`, `StrokeOutliner`, `GradientPaint`'s types, and
-`TilePaint` are implemented entirely against `System.Numerics.Vector2`, in-box `List<T>`/ array types, and the existing
-`Geometry` and `Canvas` subsystem APIs (`Path`, `PathBuilder`, `BezierFlattening`, `SvgArcConverter`,
-`Surface.CompositeOverSpan`) — no new package reference was added to the project file. The `Fonts` subsystem likewise
-introduces zero new runtime NuGet dependencies: `TrueTypeFont`, `SfntContainer`, `CmapTable`, `GlyfLocaReader`,
-`CffTable`, `CffCharstringInterpreter`, `HmtxHheaReader`, `KernTable`, and `SystemFontCatalog` are implemented entirely
-against `System.IO`, in-box array/list types, and the existing `Geometry` subsystem's `Path`/`PathBuilder` abstractions,
-with no dependency on `Canvas`, `Drawing`, or `Codecs` (`SystemFontCatalog`'s host-font-directory enumeration uses only
-`System.IO`/`System.Environment` BCL APIs, with no platform-specific NuGet package). The `Positions` subsystem likewise
-introduces zero new runtime NuGet dependencies: it uses only in-box BCL types (`System.Text.Json.Utf8JsonReader` to read
-a quoted selector string, `System.Globalization`, and LINQ). The OTS tools that build and verify the repository
-are not runtime dependencies: they are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
+CanvasNet has two runtime OTS dependencies in the core package: `DemaConsulting.FileScope`, which the `Files` subsystem
+uses to open every referenced file with a link policy and to learn the real path of the open file (see
+*DemaConsulting.FileScope OTS Integration Design*, `ots/file-scope.md`, and *RealPath Unit Design*,
+`files/real-path.md`), and `System.Numerics.Tensors`, used by the `Surface` unit's vectorized bulk pixel operations
+(`PremultiplyAlpha`, `UnpremultiplyAlpha`, `CompositeOver`, and resampling) and by the `PathFiller` unit's
+`ScanlineRasterizer` (multiplying a coverage row by a dense clip row) for their `TensorPrimitives`-based numeric work —
+see *Surface Unit Design* (`canvas/surface.md`), *PathFiller Unit Design* (`drawing/path-filler.md`), and
+*System.Numerics.Tensors OTS Integration Design* (`ots/system-numerics-tensors.md`) for details. Every other member of
+`Surface`, and all of `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, and `Jpeg2000Codec`, are implemented
+exclusively against the .NET Base Class Library (`Surface`'s remaining use of `Span<T>` and `MemoryMarshal` are BCL APIs
+available natively on every target framework; `BmpCodec` uses only `System.IO` types; `PngCodec` and `TiffCodec`
+additionally use `System.IO.Compression.DeflateStream`; `JpegCodec` additionally uses `System.Numerics.Vector<T>` for
+optional SIMD acceleration; `GifCodec` uses only `System.IO` types; all of these are BCL APIs available on every target
+framework, with no additional runtime NuGet package required). The `Geometry` subsystem introduces zero new runtime
+NuGet dependencies: it is implemented entirely against `System.Numerics.Vector2` and `System.Numerics.Matrix3x2`, which
+are in-box BCL types available natively on every target framework this library supports (net10.0, net11.0) — no custom
+point/vector wrapper types were introduced; this includes `CornerRoundEffect`, which is implemented entirely in terms of
+`Geometry.Path`/`PathBuilder`. The `Drawing` subsystem likewise introduces no further runtime NuGet dependency:
+`PathFiller`, `FillRule`, `EdgeFlattener`, `ScanlineRasterizer`, `PathStroker`, `LineCap`, `LineJoin`, `StrokeStyle`,
+`StrokePathFlattener`, `DashSplitter`, `StrokeOutliner`, `GradientPaint`'s types, and `TilePaint` are implemented
+entirely against `System.Numerics.Vector2`, in-box `List<T>`/ array types, and the existing `Geometry` and `Canvas`
+subsystem APIs (`Path`, `PathBuilder`, `BezierFlattening`, `SvgArcConverter`, `Surface.CompositeOverSpan`) — no new
+package reference was added to the project file. The `Fonts` subsystem likewise introduces zero new runtime NuGet
+dependencies: `TrueTypeFont`, `SfntContainer`, `CmapTable`, `GlyfLocaReader`, `CffTable`, `CffCharstringInterpreter`,
+`HmtxHheaReader`, `KernTable`, and `SystemFontCatalog` are implemented entirely against `System.IO`, in-box array/list
+types, and the existing `Geometry` subsystem's `Path`/`PathBuilder` abstractions, with no dependency on `Canvas`,
+`Drawing`, or `Codecs` (`SystemFontCatalog`'s host-font-directory enumeration uses only `System.IO`/`System.Environment`
+BCL APIs, with no platform-specific NuGet package). The `Positions` subsystem likewise introduces zero new runtime NuGet
+dependencies: it uses only in-box BCL types (`System.Text.Json.Utf8JsonReader` to read a quoted selector string,
+`System.Globalization`, and LINQ). The OTS tools that build and verify the repository are not runtime dependencies: they
+are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
 ## Risk Control Measures
 
@@ -854,15 +848,14 @@ The library is supported on the following operating systems:
 - **macOS** — developer workstations using Apple platforms
 
 Portability is achieved by restricting the implementation to Base Class Library (BCL) APIs available
-across all target frameworks, with one documented exception: the `RealPath` unit of the `Files`
-subsystem asks the operating system for the real path and the type of an **open file handle**, which no
-BCL API provides and which a race-free file-access check needs. It calls `kernel32.dll` on Windows
-(`GetFinalPathNameByHandleW`, `GetFileType`, `CreateFileW`, `GetLongPathNameW`), the C library on Linux
-(`open`, `fstat`) together with `/proc/self/fd`, and the C library on macOS (`open`, `proc_pidfdinfo`,
-`fstat`, `realpath`).
-These calls are confined to that one unit (see *RealPath Unit Design*), use no unsafe code, and fail
-closed: where they are unavailable, the default file-access policy still works and every restrictive
-policy refuses the file. No other platform-specific native interop or framework-version-specific feature
+across all target frameworks, with one documented exception: the `Files` subsystem needs the real path of an
+**open file** and an open that does not follow a link swapped in meanwhile, which no BCL API provides and which a
+race-free file-access check needs. It obtains both from the `DemaConsulting.FileScope` package (see
+*DemaConsulting.FileScope OTS Integration Design*, `ots/file-scope.md`), through the `RealPath` unit alone (see
+*RealPath Unit Design*); no CanvasNet unit calls the operating system directly. Where the package cannot give a
+guarantee, the default file-access policy still works and every restrictive policy refuses the file (fail closed),
+except that a root the host named in `UnderRoots` on a network share is read with reduced guarantees and reported.
+No other platform-specific native interop or framework-version-specific feature
 is used.
 
 ### File Access Threat Model

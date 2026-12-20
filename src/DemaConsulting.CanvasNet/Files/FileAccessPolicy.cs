@@ -27,10 +27,10 @@ namespace DemaConsulting.CanvasNet.Files;
 ///         alternate data stream or a path with control characters, anything that is not a regular file and, on Windows,
 ///         a link from a local path to a network share, and keeps every size and count limit. These refusals keep a
 ///         document from reaching devices and the network; the top-level file the caller names is opened as given. A
-///         restrictive policy (any policy other than
-///         <see cref="AllowAll"/>) is never consulted without a real path: where the platform cannot tell the real path
-///         of an open file, the file is refused with <see cref="FileReferenceFailureKind.RealPathUnavailable"/> (fail
-///         closed).
+///         restrictive policy (any policy other than <see cref="AllowAll"/>) also confines the open itself (a
+///         FileScope scope with the allowed folders and a link mode), refusing a hard-linked file and a file system
+///         the scope cannot confine, and is never consulted without a real path: if the system reports none, the file
+///         is refused with <see cref="FileReferenceFailureKind.RealPathUnavailable"/> (fail closed).
 ///     </para>
 ///     <para>
 ///         <b>Implementing a policy.</b> Derive from this class (or use <see cref="FromDelegate"/>), return a
@@ -63,8 +63,11 @@ public abstract partial class FileAccessPolicy
     ///     directory of the request (the host-chosen base directory or search path the chain of references started
     ///     from, never a referring document's folder); it and every folder above it are trusted (the host chose them).
     ///     Below it, the real path of the opened file must equal the path as written, so a link anywhere below that
-    ///     folder - a directory or the file itself - is denied, whatever its target. A hard link cannot be told apart
-    ///     from the file itself and is not denied. When <see cref="FileReferenceResolver"/> asks, the real location of
+    ///     folder - a directory or the file itself - is denied, whatever its target; the open itself walks the path from
+    ///     that folder without following a link (a FileScope scope in the block mode), so a link swapped in meanwhile
+    ///     is refused as it is met. A file with more than one hard link is refused too (a hard link can be another name
+    ///     for a file elsewhere), and so is a file on a network share or a file system the scope cannot confine. When
+    ///     <see cref="FileReferenceResolver"/> asks, the real location of
     ///     the starting folder is the one it captured before opening the file (once per resolver), never resolved by
     ///     name after the open, so a starting folder renamed and replaced by a link in between is denied. Compose it
     ///     with <see cref="Combine"/>: inside a policy made with <see cref="FromDelegate"/> the resolver does not know
@@ -189,6 +192,17 @@ public abstract partial class FileAccessPolicy
     /// <param name="requestedPath">The full path as written.</param>
     /// <returns>A denial, or <see langword="null"/> when the open may go ahead (the real check follows the open).</returns>
     internal virtual FileAccessDecision? PreCheck(string requestedPath) => null;
+
+    /// <summary>
+    ///     Gets how the open of a file should be confined, so that the file is opened through a FileScope scope that
+    ///     enforces what the policy would otherwise only judge afterwards: the folders the file must stay in and what
+    ///     happens to a symbolic link or junction. The policy is still asked about the opened file; the scope refuses
+    ///     earlier, and without following a link that was swapped in.
+    /// </summary>
+    /// <param name="requestedPath">The full path as written.</param>
+    /// <param name="baseDirectory">The trusted directory the lookup chain started from.</param>
+    /// <returns>The confinement, or <see langword="null"/> when the file is opened without one (a trusted open).</returns>
+    internal virtual ContainmentPlan? PlanFor(string requestedPath, string baseDirectory) => null;
 
     /// <summary>
     ///     Gets this policy judged from a fixed chain origin, for the files a nested document reads itself.

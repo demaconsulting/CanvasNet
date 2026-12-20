@@ -102,18 +102,22 @@ and that the resolver callback, which the test supplies, received no request.
 `DataLoaderTests.DataLoader_InferFormatType_UsesTheExtension`,
 `DataLoaderTests.DataLoader_Load_JsonPropertyAndExplicitParseAreApplied`,
 `DataLoaderTests.DataLoader_Load_DefaultDelimitedTextKeepsTextValues`,
-`DataLoaderTests.DataLoader_Load_FileIsReadOnceWhenNamedAgain`
+`DataLoaderTests.DataLoader_Load_FileIsReadOnceWhenNamedAgain`,
+`DataLoaderTests.DataLoader_Load_FileReadWithReducedGuarantees_IsLoadedWithAWarning`
 
 Asserts that a relative `url` is read from the base directory (also from a sub folder) and that a CSV with quoted commas
 and CRLF line ends gives typed columns (number, boolean, and date, with the date text in UTC) when `parse` is `"auto"`;
 that the extension chooses TSV, a DSV names its delimiter, and `format.type` beats a misleading extension; that the
 format is guessed as `csv`, `tsv`, or `json` for a theory of paths (any case of the extension, no extension, and a
-directory named like a CSV file); that a dotted and indexed `format.property` selects the rows of a JSON file (also
-from the fixture `data-values.json`, whose rows are under `report.rows`), that explicit parse maps convert strings to a
+directory named like a CSV file); that a dotted and indexed `format.property` selects the rows of a JSON file (also from
+the fixture `data-values.json`, whose rows are under `report.rows`), that explicit parse maps convert strings to a
 number, a date, and a boolean while other fields keep their JSON types, and that JSON is not inferred by default; that
 delimited text with an absent `parse`, with `parse: null`, and as a DSV keeps `01234`, `007`, ISO-looking dates, and
 `true` as strings, while a parse map converts only the field it names (no inference without `"auto"`, as in Vega); and
-that a file named twice in one call is requested once and counts once for a file limit of one.
+that a file named twice in one call is requested once and counts once for a file limit of one; and that a file the
+resolver read with reduced guarantees (a network share a roots policy accepted, simulated by the internal seam) is
+loaded and is the warning `vl-data-reduced-guarantees` at its `url`, with no warning for the same file from a local
+folder.
 
 ##### CanvasNetVegaLite-Data-DataLoader-LocalFileUri: Absolute Paths And Local File URIs Are Local Files
 

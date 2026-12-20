@@ -41,6 +41,20 @@ sections:
                   - FolderImageResolver_Resolve_SymbolicLink_UnderRoots_LinkLeavingTheRootsIsDenied
                   - FolderImageResolver_Resolve_MissingAndUnknownFiles_AreWarnings
 
+              - id: CanvasNet-ImageSources-FolderImageResolver-ReducedGuarantees
+                title: >-
+                  The FolderImageResolver class shall draw a picture that the file-access engine read with reduced
+                  guarantees (it is on a network share or a file system that is not known to be local, which a roots
+                  policy accepted by naming the root) and report it as the warning image-reduced-guarantees, whose
+                  message names the link as written and no host directory, and shall report nothing for a picture
+                  read from a local folder.
+                justification: |
+                  A host that accepts a share by naming its root has to be told when a file was read without the
+                  checks that need a local file system, so that it can decide whether to trust the result.
+                tests:
+                  - FolderImageResolver_Resolve_ReadWithReducedGuarantees_IsDrawnWithOneWarning
+                  - FolderImageResolver_Resolve_ReadFromALocalRoot_HasNoReducedGuaranteesWarning
+
               - id: CanvasNet-ImageSources-FolderImageResolver-PolicyPropagation
                 title: >-
                   The FolderImageResolver class shall set the file-access policy of every request it hands a source:

@@ -26,11 +26,14 @@
   </PropertyGroup>
 
   <!-- Reviewed license conclusions of the third-party packages that the libraries ship or resolve (decided 2026-12-17
-       under the owner AND policy). System.Numerics.Tensors is a runtime dependency of the core library, so every package
-       that references the core resolves it too. -->
+       under the owner AND policy). System.Numerics.Tensors and DemaConsulting.FileScope are runtime dependencies of the
+       core library, so every package that references the core resolves them too. FileScope's conclusion was added
+       2026-12-19. -->
   <ItemGroup Label="Reviewed license conclusions (decided 2026-12-17)">
     <SbomMarkConclude Include="System.Numerics.Tensors" Version="[11.0.0, 12.0.0)" Declared="MIT"
                       License="MIT AND BSD-3-Clause" Reason="nuspec MIT; aocl-libm-ose BSD-3-Clause code; decided 2026-12-17 under owner AND policy" />
+    <SbomMarkConclude Include="DemaConsulting.FileScope" Version="[0.2.0, 0.3.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression; the package is DEMA Consulting's own library, license text MIT, reviewed 2026-12-19" />
   </ItemGroup>
 
 </Project>

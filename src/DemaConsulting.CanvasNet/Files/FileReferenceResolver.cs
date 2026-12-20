@@ -1,5 +1,3 @@
-using Microsoft.Win32.SafeHandles;
-
 namespace DemaConsulting.CanvasNet.Files;
 
 /// <summary>
@@ -16,18 +14,19 @@ namespace DemaConsulting.CanvasNet.Files;
 ///         any regular local file, as Pandoc does: <c>..</c>, absolute paths and symbolic links are followed.
 ///     </para>
 ///     <para>
-///         <b>Race-free check.</b> A file is opened first; the policy is then asked about the real path of the
-///         <b>open handle</b> (see <see cref="FileAccessRequest.RealPath"/>), and the bytes are read from that same
-///         handle. A link swapped in or out by another process after a name-based check therefore cannot redirect the
-///         read: the decision is always about the file that is read. A policy that restricts paths
-///         (<see cref="FileAccessPolicy.UnderRoots(string[])"/>) also refuses a path as written that lies outside its
-///         roots before anything is opened.
+///         <b>Race-free check.</b> A file is opened first, through a FileScope scope; the policy is then asked about the
+///         real path of the <b>open file</b> (see <see cref="FileAccessRequest.RealPath"/>), and the bytes are read from
+///         that same open file. A link swapped in or out by another process after a name-based check therefore cannot
+///         redirect the read: the decision is always about the file that is read. A policy that restricts paths
+///         (<see cref="FileAccessPolicy.UnderRoots(string[])"/>, <see cref="FileAccessPolicy.NoSymlinks"/>) also
+///         confines the open itself: the scope walks the path from the allowed folders one name at a time without
+///         following a link, refuses a hard-linked file and a file system it cannot confine, and a path as written
+///         outside the roots is refused before anything is opened.
 ///     </para>
 ///     <para>
 ///         <b>Exact letter case.</b> A policy that needs the real path receives it in the letter case its folders and
-///         its name have on disk, and only once that spelling is confirmed to name the open file (by its volume serial
-///         number and file identifier on Windows, its device and inode on Linux and macOS); the built-in policies compare it
-///         exactly. A file whose spelling cannot be confirmed is denied (<see cref="FileReferenceFailureKind.AccessDenied"/>).
+///         its name have on disk (the final path FileScope reports for the open file); the built-in policies compare it
+///         exactly.
 ///     </para>
 ///     <para>
 ///         <b>Search order.</b> A relative reference is looked up in the directory of the file it is relative to (when
@@ -62,15 +61,6 @@ public sealed partial class FileReferenceResolver
 {
     /// <summary>The number of bytes read from a stream per call.</summary>
     private const int ReadChunkSize = 8192;
-
-    /// <summary>
-    ///     The denial of a file whose real path, in the letter case stored on disk, cannot be confirmed to name the
-    ///     opened file (for example a file system that reports the spelling used to open a file and holds several
-    ///     names that differ only in letter case). Its text names no host path.
-    /// </summary>
-    private static readonly FileAccessDecision UnconfirmedSpelling = FileAccessDecision.Deny(
-        "the letter case its real path has on disk cannot be confirmed to name the opened file",
-        "reference the file in the letter case it has on disk");
 
     /// <summary>The effective options.</summary>
     private readonly FileReferenceOptions _options;
@@ -137,7 +127,7 @@ public sealed partial class FileReferenceResolver
         _searchPaths = [.. options.SearchPaths];
         _policy = options.FileAccess;
         _cancellation = cancellationToken;
-        _hooks = hooks;
+        _hooks = hooks ?? FileOpenHooks.Current;
         KeyComparer = StringComparer.Ordinal;
         _outcomes = new Dictionary<string, Outcome?>(KeyComparer);
         _counted = new HashSet<string>(KeyComparer);
@@ -284,7 +274,7 @@ public sealed partial class FileReferenceResolver
     /// <remarks>
     ///     A size the stream reports is checked first, and the running length is checked after every chunk, so a stream
     ///     that never ends stops one chunk past the limit. Failures of the stream itself are not caught here: the
-    ///     caller decides what a failing source means. Shared with <see cref="SandboxedFileResolver"/>.
+    ///     caller decides what a failing source means.
     /// </remarks>
     /// <param name="stream">The stream; it is left open.</param>
     /// <param name="maxBytes">The largest number of bytes accepted.</param>
@@ -398,7 +388,7 @@ public sealed partial class FileReferenceResolver
             {
                 if (known.Exempt)
                 {
-                    CheckExemptFile(candidate, shown, relativeTo, cachedFile, known.RealPathUnconfirmed);
+                    CheckExemptFile(candidate, shown, relativeTo, cachedFile);
                 }
                 else if (_policy.RequiresRealPath)
                 {
@@ -418,16 +408,14 @@ public sealed partial class FileReferenceResolver
 
     /// <summary>
     ///     Applies the checks the top-level file skipped when a reference reaches it later: the network target, the real
-    ///     path a restrictive policy needs (confirmed in its on-disk letter case when the file was read), and the policy.
+    ///     path a restrictive policy needs, and the policy.
     /// </summary>
     /// <param name="candidate">The candidate.</param>
     /// <param name="shown">The reference as shown in messages.</param>
     /// <param name="relativeTo">The referring file, or <see langword="null"/>.</param>
     /// <param name="file">The file read as the top-level file.</param>
-    /// <param name="realPathUnconfirmed">Whether the on-disk spelling of its real path could not be confirmed.</param>
     /// <exception cref="FileReferenceException">Thrown when a check refuses the file.</exception>
-    private void CheckExemptFile(
-        Candidate candidate, string shown, FileReference? relativeTo, FileReference file, bool realPathUnconfirmed)
+    private void CheckExemptFile(Candidate candidate, string shown, FileReference? relativeTo, FileReference file)
     {
         if (OperatingSystem.IsWindows() && file.RealPath is { } real
             && RealPath.IsNetworkLocation(real) && !RealPath.IsNetworkLocation(candidate.Key))
@@ -456,17 +444,52 @@ public sealed partial class FileReferenceResolver
             };
         }
 
-        // A real path whose on-disk spelling was not confirmed to name the file is never handed to the policy
-        if (realPathUnconfirmed)
+        // The top-level file was opened without confinement, so what a restrictive policy decides about it by path cannot
+        // tell a hard link or a link swapped in since. The file is opened again as the policy asks (confined, deciding on
+        // the handle) and the policy then judges that open file, exactly as for any other reference
+        var snapshot = CaptureBeforeOpen(candidate);
+        var plan = _policy.PlanFor(candidate.Key, candidate.Origin);
+        if (plan is null)
         {
-            throw Denied(shown, candidate.Key, file.RealPath, UnconfirmedSpelling, null);
+            CheckPolicy(candidate, shown, relativeTo, file.RealPath, snapshot);
+            return;
         }
 
-        CheckPolicy(candidate, shown, relativeTo, file.RealPath, CaptureBeforeOpen(candidate));
+        _hooks?.BeforeOpen?.Invoke(candidate.Key);
+        var attempt = RealPath.Open(candidate.Key, plan, _hooks);
+        if (attempt.Failure == OpenFailure.Refused)
+        {
+            throw Denied(
+                shown,
+                candidate.Key,
+                RealPath.TryGetRealPathForDiagnostics(candidate.Key),
+                FileAccessDecision.Deny(attempt.Reason!, attempt.Hint),
+                attempt.Cause);
+        }
+
+        if (attempt.File is null)
+        {
+            // The file is gone, or is no longer a readable regular file: the confined open cannot vouch for it, so the
+            // cached content is not delivered (fail closed)
+            throw new FileReferenceException(
+                FileReferenceFailureKind.RealPathUnavailable,
+                shown,
+                "the real path of the opened file cannot be determined on this system")
+            {
+                RequestedPath = candidate.Key,
+                PolicyName = _policy.Name,
+            };
+        }
+
+        using (attempt.File)
+        {
+            var realPath = _hooks?.RealPathOf is { } realPathOf ? realPathOf(attempt.File.FinalPath) : attempt.File.FinalPath;
+            CheckPolicy(candidate, shown, relativeTo, realPath ?? file.RealPath, snapshot);
+        }
     }
 
     /// <summary>
-    ///     Opens a candidate, inspects the open handle, asks the policy about it and reads it from the same handle.
+    ///     Opens a candidate through FileScope, asks the policy about the open file and reads it from the same open file.
     /// </summary>
     /// <param name="candidate">The candidate.</param>
     /// <param name="shown">The reference as shown in messages.</param>
@@ -481,101 +504,70 @@ public sealed partial class FileReferenceResolver
         var snapshot = CaptureBeforeOpen(candidate);
         var key = candidate.Key;
         _hooks?.BeforeOpen?.Invoke(key);
-        SafeFileHandle handle;
-        try
+
+        // A restrictive policy confines the open itself: the scope walks the path from the held roots without following
+        // a link, so what is opened is inside the allowed folders whatever happens to the names meanwhile. The top-level
+        // file a host named is opened without confinement (the policy never judges it)
+        var attempt = RealPath.Open(key, exempt ? null : _policy.PlanFor(key, candidate.Origin), _hooks);
+        switch (attempt.Failure)
         {
-            handle = _hooks?.Open?.Invoke(key) ?? RealPath.OpenForRead(key);
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            // The file is missing (a dangling link included): the next candidate is tried
-            return null;
-        }
-        catch (UnauthorizedAccessException ex) when (Directory.Exists(key))
-        {
-            // Windows refuses to open a directory as a file; it exists, but it is not a file
-            _counted.Add(key);
-            return Outcome.Failed(FileReferenceFailureKind.NotARegularFile, null, ex);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            // Any other failure to open an existing file is a located read failure that ends the search
-            _counted.Add(key);
-            return Outcome.Failed(FileReferenceFailureKind.CannotRead, null, ex);
+            case OpenFailure.Missing:
+                // The file is missing (a dangling link included): the next candidate is tried
+                return null;
+            case OpenFailure.NotRegularFile:
+                // A directory, a device, a named pipe: it exists, but it is not a file
+                _counted.Add(key);
+                return Outcome.Failed(FileReferenceFailureKind.NotARegularFile, null, attempt.Cause);
+            case OpenFailure.Refused:
+                _counted.Add(key);
+                throw Denied(
+                    shown,
+                    key,
+                    RealPath.TryGetRealPathForDiagnostics(key),
+                    FileAccessDecision.Deny(attempt.Reason!, attempt.Hint),
+                    attempt.Cause);
+            case OpenFailure.InvalidPath:
+                _counted.Add(key);
+                return Outcome.Failed(FileReferenceFailureKind.InvalidPath, null, attempt.Cause);
+            case OpenFailure.Unreadable:
+                // Any other failure to open an existing file is a located read failure that ends the search
+                _counted.Add(key);
+                return Outcome.Failed(FileReferenceFailureKind.CannotRead, null, attempt.Cause);
         }
 
         // From here on the file was opened: it counts, whatever the outcome
         _counted.Add(key);
-        using (handle)
+        using var file = attempt.File!;
+
+        // The facts come from the open file, never from the name: whatever happens to the name after the open does not
+        // change what the policy sees or what is read
+        _hooks?.AfterOpen?.Invoke(key);
+        var realPath = _hooks?.RealPathOf is { } realPathOf ? realPathOf(file.FinalPath) : file.FinalPath;
+
+        // A local path that leads to a network share (a link to a UNC target) is refused under every policy; a path the
+        // host placed on a network drive or share itself is not. Where the real path is unknown, a restrictive policy
+        // fails closed below, and the default policy reads the file
+        if (!exempt && OperatingSystem.IsWindows() && realPath is not null
+            && RealPath.IsNetworkLocation(realPath) && !RealPath.IsNetworkLocation(key))
         {
-            // The facts come from the handle, never from the name: whatever happens to the name after the open does
-            // not change what the policy sees or what is read
-            _hooks?.AfterOpen?.Invoke(key);
-            var facts = RealPath.Inspect(handle);
-            var realPath = _hooks?.RealPathOf is { } realPathOf ? realPathOf(handle) : facts.FinalPath;
-
-            // A local path that leads to a network share (a link to a UNC target) is refused under every policy; a path
-            // the host placed on a network drive or share itself is not. Where the real path is unknown, a restrictive
-            // policy fails closed below, and the default policy reads the file
-            if (!exempt && OperatingSystem.IsWindows() && realPath is not null
-                && RealPath.IsNetworkLocation(realPath) && !RealPath.IsNetworkLocation(key))
-            {
-                return Outcome.Failed(FileReferenceFailureKind.NetworkPath, realPath, null);
-            }
-
-            // Only a handle known to be a regular file is read: a directory, a device, a pipe, or a handle whose type the
-            // platform cannot tell is refused under every policy (fail closed)
-            var isRegularFile = _hooks?.IsRegularFileOf is { } isRegularFileOf ? isRegularFileOf(handle) : facts.IsRegularFile;
-            if (isRegularFile != true)
-            {
-                return Outcome.Failed(FileReferenceFailureKind.NotARegularFile, realPath, null);
-            }
-
-            // A restrictive policy compares the real path exactly, letter case included, so it gets the spelling stored
-            // on disk, and only once that spelling is confirmed to name the open file. An unconfirmed spelling is denied;
-            // for the top-level file it is remembered and denied when a reference reaches the file. A top-level file
-            // that leads to a network location is refused then anyway, so its spelling is not looked up
-            var unconfirmed = false;
-            if (_policy.RequiresRealPath && realPath is not null
-                && !(exempt && OperatingSystem.IsWindows() && RealPath.IsNetworkLocation(realPath) && !RealPath.IsNetworkLocation(key)))
-            {
-                var confirmed = ConfirmRealPath(handle, realPath);
-                if (confirmed is null && !exempt)
-                {
-                    throw Denied(shown, key, realPath, UnconfirmedSpelling, null);
-                }
-
-                unconfirmed = confirmed is null;
-                realPath = confirmed ?? realPath;
-            }
-
-            // A restrictive policy is never consulted without the real path: unknown means refused (fail closed). The
-            // top-level file is not judged by the policy at all
-            if (!exempt && _policy.RequiresRealPath)
-            {
-                if (realPath is null)
-                {
-                    return Outcome.Failed(FileReferenceFailureKind.RealPathUnavailable, null, null);
-                }
-
-                CheckPolicy(candidate, shown, relativeTo, realPath, snapshot);
-            }
-
-            var outcome = Read(handle, candidate, realPath);
-            return exempt && outcome.File is not null ? outcome with { Exempt = true, RealPathUnconfirmed = unconfirmed } : outcome;
+            return Outcome.Failed(FileReferenceFailureKind.NetworkPath, realPath, null);
         }
-    }
 
-    /// <summary>
-    ///     Gets the real path of an open handle in the letter case stored on disk, confirmed to name the open file.
-    /// </summary>
-    /// <param name="handle">The open handle.</param>
-    /// <param name="realPath">The real path reported for the handle.</param>
-    /// <returns>The confirmed spelling, or <see langword="null"/> when it cannot be confirmed (the caller denies).</returns>
-    private string? ConfirmRealPath(SafeFileHandle handle, string realPath)
-    {
-        var exact = _hooks?.ExactPathOf is { } exactPathOf ? exactPathOf(realPath) : RealPath.GetExactPathName(realPath);
-        return RealPath.TryConfirmExactPath(handle, realPath, exact);
+        // A restrictive policy is never consulted without the real path: unknown means refused (fail closed). The
+        // top-level file is not judged by the policy at all
+        if (!exempt && _policy.RequiresRealPath)
+        {
+            if (string.IsNullOrEmpty(realPath))
+            {
+                return Outcome.Failed(FileReferenceFailureKind.RealPathUnavailable, null, null);
+            }
+
+            CheckPolicy(candidate, shown, relativeTo, realPath, snapshot);
+        }
+
+        var reduced = _hooks?.ReducedGuaranteesOf is { } reducedOf ? reducedOf(key) : attempt.ReducedGuarantees;
+        var outcome = Read(file.Stream, candidate, realPath, reduced);
+        return exempt && outcome.File is not null ? outcome with { Exempt = true } : outcome;
     }
 
     /// <summary>
@@ -597,9 +589,7 @@ public sealed partial class FileReferenceResolver
         {
             if (!_folderLocations.TryGetValue(anchor, out var location))
             {
-                location = _hooks?.DirectoryLocationOf is { } locationOf
-                    ? locationOf(anchor)
-                    : RealPath.TryGetExactCanonicalDirectory(anchor);
+                location = _hooks?.DirectoryLocationOf is { } locationOf ? locationOf(anchor) : RealPath.TryGetFolderLocation(anchor);
                 _folderLocations[anchor] = location;
             }
 
@@ -610,24 +600,24 @@ public sealed partial class FileReferenceResolver
     }
 
     /// <summary>
-    ///     Reads an approved file from its open handle.
+    ///     Reads an approved file from its open stream.
     /// </summary>
-    /// <param name="handle">The open handle; disposed by the caller.</param>
+    /// <param name="stream">The stream of the open file; disposed by the caller.</param>
     /// <param name="candidate">The candidate: its key and the origin of its chain.</param>
     /// <param name="realPath">The real path, or <see langword="null"/>.</param>
+    /// <param name="reducedGuarantees">Whether the file was opened with reduced guarantees.</param>
     /// <returns>The outcome.</returns>
-    private Outcome Read(SafeFileHandle handle, Candidate candidate, string? realPath)
+    private Outcome Read(Stream stream, Candidate candidate, string? realPath, bool reducedGuarantees)
     {
         // Once the file is open it exists: a failure while reading it - even one spelled "not found" - is a read failure
         try
         {
-            using var stream = new FileStream(handle, FileAccess.Read, bufferSize: 1);
             var bytes = ReadBounded(stream, _options.MaxFileBytes, _cancellation);
             var key = candidate.Key;
             return bytes is null
                 ? Outcome.Failed(FileReferenceFailureKind.TooLarge, realPath, null)
                 : new Outcome(
-                    new FileReference(key, realPath, Path.GetDirectoryName(key)!, bytes, false, candidate.Origin),
+                    new FileReference(key, realPath, Path.GetDirectoryName(key)!, bytes, false, candidate.Origin, reducedGuarantees),
                     null,
                     realPath,
                     null);
@@ -719,6 +709,7 @@ public sealed partial class FileReferenceResolver
             FileReferenceFailureKind.RealPathUnavailable => "the real path of the opened file cannot be determined on this system",
             FileReferenceFailureKind.NotARegularFile => "it is not a regular file",
             FileReferenceFailureKind.NetworkPath => "it leads to a network location",
+            FileReferenceFailureKind.InvalidPath => "the path form is not permitted",
             _ => null,
         };
         throw new FileReferenceException(kind, shown, reason, outcome.Cause)
@@ -816,12 +807,6 @@ public sealed partial class FileReferenceResolver
         ///     and the policy; a later reference to it applies them.
         /// </summary>
         public bool Exempt { get; init; }
-
-        /// <summary>
-        ///     Gets a value indicating whether the on-disk spelling of the real path of the top-level file could not be
-        ///     confirmed to name the opened file; a later reference to it under a restrictive policy is denied.
-        /// </summary>
-        public bool RealPathUnconfirmed { get; init; }
 
         /// <summary>
         ///     Creates the outcome of a failure.

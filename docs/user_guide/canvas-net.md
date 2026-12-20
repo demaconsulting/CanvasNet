@@ -2152,169 +2152,6 @@ the same row-vector composition convention as `Gradient.WithTransform`.
   not finite, or when `xStep`/`yStep` is not finite or is zero; thrown by `WithTransform` when the
   composed transform has a non-finite component.
 
-### SandboxedFileResolver
-
-> **Obsolete.** The `SandboxedFileResolver`, `SandboxOptions`, `SandboxedFile`, `SandboxException` and
-> `SandboxFailureKind` types are marked `[Obsolete]` (a compiler warning) and will be removed in the next major
-> release. Their behavior is unchanged and race-free. Use [`FileReferenceResolver` and
-> `FileAccessPolicy`](#filereferenceresolver-and-fileaccesspolicy) instead; the
-> [migration section](#migrating-from-the-folder-sandbox) shows the policy that keeps the old confinement.
-
-```csharp
-namespace DemaConsulting.CanvasNet.Files;
-
-public sealed record SandboxOptions
-{
-    public string? BaseDirectory { get; init; }
-    public IReadOnlyList<string> SearchPaths { get; init; }      // default: empty
-    public Func<string, Stream?>? FileResolver { get; init; }
-    public long MaxFileBytes { get; init; }                      // default: 16 MiB
-    public int? MaxFiles { get; init; }                          // default: no limit
-}
-
-public sealed class SandboxedFileResolver
-{
-    public SandboxedFileResolver(SandboxOptions options, CancellationToken cancellationToken = default);
-    public bool HasSource { get; }
-    public StringComparer KeyComparer { get; }
-    public SandboxedFile? Resolve(string path, SandboxedFile? relativeTo = null);
-}
-
-public sealed class SandboxedFile
-{
-    public string Key { get; }
-    public string Directory { get; }
-    public string Root { get; }
-    public ReadOnlyMemory<byte> Content { get; }
-}
-
-public sealed class SandboxException : Exception
-{
-    public SandboxFailureKind Kind { get; }
-    public string Path { get; }
-    public string? Detail { get; }
-}
-
-public enum SandboxFailureKind
-{
-    EmptyPath, ControlCharacter, ColonInPath, AbsolutePath, OutsideRoot,
-    ThroughLink, LinkCheckFailed, CannotRead, TooLarge, InvalidRoot, TooManyFiles,
-}
-```
-
-`SandboxedFileResolver` turns an **untrusted relative path** (the text of an include directive, a data URL, a
-manifest entry) into the bytes of a file that is guaranteed to lie inside directories you chose, and refuses
-everything else. The Vega-Lite and OpenSCAD packages no longer use it: they read their files through
-`FileReferenceResolver`.
-
-`Resolve` looks for the path in `relativeTo`'s directory when you pass the file a reference came from (it must have been
-returned by this resolver or one with the same roots, or `Resolve` throws `ArgumentException`; so a
-nested reference starts where the referring file lives), otherwise in `BaseDirectory`, and then in each entry of
-`SearchPaths`, in order; the list is copied when the resolver is created. The first file that exists wins. It returns
-`null` when no candidate exists (a missing
-file is not an error). A backslash is the same as a slash. Each root is trusted, including a root you reach
-through a link; the files below it are not:
-
-- An empty or white-space path, an absolute path (a leading slash or backslash, UNC), a drive letter or any colon,
-  and any control character (C0, DEL, or C1) are refused before anything is touched. A `..` that would leave the
-  root the path is derived from is refused (`OutsideRoot`), even when the target exists; `.` and `..` that stay
-  inside the root are normalized.
-- A file that is, or lies below, a **symbolic link or junction** inside a root is refused (`ThroughLink`),
-  whatever the link points to, and a link that points nowhere is a link, not a missing file. If the link check
-  itself fails, the file is refused (`LinkCheckFailed`). To use linked content, name the real directory as a search
-  path.
-- A directory where a file is expected, a file that cannot be opened (for lack of permission, for example), and a
-  stream that fails are `CannotRead` - never "missing". Files are opened read-only and tolerate other programs
-  reading, writing, renaming, or deleting them at the same time.
-- At most `MaxFileBytes` bytes are read; a longer file (or a stream that never ends) is `TooLarge`. The bytes
-  come back in `SandboxedFile.Content`; decoding them is up to you.
-- Set `MaxFiles` to cap the number of **distinct files** one resolver reads. A file already read (also through
-  another spelling) never counts again and a file that does not exist does not count, while a file that is too large
-  or cannot be read does count (it was opened or requested); once the cap is reached, a new
-  file is refused with `TooManyFiles` **before it is opened or the callback is asked for it**.
-- With a `FileResolver` callback the file system is never touched: the callback receives the normalized logical
-  path (first under the logical root, then under each valid `SearchPaths` entry used as a prefix), on the calling
-  thread, at most once per path (also when the path is reached through different search-path prefixes), and returns
-  a readable stream (disposed by the resolver) or `null`. A callback
-  that throws, or whose stream fails, is `CannotRead` - even when what it throws is itself a `SandboxException`,
-  which can never pass through with another kind; a cancellation passes through unchanged.
-
-Every refusal is a `SandboxException`. Branch on `Kind` (never on the message): `Detail` is the reason phrase of
-a path-text failure (`the path is empty`, ...) or, for `ThroughLink`, the link's path relative to its root, and
-`Path` is the path as written (control characters replaced) for the path-text kinds and `OutsideRoot`, and
-otherwise the file's full path. **The message never contains a host directory** and is safe to show to the author
-of the path; `Path` of a file failure is the full path, so show it only to trusted callers, and the cause (when
-there is one) is the inner exception. An already canceled `CancellationToken` throws
-`OperationCanceledException` before anything is read.
-
-Each distinct file is read **once per resolver** (per root it is reached through, so the link checks of every root
-always run), and a miss or a too-large file is remembered too (it is not opened again), so a resolver serves one logical
-operation (one render, one document) and is then dropped. **An instance is not thread-safe**: use one per
-operation, or serialize access. `SandboxOptions` and the returned `SandboxedFile` are immutable and may be
-shared. Use `resolver.KeyComparer` to decide whether two `Key` values name the same file: it is ordinal in both
-modes (earlier releases ignored letter case for full paths on Windows and macOS). A folder may be case-sensitive on
-every system, so `a.txt` and `A.txt` are two keys; on a case-insensitive volume such spellings of one file are each
-checked, read, and counted against `MaxFiles` on their own, which costs an extra read and fails safe.
-
-**Security note.** The sandbox protects against path-based escapes and against a link swapped into the tree after
-its check: before a single byte is read, the **open file** is verified - its real path, asked of the operating
-system for the open handle (not the name), must be the root's real location followed by the path below the root,
-otherwise the file is `ThroughLink`; the root's real location is captured before the file is looked up, so a root
-renamed and replaced by a link meanwhile is refused too. Where the system cannot tell the real path of an open file,
-the file is
-refused (`LinkCheckFailed`), also when the real location of the root cannot be determined (a root you may search
-but not read has one). Devices and named pipes below a root are `CannotRead`, and opening a named pipe never
-blocks. A hard link to a file outside the directories is still read like any other file (a hard link is the file
-itself), so point the sandbox only at directories that untrusted parties cannot write to, or serve the files
-yourself with `FileResolver`.
-
-```csharp
-using System.Text;
-using DemaConsulting.CanvasNet.Files;
-
-var resolver = new SandboxedFileResolver(new SandboxOptions
-{
-    BaseDirectory = "/srv/site/content",
-    SearchPaths = ["/srv/site/shared"],
-    MaxFileBytes = 1_000_000,
-});
-
-try
-{
-    // "path" came from an untrusted document
-    var file = resolver.Resolve(path);
-    if (file is null)
-    {
-        Console.WriteLine("Not found.");
-    }
-    else
-    {
-        var text = Encoding.UTF8.GetString(file.Content.Span);
-
-        // A reference inside that file starts in the file's own directory
-        var included = resolver.Resolve("parts/header.txt", relativeTo: file);
-    }
-}
-catch (SandboxException ex) when (ex.Kind == SandboxFailureKind.ThroughLink)
-{
-    Console.WriteLine($"Links are not followed: {ex.Detail}");
-}
-catch (SandboxException ex)
-{
-    Console.WriteLine(ex.Message); // safe to show: names no host directory
-}
-```
-
-**Exceptions:**
-
-- `ArgumentNullException`: Thrown by the constructor when `options` or its `SearchPaths` is null, and by `Resolve`
-  when `path` is null.
-- `ArgumentOutOfRangeException`: Thrown by the constructor when `MaxFileBytes` is not positive or `MaxFiles` is
-  negative.
-- `ArgumentException`: Thrown by `Resolve` when `relativeTo` was not resolved through one of this resolver's own roots.
-- `SandboxException`: Thrown by `Resolve` for every refusal and read failure described above.
-- `OperationCanceledException`: Thrown by `Resolve` when the token is canceled.
-
 ### FileReferenceResolver and FileAccessPolicy
 
 ```csharp
@@ -2345,6 +2182,7 @@ public sealed class FileReference
     public string? RealPath { get; }    // the real path of the opened file
     public string Directory { get; }
     public ReadOnlyMemory<byte> Content { get; }
+    public bool ReducedGuarantees { get; }  // read from a network share or a file system not known to be local, accepted by naming the root
 }
 
 public abstract class FileAccessPolicy
@@ -2411,7 +2249,11 @@ be read is decided by the **file-access policy** in `FileAccess`:
 
 The policy is asked **after the file was opened and before a byte is read**, about the real path of the open file
 (`FileAccessRequest.RealPath`), and the bytes are read from that same open file. A link that another process swaps in
-or out after a check therefore cannot change what is read. `UnderRoots` also refuses a path written outside its
+or out after a check therefore cannot change what is read. A policy other than `AllowAll` also **confines the open
+itself** (the file is opened through [FileScope](https://github.com/demaconsulting/FileScope)): the path is walked from
+the allowed folders one name at a time without following a link, so a link swapped in while the path is being opened
+is refused as it is met (`UnderRoots` follows a link only while it stays inside an allowed folder; `NoSymlinks`
+refuses every link below its starting folder). `UnderRoots` also refuses a path written outside its
 folders before the file is opened. `UnderRoots` captures the real location of each folder **when you create the
 policy** and never looks it up again, so create the folders first: a folder that does not exist then allows no file,
 even once it exists. Likewise the folder `NoSymlinks` starts from is captured before the file is opened, so a trusted
@@ -2419,42 +2261,49 @@ folder that is renamed and replaced by a link while a file is being read cannot 
 trusts the deepest folder shared by the written path and the base
 directory or search path the chain of references started from - never a referring document's folder - and everything
 above it (so a linked home or temporary folder is fine), and refuses any link below it. Use it through `Combine`, not
-inside a `FromDelegate` function, where it cannot know its starting folder in advance and denies. A hard link is the
-file itself
-and is not detected.
+inside a `FromDelegate` function, where it cannot know its starting folder in advance and denies.
+
+**Hard links, network and mounted file systems.** Under `UnderRoots` and `NoSymlinks` (alone or combined) a file with
+more than one hard link is refused (`AccessDenied`, the file has more than one hard link): a hard link inside an
+allowed folder can be another name for a file outside every allowed folder, and the name gives no way to tell. A
+file on another mounted file system than the folder it is in (a bind mount inside an allowed folder) is refused for the
+same reason. A **network share** (or a file system that is not known to be local) is different under `UnderRoots`, alone
+or combined: naming a root that is on one is your consent, so the files under it are read with **reduced guarantees**.
+They are still confined to the allowed folders, but the checks that need a local file system (the refusal of a hard
+link, the guard against a link swapped in during the open) may not hold, so `FolderImageResolver` reports each picture
+read that way as the warning `image-reduced-guarantees` (`FolderImageResolver.ReducedGuaranteesCode`; the picture is
+drawn), and the format libraries report the other files they read through the same engine in their own warning
+channels (`FileReference.ReducedGuarantees`): `scad-include-reduced-guarantees` (`ScadDiagnosticCodes`),
+`plantuml-include-reduced-guarantees` (`PlantUmlDiagnosticCodes`) and `vl-data-reduced-guarantees` (Vega-Lite data
+files). A local root keeps every guarantee. `NoSymlinks` alone has no root you named, so a starting folder on a share is
+refused (`AccessDenied`, with a hint to use `UnderRoots` or the default policy), and a folder you did not name is never
+accepted on a share.
+The default policy and a policy made with `FromDelegate` are not confined and read hard-linked files and files on any
+file system. Earlier releases read hard-linked files under every policy.
 
 **Letter case.** The real path of an opened file is compared with the folders **exactly, letter case included**, on
 every system: a folder whose name differs from an allowed folder only in letter case is outside it, because on a
 case-sensitive volume or directory (Linux, case-sensitive APFS on macOS, a Windows directory with case sensitivity
 enabled) it is another folder. Every side of the comparison is in the letter case stored on disk: `UnderRoots` captures
 each folder's real location in that case, and the resolver hands the policy the real path of the open file
-(`FileAccessRequest.RealPath`) in that case too, after confirming that this spelling names the opened file through no
-link (by its volume serial number and file identifier on Windows - the 128-bit identifier where the volume reports it,
-as ReFS does - and its device and inode on Linux and macOS). So on a case-insensitive volume (the default on Windows and
-macOS) a folder or a reference written in another letter case still works. The fail-closed cases: a file whose stored
-spelling cannot be confirmed to name the opened file - for example on a file system that reports the spelling a file was
-opened with and holds several names that differ only in letter case, or a spelling that reaches the file through a
-linked folder another process created meanwhile - is denied (`AccessDenied`, the letter case its real path has on disk
-cannot be confirmed to name the opened file); a folder whose entries cannot be listed keeps the name as written, which
-can only deny; and in a case-sensitive folder a name written in another letter case than a stored entry names no file,
-so it is kept as written (it is matched to the stored entry only when both spellings open the same entry, which is what
-a case-insensitive folder does). Only the check of the path as written before the open keeps the system's rule
-(case-insensitive on Windows and macOS). A policy you call yourself with `Check` must get `RealPath` in its on-disk
-letter case.
+(`FileAccessRequest.RealPath`) in that case too (the final path FileScope reports for the open file). So on a
+case-insensitive volume (the default on Windows and macOS) a folder or a reference written in another letter case still
+works. A folder whose entries cannot be listed keeps the name as written, which can only deny. Only the check of the
+path as written before the open keeps the system's rule (case-insensitive on Windows and macOS). A policy you call
+yourself with `Check` must get `RealPath` in its on-disk letter case.
 
 Under **every** policy the resolver refuses a referenced network path (`\\server\share`, `//host`) as `NetworkPath`, a
-device path
-(`\\?\`, `\\.\`), on Windows a reserved device name in any component (`CON`, `PRN`, `AUX`, `NUL`, `COM0`-`COM9`,
-`LPT0`-`LPT9` and their superscript-digit forms, `CONIN$`, `CONOUT$`, in any letter case and also with an extension
-such as `NUL.txt`, trailing spaces or dots), or an alternate data stream (any colon other than a Windows drive) as
-`InvalidPath`, a control
-character, and anything that is not a regular file (a directory, a device such as `/dev/zero`, a named pipe, which never
-blocks the open) as `NotARegularFile`, and it keeps `MaxFileBytes` and `MaxFiles`. A policy other than `AllowAll` needs
-the real path of the open file: Windows, Linux (with `/proc` mounted), and macOS provide it (on Windows also on a volume
-mounted on a folder or without a drive letter, where the real paths of the roots and the files are in the
-`\\?\Volume{GUID}\` form and are compared like any other); elsewhere such a policy
-refuses every file with `RealPathUnavailable`. A policy that throws or returns no decision denies the file. These
-refusals are about the files a document references; the top-level file you name yourself is opened as given.
+device path (`\\?\`, `\\.\`), on Windows a reserved device name in any component (`CON`, `PRN`, `AUX`, `NUL`,
+`COM0`-`COM9`, `LPT0`-`LPT9` and their superscript-digit forms, `CONIN$`, `CONOUT$`, in any letter case and also with an
+extension such as `NUL.txt`, trailing spaces or dots), or an alternate data stream (any colon other than a Windows
+drive) as `InvalidPath`, a control character, and anything that is not a regular file (a directory, a device such as
+`/dev/zero`, a named pipe, which never blocks the open) as `NotARegularFile`, and it keeps `MaxFileBytes` and
+`MaxFiles`. Windows spellings that FileScope never opens (a short 8.3 name that cannot be expanded because it names
+nothing, and the `\\?\Volume{GUID}\` form of a base directory) are `InvalidPath`; the short names that exist are
+expanded by the framework, and the `\\?\C:\` form of a drive path works. The real path of the open file is always
+available (FileScope reports it on Windows, Linux and macOS), so `RealPathUnavailable` is reported only if the system
+returns none. A policy that throws or returns no decision denies the file. These refusals are about the files a document
+references; the top-level file you name yourself is opened as given.
 
 On Windows, a path written as a local path whose opened file lies on a network share (a symbolic link to a UNC
 target) is refused under every policy as `NetworkPath`; files you place on a mapped network drive or share yourself
@@ -3026,7 +2875,8 @@ var send = resolution?.Positions?.SingleOrDefault()?.Pixel;   // in the pixels o
 ## Migrating from the Folder Sandbox
 
 > **Breaking change.** Linked files are no longer confined to the folder of the document by default. They are read
-> the way Pandoc reads them. To keep the old confinement, set the file-access policy of the operation:
+> the way Pandoc reads them, and the obsolete `SandboxedFileResolver` family was removed (see item 8 below). To keep
+> the old confinement, set the file-access policy of the operation:
 >
 > ```csharp
 > FileAccess = FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(folder), FileAccessPolicy.NoSymlinks)
@@ -3059,8 +2909,12 @@ What changed:
 7. **Every resource limit is unchanged:** `MaxDepth` 4, cycle detection (now by real path, so a cycle through a link is
    caught), `MaxImages` 64 and the load counts, `MaxDecodedPixels` and the painted-pixel budgets, `MaxFileBytes`
    16 MiB, `MaxDataBytes` and `MaxDataFiles`, `MaxIncludeDepth` and `MaxIncludedFiles`, and the Mermaid `MaxImages`.
-8. **The folder sandbox is obsolete.** The `SandboxedFileResolver` family is marked `[Obsolete]` (a warning). Its
-   behavior is unchanged and race-free; it will be removed in the next major release.
+8. **The folder sandbox is removed (0.3.0).** The obsolete `SandboxedFileResolver`, `SandboxOptions`, `SandboxedFile`,
+   `SandboxException` and `SandboxFailureKind` types no longer exist. Use `FileReferenceResolver` with the policy above:
+   its `FileReferenceException` and `FileReferenceFailureKind` replace `SandboxException` and `SandboxFailureKind`
+   (`ThroughLink` and `OutsideRoot` are `AccessDenied` with the policy name and reason), `FileReferenceOptions`
+   replaces `SandboxOptions` (the same base directory, search paths, callback and limits), and `FileReference`
+   replaces `SandboxedFile`.
 9. **New diagnostics:** the warning `image-access-denied` for a link the policy denies, and the Viewer error code
    `file-access-denied` (`ErrorCodes.FileAccessDenied`) for a denied include or data file, and for a denied link in
    strict mode.
@@ -3070,6 +2924,17 @@ What changed:
     everything under the current folder, so for a document you do not trust name its folder with `--allow-root`), and
     the Pandoc filter opts in with `CANVASNET_FILE_ACCESS`
     and `CANVASNET_ROOTS`. See *File Access* in the tool user guide and `canvasnet help files`.
+11. **File access runs on FileScope (0.3.0).** The confinement of the built-in policies is now enforced by the open
+    itself (`DemaConsulting.FileScope`, a new dependency of the core package): a link swapped in below an allowed folder
+    is refused as the path is opened, and under `UnderRoots` and `NoSymlinks` a file with more than one hard link and a
+    file in an allowed folder that cannot be resolved are denied (`AccessDenied`), where earlier releases read them. A
+    file on a network share or a file system that is not known to be local is denied under `NoSymlinks` alone; under
+    `UnderRoots` it is read with reduced guarantees when you named a root on it, and `FolderImageResolver` reports each
+    picture read that way as the warning `image-reduced-guarantees`. The default policy and `FromDelegate` are
+    not confined and behave as before, except that a file opened by the resolver can no longer be renamed or deleted by
+    another process on Windows while it is being read, and the `\\?\Volume{GUID}\` form of a base directory is
+    `InvalidPath`. The public types and the failure kinds are unchanged; the output files of the tool and the viewer are
+    written through temporary files in their folder and the same-file rule compares file identity.
 
 ## Examples
 

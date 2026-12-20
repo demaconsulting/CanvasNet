@@ -121,7 +121,8 @@ of the caller, a scale out of range with `usage-error` (the validator of `Source
    (with the byte order mark of the input), checks it against `MaxOutputBytes` (`size-limit`) and against the budgets of
    the SVG reader (`CheckReadable`: no more than 5,000,000 characters that are not embedded image data and 67,108,864
    characters of embedded image data, counted as the reader counts them, `size-limit`), writes it to a temporary
-   file next to the output, and publishes it with `ImageWriter.PublishAll`. Otherwise nothing is written.
+   file next to the output (created exclusively through FileScope's `Scope.CreateNew`, which also creates the missing
+   folders and never follows a link), and publishes it with `ImageWriter.PublishAll`. Otherwise nothing is written.
 
 **NotDrawnNested(path, requested)**: the links an embedded SVG file shows are asked of the resolver's scopes, not of the
 Recorder, so they are read from `FolderImageResolver.Requested`: each entry that was drawn (it has a `Name`) and is an
@@ -411,6 +412,8 @@ through `SourceLoader.Read`, with the message `'holder' embeds 'href': ...`). `A
   `KindOfName`), `Read` (the mapping of library exceptions), `FindOptionProblem` (the scale), `CanWriteSvg` and
   `LoadSvgOutput` (the SVG of a picture, through `LoaderImageSource` and the `VectorSink`), and `SvgModelNotes`.
 - **ImageWriter** - `CheckTarget`, `StagedOutput`, and `PublishAll`.
+- **DemaConsulting.FileScope** (OTS) - `Scope.CreateNew`, which creates the staged copy; a `PathException` or
+  `PathAccessException` of it is reported as `output-write-failed` like an `IOException`.
 - **CanvasNetSvg** - the public document model (`SvgDocument` and its nodes, `SvgStyle`) and, through friend access,
   the side table (`SvgNotes`), `SvgLimits`, `SvgReader` and `SvgWriter` (the only reading and writing of a drawing),
   and `SvgModelRenderer` with `SvgLoadOptions.ImageResolver` and

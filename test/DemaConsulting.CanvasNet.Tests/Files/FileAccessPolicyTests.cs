@@ -91,6 +91,38 @@ public class FileAccessPolicyTests
     }
 
     /// <summary>
+    ///     Validates that a root that did not exist when the policy was created denies a request inside it before any
+    ///     open even when another root exists, alone and combined with the no-symlinks policy, while a file in the
+    ///     existing root is not denied by the pre-check.
+    /// </summary>
+    [Fact]
+    public void FileAccessPolicy_UnderRoots_OneExistingAndOneMissingRoot_DeniesTheMissingRootBeforeTheOpen()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        var live = Directory.CreateDirectory(directory.Combine("live")).FullName;
+        var dead = Path.GetFullPath(directory.Combine("dead"));
+        var roots = FileAccessPolicy.UnderRoots(live, dead);
+        var combined = FileAccessPolicy.Combine(roots, FileAccessPolicy.NoSymlinks);
+        Directory.CreateDirectory(dead);
+
+        // Act
+        var inDead = roots.PreCheck(Path.Join(dead, "a.txt"));
+        var combinedInDead = combined.PreCheck(Path.Join(dead, "a.txt"));
+        var inLive = roots.PreCheck(Path.Join(live, "a.txt"));
+        var combinedInLive = combined.PreCheck(Path.Join(live, "a.txt"));
+
+        // Assert
+        Assert.NotNull(inDead);
+        Assert.False(inDead.IsAllowed);
+        Assert.Contains("did not exist", inDead.Reason, StringComparison.Ordinal);
+        Assert.NotNull(combinedInDead);
+        Assert.False(combinedInDead.IsAllowed);
+        Assert.Null(inLive);
+        Assert.Null(combinedInLive);
+    }
+
+    /// <summary>
     ///     Validates that a root that did not exist when the policy was created allows nothing, even once it exists: its
     ///     real location was not captured, and the policy never resolves it by name later (fail closed).
     /// </summary>
@@ -108,8 +140,11 @@ public class FileAccessPolicyTests
         var early = policy.PreCheck(file);
         var decision = policy.Check(Request(root, file, Path.Join(FileTestSupport.Canonical(root), "a.txt")));
 
-        // Assert: the written path is inside, so the pre-check lets the open go ahead; the check after it denies
-        Assert.Null(early);
+        // Assert: the written path is inside the dead root, so the pre-check already denies it (nothing is opened to find
+        // out), and so does the check after the open
+        Assert.NotNull(early);
+        Assert.False(early.IsAllowed);
+        Assert.Equal("the allowed root it is in did not exist when the policy was created, so it allows nothing", early.Reason);
         Assert.False(decision.IsAllowed);
         Assert.Equal("the allowed root it is in did not exist when the policy was created, so it allows nothing", decision.Reason);
         Assert.NotNull(decision.Hint);

@@ -66,20 +66,26 @@ differs; an absolute name is collapsed and used when it opens, and a relative na
 order; the first file that opens is returned, otherwise `null`. There is no containment check: the filter is not a
 security boundary.
 
-**FileExists(path)** opens the file for reading with `FileShare.ReadWrite | FileShare.Delete` (Lua `io.open(path,
-"rb")`); **ReadFile(path)** reads its bytes. These two are the only members that touch the file system.
+**FileExists(path)** opens the file for reading and closes it again (Lua `io.open(path, "rb")`) with FileScope's
+`Scope.TryOpenRead`, which opens it with read and write sharing; **ReadFile(path)** reads its bytes with
+`Scope.TryReadAllBytes`. These two are the only members that touch the file system. The scope is trusted: a link is
+followed, as the Lua filter followed it.
 
 #### Error Handling
 
-No member throws for a path. `FileExists` returns `false`, and `ReadFile` returns `null`, for an `IOException`,
-`UnauthorizedAccessException`, `ArgumentException`, or `NotSupportedException` (a folder, a missing or unreadable file,
+No member throws for a path. `FileExists` returns `false`, and `ReadFile` returns `null`, when FileScope reports that
+the file cannot be opened or read, and for an `IOException`,
+`UnauthorizedAccessException`, `ArgumentException`, `NotSupportedException`, or a FileScope `PathException` or
+`PathAccessException` (a folder, a missing or unreadable file,
 or a malformed path). The other members are pure functions that return `null` (or the text unchanged) when a rule does
 not apply. All members are safe to call from several threads at once.
 
 #### Dependencies
 
-- **.NET base class library** - `System.Text.Encoding` for the UTF-8 bytes, `FileStream` and `File` for the two file
-  system reads.
+- **DemaConsulting.FileScope** (OTS) - a trusted `Scope`: `TryOpenRead` (`FileExists`) and `TryReadAllBytes`
+  (`ReadFile`), the two file system reads. A failure, also a FileScope `PathException` or `PathAccessException`, is
+  reported as `false` or `null`.
+- **.NET base class library** - `System.Text.Encoding` for the UTF-8 bytes.
 
 #### Callers
 

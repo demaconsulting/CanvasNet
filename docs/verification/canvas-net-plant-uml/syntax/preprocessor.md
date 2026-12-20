@@ -88,7 +88,8 @@ them kept.
 **Tests**: `PreprocessorIncludeTests.PlantUmlPreprocessor_Include_ReadsTheFileInPlace`,
 `PreprocessorIncludeTests.PlantUmlPreprocessor_Include_RepeatsFollowTheDirective`,
 `PreprocessorIncludeTests.PlantUmlPreprocessor_Include_FailuresAreLocated`,
-`PreprocessorIncludeTests.PlantUmlPreprocessor_Include_DeniedFile_CarriesTheRefusal`
+`PreprocessorIncludeTests.PlantUmlPreprocessor_Include_DeniedFile_CarriesTheRefusal`,
+`PreprocessorIncludeTests.PlantUmlPreprocessor_Include_ReadWithReducedGuarantees_IsAWarningAtEveryDirective`
 
 In a temporary folder: asserts that a fragment in a subfolder sets a variable the text uses and includes the block of a
 tagged file relative to its own folder, with the included statement located at `more.iuml:2:1`; that a second
@@ -96,7 +97,10 @@ tagged file relative to its own folder, with the included statement located at `
 twice, and that a second `!include_once` is `plantuml-include-failed` at its line; that a missing file (at its line and
 column), a text without a folder (with a hint naming `BaseDirectory`), and a file that is not valid UTF-8 are
 `plantuml-include-failed` with hints; and that a file outside the roots of the policy is refused with the
-`FileReferenceException` of the denial as the inner exception and a message without the host folder.
+`FileReferenceException` of the denial as the inner exception and a message without the host folder; and that a file the
+engine read with reduced guarantees (a network share a roots policy accepted, simulated by the internal seam) is still
+included and is the warning `plantuml-include-reduced-guarantees` at each directive that reads it, with no warning for
+the same include from a local folder.
 
 ##### CanvasNetPlantUml-Syntax-Preprocessor-Limits: Size And Nesting Are Bounded
 

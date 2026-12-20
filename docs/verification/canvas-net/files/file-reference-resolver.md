@@ -15,20 +15,25 @@ for the file system, the in-memory `SandboxVirtualFiles` for callback mode, `Rec
 real behavior matters.
 
 The internal `FileOpenHooks` seams, supplied through an internal constructor that the test project reaches through the
-core assembly's `InternalsVisibleTo` grant, make the open and the handle deterministic without any privilege, lock or
-timing: `BeforeOpen` records the paths that are opened, `Open` replaces the opener (to raise an open failure, report
-"not found", or hand in a device handle), `AfterOpen` changes the directory tree between the open and the check, and
-`RealPathOf` replaces the real path reported for the handle (an outside path, an upper-cased path, or none), and
-`ExactPathOf` replaces the on-disk spelling computed for the real path (the path of another existing file, which the
-identity check must refuse).
+core assembly's `InternalsVisibleTo` grant, make the open deterministic without any privilege, lock or timing:
+`BeforeOpen` records the paths that are opened and changes the directory tree just before the open, `AfterOpen` changes
+it between the open and the check, `RealPathOf` replaces the real path reported for the open file (an outside path or
+none), and `DirectoryLocationOf` replaces the real location captured for a trusted folder (none, or a volume GUID
+path). The open itself is real: it goes through `DemaConsulting.FileScope`, so the refusals of the confined open (a link
+swapped in below an allowed folder, a hard-linked file) are produced by the package, not injected.
 
-The race-free check is proven without timing in `FileReferenceResolverRaceTests`: inside `AfterOpen` the opened file is
-moved away and its folder replaced by a junction or symbolic link to an outside folder (Windows does not allow renaming
-a folder above an open file, but it allows moving the file itself and deleting the emptied folder because the file is
-opened with delete sharing), or a link to an outside folder is removed and replaced by a real inside folder. Real links
-are created in `FileReferenceResolverLinkTests` with a directory symbolic link or, on Windows without the privilege, an
-NTFS junction (`mklink /J`), so these scenarios run on every system; only the file-link scenario skips on Windows when
-the host cannot create one, and its decision is also covered on every system by the injected real-path scenarios.
+The race-free check is proven without timing in `FileReferenceResolverRaceTests`: inside `BeforeOpen` a folder below the
+roots is replaced by a junction or symbolic link to an outside folder, and the open refuses the link (the `AfterOpen`
+seam that would have swapped the tree after the open is shown never to run); the root itself is renamed and replaced by
+such a link (a root is trusted, so the open reaches the outside file), and the policy denies the opened file against the
+real location captured earlier; inside `AfterOpen` the opened file is moved away and its folder replaced by a link to an
+outside folder, or a link to an outside folder is replaced by a real inside folder, and the decision still follows the
+file that was opened. The after-open move scenario skips on Windows, because FileScope opens a file without delete
+sharing, so an open file cannot be moved there. Real links are created in `FileReferenceResolverLinkTests` with a
+directory symbolic link or, on Windows without the privilege, an NTFS junction (`mklink /J`), so these scenarios run on
+every system; only the file-link scenario skips on Windows when the host cannot create one, and its decision is also
+covered on every system by the injected real-path scenarios. A hard link is created with the scratch-folder helper of
+FileScope and the scenario skips where the host cannot create one.
 
 Limits are verified at their exact boundary, the endless stream with a stream that never ends, and cancellation with a
 token that is already canceled. The named-pipe scenario resolves on the test thread with no time limit and no duration
@@ -43,10 +48,12 @@ Unit tests reside in `FileReferenceResolverTests.cs`, `FileReferenceResolverLink
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline on Windows, Linux, and macOS
 - **Mocking**: None; the in-memory file set, the temporary directories, the recording policy, and the open hooks are
-  real implementations of the unit's seams
-- **Files**: per-test temporary directories, deleted by the test
-- **Operating-system scenarios**: the null device (Windows), `/dev/null` and named pipes created with `mkfifo` (Linux
-  and macOS); each skips on the other systems and is linked with a source filter
+  real implementations of the unit's seams, and the open goes through the real `DemaConsulting.FileScope`
+- **Files**: per-test temporary directories, deleted by the test (the scratch folder of FileScope for hard links)
+- **Operating-system scenarios**: `/dev/null` and named pipes created with `mkfifo` (Linux and macOS), the volume GUID
+  base directory (Windows), a case-insensitive temporary folder (Windows and macOS) and the move of an open file (Linux
+  and macOS; Windows has no delete sharing); each skips on the other systems and is linked with a source filter where
+  its requirement needs the evidence of one system
 
 #### Acceptance Criteria
 
@@ -76,7 +83,7 @@ segments give the same instance; a drive path is absolute on Windows and invalid
 `FileReferenceResolver_Resolve_LegacyDeviceName_IsInvalidPathAndNoDeviceIsOpened` (Windows),
 `FileReferenceResolver_Resolve_LegacyDeviceNameWithExtendedLengthBaseDirectory_IsInvalidPathAndNoDeviceIsOpened`
 (Windows), `FileReferenceResolver_Resolve_DeviceNamespaceBaseDirectory_IsInvalidPathAndNothingIsOpened` (Windows),
-`FileReferenceResolver_Resolve_VolumeGuidBaseDirectory_ReadsTheFile` (Windows),
+`FileReferenceResolver_Resolve_VolumeGuidBaseDirectory_IsInvalidPathWhileTheDriveFormIsRead` (Windows),
 `RealPath_IsWindowsDeviceName_RecognizesEveryReservedSpelling`,
 `RealPath_IsOrdinaryExtendedPath_AcceptsOnlyDriveAndVolumeRoots`
 
@@ -97,7 +104,9 @@ that a reserved name under the extended-length base directory (`NUL.txt`) is an 
 paths map no device names; only `\\?\` paths are opened. With a base directory in any other device namespace
 (`\\?\GLOBALROOT\Device\HarddiskVolume1\docs`, `\\?\UNC\server\share\docs`, `\\?\pipe\docs`, `\\.\C:\docs`), a relative
 reference and one climbing with `..` are `InvalidPath` ("the path names a device") and nothing is opened. With a base
-directory spelled with the volume GUID of the temporary folder's drive (from `mountvol`), a file is read. A theory over
+directory spelled with the volume GUID of the temporary folder's drive (from `mountvol`), a reference is `InvalidPath`,
+because FileScope refuses every device-namespace spelling except the extended-length drive form, while the same
+folder given as `\\?\` followed by its drive path is read. A theory over
 spellings (pure text, every system) asserts that only `\\?\` followed by a drive or a 36-character volume GUID is an
 ordinary extended-length path, and that `\\?\`, `\\.\`, `\??\` and `//?/` paths are in a device namespace while drive,
 UNC and Unix paths are not.
@@ -105,11 +114,12 @@ UNC and Unix paths are not.
 ##### CanvasNet-Files-FileReferenceResolver-MissingFiles: Not Found Is Not a Failure
 
 **Tests**: `FileReferenceResolver_Resolve_MissingFileAndDanglingLink_ReturnNull`,
-`FileReferenceResolver_Resolve_FileNotFoundFromOpen_TriesTheNextCandidate`,
+`FileReferenceResolver_Resolve_MissingInTheFirstCandidate_TriesTheNextCandidate`,
 `FileReferenceResolver_Resolve_NoSource_ReturnsNullAndHasSourceIsFalse`
 
 A missing file and a dangling directory link are `null`, and with a search path that has the file the search falls
-through to it; "not found" from the open tries the next candidate; a resolver without a source finds nothing.
+through to it; a file that is missing in the first candidate (the base directory) is a miss, so the next candidate
+(a search path) is tried and read; a resolver without a source finds nothing.
 
 ##### CanvasNet-Files-FileReferenceResolver-PolicyEvaluation: What the Policy Is Asked and How Its Answer Is Used
 
@@ -186,11 +196,11 @@ that is itself a network location is covered by `RealPath-NetworkLocation` and b
 path. The short form `file:/tmp/a%20b.png` and the long form `file:///tmp/a%20b.png` give the same, percent-decoded
 local path on every platform.
 
-##### CanvasNet-Files-FileReferenceResolver-RaceFree: The Decision Follows the Open Handle
+##### CanvasNet-Files-FileReferenceResolver-RaceFree: The Decision Follows the Open File
 
-**Tests**: `FileReferenceResolver_Resolve_FileMovedAndFolderSwappedForOutsideLinkAfterOpen_IsAllowedWithOriginalBytes`,
-`FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsAccessDeniedUnderUnderRoots`,
-`FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsAccessDeniedUnderNoSymlinks`,
+**Tests**: `FileReferenceResolver_Resolve_FileMovedAndFolderSwappedForOutsideLinkAfterOpen_IsAllowedWithOriginalBytes`
+(Linux, macOS),
+`FileReferenceResolver_Resolve_OutsideLinkReplacedByInsideFolderAfterOpen_IsDeniedByAFunctionPolicy`,
 `FileReferenceResolver_Resolve_InjectedOutsideRealPath_IsAccessDenied`,
 `FileReferenceResolver_Resolve_InjectedRealPath_IsTheOneInTheRequestAndTheResult`,
 `FileReferenceResolver_Resolve_RootReplacedByOutsideLinkBeforeTheOpen_IsAccessDenied` (Windows, Linux, macOS),
@@ -198,63 +208,105 @@ local path on every platform.
 `FileReferenceResolver_Resolve_CaseVariantLinkCreatedBeforeTheOpen_IsDeniedUnderNoSymlinks` (Linux)
 
 After the open, the inside file is moved and its folder replaced by a link to the outside: the file is allowed, its
-original bytes are returned, its real path follows the moved file, and by name the path now reads the outside file.
-After the open, an outside link is replaced by a benign inside folder: the file is denied under `UnderRoots` (with the
-outside real path and the "real path is outside" reason) and under `NoSymlinks`. On a plain tree, an injected outside
-real path is denied by both policies, and an injected real path is the one in the request and in the result. In the
-root rename-and-replace race, the root itself is renamed away inside the `BeforeOpen` seam (after the pre-check) and
-replaced by a junction or symbolic link to an outside folder, so the open reaches the outside file: under `UnderRoots`
-(whose root location was captured when the policy was created) and under `NoSymlinks` (whose starting folder was
-captured before the open) the file is denied with the outside real path. A starting folder whose location could not be
-captured (the `DirectoryLocationOf` seam reports none) is denied under `NoSymlinks`. In a case-sensitive folder holding
-`target.txt`, a symbolic link `Target.txt` to it created inside `BeforeOpen` (after the on-disk spelling of the written
-path was captured) is denied under `NoSymlinks`: `Target.txt` named no entry when its spelling was captured, so it was
-kept as written and the file the open reached through the link does not match it.
+original bytes are returned, its real path is the one it was opened through (the path is read when the file is opened),
+and by name the path now reads the outside file. The scenario skips on Windows, where an open file cannot be moved.
+Under a policy made from a function, which cannot confine the open, an outside link is replaced by a benign inside
+folder after the open: the file is denied on the real path of the opened file, which is the outside file, though the
+name now reaches the benign one. On a plain tree, an injected outside real path is denied by both built-in policies, and
+an injected real path is the one in the request and in the result. In the root rename-and-replace race, the root itself
+is renamed away inside the `BeforeOpen` seam (after the pre-check) and replaced by a junction or symbolic link to an
+outside folder; a root is trusted, so the open reaches the outside file, and under `UnderRoots` (whose root location was
+captured when the policy was created) and under `NoSymlinks` (whose starting folder was captured before the open) the
+file is denied with the outside real path. A starting folder whose location could not be captured (the
+`DirectoryLocationOf` seam reports none) is denied under `NoSymlinks`. In a case-sensitive folder holding `target.txt`,
+a symbolic link `Target.txt` to it created inside `BeforeOpen` (after the on-disk spelling of the written path was
+captured) is denied under `NoSymlinks`: `Target.txt` named no entry when its spelling was captured, so it was kept as
+written and the file the open reached through the link does not match it.
+
+##### CanvasNet-Files-FileReferenceResolver-ConfinedOpen: The Open Is Confined by the Policy
+
+**Tests**: `FileReferenceResolver_Resolve_OutsideLinkUnderUnderRoots_IsRefusedByTheOpenItself`,
+`FileReferenceResolver_Resolve_OutsideLinkUnderNoSymlinks_IsRefusedByTheOpenItself`,
+`FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused`,
+`FileReferenceResolver_Resolve_HardLinkInsideTheRootToAnOutsideFile_IsRefusedUnderRoots`,
+`FileReferenceResolver_Resolve_HardLinkedTopLevelFileReferencedAgain_IsRefusedUnderRoots`,
+`FileReferenceResolver_Resolve_DirectoryLinkLeavingTheRoots_IsAccessDenied`,
+`FileReferenceResolver_Resolve_DirectoryLinkUnderNoSymlinks_IsAccessDenied`,
+`FileReferenceResolver_Resolve_DirectoryLinkStayingInsideTheRoots_IsAllowed`,
+`FileReferenceResolver_Resolve_DirectoryLinkUnderAllowAll_IsFollowed`
+
+A folder below the root that is a link to an outside folder when the open meets it is refused by the open itself: under
+`UnderRoots` with `AccessDenied`, the reason "its real path is outside the allowed roots" and the policy name `roots`,
+under `NoSymlinks` with a reason that names a symbolic link or junction and the policy name `no-symlinks`, and in both
+cases the `AfterOpen` seam that follows the open never runs, so the open file was never delivered. In the swap theory
+(both policies) a real folder `root/sub` is renamed away inside `BeforeOpen` and a link to an outside folder takes its
+name, after the lexical pre-check passed: the file is `AccessDenied`, its real path (resolved by name for the
+diagnostics only) is the outside file, and the message names no host directory. A hard link inside the root to a file
+outside it is `AccessDenied` under `UnderRoots` with a reason that names a hard link, while the default policy reads the
+same hard link. A directory link that stays inside the roots is allowed and one that leaves them is denied; under
+`NoSymlinks` a directory link is denied, and under `AllowAll` it is followed.
+
+##### CanvasNet-Files-FileReferenceResolver-NetworkShares: A Named Share Is Read With Reduced Guarantees
+
+**Tests**: `FileReferenceResolver_Resolve_NetworkRootUnderRoots_IsReadWithReducedGuarantees`,
+`FileReferenceResolver_Resolve_NetworkRootUnderRootsAndNoSymlinks_IsReadWithReducedGuarantees`,
+`FileReferenceResolver_Resolve_LocalRootUnderRoots_StaysStrict`,
+`FileReferenceResolver_Resolve_AllowAll_NeverCreatesAConfinedScope`
+
+CI has no network share, so the internal scope factory of the open refuses the strict scope with the fault FileScope
+reports for a share (`NetworkRefused`) and the reported guarantees are set by a seam; the scope with the guarantees
+accepted is the real one (the mechanics are in the design). Under `UnderRoots`, alone or combined with `NoSymlinks`, the
+file inside the share root is read and reports reduced guarantees. A local root is created once, strict, and reports no
+reduced guarantees, and `AllowAll` never creates a confined scope.
+
+##### CanvasNet-Files-FileReferenceResolver-NetworkSharesContainment: The Roots Still Confine a Share
+
+**Tests**: `FileReferenceResolver_Resolve_NetworkRootUnderRoots_StillDeniesAFileOutsideTheRoots`
+
+With the simulated share, a file outside the allowed roots is `AccessDenied` by `roots` before any scope is created.
+
+##### CanvasNet-Files-FileReferenceResolver-NetworkSharesNoSymlinks: No-Symlinks Alone Refuses a Share
+
+**Tests**: `FileReferenceResolver_Resolve_NetworkFolderUnderNoSymlinks_IsDeniedWithAHint`
+
+Under `NoSymlinks` alone the strict scope is never replaced: the file is `AccessDenied` with a reason about the folder
+the reference starts from, a hint that names `--allow-root` and `--file-access any`, and no host directory.
 
 ##### CanvasNet-Files-FileReferenceResolver-ExactCase: The Real Path in Its On-Disk Letter Case
 
-**Tests**: `FileReferenceResolver_Resolve_StoredSpellingNamingAnotherFile_IsAccessDenied`,
-`FileReferenceResolver_ResolveTopLevel_StoredSpellingNamingAnotherFile_IsDeniedWhenReferenced`,
-`FileReferenceResolver_Resolve_ReportedRealPathInAnotherLetterCase_IsCorrectedToTheStoredCase` (Windows, macOS),
-`FileReferenceResolver_Resolve_RootWrittenInAnotherLetterCase_ReadsTheFile` (Windows, macOS)
+**Tests**: `FileReferenceResolver_Resolve_RootWrittenInAnotherLetterCase_ReadsTheFile` (Windows, macOS),
+`FileReferenceResolver_Resolve_CaseVariantSpelling_IsNotAnsweredFromTheCache`
 
-When the `ExactPathOf` seam offers the path of another existing file as the on-disk spelling, the file is denied
-under `UnderRoots` and under `NoSymlinks` with `AccessDenied`, the reason "the letter case its real path has on disk
-cannot be confirmed to name the opened file" and its hint, no host path in the reason; asking again opens the file
-again (the denial is not remembered). The top-level file is read under the same seam, and a later reference to it is
-denied with the same reason. In a folder that ignores letter case, a real path reported in upper case (as a file
-system that reports the spelling used to open a file would) reaches the policy, and the result, in the stored letter
-case; and a root and base directory given in upper case under `UnderRoots` read a file inside, whose real path is in
-the stored letter case. The case-insensitive scenarios probe the temporary folder and skip where it compares letter
-case.
+In a folder that ignores letter case, a root and a base directory given in upper case under `UnderRoots` read a file
+inside, whose real path is in the stored letter case. A spelling that differs from a resolved one only in letter case
+is opened on its own (see *Cache*): a case-sensitive folder gives the other file's bytes, a case-insensitive one the
+same file. The case-insensitive scenarios probe the temporary folder and skip where it compares letter case.
 
 ##### CanvasNet-Files-FileReferenceResolver-RealPathUnavailable: Fail Closed Without a Real Path
 
 **Tests**: `FileReferenceResolver_Resolve_RestrictivePolicyWithoutRealPath_IsRealPathUnavailable`
 
-With no real path reported, `NoSymlinks` refuses the file as `RealPathUnavailable` naming the policy, while the default
-policy reads it and the result has no real path.
+With no real path reported (the `RealPathOf` seam answers none), `NoSymlinks` refuses the file as `RealPathUnavailable`
+naming the policy, while the default policy reads it and the result has no real path.
 
 ##### CanvasNet-Files-FileReferenceResolver-RegularFile: Only Regular Files Are Read
 
 **Tests**: `FileReferenceResolver_Resolve_DirectoryAtFilePath_IsNotARegularFile`,
-`FileReferenceResolver_Resolve_UnknownFileType_IsNotARegularFileUnderEveryPolicy`,
-`FileReferenceResolver_Resolve_InjectedNulHandle_IsNotARegularFile` (Windows),
 `FileReferenceResolver_Resolve_DevNull_IsNotARegularFile` (Linux, macOS),
 `FileReferenceResolver_Resolve_Fifo_IsNotARegularFileWithoutBlocking` (Linux, macOS)
 
-A directory, the Windows null device handed in through the open seam, `/dev/null`, and a named pipe without a writer
-are `NotARegularFile`; the pipe's resolve returns instead of blocking. A handle whose type the platform cannot tell
-(reported through the `IsRegularFileOf` seam) is `NotARegularFile` under `AllowAll` and under a restrictive policy, and
-nothing is read.
+A directory, `/dev/null`, and a named pipe without a writer are `NotARegularFile`; the pipe's resolve returns instead of
+blocking. The message of the directory failure names no host directory.
 
 ##### CanvasNet-Files-FileReferenceResolver-Reading: Open Failures and Shared Access
 
 **Tests**: `FileReferenceResolver_Resolve_OpenFailure_IsCannotReadAndStopsTheSearch`,
 `FileReferenceResolver_Resolve_FileHeldOpenByWriter_IsStillRead`
 
-An access or I/O failure of the open is `CannotRead` with the cause and only the first candidate opened; a file held
-open by a writer with permissive sharing is read.
+An access or I/O failure of the open of an existing file is `CannotRead` with the cause and only the first candidate
+opened: a sharing violation (the file held open by another stream with no sharing) on Windows, a file without read
+permission on Linux and macOS (the scenario skips where permissions are not enforced). A file held open by a writer
+with read and write sharing is read.
 
 ##### CanvasNet-Files-FileReferenceResolver-Limits: Bytes and Files
 
@@ -275,9 +327,9 @@ the limit.
 
 A file and a miss are opened once, the same instance is returned, and a change to the file after its first read is
 not seen; the key comparer is `StringComparer.Ordinal` in both modes, so `A.txt` and `a.txt` are two keys on every
-system. After `a.txt` was resolved, `A.txt` is opened on its own (the `Open` seam stands in for a case-sensitive
-folder by serving another file for it) and gives that file's bytes, never the cached bytes of `a.txt`; both keys are
-opened.
+system. After `a.txt` was resolved, `A.txt` is opened on its own and gives its own bytes, never the cached bytes of
+`a.txt`: in a case-sensitive folder it is another file holding other bytes, in a case-insensitive folder it is the same
+file read again under its own key; both keys are opened.
 
 ##### CanvasNet-Files-FileReferenceResolver-Callback: Callback Mode
 

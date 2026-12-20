@@ -78,7 +78,7 @@ sections:
           The PandocFilterShim unit shall write the embedded shim to a file byte for byte, creating its folder and
           replacing an existing file without leaving a partial file, and shall return the number of bytes written.
         justification: |
-          Updating the shim is one command; writing under a temporary name and moving it into place means a Pandoc
-          run that starts meanwhile reads either the old shim or the new one, never half of it.
+          Updating the shim is one command; FileScope writes a temporary file and renames it into place in one
+          step, so a Pandoc run that starts meanwhile reads either the old shim or the new one, never half of it.
         tests:
           - PandocFilterShim_Write_NewFolderAndExistingFile_WritesTheShim

@@ -1,4 +1,5 @@
 using DemaConsulting.CanvasNet.Viewer.Imaging;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Tool;
 
@@ -135,7 +136,8 @@ internal sealed class Context : IDisposable
     /// </summary>
     /// <param name="logFile">Log file path</param>
     /// <remarks>
-    ///     The folder of the log file is created when it does not exist.
+    ///     The folder of the log file is created when it does not exist, and an existing log file is replaced when it is
+    ///     opened (FileScope's <c>CreateOrReplace</c>: a crash-safe replacement that never writes through a link).
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     ///     Thrown when the folder cannot be created or the file cannot be opened.
@@ -144,12 +146,11 @@ internal sealed class Context : IDisposable
     {
         try
         {
-            // Create the folder of the log file when it does not exist
-            PathHelpers.CreateParentDirectory(logFile);
-
-            // Open with AutoFlush enabled so log entries are immediately written to disk
-            // even if the application terminates unexpectedly before Dispose is called
-            _logWriter = new StreamWriter(logFile, append: false) { AutoFlush = true };
+            // Create the log file (and the folder of the log file when it does not exist) through FileScope, replacing a
+            // file that is there; open with AutoFlush enabled so log entries are immediately written to disk even if the
+            // application terminates unexpectedly before Dispose is called
+            using var scope = Scope.Trusted();
+            _logWriter = new StreamWriter(scope.CreateOrReplace(logFile)) { AutoFlush = true };
         }
         // Generic catch is justified here to wrap any file system exception with context.
         // Expected exceptions include IOException, UnauthorizedAccessException, ArgumentException,

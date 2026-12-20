@@ -1648,42 +1648,6 @@ public partial class CanvasNetTests
         Assert.DoesNotContain("not text", binary.Message, StringComparison.Ordinal);
     }
 
-#pragma warning disable CS0618 // The obsolete facade is still tested until it is removed
-    /// <summary>
-    ///     Proves through the public sandbox API that a link swapped into the tree just before the open (after the link
-    ///     check) is refused as a link, with a message that names no host directory.
-    /// </summary>
-    [Fact]
-    public void CanvasNet_SystemIntegration_SandboxedFiles_LinkSwappedInBeforeTheOpenIsRefused()
-    {
-        // Arrange: the link check sees a real folder; just before the open it is replaced by a link to the outside
-        using var directory = new SandboxTempDirectory();
-        directory.Write("root/sub/a.txt", "inside");
-        directory.Write("outside/a.txt", "outside");
-        var sandbox = new SandboxedFileResolver(
-            new SandboxOptions { BaseDirectory = directory.Combine("root") },
-            TestContext.Current.CancellationToken,
-            null,
-            null,
-            new FileOpenHooks
-            {
-                BeforeOpen = _ =>
-                {
-                    Directory.Move(directory.Combine("root/sub"), directory.Combine("root/sub-old"));
-                    FileTestSupport.CreateDirectoryLinkOrSkip(directory.Combine("root/sub"), directory.Combine("outside"));
-                },
-            });
-
-        // Act
-        var ex = Assert.Throws<SandboxException>(() => sandbox.Resolve("sub/a.txt"));
-
-        // Assert
-        Assert.Equal(SandboxFailureKind.ThroughLink, ex.Kind);
-        Assert.Equal("sub/a.txt", ex.Detail);
-        Assert.DoesNotContain(directory.Path, ex.Message, StringComparison.Ordinal);
-    }
-#pragma warning restore CS0618
-
     /// <summary>
     ///     Proves through the public resolver API that, by default, the links of a document are followed like Pandoc
     ///     follows them: a link to the parent folder, an absolute path and a local <c>file:</c> URI are all drawn, while

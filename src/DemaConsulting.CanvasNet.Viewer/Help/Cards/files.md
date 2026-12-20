@@ -10,6 +10,7 @@ aliases:
 see-also:
   - svg/embedding
   - errors
+  - shares
 ---
 
 Which files a document may reference, the `FileAccessPolicy` of a render, and
@@ -24,11 +25,12 @@ the diagnostics of a denial.
 - `roots`: Only a file inside one of the folders of the policy
   (`FileAccessPolicy.UnderRoots(folders)`). Both the path as written and the
   real path of the opened file must be inside, so a link that leads out is
-  denied, and so is a path outside that links back in.
+  denied, and so is a path outside that links back in. A file with more than
+  one hard link is refused.
 - `no-symlinks`: A reference may not pass through a symbolic link or junction
   below the folder of the input it starts from (`FileAccessPolicy.NoSymlinks`);
-  that folder and the folders above it are trusted. A hard link cannot be
-  detected.
+  that folder and the folders above it are trusted. A file with more than one
+  hard link is refused.
 - `roots,no-symlinks`: Both rules
   (`FileAccessPolicy.Combine` of `UnderRoots(folder)` and `NoSymlinks`,
   named roots+no-symlinks). With the folder of the input as the root, it is

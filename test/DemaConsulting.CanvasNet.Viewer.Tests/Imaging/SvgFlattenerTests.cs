@@ -785,6 +785,34 @@ public class SvgFlattenerTests
     }
 
     /// <summary>
+    ///     Test that a link whose file the file engine read with reduced guarantees (a file on a network share that a
+    ///     roots policy accepted; CI has none, so the internal seam of the engine reports it) is still flattened and is
+    ///     the warning <see cref="FolderImageResolver.ReducedGuaranteesCode"/>, naming the link as written.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_LinkReadWithReducedGuarantees_IsFlattenedWithAWarning()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        CopyDiagram(directory);
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "sub/a.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><image href='../flow.mmd' width='40' height='40'/></svg>");
+        var request = new FlattenRequest(directory.Combine("sub", "b.svg"));
+        using var seam = FileOpenHooks.ScopedReducedGuarantees();
+
+        // Act
+        var result = SvgFlattener.Execute(SourceLoader.Probe(input), request);
+
+        // Assert
+        Assert.True(result.Flattened);
+        var note = Assert.Single(result.Diagnostics, d => d.Code == FolderImageResolver.ReducedGuaranteesCode);
+        Assert.Contains("'../flow.mmd' was read with reduced guarantees", note.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(directory.Path, note.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     ///     Test that, under the default policy, a link to the parent folder of the drawing is flattened.
     /// </summary>
     [Fact]

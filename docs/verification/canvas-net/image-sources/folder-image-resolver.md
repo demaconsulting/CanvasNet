@@ -74,6 +74,16 @@ message names the link as written, the policy, its reason, and its hint but no h
 `requested=`, `real=`, and `policy=`, and the file never reaches a source. A missing file is a warning. The option is
 `AllowAll` by default, keeps another policy, and refuses `null`.
 
+##### CanvasNet-ImageSources-FolderImageResolver-ReducedGuarantees: A Picture Read From a Share Is Reported
+
+**Tests**: `FolderImageResolver_Resolve_ReadWithReducedGuarantees_IsDrawnWithOneWarning`,
+`FolderImageResolver_Resolve_ReadFromALocalRoot_HasNoReducedGuaranteesWarning`
+
+With the internal seam that simulates a share, a picture under `UnderRoots(site)` is drawn (the source gets the
+request) and is the one warning `image-reduced-guarantees` with the message
+`image 'logo.stub' was read with reduced guarantees (network or unknown file system)`, no host directory in it, and the
+requested path in the detail. The same picture from a local folder is drawn with no note.
+
 ##### CanvasNet-ImageSources-FolderImageResolver-PolicyPropagation: Sources Receive The Policy Of The Chain
 
 **Tests**: `FolderImageResolver_Resolve_FileRequest_CarriesThePolicyAnchoredAtTheChainOrigin`,

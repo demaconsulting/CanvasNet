@@ -53,7 +53,6 @@ input-files:
   - docs/design/canvas-net/files/file-reference-resolver.md
   - docs/design/canvas-net/files/file-access-policy.md
   - docs/design/canvas-net/files/real-path.md
-  - docs/design/canvas-net/files/sandboxed-file-resolver.md
   - docs/design/canvas-net/image-sources.md
   - docs/design/canvas-net/image-sources/image-source-contract.md
   - docs/design/canvas-net/image-sources/folder-image-resolver.md
@@ -358,6 +357,7 @@ input-files:
   - docs/design/ots/tools/sonarmark.md
   - docs/design/ots/tools/sysml2tools.md
   - docs/design/ots/system-numerics-tensors.md
+  - docs/design/ots/file-scope.md
   - docs/design/ots/test-results.md
   - docs/design/ots/help-cards.md
   - docs/design/ots/tools/versionmark.md

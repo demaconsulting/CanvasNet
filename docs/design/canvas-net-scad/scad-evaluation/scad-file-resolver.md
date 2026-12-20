@@ -177,14 +177,14 @@ Windows and macOS (the platform comparer is used for the file keys and the root 
   the parser's gate and the evaluator's gate are never held at the same time, because phase A finishes before
   phase B starts, so there is no lock-ordering hazard.
 
-**Behavior change from the folder sandbox.** Moving from the core `SandboxedFileResolver` to `FileReferenceResolver`
-changed the default: includes are no longer confined to the base directory and library paths, `..`, absolute paths and
-links are followed under the default `AllowAll` policy, and a host restores the confinement with
-`FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(...), FileAccessPolicy.NoSymlinks)`. A dangling link is a
+**Behavior change from the removed folder sandbox.** Moving from the former core `SandboxedFileResolver` to
+`FileReferenceResolver` changed the default: includes are no longer confined to the base directory and library paths,
+`..`, absolute paths and links are followed under the default `AllowAll` policy, and a host restores the confinement
+with `FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(...), FileAccessPolicy.NoSymlinks)`. A dangling link is a
 missing file (a warning) rather than a link error, a directory in place of a file is `is not a regular file`, every
-located file error keeps the core refusal as its inner exception, and cycles and the library cache compare real paths.
-A C1 control character, a failing callback, and an invalid configured directory stay located errors, files are
-opened with shared access, and the open (not an existence check) decides missing versus unreadable.
+located file error keeps the core refusal as its inner exception, and cycles and the library cache compare real paths. A
+C1 control character, a failing callback, and an invalid configured directory stay located errors, files are opened with
+shared access, and the open (not an existence check) decides missing versus unreadable.
 
 #### Dependencies
 

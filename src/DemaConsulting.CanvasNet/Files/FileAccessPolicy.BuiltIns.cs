@@ -1,8 +1,10 @@
+using DemaConsulting.FileScope;
+
 namespace DemaConsulting.CanvasNet.Files;
 
 /// <summary>
 ///     The built-in policies of <see cref="FileAccessPolicy"/>: allow all, under roots, no symbolic links, combined,
-///     delegate and anchored, plus the link match that no-symlinks shares with <see cref="SandboxedFileResolver"/>. The policies
+///     delegate and anchored, plus the link match of no-symlinks. The policies
 ///     are private so that callers depend only on the factory members and the abstract contract.
 /// </summary>
 public abstract partial class FileAccessPolicy
@@ -12,8 +14,8 @@ public abstract partial class FileAccessPolicy
 
     /// <summary>
     ///     Determines whether the real path of a file is the real location of a trusted anchor followed by the path as
-    ///     written below it, so no link lies below the anchor. Shared by <see cref="NoSymlinks"/> and
-    ///     <see cref="SandboxedFileResolver"/>, which must tell an unknown anchor from a link.
+    ///     written below it, so no link lies below the anchor. Used by <see cref="NoSymlinks"/>, which must tell an
+    ///     unknown anchor from a link.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -37,7 +39,7 @@ public abstract partial class FileAccessPolicy
     /// </param>
     /// <param name="requestedPath">The full path as written.</param>
     /// <param name="exactRequestedPath">
-    ///     The written path in its on-disk spelling (short (8.3) names expanded, letter case as stored), captured before
+    ///     The written path in its on-disk spelling (letter case as stored), captured before
     ///     the open (<see cref="ExactSpelling"/>).
     /// </param>
     /// <param name="realPath">The real path of the opened file, in its on-disk letter case.</param>
@@ -60,7 +62,7 @@ public abstract partial class FileAccessPolicy
             return true;
         }
 
-        // A written path with short (8.3) names or in another letter case is compared in its on-disk spelling too. The
+        // A written path in another letter case is compared in its on-disk spelling too. The
         // spelling keeps one component per component, so the part below the anchor is the same number of trailing
         // components of it; this only rewrites the expected text, so a link still shows up as a different real path
         if (relative == "." || string.Equals(exactRequestedPath, requestedPath, StringComparison.Ordinal))
@@ -77,9 +79,9 @@ public abstract partial class FileAccessPolicy
     }
 
     /// <summary>
-    ///     Gets the spelling of a full path with short (8.3) names expanded (Windows); elsewhere, or for a path without a
-    ///     short name, the path itself. Resolves by name, so it is called before a file is opened. Used for the written
-    ///     path, which is compared under the platform rule.
+    ///     Gets the long spelling of a full path: the short (8.3) names of a Windows path that exist expanded
+    ///     (<see cref="RealPath.ExpandShortNames"/>); a path without a short name, and any path elsewhere, is returned
+    ///     as written. Resolves by name, so it only rewrites the text a path is compared with.
     /// </summary>
     /// <param name="path">The full path.</param>
     /// <returns>The long spelling.</returns>
@@ -88,12 +90,12 @@ public abstract partial class FileAccessPolicy
 
     /// <summary>
     ///     Gets the on-disk spelling of a full path: short (8.3) names expanded (<see cref="LongSpelling"/>) and every
-    ///     existing component in the letter case stored on disk (<see cref="RealPath.GetExactPathName"/>). Resolves by
+    ///     existing component in the letter case stored on disk (<see cref="RealPath.ExactSpelling"/>). Resolves by
     ///     name, so it is called before a file is opened; it only rewrites the text a real path is compared with.
     /// </summary>
     /// <param name="path">The full path.</param>
     /// <returns>The on-disk spelling.</returns>
-    internal static string ExactSpelling(string path) => RealPath.GetExactPathName(LongSpelling(path));
+    internal static string ExactSpelling(string path) => RealPath.ExactSpelling(LongSpelling(path));
 
     /// <summary>
     ///     Computes the real path a file must have when no link lies below the anchor.
@@ -126,6 +128,11 @@ public abstract partial class FileAccessPolicy
     {
         /// <summary>The hint of every denial.</summary>
         private const string RootsHint = "add the folder the file is in to the allowed roots";
+
+        /// <summary>The denial of a file in a root that did not exist when the policy was created.</summary>
+        private static readonly FileAccessDecision DeadRootDenial = FileAccessDecision.Deny(
+            "the allowed root it is in did not exist when the policy was created, so it allows nothing",
+            "create the folder before creating the policy");
 
         /// <summary>The roots.</summary>
         private readonly Root[] _roots;
@@ -185,10 +192,32 @@ public abstract partial class FileAccessPolicy
         public override string Name => "roots";
 
         /// <inheritdoc/>
-        internal override FileAccessDecision? PreCheck(string requestedPath) =>
-            IsWrittenPathInside(requestedPath)
-                ? null
-                : FileAccessDecision.Deny("the path as written is outside the allowed roots", RootsHint);
+        internal override FileAccessDecision? PreCheck(string requestedPath)
+        {
+            if (!IsWrittenPathInside(requestedPath))
+            {
+                return FileAccessDecision.Deny("the path as written is outside the allowed roots", RootsHint);
+            }
+
+            // A path inside a root that did not exist when the policy was created (and inside no root that did) is
+            // denied here, whatever other roots exist: that root allows nothing, and nothing is opened to find out
+            return Array.Exists(_roots, root => root.Canonical is null && root.ContainsWrittenPath(requestedPath))
+                && !Array.Exists(_roots, root => root.Canonical is not null && root.ContainsWrittenPath(requestedPath))
+                    ? DeadRootDenial
+                    : null;
+        }
+
+        /// <inheritdoc/>
+        /// <remarks>
+        ///     Every root that existed when the policy was created, as written: the open stays inside them and follows a
+        ///     link only while it stays inside one. The real location of each root that the policy compares against was
+        ///     captured when it was created, so a root renamed and replaced by a link later still cannot widen the policy.
+        ///     The roots are named by the host, which is consent to read a file on a network share or a file system that
+        ///     is not known to be local with reduced guarantees (<see cref="ContainmentPlan.AcceptReducedGuarantees"/>);
+        ///     the open reports such a read.
+        /// </remarks>
+        internal override ContainmentPlan? PlanFor(string requestedPath, string baseDirectory) =>
+            new([.. _roots.Where(root => root.Canonical is not null).Select(root => root.Lexical)], LinkMode.Within, true);
 
         /// <inheritdoc/>
         public override FileAccessDecision Check(FileAccessRequest request)
@@ -211,9 +240,7 @@ public abstract partial class FileAccessPolicy
 
             // A root that did not exist when the policy was created has no captured real location and allows nothing
             return Array.Exists(_roots, root => root.Canonical is null && root.ContainsWrittenPath(request.RequestedPath))
-                ? FileAccessDecision.Deny(
-                    "the allowed root it is in did not exist when the policy was created, so it allows nothing",
-                    "create the folder before creating the policy")
+                ? DeadRootDenial
                 : FileAccessDecision.Deny("its real path is outside the allowed roots", RootsHint);
         }
 
@@ -224,9 +251,8 @@ public abstract partial class FileAccessPolicy
         /// </summary>
         /// <param name="path">The full path as written.</param>
         /// <param name="exactPath">
-        ///     The on-disk spelling of the path captured before the open (short (8.3) names expanded, letter case as
-        ///     stored); <see langword="null"/> to expand its short names now (before the open, or for a request built by
-        ///     other code).
+        ///     The on-disk spelling of the path captured before the open (letter case as stored); <see langword="null"/>
+        ///     when there is none (before the open, or for a request built by other code).
         /// </param>
         /// <returns><see langword="true"/> when the path is inside a root.</returns>
         private bool IsWrittenPathInside(string path, string? exactPath = null)
@@ -266,7 +292,7 @@ public abstract partial class FileAccessPolicy
             public Root(string lexical)
             {
                 Lexical = lexical;
-                Canonical = RealPath.TryGetExactCanonicalDirectory(lexical);
+                Canonical = RealPath.TryGetFolderLocation(lexical);
             }
 
             /// <summary>Gets the full path of the root as given.</summary>
@@ -310,6 +336,15 @@ public abstract partial class FileAccessPolicy
             [AnchorOf(requestedPath, baseDirectory)];
 
         /// <inheritdoc/>
+        /// <remarks>
+        ///     The anchor is the root of a scope that refuses every link below it (the anchor itself and everything above
+        ///     it are trusted), and the open walks the path from the held root handle without following links, so a link
+        ///     swapped in below the anchor is refused as it is met.
+        /// </remarks>
+        internal override ContainmentPlan? PlanFor(string requestedPath, string baseDirectory) =>
+            new([AnchorOf(requestedPath, baseDirectory)], LinkMode.Block);
+
+        /// <inheritdoc/>
         public override FileAccessDecision Check(FileAccessRequest request)
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -327,7 +362,7 @@ public abstract partial class FileAccessPolicy
             }
             else
             {
-                canonicalAnchor = RealPath.TryGetExactCanonicalDirectory(anchor);
+                canonicalAnchor = RealPath.TryGetFolderLocation(anchor);
                 exactRequestedPath = ExactSpelling(request.RequestedPath);
             }
 
@@ -385,6 +420,34 @@ public abstract partial class FileAccessPolicy
             Parts.SelectMany(part => part.AnchorsOf(requestedPath, baseDirectory));
 
         /// <inheritdoc/>
+        /// <remarks>
+        ///     The plans of the parts are merged into one: a link is blocked when any part blocks it, and the scope is
+        ///     rooted at the deepest folder that holds the written path (every part is satisfied inside it, and the links
+        ///     below it are judged). Where a part's folder lies above that root, the part still judges the opened file.
+        /// </remarks>
+        internal override ContainmentPlan? PlanFor(string requestedPath, string baseDirectory)
+        {
+            var plans = Parts.Select(part => part.PlanFor(requestedPath, baseDirectory)).OfType<ContainmentPlan>().ToList();
+            if (plans.Count <= 1)
+            {
+                return plans.FirstOrDefault();
+            }
+
+            var roots = plans.SelectMany(plan => plan.Roots).ToList();
+            var deepest = roots
+                .Where(root => RealPath.IsUnderAsWritten(requestedPath, root))
+                .OrderByDescending(root => root.Length)
+                .FirstOrDefault() ?? roots[0];
+
+            // The consent of a policy that names its roots covers the merged root only when that root lies inside one of
+            // them; a folder another part chose is never accepted with reduced guarantees on its account
+            var accept = plans.Any(plan => plan.AcceptReducedGuarantees
+                && plan.Roots.Any(root => RealPath.IsUnderAsWritten(deepest, root)));
+            return new ContainmentPlan(
+                [deepest], plans.Any(plan => plan.LinkMode == LinkMode.Block) ? LinkMode.Block : LinkMode.Within, accept);
+        }
+
+        /// <inheritdoc/>
         public override FileAccessDecision Check(FileAccessRequest request)
         {
             // The first denial wins; a part that answers nothing is a failure of the policy, which the resolver denies
@@ -440,6 +503,10 @@ public abstract partial class FileAccessPolicy
         /// </remarks>
         internal override IEnumerable<string> AnchorsOf(string requestedPath, string baseDirectory) =>
             inner.AnchorsOf(requestedPath, origin);
+
+        /// <inheritdoc/>
+        internal override ContainmentPlan? PlanFor(string requestedPath, string baseDirectory) =>
+            inner.PlanFor(requestedPath, origin);
 
         /// <inheritdoc/>
         internal override FileAccessPolicy AnchoredAt(string origin)

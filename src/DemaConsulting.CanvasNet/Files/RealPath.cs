@@ -1,798 +1,430 @@
-using System.IO.Enumeration;
-using System.Runtime.InteropServices;
-using System.Text;
-using Microsoft.Win32.SafeHandles;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Files;
 
 /// <summary>
-///     The facts of an open handle that a file-access decision needs.
+///     How a file-access policy wants a file opened: the folders the open is confined to and what it does with a
+///     symbolic link or junction, which the open gives to a FileScope scope.
 /// </summary>
-/// <param name="IsRegularFile">
-///     <see langword="true"/> for a regular file, <see langword="false"/> for anything else (a directory, a device, a
-///     named pipe), or <see langword="null"/> when the platform cannot tell.
+/// <param name="Roots">The folders, as written; at least one. The folder of a root may itself be a link (it is trusted).</param>
+/// <param name="LinkMode">
+///     <see cref="LinkMode.Within"/> follows a link that stays inside a root and refuses one that leaves it;
+///     <see cref="LinkMode.Block"/> refuses every link below a root.
 /// </param>
-/// <param name="FinalPath">The final path of the open file, or <see langword="null"/> when the platform cannot tell.</param>
-internal readonly record struct HandleFacts(bool? IsRegularFile, string? FinalPath);
+/// <param name="AcceptReducedGuarantees">
+///     <see langword="true"/> when the host named the roots itself (an allowed root of <c>UnderRoots</c>), which counts as
+///     consent to read a file on a network share or a file system FileScope does not know to be local with reduced
+///     guarantees; the open then retries a scope that was refused for that reason with the guarantees accepted. Without
+///     it (<c>NoSymlinks</c> alone, whose folder is only where a reference starts) such a root fails closed.
+/// </param>
+internal sealed record ContainmentPlan(IReadOnlyList<string> Roots, LinkMode LinkMode, bool AcceptReducedGuarantees = false);
 
 /// <summary>
-///     Opens files and reports the facts of an open handle per operating system: whether it is a regular file, its
-///     real (final) path, the letter case that path has on disk and whether that spelling names the open file, plus the
-///     path comparison rules shared by the resolvers and the policies.
+///     Why an open did not deliver a file.
+/// </summary>
+internal enum OpenFailure
+{
+    /// <summary>The file was opened.</summary>
+    None,
+
+    /// <summary>The file (or a folder above it) does not exist, a dangling link included: the next candidate is tried.</summary>
+    Missing,
+
+    /// <summary>The entry exists but is not a regular file (a directory, a device, a named pipe).</summary>
+    NotRegularFile,
+
+    /// <summary>The scope refused the file: outside the roots, a refused link, a hard link, or a file system it cannot confine.</summary>
+    Refused,
+
+    /// <summary>The scope refused the path itself (a path form it never opens).</summary>
+    InvalidPath,
+
+    /// <summary>The operating system refused or failed the open of an existing file.</summary>
+    Unreadable,
+}
+
+/// <summary>
+///     The outcome of opening one file through FileScope.
+/// </summary>
+/// <param name="File">The opened file when <paramref name="Failure"/> is <see cref="OpenFailure.None"/>; the caller disposes it.</param>
+/// <param name="Failure">What went wrong, or <see cref="OpenFailure.None"/>.</param>
+/// <param name="Reason">For <see cref="OpenFailure.Refused"/>, the reason phrase; it names no host path.</param>
+/// <param name="Hint">For <see cref="OpenFailure.Refused"/>, the one fix suggested, or <see langword="null"/>.</param>
+/// <param name="Cause">The underlying exception of a failure, if any.</param>
+/// <param name="ReducedGuarantees">
+///     <see langword="true"/> when the file was opened with reduced guarantees (it, or a root, is on a network share or a
+///     file system that is not known to be local, and the plan accepted that).
+/// </param>
+internal sealed record OpenAttempt(
+    ScopedFile? File, OpenFailure Failure, string? Reason, string? Hint, Exception? Cause, bool ReducedGuarantees = false)
+{
+    /// <summary>
+    ///     Creates the attempt of a file that was opened.
+    /// </summary>
+    /// <param name="file">The opened file.</param>
+    /// <returns>The attempt.</returns>
+    public static OpenAttempt Opened(ScopedFile file) => new(file, OpenFailure.None, null, null, null, file.ReducedGuarantees);
+
+    /// <summary>
+    ///     Creates the attempt of a failure.
+    /// </summary>
+    /// <param name="failure">The failure.</param>
+    /// <param name="cause">The underlying exception, if any.</param>
+    /// <param name="reason">The reason phrase of a refusal.</param>
+    /// <param name="hint">The hint of a refusal.</param>
+    /// <returns>The attempt.</returns>
+    public static OpenAttempt Failed(OpenFailure failure, Exception? cause = null, string? reason = null, string? hint = null) =>
+        new(null, failure, reason, hint, cause);
+}
+
+/// <summary>
+///     The operating-system facts of the Files subsystem, obtained through FileScope: the open of a referenced file
+///     with a link policy, the real path of the open file, the real location of a folder, and the on-disk spelling of
+///     a path. The path text rules and comparisons are in <c>RealPath.Paths.cs</c>.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         <b>Why it exists.</b> A decision about a file is only free of races when it is made about the file that will
 ///         be read: the real path must come from the <b>open handle</b>, not from the name, which another process can
-///         change between a check and the open. .NET offers no API for this (its link APIs work by name), so this unit
-///         asks the operating system: Windows <c>GetFinalPathNameByHandleW</c>, Linux <c>/proc/self/fd</c>, macOS
-///         <c>proc_pidfdinfo</c>. On any other platform the facts are unknown (<see langword="null"/>), and the
-///         resolvers fail closed: a file of unknown type is never read, under any policy.
+///         change between a check and the open. FileScope provides that: <c>Scope.OpenRead</c> opens a regular file,
+///         reports its final path from the handle, and, in a contained scope, walks the path one name at a time from a
+///         held root handle without following links and decides on the opened handle, so a link swapped in
+///         concurrently cannot redirect the open outside the roots. This unit maps the refusals of the scope to the
+///         failures of the Files subsystem and keeps no P/Invoke code of its own.
 ///     </para>
 ///     <para>
-///         <b>Exact comparison.</b> Real paths are compared exactly, letter case included, on every platform
-///         (<see cref="IsUnder(string, string)"/>, <see cref="PathsEqual"/>), because a folder may be case-sensitive
-///         even on Windows and macOS. A real path is compared in the letter case stored on disk
-///         (<see cref="GetExactPathName"/>), confirmed to name the open file by its identity
-///         (<see cref="TryConfirmExactPath(SafeFileHandle, string, string)"/>). Only paths as written are compared
-///         under the platform rule (<see cref="PathComparison"/>).
+///         <b>What a scope adds.</b> A contained scope also refuses a hard-linked file (a hard link inside a root can
+///         name a file outside every root), an entry on a network share or a file system it does not know to be local,
+///         and a folder of another mounted file system inside a root; a scope is never created with reduced guarantees
+///         here, so a policy that confines files fails closed where it cannot give them.
 ///     </para>
 ///     <para>
-///         <b>Non-blocking open.</b> On Linux and macOS a file is opened with <c>O_NONBLOCK</c>, so opening a named pipe
-///         that has no writer returns at once (the regular-file check then refuses it) instead of hanging, and with
-///         <c>O_CLOEXEC</c>, so the descriptor never leaks into a child process. On Windows a file is opened read-only
-///         with read, write and delete sharing, so another process can keep writing, renaming or deleting it.
-///     </para>
-///     <para>
-///         All members are thread-safe. The only state is a benign cache in <see cref="NativeMethods"/> of which Linux
-///         <c>stat</c> entry point the C library exports; a race merely repeats the probe.
+///         All members are thread-safe: each call creates and disposes its own scope, so no root handle outlives the
+///         call (a root folder can be deleted as soon as the file is closed).
 ///     </para>
 /// </remarks>
 internal static partial class RealPath
 {
-    /// <summary>The <c>S_IFMT</c> mask of the file type bits of a Unix mode.</summary>
-    private const int UnixTypeMask = 0xF000;
+    /// <summary>The hint of a refusal that a policy that follows links does not make.</summary>
+    private const string LinkHint = "reference the file at its real location, or use a policy that follows links";
 
-    /// <summary>The <c>S_IFREG</c> file type of a regular file.</summary>
-    private const int UnixRegularFile = 0x8000;
-
-    /// <summary>The directory separators accepted when a path is split into components.</summary>
-    private static readonly char[] Separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
+    /// <summary>The hint of a refusal for a network share or a file system that is not known to be local.</summary>
+    private const string NetworkHint =
+        "name the share folder as an allowed root (--file-access roots,no-symlinks --allow-root <folder>, or FileAccessPolicy.UnderRoots) to read it with reduced guarantees, or use the default policy (--file-access any)";
 
     /// <summary>
-    ///     Gets the comparison under which two paths <b>as written</b> are taken to name the same place on this platform:
-    ///     case-insensitive on Windows and macOS (their default file systems), ordinal elsewhere.
+    ///     Opens a regular file for reading through a FileScope scope, and reports the file or the reason it was not
+    ///     delivered. A scope that follows links and enforces no roots is used when there is no plan.
     /// </summary>
     /// <remarks>
-    ///     Used only for written paths (the lexical pre-check of a policy, the lexical confinement of the sandbox, Windows
-    ///     drive roots); never for a decision about a real path, which is compared exactly (see <see cref="IsUnder"/>),
-    ///     and never for cache keys, which are ordinal (two spellings that differ in letter case may name two files),
-    ///     because a folder may be case-sensitive even on Windows and macOS.
+    ///     The path is a full path as written (<c>.</c> and <c>..</c> collapsed). The stream of the returned file reads
+    ///     the entry that was opened and checked, so what happens to the name later does not change what is read.
     /// </remarks>
-    internal static StringComparison PathComparison { get; } =
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
-    /// <summary>
-    ///     Determines whether two real paths name the same location, comparing them exactly (letter case included); on
-    ///     macOS both are compared in the composed Unicode form. A trailing directory separator does not matter.
-    /// </summary>
-    /// <remarks>
-    ///     The comparison is exact because a folder may be case-sensitive on every platform (Windows per-directory case
-    ///     sensitivity, case-sensitive APFS): two spellings that differ in letter case can name two different folders.
-    ///     A real path in another letter case than the one stored on disk is therefore not equal; callers compare real
-    ///     paths in their on-disk letter case (<see cref="GetExactPathName"/>).
-    /// </remarks>
-    /// <param name="left">A full path.</param>
-    /// <param name="right">Another full path.</param>
-    /// <returns><see langword="true"/> when they are the same.</returns>
-    internal static bool PathsEqual(string left, string right) =>
-        string.Equals(
-            Normalize(Path.TrimEndingDirectorySeparator(left)),
-            Normalize(Path.TrimEndingDirectorySeparator(right)),
-            StringComparison.Ordinal);
-
-    /// <summary>
-    ///     Determines whether a real path is a folder or lies below it, comparing exactly (letter case included); the
-    ///     boundary is a directory separator, so a sibling whose name merely starts with the folder's name is not below
-    ///     it. This is the test every file-access decision about a real path uses.
-    /// </summary>
-    /// <remarks>
-    ///     The comparison is exact on every platform, for the reason given in <see cref="PathsEqual"/>: a folder whose
-    ///     name differs from <paramref name="root"/> only in letter case is outside it. On macOS both paths are compared
-    ///     in the composed Unicode form. The decision never uses <see cref="Path.GetRelativePath(string, string)"/>, which
-    ///     applies the platform's case rule.
-    /// </remarks>
-    /// <param name="path">The full path.</param>
-    /// <param name="root">The full path of the folder.</param>
-    /// <returns><see langword="true"/> when <paramref name="path"/> is <paramref name="root"/> or below it.</returns>
-    internal static bool IsUnder(string path, string root) => IsSameOrBelow(path, root, StringComparison.Ordinal);
-
-    /// <summary>
-    ///     Determines whether a path as written is a folder or lies below it under the platform comparison
-    ///     (<see cref="PathComparison"/>), with the same separator boundary as <see cref="IsUnder(string, string)"/>.
-    /// </summary>
-    /// <remarks>
-    ///     Only for the lexical pre-check of a written path, which refuses a path outside every allowed folder before
-    ///     anything is opened; it never allows a file on its own, because the real path is always checked exactly
-    ///     after the open.
-    /// </remarks>
-    /// <param name="path">The full path as written.</param>
-    /// <param name="root">The full path of the folder.</param>
-    /// <returns><see langword="true"/> when <paramref name="path"/> is <paramref name="root"/> or below it.</returns>
-    internal static bool IsUnderAsWritten(string path, string root) => IsSameOrBelow(path, root, PathComparison);
-
-    /// <summary>
-    ///     Determines whether any component of a path is a name Windows reserves for a device, so that opening the path
-    ///     could reach the device instead of a file.
-    /// </summary>
-    /// <remarks>
-    ///     A pure text check, so it gives the same answer on every platform; the resolvers apply it on Windows only. The
-    ///     root of the path is not a component.
-    /// </remarks>
-    /// <param name="path">The path, with forward or backward slashes.</param>
-    /// <returns><see langword="true"/> when a component is a reserved device name.</returns>
-    internal static bool HasWindowsDeviceName(string path)
-    {
-        var root = Path.IsPathRooted(path) ? Path.GetPathRoot(path) ?? string.Empty : string.Empty;
-        return path[root.Length..]
-            .Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
-            .Any(IsWindowsDeviceName);
-    }
-
-    /// <summary>
-    ///     Determines whether one path component is a name Windows reserves for a device: <c>CON</c>, <c>PRN</c>,
-    ///     <c>AUX</c>, <c>NUL</c>, <c>COM0</c>-<c>COM9</c>, <c>LPT0</c>-<c>LPT9</c>, <c>COM</c> or <c>LPT</c> with a
-    ///     superscript 1, 2 or 3, <c>CONIN$</c> and <c>CONOUT$</c>, in any letter case. Windows ignores what follows the
-    ///     name, so an extension (<c>NUL.txt</c>), trailing spaces or dots (<c>NUL .</c>) and a stream suffix
-    ///     (<c>NUL:</c>) still name the device.
-    /// </summary>
-    /// <param name="component">The path component.</param>
-    /// <returns><see langword="true"/> when it is a reserved device name.</returns>
-    internal static bool IsWindowsDeviceName(string component)
-    {
-        // The name is what precedes a stream suffix and an extension, without trailing spaces
-        var name = component;
-        var colon = name.IndexOf(':', StringComparison.Ordinal);
-        name = colon >= 0 ? name[..colon] : name;
-        var dot = name.IndexOf('.', StringComparison.Ordinal);
-        name = (dot >= 0 ? name[..dot] : name).TrimEnd(' ');
-        return name.Length switch
-        {
-            3 => name.Equals("CON", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("PRN", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("AUX", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("NUL", StringComparison.OrdinalIgnoreCase),
-            4 => (name.StartsWith("COM", StringComparison.OrdinalIgnoreCase)
-                    || name.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
-                && (char.IsAsciiDigit(name[3]) || name[3] is '\u00B9' or '\u00B2' or '\u00B3'),
-            _ => name.Equals("CONIN$", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase),
-        };
-    }
-
-    /// <summary>
-    ///     Determines whether a full path is in a Windows device namespace: the Win32 device namespace (<c>\\.\</c>), an
-    ///     extended-length path (<c>\\?\</c>), or the NT object namespace (<c>\??\</c>), with either slash.
-    /// </summary>
-    /// <remarks>A pure text check; the resolvers apply it on Windows only.</remarks>
-    /// <param name="path">The full path.</param>
-    /// <returns><see langword="true"/> when it is.</returns>
-    internal static bool IsWindowsDeviceNamespace(string path) =>
-        path.Length >= 4
-        && path[0] is '\\' or '/'
-        && path[1] is '\\' or '/' or '?'
-        && path[2] is '.' or '?'
-        && path[3] is '\\' or '/';
-
-    /// <summary>
-    ///     Determines whether a full path is an ordinary extended-length path: <c>\\?\</c> followed by a drive
-    ///     (<c>\\?\C:\docs</c>) or a volume GUID (<c>\\?\Volume{GUID}\docs</c>). These name a file on a local volume with
-    ///     no device names mapped; every other extended-length or device-namespace root (<c>\\?\GLOBALROOT\</c>,
-    ///     <c>\\?\UNC\</c>, <c>\\?\pipe\</c>, <c>\\.\</c>, <c>\??\</c>) is not ordinary.
-    /// </summary>
-    /// <remarks>A pure text check, the one rule both resolvers use to exempt an extended-length directory.</remarks>
-    /// <param name="path">The full path.</param>
-    /// <returns><see langword="true"/> when it is an ordinary extended-length path.</returns>
-    internal static bool IsOrdinaryExtendedPath(string path)
-    {
-        if (!path.StartsWith(@"\\?\", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        // A drive: \\?\X: alone or followed by a backslash
-        var rest = path.AsSpan(4);
-        if (rest.Length >= 2 && char.IsAsciiLetter(rest[0]) && rest[1] == ':')
-        {
-            return rest.Length == 2 || rest[2] == '\\';
-        }
-
-        // A volume: \\?\Volume{GUID} alone or followed by a backslash
-        const string VolumePrefix = "Volume{";
-        const int GuidLength = 36;
-        var close = VolumePrefix.Length + GuidLength;
-        return rest.StartsWith(VolumePrefix, StringComparison.OrdinalIgnoreCase)
-            && rest.Length > close
-            && rest[close] == '}'
-            && Guid.TryParseExact(rest.Slice(VolumePrefix.Length, GuidLength), "D", out _)
-            && (rest.Length == close + 1 || rest[close + 1] == '\\');
-    }
-
-    /// <summary>
-    ///     Converts a final path as Windows reports it (<c>GetFinalPathNameByHandleW</c> with <c>VOLUME_NAME_DOS</c>) into
-    ///     the spelling real paths are compared in: <c>\\?\C:\x</c> becomes <c>C:\x</c>, <c>\\?\UNC\server\share</c>
-    ///     becomes <c>\\server\share</c>, and a path on a volume without a drive letter keeps its volume GUID form
-    ///     (<c>\\?\Volume{GUID}\x</c>, the prefix and the GUID as reported; the bare volume root gets its separator).
-    ///     A pure text rule, the same on every platform.
-    /// </summary>
-    /// <remarks>
-    ///     A volume mounted on a folder, or not mounted at all, has no drive letter, so Windows reports its files by the
-    ///     volume GUID path. That spelling is canonical: the roots and the files on such a volume both come from the
-    ///     final path of a handle, so both carry it in the same spelling and are compared exactly
-    ///     (<see cref="IsUnder(string, string)"/>). The GUID form is the one <see cref="IsOrdinaryExtendedPath"/>
-    ///     accepts; any other spelling (<c>\\?\GLOBALROOT\</c>, <c>\\?\pipe\</c>, a malformed GUID) is no usable path,
-    ///     so it is reported as unknown and a restrictive policy fails closed.
-    /// </remarks>
-    /// <param name="reported">The path as Windows reported it.</param>
-    /// <returns>The canonical spelling, or <see langword="null"/> when the spelling is not a usable path.</returns>
-    internal static string? FromFinalPathName(string reported)
-    {
-        const string ExtendedPrefix = @"\\?\";
-        const string ExtendedUncPrefix = @"\\?\UNC\";
-        const string VolumePrefix = @"\\?\Volume{";
-        const int VolumeRootLength = 48; // \\?\Volume{ (11 characters), the GUID (36) and the closing brace
-
-        // A network file: \\?\UNC\server\share is the UNC path \\server\share
-        if (reported.StartsWith(ExtendedUncPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return @"\\" + reported[ExtendedUncPrefix.Length..];
-        }
-
-        // A volume without a drive letter: the volume GUID path is kept as reported; the bare root gets its separator so
-        // that a file below it is joined and compared like below a drive root
-        if (IsOrdinaryExtendedPath(reported) && reported.StartsWith(VolumePrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return reported.Length == VolumeRootLength ? reported + @"\" : reported;
-        }
-
-        // A drive: \\?\C:\x is C:\x
-        var stripped = reported.StartsWith(ExtendedPrefix, StringComparison.Ordinal) ? reported[ExtendedPrefix.Length..] : reported;
-        return stripped.Length >= 3 && char.IsAsciiLetter(stripped[0]) && stripped[1] == ':' && stripped[2] == '\\'
-            ? stripped
-            : null;
-    }
-
-    /// <summary>
-    ///     Gets the deepest folder that two full paths share, comparing whole components exactly (letter case included);
-    ///     only the roots are compared under the platform rule (a Windows drive letter names the same drive in either
-    ///     letter case).
-    /// </summary>
-    /// <remarks>
-    ///     The components are compared exactly because the result is a trusted folder (the anchor of the no-symlinks
-    ///     rule): on a case-sensitive folder <c>ALLOWED</c> and <c>allowed</c> are two folders, and only a folder that
-    ///     really is an ancestor of both paths may be trusted. Two spellings that differ only in letter case therefore
-    ///     share a shallower folder, which trusts less (fail closed).
-    /// </remarks>
-    /// <param name="first">A full path.</param>
-    /// <param name="second">Another full path.</param>
-    /// <returns>The shared folder, or <see langword="null"/> when the paths are on different roots (Windows drives).</returns>
-    internal static string? CommonAncestor(string first, string second)
-    {
-        var root = Path.GetPathRoot(first);
-        if (string.IsNullOrEmpty(root) || !string.Equals(root, Path.GetPathRoot(second), PathComparison))
-        {
-            return null;
-        }
-
-        var firstParts = first[root.Length..].Split(Separators, StringSplitOptions.RemoveEmptyEntries);
-        var secondParts = second[root.Length..].Split(Separators, StringSplitOptions.RemoveEmptyEntries);
-        var count = 0;
-        while (count < firstParts.Length && count < secondParts.Length
-            && string.Equals(firstParts[count], secondParts[count], StringComparison.Ordinal))
-        {
-            count++;
-        }
-
-        return count == 0 ? root : Path.Join(root, string.Join(Path.DirectorySeparatorChar, firstParts, 0, count));
-    }
-
-    /// <summary>
-    ///     Opens a file for reading: read-only and shared on Windows, non-blocking and not inherited on Linux and macOS.
-    /// </summary>
     /// <param name="fullPath">The full path of the file.</param>
-    /// <returns>The open handle; the caller disposes it.</returns>
-    /// <exception cref="FileNotFoundException">Thrown when the file does not exist.</exception>
-    /// <exception cref="DirectoryNotFoundException">Thrown when a directory of the path does not exist.</exception>
-    /// <exception cref="UnauthorizedAccessException">Thrown when access is denied (on Windows also for a directory).</exception>
-    /// <exception cref="IOException">Thrown for any other failure.</exception>
-    internal static SafeFileHandle OpenForRead(string fullPath)
+    /// <param name="plan">The confinement the policy asks for, or <see langword="null"/> for a trusted open.</param>
+    /// <param name="hooks">The test seam that creates the scope, or <see langword="null"/> (production code passes none).</param>
+    /// <returns>The attempt; the caller disposes <see cref="OpenAttempt.File"/>.</returns>
+    internal static OpenAttempt Open(string fullPath, ContainmentPlan? plan, FileOpenHooks? hooks = null)
     {
-        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-        {
-            return NativeMethods.OpenNonBlocking(fullPath, pathOnly: false);
-        }
-
-        // Windows (and any other platform): the framework's open, read-only with the most permissive sharing
-        return File.OpenHandle(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-    }
-
-    /// <summary>
-    ///     Reports whether an open handle is a regular file and what its final path is. Never throws.
-    /// </summary>
-    /// <param name="handle">The open handle.</param>
-    /// <returns>The facts; each is <see langword="null"/> where the platform cannot tell.</returns>
-    internal static HandleFacts Inspect(SafeFileHandle handle)
-    {
+        Scope scope;
         try
         {
-            if (OperatingSystem.IsWindows())
-            {
-                return InspectWindows(handle);
-            }
-
-            if (OperatingSystem.IsLinux())
-            {
-                return InspectLinux(handle);
-            }
-
-            if (OperatingSystem.IsMacOS())
-            {
-                var (mode, path, _) = NativeMethods.TryGetMacVnodeInfo(handle);
-                return new HandleFacts(IsRegularMode(mode), path);
-            }
+            scope = CreateScope(plan, hooks);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException
-            or DllNotFoundException or EntryPointNotFoundException or ObjectDisposedException)
+        catch (PathAccessException ex) when (ex.Fault == PathFault.NetworkRefused)
         {
-            // A platform call that is missing or fails leaves the facts unknown, and the caller decides (fail closed)
+            // The scope was refused for a root on a network share or a file system it does not know to be local, and the
+            // plan did not name that root itself (NoSymlinks alone): nothing can be guaranteed, so the file is refused,
+            // after the entry is told apart as for every refusal
+            return Classify(fullPath) ?? OpenAttempt.Failed(
+                OpenFailure.Refused,
+                ex,
+                "the folder the reference starts from is on a network share or a file system that is not known to be local, so it cannot be confined",
+                NetworkHint);
+        }
+        catch (Exception ex) when (ex is PathException or PathAccessException)
+        {
+            // The scope could not be created: a root that does not exist, or one the scope cannot confine (a network
+            // share or a file system it does not know to be local: on macOS only APFS volumes are, so a root such as
+            // /dev cannot be). The policy cannot be applied, so a file is refused; what the entry is (missing, not a file)
+            // is still told, as for every refusal
+            return Classify(fullPath) ?? OpenAttempt.Failed(
+                OpenFailure.Refused,
+                ex,
+                "the allowed folder cannot be confined: it does not exist or is not on a known local file system",
+                "use an existing folder on a local file system as the allowed root");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Classify(fullPath) ?? OpenAttempt.Failed(
+                OpenFailure.Refused,
+                ex,
+                "the allowed folder cannot be opened to confine the file",
+                "use an existing folder the process can open as the allowed root");
         }
 
-        return default;
+        using (scope)
+        {
+            try
+            {
+                return OpenAttempt.Opened(scope.OpenRead(fullPath));
+            }
+            catch (FileNotFoundException)
+            {
+                // The file is missing (a dangling link included): the next candidate is tried
+                return OpenAttempt.Failed(OpenFailure.Missing);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return OpenAttempt.Failed(OpenFailure.Missing);
+            }
+            catch (PathAccessException ex) when (ex.Fault == PathFault.NotRegularFile)
+            {
+                return OpenAttempt.Failed(OpenFailure.NotRegularFile, ex);
+            }
+            catch (PathAccessException ex)
+            {
+                // A refusal never hides what the entry is: a link that leads nowhere is a missing file and a directory or
+                // device is not a file under every policy, whatever the scope would have refused about it
+                return Classify(fullPath) ?? Refusal(ex);
+            }
+            catch (PathException ex)
+            {
+                return OpenAttempt.Failed(OpenFailure.InvalidPath, ex);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // Any other failure to open an existing file is a located read failure that ends the search
+                return OpenAttempt.Failed(OpenFailure.Unreadable, ex);
+            }
+        }
     }
 
     /// <summary>
-    ///     Gets the real location of a folder (or file) by name: its final path once links, junctions and short names
-    ///     are resolved. Used for folders the host chose (roots and anchors), which are trusted. A folder that may be
-    ///     searched but not read (execute-only) has a real location too: Linux opens it with <c>O_PATH</c>, and macOS
-    ///     asks <c>realpath(3)</c>, which resolves by name and needs only search permission.
-    /// </summary>
-    /// <param name="fullPath">The full path.</param>
-    /// <returns>The final path, or <see langword="null"/> when it does not exist, cannot be opened, or the platform cannot tell.</returns>
-    internal static string? TryGetCanonicalDirectory(string fullPath)
-    {
-        try
-        {
-            if (OperatingSystem.IsWindows())
-            {
-                return NativeMethods.TryGetFinalPathOfPath(fullPath);
-            }
-
-            if (OperatingSystem.IsLinux())
-            {
-                using var handle = NativeMethods.OpenNonBlocking(fullPath, pathOnly: true);
-                return Inspect(handle).FinalPath;
-            }
-
-            if (OperatingSystem.IsMacOS())
-            {
-                return NativeMethods.TryRealPath(fullPath);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException
-            or DllNotFoundException or EntryPointNotFoundException or ArgumentException)
-        {
-            // A folder that cannot be opened has no known real location
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    ///     Gets the real location of a folder (as <see cref="TryGetCanonicalDirectory"/>) in the letter case its folders
-    ///     have on disk (as <see cref="GetExactPathName"/>): the spelling a trusted folder (a root or an anchor) is
-    ///     compared in, exactly, with the real path of a file.
-    /// </summary>
-    /// <param name="fullPath">The full path.</param>
-    /// <returns>The real location, or <see langword="null"/> when it does not exist, cannot be opened, or the platform cannot tell.</returns>
-    internal static string? TryGetExactCanonicalDirectory(string fullPath) =>
-        TryGetCanonicalDirectory(fullPath) is { } canonical ? GetExactPathName(canonical) : null;
-
-    /// <summary>
-    ///     Gets a full path in the letter case its folders and its name have on disk, component by component. Never
-    ///     throws.
+    ///     Gets the real location of an existing folder in the letter case stored on disk (a linked folder reports its
+    ///     target).
     /// </summary>
     /// <remarks>
-    ///     <para>
-    ///         <b>Why it exists.</b> Real paths are compared exactly (see <see cref="IsUnder(string, string)"/>), so a
-    ///         folder that differs from an allowed one only in letter case is outside it even where the file system
-    ///         ignores the case. A real path must therefore be compared in the spelling stored on disk: on a
-    ///         case-insensitive volume a folder written as <c>docs</c> is stored as <c>Docs</c>, and some file systems
-    ///         report the spelling used to open a file rather than the stored one.
-    ///     </para>
-    ///     <para>
-    ///         <b>Rules.</b> The path is made full; in its root only a drive letter is upper-cased (a <c>/</c>, a UNC
-    ///         root and a <c>\\?\</c> volume root are kept as they are, see <see cref="ExactRoot"/>). Each component is
-    ///         then looked up in its corrected parent folder, whose entries are listed and compared with the component
-    ///         ignoring letter case (on macOS both in the composed Unicode form): an entry spelled exactly as written
-    ///         wins; otherwise the one entry that matches gives the stored spelling, but only when it is the same entry
-    ///         as the name as written (<see cref="IsSameEntry"/>: the folder ignores letter case); when no entry or
-    ///         several entries match (a case-sensitive folder holding <c>Docs</c> and <c>docs</c>), or the single
-    ///         match is not provably the same entry (a case-sensitive folder holding only <c>docs</c>, asked for
-    ///         <c>Docs</c>), the component is kept as written.
-    ///         Once a folder does not exist, the rest of the path is kept as written; a folder that cannot be listed
-    ///         keeps its component as written. Entries are compared as plain names, so a <c>*</c> or <c>?</c> in a
-    ///         name never matches another entry. A <c>\\?\</c> path keeps its root and has the components below it
-    ///         corrected; a real path from <see cref="Inspect"/> carries the prefix only on a volume without a drive
-    ///         letter (<c>\\?\Volume{GUID}\</c>, see <see cref="FromFinalPathName"/>).
-    ///     </para>
-    ///     <para>
-    ///         <b>Not a decision.</b> The spelling is found by name, so it says nothing about the opened file on its
-    ///         own: a caller that uses it for the real path of an open handle confirms it first
-    ///         (<see cref="TryConfirmExactPath(SafeFileHandle, string, string)"/>). Reads the file system (one listing
-    ///         per folder of the path, and two identity opens per component found in another letter case); safe to
-    ///         call from any thread.
-    ///     </para>
+    ///     FileScope reads a folder to resolve it, so a folder the process may search but not read (execute-only on Linux
+    ///     and macOS) has no location here; the policies treat a folder without a location as unknown and fail closed.
     /// </remarks>
-    /// <param name="path">The path; a relative path is made full against the current directory.</param>
-    /// <returns>The path in its on-disk letter case, or <paramref name="path"/> when it is not a valid path.</returns>
-    internal static string GetExactPathName(string path)
-    {
-        string full;
-        try
-        {
-            full = Path.GetFullPath(path);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or System.Security.SecurityException)
-        {
-            return path;
-        }
-
-        var root = Path.GetPathRoot(full);
-        if (string.IsNullOrEmpty(root))
-        {
-            return full;
-        }
-
-        // Each component is corrected in the folder corrected so far; once a folder is missing, nothing below it can be
-        // listed, so the rest is kept as written
-        var parts = full[root.Length..].Split(Separators, StringSplitOptions.RemoveEmptyEntries);
-        var current = ExactRoot(root);
-        var folderExists = true;
-        foreach (var part in parts)
-        {
-            var name = part;
-            if (folderExists)
-            {
-                name = StoredName(current, part, out folderExists);
-            }
-
-            current = Path.Join(current, name);
-        }
-
-        // A trailing separator of the input is kept, so the result names the same kind of location
-        return parts.Length > 0 && Path.EndsInDirectorySeparator(full) ? current + Path.DirectorySeparatorChar : current;
-    }
-
-    /// <summary>
-    ///     Gets the on-disk spelling of the root of a full path: a drive letter (<c>c:\</c>, <c>\\?\c:\</c>) is
-    ///     upper-cased, as Windows reports it in a final path; every other root (<c>/</c>, a UNC root, a volume GUID
-    ///     root) is kept as it is. A pure text rule, the same on every platform.
-    /// </summary>
-    /// <param name="root">The root, as <see cref="Path.GetPathRoot(string)"/> returns it.</param>
-    /// <returns>The root in its on-disk spelling.</returns>
-    internal static string ExactRoot(string root)
-    {
-        // A drive is X: at the start, or after the \\?\ prefix of an ordinary extended-length path
-        var drive = root.StartsWith(@"\\?\", StringComparison.Ordinal) ? 4 : 0;
-        if (root.Length >= drive + 2 && char.IsAsciiLetterLower(root[drive]) && root[drive + 1] == ':')
-        {
-            return string.Concat(root.AsSpan(0, drive), char.ToUpperInvariant(root[drive]).ToString(), root.AsSpan(drive + 1));
-        }
-
-        return root;
-    }
-
-    /// <summary>
-    ///     Confirms that the on-disk spelling of the real path of an open file names that same file, so a decision about
-    ///     it is a decision about the file that is read.
-    /// </summary>
-    /// <remarks>
-    ///     When the spelling equals the reported real path exactly, it needs no confirmation. Otherwise the spelling must
-    ///     name the open file <b>through no link</b> (<see cref="IsSameFile(SafeFileHandle, string)"/>): the same volume
-    ///     serial number and file identifier on Windows, device and inode on Linux and macOS, with no link at its last
-    ///     component and no junction or link in one of its folders. A spelling that names another file, a link, a file
-    ///     reached through a linked folder (which would place the file where it is not), or a file whose identity cannot
-    ///     be read is not confirmed (fail closed). Never throws.
-    /// </remarks>
-    /// <param name="handle">The open handle of the file.</param>
-    /// <param name="realPath">The real path reported for the handle.</param>
-    /// <param name="exactPath">The real path in its on-disk letter case (<see cref="GetExactPathName"/>).</param>
-    /// <returns>
-    ///     The confirmed spelling (<paramref name="realPath"/> when the two are equal, otherwise
-    ///     <paramref name="exactPath"/>), or <see langword="null"/> when it is not confirmed.
-    /// </returns>
-    internal static string? TryConfirmExactPath(SafeFileHandle handle, string realPath, string exactPath) =>
-        TryConfirmExactPath(handle, realPath, exactPath, out _);
-
-    /// <summary>
-    ///     Confirms the on-disk spelling of the real path of an open file, as
-    ///     <see cref="TryConfirmExactPath(SafeFileHandle, string, string)"/>, and tells why a spelling is not confirmed.
-    /// </summary>
-    /// <param name="handle">The open handle of the file.</param>
-    /// <param name="realPath">The real path reported for the handle.</param>
-    /// <param name="exactPath">The real path in its on-disk letter case (<see cref="GetExactPathName"/>).</param>
-    /// <param name="reason">
-    ///     Why the spelling is not confirmed (the step that failed, with the <c>errno</c> where one is known), for
-    ///     diagnostics; <see langword="null"/> when it is confirmed. It never names the path.
-    /// </param>
-    /// <returns>The confirmed spelling, or <see langword="null"/> when it is not confirmed.</returns>
-    internal static string? TryConfirmExactPath(SafeFileHandle handle, string realPath, string exactPath, out string? reason)
-    {
-        if (string.Equals(realPath, exactPath, StringComparison.Ordinal))
-        {
-            reason = null;
-            return realPath;
-        }
-
-        return IsSameFile(handle, exactPath, out reason) == true ? exactPath : null;
-    }
-
-    /// <summary>
-    ///     Determines whether a path names the same file as an open handle through no link, by identity: the volume
-    ///     serial number and the file identifier on Windows (128-bit where the volume reports it), the device and the
-    ///     inode on Linux and macOS. The last component
-    ///     of the path is not followed when it is a link, so a link to the file is a different file; and the path must
-    ///     reach the file through no linked folder (Windows and Linux: the final path of the file opened by the path is
-    ///     the path itself; macOS: the path is opened with <c>O_NOFOLLOW_ANY</c>). Never throws.
-    /// </summary>
-    /// <param name="handle">The open handle.</param>
-    /// <param name="path">The full path.</param>
-    /// <returns>
-    ///     <see langword="true"/> when both are the same file reached through no link, <see langword="false"/> when they
-    ///     are not, and
-    ///     <see langword="null"/> when the path cannot be opened or an identity cannot be read (including on a platform
-    ///     whose identity is not known here).
-    /// </returns>
-    internal static bool? IsSameFile(SafeFileHandle handle, string path) => IsSameFile(handle, path, out _);
-
-    /// <summary>
-    ///     Determines whether a path names the same file as an open handle through no link, as
-    ///     <see cref="IsSameFile(SafeFileHandle, string)"/>, and tells why the answer is not <see langword="true"/>.
-    /// </summary>
-    /// <param name="handle">The open handle.</param>
-    /// <param name="path">The full path.</param>
-    /// <param name="reason">
-    ///     Why the answer is not <see langword="true"/> (the step that failed, with the <c>errno</c> where one is
-    ///     known), for diagnostics; <see langword="null"/> when it is. It never names the path.
-    /// </param>
-    /// <returns>The answer, as <see cref="IsSameFile(SafeFileHandle, string)"/>.</returns>
-    internal static bool? IsSameFile(SafeFileHandle handle, string path, out string? reason)
+    /// <param name="fullPath">The full path of the folder.</param>
+    /// <returns>The real location, or <see langword="null"/> when the folder does not exist, is not a folder or cannot be resolved.</returns>
+    internal static string? TryGetFolderLocation(string fullPath)
     {
         try
         {
-            if (OperatingSystem.IsWindows())
-            {
-                return IsSameFileWindows(handle, path, out reason);
-            }
-
-            if (OperatingSystem.IsLinux())
-            {
-                return IsSameFileLinux(handle, path, out reason);
-            }
-
-            if (OperatingSystem.IsMacOS())
-            {
-                return IsSameFileMac(handle, path, out reason);
-            }
+            // FileScope resolves the real path; a folder that may be searched but not read (execute-only) cannot be
+            // resolved by it and has no location here (the caller then fails closed)
+            using var scope = Scope.Trusted(ScopeBase);
+            return scope.TryGetRealPath(fullPath, out var real, out _) && Directory.Exists(real) ? real : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException
-            or DllNotFoundException or EntryPointNotFoundException or ObjectDisposedException or ArgumentException
-            or NotSupportedException)
+        catch (Exception ex) when (ex is PathException or PathAccessException or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException)
         {
-            // A path that cannot be opened, or an identity that cannot be read, leaves the answer unknown (fail closed).
-            // The messages raised here carry the errno, never the path
-            reason = $"the path cannot be opened or an identity cannot be read ({ex.GetType().Name}: {ex.Message})";
             return null;
         }
-
-        reason = "the identity of a file is not known on this platform";
-        return null;
     }
 
     /// <summary>
-    ///     Determines whether a path as written and the path of a directory entry stored in another letter case name the
-    ///     same entry, by identity, without following a link at the last component of either: the volume serial number
-    ///     and the file identifier on Windows, the device and the inode on Linux and macOS. Never throws.
+    ///     Gets the on-disk spelling of a full path: every component in the letter case stored on disk. Resolves by name,
+    ///     so it is called before a file is opened; it only rewrites the text a real path is compared with.
     /// </summary>
     /// <remarks>
-    ///     <para>
-    ///         <b>Why it exists.</b> <see cref="GetExactPathName"/> maps a name to the single entry that matches it
-    ///         ignoring letter case. That is right in a case-insensitive folder, where both spellings name one entry,
-    ///         but wrong in a case-sensitive one, where the written name names nothing (or another entry): mapping it
-    ///         there would let a link created later under the written name pass as the stored entry. Asking whether both
-    ///         spellings open the same entry tells the two kinds of folder apart, per folder.
-    ///     </para>
-    ///     <para>
-    ///         A written name that does not exist, a link at the last component on macOS (which refuses the open), or an
-    ///         identity that cannot be read is unknown; the caller then keeps the name as written (fail closed). Two hard
-    ///         links to one file are the same file, so they count as the same entry; neither is a link, and both name
-    ///         that file.
-    ///     </para>
+    ///     A path with a component that does not exist, that matches several entries ignoring case, or whose folder
+    ///     cannot be listed is returned as written, with the short (8.3) names that exist expanded by the framework (it
+    ///     can then only fail to match).
     /// </remarks>
-    /// <param name="writtenPath">The full path as written.</param>
-    /// <param name="storedPath">The full path of the entry as stored.</param>
-    /// <returns>
-    ///     <see langword="true"/> when both name the same entry, <see langword="false"/> when they do not, and
-    ///     <see langword="null"/> when a path cannot be opened or an identity cannot be read (including on a platform
-    ///     whose identity is not known here).
-    /// </returns>
-    internal static bool? IsSameEntry(string writtenPath, string storedPath)
+    /// <param name="fullPath">The full path.</param>
+    /// <returns>The on-disk spelling, or the path as written.</returns>
+    internal static string ExactSpelling(string fullPath)
     {
+        // The short (8.3) names that exist are expanded first, which FileScope does not do (a contained scope refuses a
+        // short name), so the spelling starts from the long names
+        var expanded = OperatingSystem.IsWindows() && fullPath.Contains('~', StringComparison.Ordinal)
+            ? ExpandShortNames(fullPath)
+            : fullPath;
         try
         {
-            if (OperatingSystem.IsWindows())
-            {
-                return IsSameEntryWindows(writtenPath, storedPath);
-            }
-
-            if (OperatingSystem.IsLinux())
-            {
-                return IsSameEntryLinux(writtenPath, storedPath);
-            }
-
-            if (OperatingSystem.IsMacOS())
-            {
-                return IsSameEntryMac(writtenPath, storedPath);
-            }
+            return FsPath.GetOnDiskCase(expanded);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException
-            or DllNotFoundException or EntryPointNotFoundException or ObjectDisposedException or ArgumentException
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException or ArgumentException
             or NotSupportedException)
         {
-            // A path that cannot be opened (the written name does not exist in a case-sensitive folder), or an identity
-            // that cannot be read, leaves the answer unknown
+            return expanded;
         }
-
-        return null;
     }
 
     /// <summary>
-    ///     Expands the short (8.3) names of an existing path into their long spelling (Windows); elsewhere, or when the
-    ///     path cannot be expanded, returns it unchanged. Links are not resolved.
+    ///     Expands the short (8.3) names of an existing Windows path into their long spelling. The framework does it when
+    ///     it makes a path full (it asks the file system for the long name of a path that contains a <c>~</c>), which is
+    ///     the one place managed code reaches that fact; a component that does not exist stays as written.
     /// </summary>
     /// <param name="fullPath">The full path.</param>
-    /// <returns>The long spelling, or <paramref name="fullPath"/>.</returns>
+    /// <returns>The long spelling, or the path as written when it cannot be expanded.</returns>
     internal static string ExpandShortNames(string fullPath)
     {
         try
         {
-            return OperatingSystem.IsWindows() ? NativeMethods.TryGetLongPathName(fullPath) ?? fullPath : fullPath;
+            return Path.GetFullPath(fullPath);
         }
-        catch (Exception ex) when (ex is ExternalException or DllNotFoundException or EntryPointNotFoundException)
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return fullPath;
         }
     }
 
     /// <summary>
-    ///     Determines from a Unix mode whether it describes a regular file.
+    ///     Creates the scope of one open. A scope that FileScope refuses because a root is on a network share or a file
+    ///     system it does not know to be local is created again with the guarantees accepted when the plan names its roots
+    ///     itself (the host's own choice of the root is the consent); every other refusal is raised as it is. A scope that
+    ///     needs no such acceptance is never created with it, so local roots keep every guarantee.
     /// </summary>
-    /// <param name="mode">The mode, or <see langword="null"/> when unknown.</param>
-    /// <returns>The answer, or <see langword="null"/> when the mode is unknown.</returns>
-    private static bool? IsRegularMode(int? mode) => mode is { } value ? (value & UnixTypeMask) == UnixRegularFile : null;
-
-    /// <summary>
-    ///     Determines whether a full path is a folder or lies below it under a given comparison: equal once a trailing
-    ///     separator is removed, or starting with the folder followed by a directory separator.
-    /// </summary>
-    /// <param name="path">The full path.</param>
-    /// <param name="root">The full path of the folder.</param>
-    /// <param name="comparison">The comparison: ordinal for real paths, the platform's for written paths.</param>
-    /// <returns><see langword="true"/> when <paramref name="path"/> is <paramref name="root"/> or below it.</returns>
-    private static bool IsSameOrBelow(string path, string root, StringComparison comparison)
+    /// <param name="plan">The confinement, or <see langword="null"/> for a trusted scope.</param>
+    /// <param name="hooks">The test seam that creates the scope, or <see langword="null"/>.</param>
+    /// <returns>The scope; the caller disposes it.</returns>
+    private static Scope CreateScope(ContainmentPlan? plan, FileOpenHooks? hooks)
     {
-        // A root keeps its separator (C:\ and / stay whole), so the boundary is the root itself or the root and a separator
-        var normalizedPath = Normalize(path);
-        var normalizedRoot = Normalize(root);
-        if (string.Equals(
-                Path.TrimEndingDirectorySeparator(normalizedPath), Path.TrimEndingDirectorySeparator(normalizedRoot), comparison))
+        if (plan is null)
         {
-            return true;
+            return Scope.Trusted(ScopeBase);
         }
-
-        var boundary = Path.EndsInDirectorySeparator(normalizedRoot) ? normalizedRoot : normalizedRoot + Path.DirectorySeparatorChar;
-        return normalizedPath.StartsWith(boundary, comparison);
-    }
-
-    /// <summary>
-    ///     Gets the on-disk spelling of one name in a folder, for <see cref="GetExactPathName"/>: the entry spelled
-    ///     exactly as written, else the single entry that matches it ignoring letter case and is the same entry as the
-    ///     name as written (<see cref="IsSameEntry"/>), else the name as written.
-    /// </summary>
-    /// <remarks>
-    ///     The folder is listed without a search pattern and every entry is compared as a plain name, so wildcard
-    ///     characters in a name (<c>*</c>, <c>?</c>, legal on Linux and macOS) match only themselves. Hidden and system
-    ///     entries are included. Never throws: a folder that cannot be listed keeps the name as written.
-    /// </remarks>
-    /// <param name="folder">The full path of the folder, in its on-disk spelling.</param>
-    /// <param name="name">The name as written.</param>
-    /// <param name="folderExists">Set to <see langword="false"/> when the folder does not exist (or is not a folder).</param>
-    /// <returns>The stored spelling of the name, or <paramref name="name"/>.</returns>
-    private static string StoredName(string folder, string name, out bool folderExists)
-    {
-        folderExists = true;
-        var options = new EnumerationOptions
-        {
-            MatchCasing = MatchCasing.CaseInsensitive,
-            MatchType = MatchType.Simple,
-            IgnoreInaccessible = true,
-            AttributesToSkip = 0,
-            RecurseSubdirectories = false,
-        };
 
         try
         {
-            // The composed form of a written name can fail (an invalid code point), which keeps the name as written
-            var wanted = Normalize(name);
-
-            // No search pattern is given (the options state the intended matching: whole names, any letter case, hidden
-            // entries included); only the entries equal to the name ignoring letter case are materialized
-            var entries = new FileSystemEnumerable<string>(folder, (ref FileSystemEntry entry) => entry.FileName.ToString(), options)
-            {
-                ShouldIncludePredicate = (ref FileSystemEntry entry) => MatchesIgnoringCase(entry.FileName, wanted),
-            };
-
-            string? single = null;
-            var count = 0;
-            foreach (var entry in entries)
-            {
-                // The name as written wins when it is stored exactly so; several other matches leave it as written
-                if (string.Equals(Normalize(entry), wanted, StringComparison.Ordinal))
-                {
-                    return name;
-                }
-
-                single = entry;
-                count++;
-            }
-
-            // A single case variant gives the stored spelling only when the folder treats both spellings as one entry
-            // (a case-insensitive folder); in a case-sensitive folder the name as written names nothing (or another
-            // entry), so it is kept as written, and so is a name whose identity cannot be read (fail closed)
-            return count == 1 && IsSameEntry(Path.Join(folder, name), Path.Join(folder, single)) == true ? single! : name;
+            return Build(plan, false, hooks);
         }
-        catch (DirectoryNotFoundException)
+        catch (PathAccessException ex) when (plan.AcceptReducedGuarantees && ex.Fault == PathFault.NetworkRefused)
         {
-            // The folder is missing (or is a file): nothing below it can be corrected
-            folderExists = false;
-            return name;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException
-            or ArgumentException or NotSupportedException)
-        {
-            // A folder that cannot be listed keeps the name as written; a folder below it may still be listed
-            return name;
+            return Build(plan, true, hooks);
         }
     }
 
     /// <summary>
-    ///     Determines whether a directory entry has a name equal to a wanted name ignoring letter case; on macOS the entry
-    ///     is compared in the composed Unicode form (the wanted name is already composed).
+    ///     Builds a contained scope of a plan.
     /// </summary>
-    /// <param name="entry">The name of the entry.</param>
-    /// <param name="wanted">The wanted name, normalized with <see cref="Normalize"/>.</param>
-    /// <returns><see langword="true"/> when they match.</returns>
-    private static bool MatchesIgnoringCase(ReadOnlySpan<char> entry, string wanted) =>
-        OperatingSystem.IsMacOS()
-            ? string.Equals(Normalize(entry.ToString()), wanted, StringComparison.OrdinalIgnoreCase)
-            : entry.Equals(wanted, StringComparison.OrdinalIgnoreCase);
+    /// <param name="plan">The confinement.</param>
+    /// <param name="acceptReducedGuarantees">Whether the scope accepts reduced guarantees.</param>
+    /// <param name="hooks">The test seam that creates the scope, or <see langword="null"/>.</param>
+    /// <returns>The scope.</returns>
+    private static Scope Build(ContainmentPlan plan, bool acceptReducedGuarantees, FileOpenHooks? hooks)
+    {
+        if (hooks?.CreateScope is { } create)
+        {
+            return create(plan, acceptReducedGuarantees);
+        }
+
+        if (!acceptReducedGuarantees)
+        {
+            return Scope.Contained(ScopeBase, plan.Roots, plan.LinkMode);
+        }
+
+        return Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = ScopeBase,
+            Roots = plan.Roots,
+            LinkMode = plan.LinkMode,
+            AcceptReducedGuarantees = true,
+        });
+    }
 
     /// <summary>
-    ///     Brings a path into the composed Unicode form on macOS, whose file systems may hand back decomposed names;
-    ///     elsewhere returns it unchanged.
+    ///     Gets the base folder of every scope: the root of the system drive (<c>/</c> elsewhere). Every path given to a
+    ///     scope is a full path, so the base is never used to resolve one; it only has to be fully qualified and an
+    ///     ordinary path whatever device-namespace form a file's path has, and the process working directory is never
+    ///     read.
     /// </summary>
-    /// <param name="path">The path.</param>
-    /// <returns>The normalized path.</returns>
-    private static string Normalize(string path) =>
-        OperatingSystem.IsMacOS() && !path.IsNormalized(NormalizationForm.FormC) ? path.Normalize(NormalizationForm.FormC) : path;
+    private static string ScopeBase { get; } =
+        OperatingSystem.IsWindows() ? Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\" : "/";
+
+    /// <summary>
+    ///     Gets the real path of a file or folder by name, for the diagnostics of a refusal only: a decision is never made
+    ///     from it, because the name may name something else by the time it is used.
+    /// </summary>
+    /// <param name="fullPath">The full path.</param>
+    /// <returns>The real path, or <see langword="null"/> when it cannot be resolved.</returns>
+    internal static string? TryGetRealPathForDiagnostics(string fullPath)
+    {
+        try
+        {
+            using var scope = Scope.Trusted(ScopeBase);
+            return scope.TryGetRealPath(fullPath, out var real, out _) ? real : null;
+        }
+        catch (Exception ex) when (ex is PathException or PathAccessException or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Finds out, after a scope refused a path, whether the entry is missing or is not a regular file, which is the
+    ///     answer under every policy (a dangling link is a missing file; a directory or a device is not a file). The
+    ///     entry is queried for its facts only, through a scope that follows links and enforces no roots: nothing is read
+    ///     and nothing is opened beyond the query, and a file that does exist stays a refusal.
+    /// </summary>
+    /// <param name="fullPath">The full path as written.</param>
+    /// <returns>
+    ///     <see cref="OpenFailure.Missing"/> or <see cref="OpenFailure.NotRegularFile"/>, or <see langword="null"/> when
+    ///     the entry is a regular file or cannot be told.
+    /// </returns>
+    private static OpenAttempt? Classify(string fullPath)
+    {
+        try
+        {
+            using var scope = Scope.Trusted(ScopeBase);
+            if (scope.TryGetInfo(fullPath, out var info, out _))
+            {
+                return info is not null && info.Kind != EntryKind.File ? OpenAttempt.Failed(OpenFailure.NotRegularFile) : null;
+            }
+
+            // No facts and no exception: the entry cannot be reached (a link that leads nowhere), unless the scope refuses
+            // the path, which it reports by throwing
+            return scope.Exists(fullPath) ? null : OpenAttempt.Failed(OpenFailure.Missing);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return OpenAttempt.Failed(OpenFailure.Missing);
+        }
+        catch (Exception ex) when (ex is PathException or PathAccessException or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Maps the refusal of a scope to the reason phrase and hint of a denial. The phrases name no host path.
+    /// </summary>
+    /// <param name="ex">The refusal.</param>
+    /// <returns>The attempt.</returns>
+    private static OpenAttempt Refusal(PathAccessException ex) => ex.Fault switch
+    {
+        PathFault.OutsideRoots => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "its real path is outside the allowed roots",
+            "add the folder the file is in to the allowed roots"),
+        PathFault.LinkRefused => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "its real path differs from the path as written, so the path passes through a symbolic link or junction",
+            LinkHint),
+        PathFault.HardLinkRefused => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "the file has more than one hard link, so it may be another name for a file outside the allowed folders",
+            "reference a copy of the file, or use a policy that does not confine files"),
+        PathFault.NetworkRefused => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "the file is on a network share or on a file system that is not known to be local, so its folders cannot be confined",
+            NetworkHint),
+        PathFault.MountCrossing => OpenAttempt.Failed(
+            OpenFailure.Refused,
+            ex,
+            "the file is on another mounted file system than the folder it is in",
+            "use files on a local file system inside the allowed folders"),
+        _ => OpenAttempt.Failed(OpenFailure.Refused, ex, "the file-access scope refused the file", null),
+    };
 }

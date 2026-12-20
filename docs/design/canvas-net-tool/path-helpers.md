@@ -61,7 +61,7 @@ caller handles them as an expected failure of its own output file.
 
 ### Callers
 
-- **Validation** - builds log file paths and temporary directory paths during self-validation, and creates the folder
-  of the results file.
-- **Context** - creates the folder of the log file.
-- **PandocFilterCommand** - creates the folder of the output file.
+- **Validation** - builds log file paths inside its scratch folders, and creates the folder of the results file.
+
+The log file (`Context`) and the output file of `pandoc-filter` get their folders from FileScope, so neither calls
+`CreateParentDirectory`.

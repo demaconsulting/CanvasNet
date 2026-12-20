@@ -2,11 +2,12 @@
 # Software Unit Requirements for RealPath
 #
 # These requirements describe the design-level behavior of the RealPath unit of the Files subsystem (namespace
-# DemaConsulting.CanvasNet.Files, internal): the per-operating-system open of a file and the facts of an open
-# handle (whether it is a regular file, and its real path), the real location of a folder, and the path comparison
-# rules shared by the resolvers and the policies. Scenarios that exist on one operating system only are linked
-# with a source filter, so that only test runs on that system count as evidence. Each "tests" entry cites a test
-# method in the DemaConsulting.CanvasNet.Tests project; see docs/verification/canvas-net/files/real-path.md.
+# DemaConsulting.CanvasNet.Files, internal): the open of a referenced file through a DemaConsulting.FileScope scope
+# (trusted, or confined to folders with a link mode) and the reasons it refuses, the real path of the open file, the
+# real location of a folder, the on-disk spelling of a path, and the managed path rules shared by the resolvers and
+# the policies. Scenarios that exist on one operating system only are linked with a source filter, so that only test
+# runs on that system count as evidence. Each "tests" entry cites a test method in the DemaConsulting.CanvasNet.Tests
+# project; see docs/verification/canvas-net/files/real-path.md.
 
 sections:
   - title: CanvasNet Requirements
@@ -17,82 +18,110 @@ sections:
             requirements:
               - id: CanvasNet-Files-RealPath-FinalPath
                 title: >-
-                  The RealPath unit shall report, for an open file on Windows, Linux and macOS, the real path of the
-                  file the handle refers to: the full path with symbolic links, junctions and (on Windows) short
-                  names resolved, and (on macOS) the real location of linked system folders; on Windows a drive path
-                  without its \\?\ prefix, a network path as a UNC path, a path on a volume without a drive letter in
-                  its volume GUID form (\\?\Volume{GUID}\...), and any other device-namespace spelling as unknown.
+                  The RealPath unit shall open a regular file for reading through a scope that follows links and
+                  report the final path of the file the open handle refers to, in the letter case stored on disk, with
+                  symbolic links and junctions in the path resolved, together with a stream that reads that same file.
                 justification: |
-                  A race-free decision needs the real path of the open file, which .NET does not provide; every
-                  supported operating system must supply it. A volume mounted on a folder, or not mounted at all, has
-                  no drive letter, so Windows reports its files by the volume GUID path; treating that as unknown
-                  would deny every file on it under a restrictive policy.
+                  A race-free decision needs the real path of the open file, which .NET does not provide; it comes
+                  from the open handle of FileScope on every supported operating system, never from the name, and the
+                  built-in policies compare it exactly, so it must be in the spelling stored on disk.
+                children:
+                  - CanvasNet-OTS-FileScope-RealPath
                 tests:
-                  - "windows@RealPath_Inspect_PlainFile_ReportsItsCanonicalPathAndARegularFile"
-                  - "ubuntu@RealPath_Inspect_PlainFile_ReportsItsCanonicalPathAndARegularFile"
-                  - "macos@RealPath_Inspect_PlainFile_ReportsItsCanonicalPathAndARegularFile"
-                  - "windows@RealPath_Inspect_FileThroughADirectoryLink_ReportsTheTarget"
-                  - "ubuntu@RealPath_Inspect_FileThroughADirectoryLink_ReportsTheTarget"
-                  - "macos@RealPath_Inspect_FileThroughADirectoryLink_ReportsTheTarget"
-                  - "windows@RealPath_Inspect_ShortNameSpelling_IsExpanded"
-                  - "macos@RealPath_Inspect_TempFileOnMacOS_ReportsThePrivateLocation"
-                  - RealPath_FromFinalPathName_KeepsVolumeGuidPathsAndStripsDrivePrefixes
+                  - "windows@RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream"
+                  - "ubuntu@RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream"
+                  - "macos@RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream"
+                  - "windows@RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget"
+                  - "ubuntu@RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget"
+                  - "macos@RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget"
 
               - id: CanvasNet-Files-RealPath-Unavailable
                 title: >-
-                  The RealPath unit shall report no real path, rather than a wrong one, when the operating system
-                  cannot tell it, including for a file deleted after it was opened on Linux, which it shall detect
-                  from the open file rather than from its name.
+                  The RealPath unit shall report no location, rather than a wrong one, for a folder that does not
+                  exist, is not a folder, or cannot be resolved (a folder the process may search but not read), and
+                  shall refuse a file whose allowed folder cannot be resolved instead of opening it unconfined.
                 justification: |
-                  A caller that needs the real path must be able to fail closed; a stale or invented path would
-                  allow the wrong file. A live file may carry the text Linux appends to a deleted file in its own
-                  name, so the name cannot tell deletion.
+                  A caller that needs a real location must be able to fail closed; an invented location would allow
+                  the wrong file, and an open that silently dropped an unresolvable root would be unconfined.
                 tests:
-                  - "ubuntu@RealPath_Inspect_DeletedFile_IsUnavailable"
-                  - "windows@RealPath_Inspect_LiveFileNamedLikeADeletedOne_ReportsItsRealPath"
-                  - "ubuntu@RealPath_Inspect_LiveFileNamedLikeADeletedOne_ReportsItsRealPath"
-                  - "macos@RealPath_Inspect_LiveFileNamedLikeADeletedOne_ReportsItsRealPath"
+                  - RealPath_Open_MissingRoot_IsRefusedAndNeverOpenedUnconfined
+                  - "ubuntu@RealPath_ExecuteOnlyFolder_HasNoLocationAndAContainedOpenFailsClosed"
+                  - "macos@RealPath_ExecuteOnlyFolder_HasNoLocationAndAContainedOpenFailsClosed"
 
               - id: CanvasNet-Files-RealPath-RegularFile
                 title: >-
-                  The RealPath unit shall report whether an open handle is a regular file, reporting a device and (on
-                  Linux and macOS) a directory as not a regular file, while on Windows a directory cannot be opened
-                  as a file at all.
+                  The RealPath unit shall deliver only a regular file, reporting a directory, a device and a named
+                  pipe as not a regular file (without delivering a stream) and a file or folder that does not exist,
+                  or a file used as a folder, as missing.
                 justification: |
-                  The resolvers refuse anything that is not a regular file, which needs the type of the open handle
-                  rather than of the name.
+                  The resolvers refuse anything that is not a regular file and try the next candidate for a missing
+                  one, which needs the type of the entry rather than of the name; a contained open that refuses a path
+                  still tells a link that leads nowhere (missing) and a directory (not a file) from a file it refuses.
                 tests:
-                  - "windows@RealPath_Inspect_DirectoryAndDevice_AreNotRegularFiles"
-                  - "ubuntu@RealPath_Inspect_DirectoryAndDevice_AreNotRegularFiles"
-                  - "macos@RealPath_Inspect_DirectoryAndDevice_AreNotRegularFiles"
+                  - RealPath_Open_MissingAndNonRegularEntries_AreToldApart
+                  - RealPath_Open_RootThatCannotBeConfined_StillClassifiesDirectoriesAndMissingEntries
+                  - "ubuntu@RealPath_Open_ContainedRefusals_KeepTheMissingAndNotAFileClassification"
+                  - "macos@RealPath_Open_ContainedRefusals_KeepTheMissingAndNotAFileClassification"
+                  - "ubuntu@RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock"
+                  - "macos@RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock"
 
               - id: CanvasNet-Files-RealPath-NonBlockingOpen
                 title: >-
                   The RealPath unit shall open a file for reading without blocking on Linux and macOS, so that a
-                  named pipe without a writer returns at once, and shall report a missing file or folder with the
-                  framework's "not found" exceptions.
+                  named pipe without a writer is reported as not a regular file at once, and shall tell a missing file
+                  or folder from an entry that exists.
                 justification: |
-                  A named pipe reached by a reference must not hang the reader, and callers tell a missing file from
-                  an unreadable one by exception type.
+                  A named pipe reached by a reference must not hang the reader, and callers must tell a missing file
+                  (the next candidate is tried) from a refused or unreadable one.
                 tests:
-                  - "ubuntu@RealPath_OpenForRead_Fifo_DoesNotBlockAndIsNotRegular"
-                  - "macos@RealPath_OpenForRead_Fifo_DoesNotBlockAndIsNotRegular"
-                  - RealPath_OpenForRead_MissingFileAndMissingFolder_MapToNotFoundExceptions
+                  - "ubuntu@RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock"
+                  - "macos@RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock"
+                  - RealPath_Open_MissingAndNonRegularEntries_AreToldApart
+
+              - id: CanvasNet-Files-RealPath-ContainedOpen
+                title: >-
+                  The RealPath unit shall, for a containment plan, open a file through a scope confined to the plan's
+                  folders that follows a link only while it stays inside a folder (within) or refuses every link below
+                  a folder while trusting the folder itself (block), refusing a link that leaves the folders with a
+                  reason that names no host path, shall refuse a file with more than one hard link, and shall fail
+                  closed, refusing the file instead of opening it unconfined, when a folder does not exist or cannot
+                  be confined (a network share, a file system not known to be local, another mounted file system, a
+                  folder that cannot be resolved), while a trusted open with no plan reads a hard-linked file.
+                justification: |
+                  A check made by name before the open can be raced by a link swapped in afterward; walking the path
+                  from a held folder without following links refuses the swap at the open, and the file behind it is
+                  never opened. A hard link inside a folder can name a file outside every folder, and a folder the
+                  scope cannot confine gives no guarantee, so both are refused rather than read.
+                children:
+                  - CanvasNet-OTS-FileScope-ConfinedOpen
+                  - CanvasNet-OTS-FileScope-HardLinks
+                tests:
+                  - "windows@RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest"
+                  - "ubuntu@RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest"
+                  - "macos@RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest"
+                  - "windows@RealPath_Open_BlockMode_RefusesEveryLinkBelowTheRootButTrustsTheRoot"
+                  - "ubuntu@RealPath_Open_BlockMode_RefusesEveryLinkBelowTheRootButTrustsTheRoot"
+                  - "macos@RealPath_Open_BlockMode_RefusesEveryLinkBelowTheRootButTrustsTheRoot"
+                  - "windows@RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted"
+                  - "ubuntu@RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted"
+                  - "macos@RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted"
+                  - RealPath_Open_MissingRoot_IsRefusedAndNeverOpenedUnconfined
+                  - "ubuntu@RealPath_ExecuteOnlyFolder_HasNoLocationAndAContainedOpenFailsClosed"
+                  - "macos@RealPath_ExecuteOnlyFolder_HasNoLocationAndAContainedOpenFailsClosed"
 
               - id: CanvasNet-Files-RealPath-CanonicalDirectory
                 title: >-
-                  The RealPath unit shall report the real location of an existing folder (a linked folder reports its
-                  target), including a folder the process may search but not read, and no location for a missing
-                  folder.
+                  The RealPath unit shall report the real location of an existing folder in the letter case stored on
+                  disk (a linked folder reports its target) and no location for a missing folder or for a file.
                 justification: |
                   Roots and anchors chosen by the host are compared with real paths, so they must be compared in their
-                  real location too.
+                  real location too, in the same letter case.
                 tests:
-                  - "windows@RealPath_TryGetCanonicalDirectory_LinkedDirectory_ReturnsTheTarget"
-                  - "ubuntu@RealPath_TryGetCanonicalDirectory_LinkedDirectory_ReturnsTheTarget"
-                  - "macos@RealPath_TryGetCanonicalDirectory_LinkedDirectory_ReturnsTheTarget"
-                  - "ubuntu@RealPath_TryGetCanonicalDirectory_ExecuteOnlyDirectory_ReturnsItsLocation"
-                  - "macos@RealPath_TryGetCanonicalDirectory_ExecuteOnlyDirectory_ReturnsItsLocation"
+                  - "windows@RealPath_TryGetFolderLocation_LinkedDirectory_ReturnsTheTarget"
+                  - "ubuntu@RealPath_TryGetFolderLocation_LinkedDirectory_ReturnsTheTarget"
+                  - "macos@RealPath_TryGetFolderLocation_LinkedDirectory_ReturnsTheTarget"
+                  - "windows@RealPath_ExactSpelling_FolderAndFileInAnotherCase_GiveTheStoredCase"
+                  - "macos@RealPath_ExactSpelling_FolderAndFileInAnotherCase_GiveTheStoredCase"
 
               - id: CanvasNet-Files-RealPath-NetworkLocation
                 title: >-
@@ -101,7 +130,8 @@ sections:
                   other device path or a local drive as not.
                 justification: |
                   The reference resolver refuses a local path whose opened file lies on a share, which needs both the
-                  written and the real path classified the same way.
+                  written and the real path classified the same way; FileScope has no query of the file-system type
+                  of a path.
                 tests:
                   - "windows@RealPath_IsNetworkLocation_UncAndLocalPaths_AreClassified"
 
@@ -120,6 +150,7 @@ sections:
                   sensitivity) and macOS (case-sensitive APFS), where two names that differ only in letter case are
                   two folders, so a case-insensitive comparison of real paths would treat a folder outside an allowed
                   root as inside it, and would trust a case-variant folder as the anchor of the no-symlinks rule.
+                  FileScope's own lexical comparison follows the platform rule, so it cannot replace these.
                 tests:
                   - RealPath_IsUnder_BoundaryIsTheSeparator
                   - RealPath_IsUnder_ComparesLetterCaseExactly
@@ -128,66 +159,19 @@ sections:
 
               - id: CanvasNet-Files-RealPath-ExactCase
                 title: >-
-                  The RealPath unit shall give a full path in the letter case its folders and its name have on disk:
-                  each existing component in the spelling of the folder entry spelled exactly as written, else of the
-                  single entry that matches it ignoring letter case and is the same directory entry as the name as
-                  written (by identity, without following a link at its last component), else as written (no entry,
-                  several, or a single one that is not provably the same entry); the part below a missing folder and
-                  a component of a folder that cannot be listed as written; a wildcard character matching only
-                  itself; a drive letter in upper case and any other root unchanged; and shall give the real location
-                  of a folder in that letter case.
+                  The RealPath unit shall give a full path in the letter case its folders and its name have on disk,
+                  each existing component in the spelling stored on disk, and the path as written when a component
+                  does not exist (the part below a missing folder), when it matches several entries ignoring letter
+                  case and none is spelled exactly, or when its folder cannot be listed.
                 justification: |
-                  Real paths are compared exactly, so a real path and the real location of a root must both be in
-                  the spelling stored on disk; otherwise a root or a reference written in another letter case on a
-                  case-insensitive volume, or a file system that reports the spelling used to open a file, would deny
-                  files that are inside. Where the spelling is ambiguous it is kept as written, which can only deny.
-                  In a case-sensitive folder a name in another letter case names no entry, and mapping it to the case
-                  variant would let a link created later under the written name pass as the stored entry.
+                  Real paths are compared exactly, so a written path must be given in the spelling stored on disk, as
+                  the final path of an open file and the real location of a root are; otherwise a root or a reference
+                  written in another letter case on a case-insensitive volume would deny files that are inside. Where
+                  the spelling is ambiguous it is kept as written, which can only deny: in a case-sensitive folder a
+                  name in another letter case names no entry, and mapping it to a case variant would let a link
+                  created later under the written name pass as the stored entry.
                 tests:
-                  - "windows@RealPath_GetExactPathName_FolderAndFileInAnotherCase_GiveTheStoredCase"
-                  - "macos@RealPath_GetExactPathName_FolderAndFileInAnotherCase_GiveTheStoredCase"
-                  - RealPath_GetExactPathName_MissingTail_IsKeptAsWritten
-                  - "ubuntu@RealPath_GetExactPathName_BothCaseVariantsExist_PrefersTheExactNameAndKeepsAnAmbiguousOne"
-                  - "ubuntu@RealPath_GetExactPathName_CaseVariantOfAnEntryInACaseSensitiveFolder_KeepsTheNameAsWritten"
-                  - RealPath_IsSameEntry_SameEntryOtherFileAndMissingName_AreTold
-                  - "windows@RealPath_IsSameEntry_CaseVariantInACaseInsensitiveFolder_IsTheSameEntry"
-                  - "macos@RealPath_IsSameEntry_CaseVariantInACaseInsensitiveFolder_IsTheSameEntry"
-                  - "ubuntu@RealPath_IsSameEntry_LinkToAnEntry_IsNotTheSameEntryOrCapabilitySkipped"
-                  - "macos@RealPath_IsSameEntry_LinkToAnEntry_IsNotTheSameEntryOrCapabilitySkipped"
-                  - "macos@RealPath_GetExactPathName_WildcardCharactersInAName_MatchOnlyThatName"
-                  - "windows@RealPath_GetExactPathName_DriveLetter_IsUpperCase"
-                  - RealPath_ExactRoot_DriveRootsUpperCasedAndOtherRootsKept
-                  - "windows@RealPath_TryGetExactCanonicalDirectory_FolderWrittenInAnotherCase_GivesTheStoredCase"
-                  - "macos@RealPath_TryGetExactCanonicalDirectory_FolderWrittenInAnotherCase_GivesTheStoredCase"
-
-              - id: CanvasNet-Files-RealPath-Identity
-                title: >-
-                  The RealPath unit shall confirm the on-disk spelling of the real path of an open file only when it
-                  equals the reported real path or names the same file as the open handle (on Windows the 64-bit
-                  volume serial number and 128-bit file identifier when both volumes report them, else the 32-bit
-                  volume serial number and 64-bit file index of both, always compared like with like; the device and
-                  inode on Linux and macOS) through no link (no link at its
-                  last component, and no junction or link in one of its folders: on Windows and Linux the final path of
-                  the file opened by that spelling is the spelling itself, on macOS it is opened with O_NOFOLLOW_ANY),
-                  and shall report it unconfirmed when it names another file, a link, a file reached through a linked
-                  folder, or a file whose identity cannot be read.
-                justification: |
-                  The on-disk spelling is found by name, after the open; another process could make it name another
-                  file, or reach the open file through a linked folder from a place it is not. Confirming it against
-                  the open handle, through no link, keeps the decision about the place of the file that is read, and an
-                  unconfirmed spelling lets the caller fail closed. On ReFS the 64-bit file index does not name one
-                  file, so the 128-bit identifier is compared where it is reported.
-                tests:
-                  - "windows@RealPath_TryConfirmExactPath_SpellingOfAnotherFile_IsUnconfirmed"
-                  - "ubuntu@RealPath_TryConfirmExactPath_SpellingOfAnotherFile_IsUnconfirmed"
-                  - "macos@RealPath_TryConfirmExactPath_SpellingOfAnotherFile_IsUnconfirmed"
-                  - "windows@RealPath_TryConfirmExactPath_StoredSpellingOfARealPathInAnotherCase_IsConfirmed"
-                  - "macos@RealPath_TryConfirmExactPath_StoredSpellingOfARealPathInAnotherCase_IsConfirmed"
-                  - "windows@RealPath_TryConfirmExactPath_SpellingThroughALinkedFolder_IsUnconfirmed"
-                  - "ubuntu@RealPath_TryConfirmExactPath_SpellingThroughALinkedFolder_IsUnconfirmed"
-                  - "macos@RealPath_TryConfirmExactPath_SpellingThroughALinkedFolder_IsUnconfirmed"
-                  - "ubuntu@RealPath_TryConfirmExactPath_LinkToTheOpenedFile_IsUnconfirmed"
-                  - "macos@RealPath_TryConfirmExactPath_LinkToTheOpenedFile_IsUnconfirmed"
-                  - "windows@RealPath_TryConfirmExactPath_WindowsFileSymbolicLink_IsUnconfirmedOrCapabilitySkipped"
-                  - RealPath_WindowsFileId_IdsDifferingOnlyInTheHigh64Bits_AreDifferent
-                  - RealPath_WindowsFileId_ByHandleInformation_DecodesSerialAndIndex
+                  - "windows@RealPath_ExactSpelling_FolderAndFileInAnotherCase_GiveTheStoredCase"
+                  - "macos@RealPath_ExactSpelling_FolderAndFileInAnotherCase_GiveTheStoredCase"
+                  - RealPath_ExactSpelling_MissingTailAndAmbiguousName_AreKeptAsWritten
+                  - "ubuntu@RealPath_ExactSpelling_BothCaseVariantsExist_KeepsTheNameAsWritten"

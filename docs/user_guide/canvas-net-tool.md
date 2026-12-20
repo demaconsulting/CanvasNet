@@ -1748,7 +1748,8 @@ The measure options:
 
 The `abs` style draws the difference of each channel, and `--gain` amplifies the differences in `--diff` and in the
 third panel of `--side-by-side`. The format of each picture comes from its extension (PNG, JPEG, BMP, TIFF). A picture
-may not be one of the inputs (`same-input-output`), two pictures may not be the same file (`usage-error`), an existing
+may not be one of the inputs, even through a link or a hard link (`same-input-output`; the files are compared by file
+identity), two pictures may not be the same file (`usage-error`), an existing
 picture is replaced unless `--no-clobber` is given, and every picture is created and encoded before any is moved into
 place: if any picture cannot be created or encoded, none is written, and the pictures are published all or nothing (if
 one cannot be moved into place, the others are rolled back and every previous picture is restored).
@@ -2242,6 +2243,18 @@ the error **`file-access-denied`**, which names the file as written and where it
 The JSON result never reports the mode itself. The `detail` of an `image-access-denied` note holds host paths, so a
 service that shows notes to untrusted authors should remove it.
 
+A folder on a **network share** (or a file system the system does not know to be local) is read only under `roots`,
+because naming the folder with `--allow-root` is the consent: the files are still confined to the allowed folders, but
+the checks that need a local file system (the refusal of a hard link, and of a link swapped in during the open) may not
+hold, so each file read that way is used and reported as a warning of its kind (**`image-reduced-guarantees`** for a
+picture, **`scad-include-reduced-guarantees`** for an OpenSCAD include or use file,
+**`plantuml-include-reduced-guarantees`** for a PlantUML `!include` file, and **`vl-data-reduced-guarantees`** for a
+Vega-Lite data file; `--strict` does not fail on them). A local folder keeps every guarantee. `no-symlinks` alone
+refuses a share, with a hint to use `--file-access roots,no-symlinks --allow-root <share folder>` or
+`--file-access any`, and `any` reads it like any file. The Pandoc filter passes the working directory and the picture's
+folder as roots when it confines pictures, so a document on a share is read with the same warning; with its default mode
+(`any`) nothing changes. `canvasnet help shares` summarizes this.
+
 ```bash
 # Links must stay in the docs and assets folders
 canvasnet render docs/diagram.svg --allow-root docs --allow-root assets -o diagram.png --json
@@ -2262,10 +2275,10 @@ This list is also the `canvasnet help files` card, bullet by bullet; a test keep
   URI, and a symbolic link or junction.
 - **`roots`**: Only a file inside one of the folders of the policy (`FileAccessPolicy.UnderRoots(folders)`). Both the
   path as written and the real path of the opened file must be inside, so a link that leads out is denied, and so is a
-  path outside that links back in.
+  path outside that links back in. A file with more than one hard link is refused.
 - **`no-symlinks`**: A reference may not pass through a symbolic link or junction below the folder of the input it
-  starts from (`FileAccessPolicy.NoSymlinks`); that folder and the folders above it are trusted. A hard link cannot be
-  detected.
+  starts from (`FileAccessPolicy.NoSymlinks`); that folder and the folders above it are trusted. A file with more than
+  one hard link is refused.
 - **`roots,no-symlinks`**: Both rules (`FileAccessPolicy.Combine` of `UnderRoots(folder)` and `NoSymlinks`, named
   roots+no-symlinks). With the folder of the input as the root, it is exactly the confinement that earlier versions
   applied by default. For a document you do not trust, confine it to its folder.

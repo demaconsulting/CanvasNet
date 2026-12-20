@@ -112,6 +112,10 @@ one `image-access-denied` warning naming the link and nothing is flattened, the 
 policy is refused with `usage-error`, while under the default policy the same link is flattened (in strict mode); and
 `FlattenRequest`, `MontageRequest`, and `SourceOptions` carry `AllowAll` by default and refuse `null`.
 
+**SvgFlattener_Execute_LinkReadWithReducedGuarantees_IsFlattenedWithAWarning**: a link whose file the engine read with
+reduced guarantees (a network share a roots policy accepted, simulated by the internal seam) is flattened and is the one
+`image-reduced-guarantees` warning naming the link as written and no host directory.
+
 **SvgFlattener_Execute_OutputOverLimit_ThrowsSizeLimitAndWritesNothing** and
 **SvgFlattener_Execute_OutputInOtherFolder_RebasesRemainingRelativeLinks**: a copy over a 1000-byte limit is
 `size-limit` with no file; a copy in a sub folder rewrites `my logo.png` to `../my%20logo.png`.

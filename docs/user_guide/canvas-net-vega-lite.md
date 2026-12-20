@@ -336,8 +336,9 @@ host (`file:///data/rows.csv`) are read as that local file. Which files may be r
   `DataPaths` folder among the roots.
 - Under every policy a path that is empty, is a UNC or network path, or contains a control character (including the C1
   range) is refused, and so is anything that is not a regular file. The policy decides on the file that was opened, so
-  a link swapped in after the check is refused under a confining policy; a hard link cannot be recognized (it is the
-  file itself), so confine only to folders that untrusted parties cannot write to.
+  a link swapped in after the check is refused under a confining policy, which also refuses a file with more than one
+  hard link (a hard link can name a file outside the folders), so a confined run is safe even in folders that
+  untrusted parties write to.
 - With a **`FileResolver`** callback the file system is never touched: the callback is called on the calling thread
   with the normalized logical path (first as written, then once per valid `DataPaths` entry used as a prefix), at most
   once per path and call, and returns a stream (disposed by the library) or `null`. It is never called for a remote URL,
@@ -3298,6 +3299,8 @@ The identifiers, with their kind, and where and when each is reported:
 - **`vl-data-parse-failed`** (Warning): The `data` object, at render time: values that an explicit `format.parse`
   conversion (or the implicit date parse of a temporal field) could not read (one warning per field and type; those
   values are `null`).
+- **`vl-data-reduced-guarantees`** (Warning): The `url` of a data file that was read with reduced guarantees (a network
+  share a file-access roots policy accepted), at render time; the file is used.
 - **`vl-data-values-text`** (Unsupported): `data/values` given as a string, or a top-level dataset that `data.name`
   refers to given as a string.
 - **`vl-data-geo`** (Unsupported): `sphere`, `graticule`, a topojson format, or `values` (or a referenced dataset) given

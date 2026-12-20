@@ -2,7 +2,7 @@ package CanvasNet_FileAccessPolicy {
     private import SoftwareItemMetadata::*;
 
     part def FileAccessPolicy {
-        doc /* The public FileAccessPolicy hook (an abstract class with a Name and Check) with its FileAccessRequest (reference, referrer, base directory, requested path, real path of the open handle) and FileAccessDecision (allowed, or denied with a reason and hint) types and the built-in policies: AllowAll ("any", the default, needs no real path), UnderRoots ("roots": the written path and the real path must each lie inside a root, with a lexical pre-check before the open), NoSymlinks ("no-symlinks": the real path must equal the written path below the deepest folder shared with the base directory, which is trusted), Combine (all parts must allow, the first denial wins, names joined with +) and FromDelegate (a named function). Policies are immutable and thread-safe. */
+        doc /* The public FileAccessPolicy hook (an abstract class with a Name and Check) with its FileAccessRequest (reference, referrer, base directory, requested path, real path of the open file) and FileAccessDecision (allowed, or denied with a reason and hint) types and the built-in policies: AllowAll ("any", the default, needs no real path), UnderRoots ("roots": the written path and the real path must each lie inside a root, with a lexical pre-check before the open and an open confined to the roots that follows a link only while it stays inside one, and whose named roots are the consent to read a network share with reduced guarantees), NoSymlinks ("no-symlinks": the real path must equal the written path below the deepest folder shared with the base directory, which is trusted, with an open that refuses every link below that folder), Combine (all parts must allow, the first denial wins, names joined with +, the confinements of the parts merged) and FromDelegate (a named function). Policies are immutable and thread-safe. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -17,4 +17,7 @@ package CanvasNet_FileAccessPolicy {
             requirementFiles = ("docs/reqstream/canvas-net/files/file-access-policy.yaml");
         }
     }
+
+    // Describes the confinement of an open with FileScope's link modes (Within for the roots policy, Block for no-symlinks)
+    dependency FileAccessPolicy to OtsDependencies::FileScope;
 }

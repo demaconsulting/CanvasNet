@@ -120,10 +120,11 @@ The template's `Program` runs one demo action. CanvasNetTool differs in these re
   failures `IOException`, `UnauthorizedAccessException`, and `FileReferenceException`, and the data failures
   `FormatException`, `InvalidDataException`, and `JsonException`. The tool uses no network, so no HTTP exception is
   listed.
-- **Output folders.** The tool creates the missing folders of every output file it writes itself (the log file, the
-  results file, and the output file of `pandoc-filter`) with `PathHelpers.CreateParentDirectory`; a folder that cannot
-  be created is an expected failure. The image outputs of the commands are written by the Viewer library, which creates
-  their folders the same way.
+- **Output folders.** FileScope creates the missing folders of every output file the tool writes itself (the log file
+  with `Scope.CreateOrReplace`, the output file of `pandoc-filter` with `Scope.WriteFile`, and the Pandoc shim); the
+  results file, whose folder `PathHelpers.CreateParentDirectory` creates, is the one exception. A folder that cannot be
+  created is an expected failure. The image outputs of the commands are written by the Viewer library, whose staged
+  files FileScope creates with their folders.
 - **JSON results.** The global `--json` option makes a command write its result as one JSON document on
   standard output (the template has no machine-readable output). With `--json` an
   expected failure is additionally written to standard output as a failure document in the same envelope, so
@@ -232,6 +233,13 @@ mapping.
   cards of the Viewer and the tool's own cards and overlays), embeds the tool's cards at build time, and runs the
   `help` command (`HelpCli`) with the tool's JSON envelope, error object, and exit codes. See *DemaConsulting.HelpCards
   Integration Design* (`ots/help-cards.md`).
+- **DemaConsulting.FileScope** (OTS, runtime; it arrives through the core package): writes and reads the files the
+  tool itself touches. The log file is created with `Scope.CreateOrReplace`; the self-validation temporary folder is a
+  `ScratchDirectory`; the Pandoc filter writes its shim, its `--output` file, and the text files of its cache with
+  `Scope.WriteFile` (an atomic replacement that creates missing folders), deletes with `Scope.TryDelete`, and reads
+  files with `Scope.TryOpenRead` and `Scope.TryReadAllBytes`. FileScope has no atomic no-clobber publish, so the
+  picture cache still publishes a picture with its own rename without overwrite. See *DemaConsulting.FileScope
+  Integration Design* (`ots/file-scope.md`).
 - **The CanvasNet libraries** (same repository): the tool references the core `CanvasNet` package and the
   `CanvasNetSvg`, `CanvasNetPdf`, `CanvasNetPptx`, `CanvasNetVsdx`, `CanvasNetRender3D`, `CanvasNetScad`,
   `CanvasNetVegaLite`, `CanvasNetMermaid`, `CanvasNetPlantUml`, `CanvasNetMathMl`, and `CanvasNetViewer` systems. The
@@ -261,7 +269,8 @@ mapping.
   install must not require sibling packages (which may not be published at the same time) and that the tool and the
   libraries it uses are always released together. The integration-test job of the build workflow guards both properties:
   it fails if the package's nuspec declares any dependency (a tool package must carry everything it needs, including the
-  third-party `DemaConsulting.TestResults`, `DemaConsulting.HelpCards`, and `System.Numerics.Tensors` libraries and the
+  third-party `DemaConsulting.TestResults`, `DemaConsulting.HelpCards`, `DemaConsulting.FileScope`, and
+  `System.Numerics.Tensors` libraries and the
   transitively used `CanvasNetCharts` and `CanvasNetLayout` assemblies), if it is not a `DotnetTool` package, or if a
   library assembly (the `CanvasNetVegaLite`, `CanvasNetLayout`, `CanvasNetMermaid`, `CanvasNetPlantUml`, and
   `CanvasNetMathMl` assemblies included), the tool's dependency manifest (`.deps.json`) or runtime configuration file,
@@ -284,8 +293,8 @@ mapping.
 N/A - not a safety-classified software item. The path-traversal guard in `PathHelpers` protects the
 self-validation temporary files. Commands that write user-named output files do so through the `ImageWriter` of the
 Viewer library, which
-refuses an output that is the input (by path, after link resolution; a hard link is safe because the input is fully
-read first and an output is moved over its name as a new file), writes through a temporary file so that a failure
+refuses an output that is the input (by file identity, so also through a link or a hard link, and by real path for two
+new outputs), writes through a temporary file so that a failure
 while encoding never leaves a partial
 output, and overwrites an existing output only when overwriting is allowed. A command that writes several outputs
 touches no target until every one is encoded and then publishes them all or nothing

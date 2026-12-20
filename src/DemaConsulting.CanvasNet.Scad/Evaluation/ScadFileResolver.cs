@@ -198,6 +198,16 @@ internal sealed partial class ScadFileResolver
             return;
         }
 
+        // A file read from a network share (or a file system not known to be local) that the host allowed by naming its
+        // root was read with reduced guarantees: say so at every directive that reads it
+        if (file.Source.ReducedGuarantees)
+        {
+            _sink.Warn(
+                ScadDiagnosticCodes.IncludeReducedGuarantees,
+                $"Include file '{directive.Path}' was read with reduced guarantees (network or unknown file system)",
+                directive.Location);
+        }
+
         if (directive.Kind == ScadDirectiveKind.Use)
         {
             AttachLibrary(unit, file, directive.Location);
