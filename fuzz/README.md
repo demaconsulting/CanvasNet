@@ -132,18 +132,25 @@ dotnet fuzz/bin/plain/DemaConsulting.CanvasNet.Fuzz.dll replay svg fuzz/work/cra
 3. Minimize it (libFuzzer with `-minimize_crash=1`, under the same guardrails, or by hand) and fix the defect.
 4. Move it to `fuzz/corpus/{target}/regression-{description}.seed`, add the named unit test, and update the log below.
 
-## Open findings
+## Findings
 
-The first smoke run of the harness (30 seconds per target) found two defects of CanvasNet. They are reported, not
-fixed, and their inputs are kept so that the fix can start from a reproduction.
+There is no open finding: `fuzz/crashes/{target}/` is empty. The first smoke run of the harness (30 seconds per target)
+found two defects of CanvasNet, both fixed and kept as regression seeds that the replay tests run:
 
-- `codecs`: `crashes/codecs/open-jpeg-progressive-refine-index-out-of-range.crash` (602 bytes). An
-  `IndexOutOfRangeException` in `JpegCodec.Decoder.RefineOrPlaceCoefficient` (progressive JPEG, AC refinement scan).
-  The decoder should throw `InvalidDataException`.
-- `fonts`: `crashes/fonts/open-cff-charstring-line-before-move-invalid-operation.crash` (327 KB, a mutated OpenType/CFF
-  font). An `InvalidOperationException` from `PathBuilder.EnsureCanDraw`, called by
-  `CffCharstringInterpreter.HandleAltLineTo` (a Type 2 charstring draws before its first `moveto`). The loader
-  documents `InvalidDataException` for a malformed charstring.
+- `codecs`: `corpus/codecs/regression-jpeg-progressive-scan-parameters.seed` (602 bytes). A progressive JPEG scan header
+  with a spectral selection end above 63 made the AC refinement index outside the 64-entry coefficient block
+  (`IndexOutOfRangeException`). The root cause is that the scan parameters of a progressive scan were never validated.
+  They are now checked as in T.81 section G.1.1.1.1 and libjpeg (`Ss <= Se <= 63`, a DC scan has `Se = 0`, an AC scan
+  has one component, a refinement scan has `Al = Ah - 1`, `Al <= 13`), a scan with no component and a DC magnitude
+  category above 16 are rejected as well, all with `InvalidDataException`. Unit tests:
+  `JpegCodecProgressiveScanTests`.
+- `fonts`: `corpus/fonts/regression-cff-charstring-draws-before-moveto.seed` (327 KB, a mutated OpenType/CFF font). A
+  Type 2 charstring that draws before its first `moveto` made the path builder throw `InvalidOperationException`. Every
+  line, curve, and flex operator now needs an open subpath and otherwise throws `InvalidDataException`, the loader's
+  documented exception. Unit tests: `CffCharstringInterpreterTests`.
+
+After the fixes, one run of 60 seconds per target found nothing more: `codecs` 45,349 executions and `fonts` 125,554,
+no crash.
 
 ## Smoke run
 
@@ -151,10 +158,10 @@ The harness was verified with one run of 30 seconds per target (Windows, Idle pr
 
 | Target | Executions | Crashes |
 | :----- | ---------: | ------: |
-| `codecs` | 2,527 | 1 (open finding above; the run stops at the first crash) |
+| `codecs` | 2,527 | 1 (fixed, see above; the run stops at the first crash) |
 | `svg` | 44,024 | 0 |
 | `office` | 16,827 | 0 |
-| `fonts` | 3,231 | 1 (open finding above) |
+| `fonts` | 3,231 | 1 (fixed, see above) |
 | `pdf` | 12,842 | 0 |
 
 The longer campaigns run later, separately: the scheduled workflow, or a run of `run.ps1` with a larger

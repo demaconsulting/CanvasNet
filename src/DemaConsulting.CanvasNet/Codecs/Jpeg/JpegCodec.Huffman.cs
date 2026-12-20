@@ -154,6 +154,12 @@ public static partial class JpegCodec
                 return 0;
             }
 
+            // A magnitude category is at most 16 bits (T.81 Table F.1); a larger one comes from a corrupt DC symbol
+            if (size > 16)
+            {
+                throw new InvalidDataException("Malformed JPEG entropy-coded data: coefficient magnitude category out of range.");
+            }
+
             var value = ReadBits(size);
             var threshold = 1 << (size - 1);
             return value < threshold ? value - (1 << size) + 1 : value;

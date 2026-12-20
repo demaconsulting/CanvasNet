@@ -60,6 +60,10 @@ base JPEG syntax does not require it.
 | SOS | Component selectors | Associates each scan component with DC and AC Huffman tables. |
 | SOS | `Ss`, `Se`, `Ah`, `Al` | Progressive-only scan controls; baseline files use `0, 63, 0, 0`. |
 
+The scan controls of a progressive scan must satisfy ITU-T T.81 section G.1.1.1.1, as in libjpeg: `Ss <= Se <= 63`, a DC
+scan\n(`Ss = 0`) has `Se = 0`, an AC scan has one component, a refinement scan has `Al = Ah - 1`, and `Al <= 13`. A scan
+that\nviolates them, or names no component, is rejected with `InvalidDataException` before any coefficient is decoded.
+
 For decoding, the component sampling factors determine each component's MCU-grid block dimensions,
 chroma upsampling ratio, and plane size before conversion back to RGB.
 
