@@ -1,11 +1,11 @@
-### Canvas Unit Design
+### DrawingContext Unit Design
 
-The `Canvas` class is the sole stateful unit in the `Rendering` subsystem. It wraps a
+The `DrawingContext` class is the sole stateful unit in the `Rendering` subsystem. It wraps a
 `Canvas.Surface` and owns an affine transform stack that is baked into every fill or stroke.
 
 #### Purpose
 
-`Canvas` provides a transform-aware drawing surface: callers push and pop a current 2D affine
+`DrawingContext` provides a transform-aware drawing surface: callers push and pop a current 2D affine
 transform (`Translate`/`RotateDegrees`/`Save`/`Restore`), and every fill/stroke call bakes that
 transform into the geometry (and, for gradient fills, into the paint's coordinate mapping) before
 dispatching to the lower-level `Drawing` pipeline. It is a thin wrapper around a caller-owned
@@ -42,7 +42,7 @@ dispatching to the lower-level `Drawing` pipeline. It is a thin wrapper around a
   matching the path's own short-circuit) before dispatching to `Drawing.PathFiller.Fill(Surface,
   Path, Gradient, FillRule, float)`. Composing the transform into both the path and the gradient
   is what keeps a gradient visually anchored to the shape it paints under a translated or rotated
-  Canvas, instead of the gradient remaining fixed in the shape's old, untransformed local frame.
+  DrawingContext, instead of the gradient remaining fixed in the shape's old, untransformed local frame.
 
 ##### Byte-identical no-transform guarantee
 
@@ -54,10 +54,10 @@ renders when callers adopt the wrapper.
 
 ##### Surface Ownership
 
-`Canvas` holds a non-owning reference to the `Canvas.Surface` passed to its constructor: it never
+`DrawingContext` holds a non-owning reference to the `Canvas.Surface` passed to its constructor: it never
 calls `Surface.Dispose()` and does not itself implement `IDisposable`. The caller that
-constructed the `Surface` remains solely responsible for disposing it, once both the `Canvas` and
-the `Surface` are no longer needed. This is a deliberate design choice — `Canvas` is a thin,
+constructed the `Surface` remains solely responsible for disposing it, once both the `DrawingContext` and
+the `Surface` are no longer needed. This is a deliberate design choice — `DrawingContext` is a thin,
 transform-aware wrapper around a `Surface` a caller already owns, not an owner of that surface's
 lifetime.
 
@@ -71,14 +71,14 @@ lifetime.
 
 #### Dependencies
 
-`Canvas` depends on the `Canvas` (pixel-buffer) subsystem's `Surface` and `Rgba32` units, the
+`DrawingContext` depends on the `Canvas` (pixel-buffer) subsystem's `Surface` and `Rgba32` units, the
 `Geometry` subsystem's `Path` unit, and the `Drawing` subsystem's `PathFiller`, `PathStroker`,
 `Gradient`, `FillRule`, and `StrokeStyle` units, plus `System.Numerics.Matrix3x2` from the .NET
 Base Class Library.
 
 #### Callers
 
-`Canvas` is a public API entry point, invoked directly by consumers of the CanvasNet package.
+`DrawingContext` is a public API entry point, invoked directly by consumers of the CanvasNet package.
 Within this repository, it is additionally used internally by the `Shapes` and `TextRenderer`
 units of this same `Rendering` subsystem (see *Shapes Unit Design*, `shapes.md`, and
 *TextRenderer Unit Design*, `text-renderer.md`).

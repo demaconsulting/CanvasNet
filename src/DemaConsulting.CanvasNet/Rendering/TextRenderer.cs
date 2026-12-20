@@ -1,16 +1,16 @@
 using System.Numerics;
+using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
-using Rgba32 = DemaConsulting.CanvasNet.Canvas.Rgba32;
 
 namespace DemaConsulting.CanvasNet.Rendering;
 
 /// <summary>
 ///     Text measurement and rendering built on the <see cref="TrueTypeFont"/> outline-and-metrics
 ///     API. Every glyph outline is emitted as a transformed <see cref="Path"/> composed against
-///     the target <see cref="Canvas"/>'s <see cref="Canvas.CurrentTransform"/>, so text follows
-///     any transform (translate / rotate) already applied to the canvas.
+///     the target <see cref="DrawingContext"/>'s <see cref="DrawingContext.CurrentTransform"/>, so text follows
+///     any transform (translate / rotate) already applied to the context.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -69,9 +69,9 @@ public static class TextRenderer
     }
 
     /// <summary>
-    ///     Renders a text run onto <paramref name="canvas"/> at the given baseline anchor.
+    ///     Renders a text run onto <paramref name="context"/> at the given baseline anchor.
     /// </summary>
-    /// <param name="canvas">The target canvas. Must not be <see langword="null"/>.</param>
+    /// <param name="context">The target drawing context. Must not be <see langword="null"/>.</param>
     /// <param name="text">The text to render. Must not be <see langword="null"/>.</param>
     /// <param name="x">The horizontal anchor coordinate, interpreted per <paramref name="align"/>.</param>
     /// <param name="y">The baseline y-coordinate. Glyphs extend upward from this line by their ascender height.</param>
@@ -80,16 +80,16 @@ public static class TextRenderer
     /// <param name="size">The text pixel size. Must be finite and positive.</param>
     /// <param name="color">The color to fill glyphs with.</param>
     /// <exception cref="ArgumentNullException">
-    ///     Thrown when <paramref name="canvas"/>, <paramref name="text"/>, or <paramref name="font"/>
+    ///     Thrown when <paramref name="context"/>, <paramref name="text"/>, or <paramref name="font"/>
     ///     is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     Thrown when <paramref name="align"/> is not a defined <see cref="TextAlign"/> value,
     ///     or <paramref name="size"/> is not finite or is not positive.
     /// </exception>
-    public static void DrawText(this Canvas canvas, string text, float x, float y, TextAlign align, TrueTypeFont font, float size, Rgba32 color)
+    public static void DrawText(this DrawingContext context, string text, float x, float y, TextAlign align, TrueTypeFont font, float size, Rgba32 color)
     {
-        ArgumentNullException.ThrowIfNull(canvas);
+        ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(font);
         ValidateSize(size);
@@ -101,12 +101,12 @@ public static class TextRenderer
         foreach (var (outline, pen, scale) in EnumerateGlyphPlacements(text, font, size, x + alignOffset))
         {
             // Bake the glyph's local-space y-flip + font-units-to-pixel scale + baseline
-            // translation, then compose the canvas' current transform on the outside so the
+            // translation, then compose the context's current transform on the outside so the
             // glyph inherits any translate/rotate the caller has already stacked. The scale is the
             // one of the font that supplied the glyph (a fallback font may have another em size).
-            var glyphMatrix = Matrix3x2.CreateScale(scale, -scale) * Matrix3x2.CreateTranslation(pen, y) * canvas.CurrentTransform;
+            var glyphMatrix = Matrix3x2.CreateScale(scale, -scale) * Matrix3x2.CreateTranslation(pen, y) * context.CurrentTransform;
             var transformed = outline.Transform(glyphMatrix);
-            Drawing.PathFiller.Fill(canvas.Surface, transformed, color);
+            Drawing.PathFiller.Fill(context.Surface, transformed, color);
         }
     }
 

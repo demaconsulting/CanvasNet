@@ -3,7 +3,6 @@ using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Rendering;
 using GeoPath = DemaConsulting.CanvasNet.Geometry.Path;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.Tests.Rendering;
 
@@ -34,36 +33,36 @@ public class ShapesTests
     [Fact]
     public void Shapes_FillRect_WithSolidColor_PaintsRegion()
     {
-        var canvas = new RenderCanvas(NewSurface());
-        canvas.FillRect(4, 4, 8, 8, new Rgba32(255, 0, 0, 255));
-        Assert.True(CountAlphaPixels(canvas.Surface) > 40);
+        var context = new DrawingContext(NewSurface());
+        context.FillRect(4, 4, 8, 8, new Rgba32(255, 0, 0, 255));
+        Assert.True(CountAlphaPixels(context.Surface) > 40);
     }
 
     /// <summary>Shapes_StrokeRect_WithSolidStyle_PaintsPixels.</summary>
     [Fact]
     public void Shapes_StrokeRect_WithSolidStyle_PaintsPixels()
     {
-        var canvas = new RenderCanvas(NewSurface());
-        canvas.StrokeRect(4, 4, 10, 10, new StrokeStyle(1f), new Rgba32(0, 255, 0, 255));
-        Assert.True(CountAlphaPixels(canvas.Surface) > 20);
+        var context = new DrawingContext(NewSurface());
+        context.StrokeRect(4, 4, 10, 10, new StrokeStyle(1f), new Rgba32(0, 255, 0, 255));
+        Assert.True(CountAlphaPixels(context.Surface) > 20);
     }
 
     /// <summary>Shapes_FillRoundRect_RadiusClampedAndPaintsPixels.</summary>
     [Fact]
     public void Shapes_FillRoundRect_RadiusClampedAndPaintsPixels()
     {
-        var canvas = new RenderCanvas(NewSurface());
-        canvas.FillRoundRect(4, 4, 8, 8, 100, new Rgba32(0, 0, 255, 255));
-        Assert.True(CountAlphaPixels(canvas.Surface) > 30);
+        var context = new DrawingContext(NewSurface());
+        context.FillRoundRect(4, 4, 8, 8, 100, new Rgba32(0, 0, 255, 255));
+        Assert.True(CountAlphaPixels(context.Surface) > 30);
     }
 
     /// <summary>Shapes_StrokeRoundRect_WithSolidStyle_PaintsPixels.</summary>
     [Fact]
     public void Shapes_StrokeRoundRect_WithSolidStyle_PaintsPixels()
     {
-        var canvas = new RenderCanvas(NewSurface());
-        canvas.StrokeRoundRect(4, 4, 10, 10, 3, new StrokeStyle(1f), new Rgba32(0, 255, 255, 255));
-        Assert.True(CountAlphaPixels(canvas.Surface) > 15);
+        var context = new DrawingContext(NewSurface());
+        context.StrokeRoundRect(4, 4, 10, 10, 3, new StrokeStyle(1f), new Rgba32(0, 255, 255, 255));
+        Assert.True(CountAlphaPixels(context.Surface) > 15);
     }
 
     /// <summary>Shapes_StrokeRoundRect_RadiusLargerThanHalfShorterSide_ClampsAndPaintsPixels.</summary>
@@ -72,9 +71,9 @@ public class ShapesTests
     {
         // Radius (100) far exceeds half of the shorter dimension (8x8 -> clamp to 4); exercises
         // the clamped-radius code path rather than a straightforward small-radius round rect.
-        var canvas = new RenderCanvas(NewSurface());
-        canvas.StrokeRoundRect(4, 4, 8, 8, 100, new StrokeStyle(1f), new Rgba32(0, 255, 255, 255));
-        Assert.True(CountAlphaPixels(canvas.Surface) > 15);
+        var context = new DrawingContext(NewSurface());
+        context.StrokeRoundRect(4, 4, 8, 8, 100, new StrokeStyle(1f), new Rgba32(0, 255, 255, 255));
+        Assert.True(CountAlphaPixels(context.Surface) > 15);
     }
 
     /// <summary>
@@ -85,13 +84,13 @@ public class ShapesTests
     public void Shapes_FillRoundRect_NonSquare_MatchesAnalyticRoundedRectangle()
     {
         // Arrange: 100x40 rect at (10, 10), radius 8 (area = 4000 - (4 - pi) * 64)
-        var canvas = new RenderCanvas(NewSurface(120, 60));
+        var context = new DrawingContext(NewSurface(120, 60));
 
         // Act
-        canvas.FillRoundRect(10, 10, 100, 40, 8, new Rgba32(0, 0, 0, 255));
+        context.FillRoundRect(10, 10, 100, 40, 8, new Rgba32(0, 0, 0, 255));
 
         // Assert
-        AssertAnalyticRoundedRect(canvas.Surface, 10, 10, 100, 40, 8);
+        AssertAnalyticRoundedRect(context.Surface, 10, 10, 100, 40, 8);
     }
 
     /// <summary>
@@ -102,14 +101,14 @@ public class ShapesTests
     public void Shapes_CornerRoundEffect_NonSquareRectangle_MatchesAnalyticRoundedRectangle()
     {
         // Arrange
-        var canvas = new RenderCanvas(NewSurface(120, 60));
+        var context = new DrawingContext(NewSurface(120, 60));
         var rounded = CornerRoundEffect.Apply(GeoPath.Rectangle(10, 10, 100, 40), 8f);
 
         // Act
-        canvas.FillPath(rounded, new Rgba32(0, 0, 0, 255));
+        context.FillPath(rounded, new Rgba32(0, 0, 0, 255));
 
         // Assert
-        AssertAnalyticRoundedRect(canvas.Surface, 10, 10, 100, 40, 8);
+        AssertAnalyticRoundedRect(context.Surface, 10, 10, 100, 40, 8);
     }
 
     private static void AssertAnalyticRoundedRect(Surface surface, int x, int y, int w, int h, int r)
@@ -151,9 +150,9 @@ public class ShapesTests
     [Fact]
     public void Shapes_FillCircle_ProducesRoundRegion()
     {
-        var canvas = new RenderCanvas(NewSurface());
-        canvas.FillCircle(16, 16, 6, new Rgba32(200, 200, 200, 255));
-        var count = CountAlphaPixels(canvas.Surface);
+        var context = new DrawingContext(NewSurface());
+        context.FillCircle(16, 16, 6, new Rgba32(200, 200, 200, 255));
+        var count = CountAlphaPixels(context.Surface);
         // Rough area check: pi*r^2 ≈ 113; allow +/- tolerance for antialiasing.
         Assert.InRange(count, 80, 160);
     }
@@ -162,23 +161,23 @@ public class ShapesTests
     [Fact]
     public void Shapes_StrokeCircle_ProducesRing()
     {
-        var canvas = new RenderCanvas(NewSurface());
-        canvas.StrokeCircle(16, 16, 6, new StrokeStyle(1f), new Rgba32(200, 0, 0, 255));
-        Assert.True(CountAlphaPixels(canvas.Surface) > 15);
+        var context = new DrawingContext(NewSurface());
+        context.StrokeCircle(16, 16, 6, new StrokeStyle(1f), new Rgba32(200, 0, 0, 255));
+        Assert.True(CountAlphaPixels(context.Surface) > 15);
     }
 
-    /// <summary>Shapes_FillRect_RespectsCanvasCurrentTransform.</summary>
+    /// <summary>Shapes_FillRect_RespectsDrawingContextCurrentTransform.</summary>
     [Fact]
-    public void Shapes_FillRect_RespectsCanvasCurrentTransform()
+    public void Shapes_FillRect_RespectsDrawingContextCurrentTransform()
     {
         var s1 = NewSurface();
         var s2 = NewSurface();
-        var canvas1 = new RenderCanvas(s1);
-        canvas1.Translate(6, 6);
-        canvas1.FillRect(0, 0, 8, 8, new Rgba32(10, 20, 30, 255));
+        var context1 = new DrawingContext(s1);
+        context1.Translate(6, 6);
+        context1.FillRect(0, 0, 8, 8, new Rgba32(10, 20, 30, 255));
 
-        var canvas2 = new RenderCanvas(s2);
-        canvas2.FillRect(6, 6, 8, 8, new Rgba32(10, 20, 30, 255));
+        var context2 = new DrawingContext(s2);
+        context2.FillRect(6, 6, 8, 8, new Rgba32(10, 20, 30, 255));
 
         // Both should paint pixels; both counts should match closely.
         var c1 = CountAlphaPixels(s1);
@@ -186,9 +185,9 @@ public class ShapesTests
         Assert.Equal(c2, c1);
     }
 
-    /// <summary>Shapes_NullCanvas_ThrowsArgumentNullException.</summary>
+    /// <summary>Shapes_NullDrawingContext_ThrowsArgumentNullException.</summary>
     [Fact]
-    public void Shapes_NullCanvas_ThrowsArgumentNullException()
+    public void Shapes_NullDrawingContext_ThrowsArgumentNullException()
     {
         Assert.Throws<ArgumentNullException>(() => Shapes.FillRect(null!, 0, 0, 1, 1, new Rgba32(0, 0, 0, 255)));
     }

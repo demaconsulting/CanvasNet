@@ -75,7 +75,7 @@ software items, specifically:
   that catalog, and a bundled, always-available Liberation Sans/Serif/Mono last-resort fallback
   font shipped as an embedded resource of this assembly
 - **Rendering (Subsystem)** — higher-level rendering primitives composing `Canvas`, `Geometry`,
-  `Drawing`, and `Fonts`: the transform-aware `Canvas` wrapper, `TextRenderer` (measure and draw
+  `Drawing`, and `Fonts`: the transform-aware `DrawingContext` wrapper, `TextRenderer` (measure and draw
   TrueType text with alignment and kerning), `Shapes` (rectangle, rounded rectangle, and
   circle helpers), and `WordWrap` (a font- and unit-independent greedy word-wrap line packer)
 - **Files (Subsystem)** — Access to referenced files, with no dependency on any other subsystem (only the
@@ -588,7 +588,7 @@ the `CanvasNetPdf` roadmap, with no internal helpers of its own, the `FontDirect
 `GenericFontFamilies`, `FontResolver`, and `GlyphFallback` units (the last: per-character fallback to the
 bundled Noto fonts), namespace
 `DemaConsulting.CanvasNet.Fonts`, flat — no further nesting), the `Rendering` subsystem (the
-transform-aware `Canvas` wrapper unit,
+transform-aware `DrawingContext` wrapper unit,
 the `TextRenderer` unit, covering the supporting `TextAlign` and `TextMetrics` types inline,
 the `Shapes` extension-method unit, and the `WordWrap` line-packer unit, covering the supporting
 `WordWrapTokenKind` enum inline, namespace `DemaConsulting.CanvasNet.Rendering`, flat — no
@@ -1035,7 +1035,7 @@ src/DemaConsulting.CanvasNet/
 │   ├── PositionCollector.cs           — Public positions of one render: union, delivery order, cap, unmatched
 │   └── NamespaceDoc.cs                — Namespace-level XML documentation
 ├── Rendering/
-│   ├── Canvas.cs                   — Transform-aware Save/Restore/Translate/RotateDegrees wrapper
+│   ├── DrawingContext.cs           — Transform-aware Save/Restore/Translate/RotateDegrees wrapper
 │   ├── TextAlign.cs                — Text horizontal-alignment enumeration
 │   ├── TextMetrics.cs              — Measured width/ascent/descent result for a text run
 │   ├── TextRenderer.cs             — Measures and draws TrueType text with alignment and kerning

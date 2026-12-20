@@ -190,7 +190,7 @@ sections:
 
       - id: CanvasNet-Lib-CanvasClear
         title: >-
-          The library shall fill every pixel of a pixel buffer, or of a Canvas's wrapped buffer,
+          The library shall fill every pixel of a pixel buffer, or of a DrawingContext's wrapped buffer,
           with a constant color in place, overwriting rather than blending against existing pixel
           data.
         tags: [system]
@@ -204,7 +204,7 @@ sections:
           - CanvasNet-Rendering-Clear
         tests:
           - CanvasNet_SystemIntegration_ClearSurfaceThenReadPixel_ReturnsExpectedColor
-          - CanvasNet_SystemIntegration_CanvasClearThenReadWrappedSurfacePixel_ReturnsExpectedColor
+          - CanvasNet_SystemIntegration_DrawingContextClearThenReadWrappedSurfacePixel_ReturnsExpectedColor
 
       - id: CanvasNet-Lib-CanvasDisposal
         title: >-
@@ -1950,8 +1950,8 @@ sections:
         children:
           - CanvasNet-Rendering-TransformStack
         tests:
-          - Canvas_Save_ThenRestore_RestoresPreviousTransform
-          - Canvas_FillPath_NoTransform_ProducesByteIdenticalOutputToPathFillerFill
+          - DrawingContext_Save_ThenRestore_RestoresPreviousTransform
+          - DrawingContext_FillPath_NoTransform_ProducesByteIdenticalOutputToPathFillerFill
 
       - id: CanvasNet-Lib-RenderingTextRendering
         title: >-
@@ -1971,7 +1971,7 @@ sections:
         tests:
           - TextRenderer_MeasureText_SingleGlyph_ReturnsAdvanceWidthScaledBySize
           - TextRenderer_DrawText_LeftAlign_RendersGlyphsWithoutThrowing
-          - CanvasNet_SystemIntegration_DrawAndMeasureTextViaCanvas_RendersAndMeasuresExpectedResult
+          - CanvasNet_SystemIntegration_DrawAndMeasureTextViaDrawingContext_RendersAndMeasuresExpectedResult
 
       - id: CanvasNet-Lib-RenderingShapes
         title: >-
@@ -1984,7 +1984,7 @@ sections:
         children:
           - CanvasNet-Rendering-Shapes
         tests:
-          - CanvasNet_SystemIntegration_FillRoundRectUnderTranslatedCanvas_MatchesDirectPlacement
+          - CanvasNet_SystemIntegration_FillRoundRectUnderTranslatedDrawingContext_MatchesDirectPlacement
 
       - id: CanvasNet-Lib-RenderingWordWrap
         title: >-

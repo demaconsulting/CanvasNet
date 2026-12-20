@@ -2,7 +2,7 @@ package CanvasNet_Shapes {
     private import SoftwareItemMetadata::*;
 
     part def Shapes {
-        doc /* Static convenience shape helpers exposing FillRect/StrokeRect/FillRoundRect/StrokeRoundRect/FillCircle/StrokeCircle extension methods on Canvas. Each helper builds its path via the corresponding Geometry.Path factory and honors the Canvas current transform. */
+        doc /* Static convenience shape helpers exposing FillRect/StrokeRect/FillRoundRect/StrokeRoundRect/FillCircle/StrokeCircle extension methods on DrawingContext. Each helper builds its path via the corresponding Geometry.Path factory and honors the DrawingContext current transform. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.CanvasNet/Rendering/Shapes.cs");

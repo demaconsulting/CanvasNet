@@ -78,7 +78,7 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
 - **Rendering subsystem** (namespace `DemaConsulting.CanvasNet.Rendering`, folder
   `src/DemaConsulting.CanvasNet/Rendering/`, flat — no further nesting): higher-level
   rendering primitives that compose `Canvas`, `Geometry`, `Drawing`, and `Fonts` — the
-  transform-aware `Canvas` wrapper (Save/Restore/Translate/RotateDegrees), the `TextRenderer`
+  transform-aware `DrawingContext` wrapper (Save/Restore/Translate/RotateDegrees), the `TextRenderer`
   (measure and draw TrueType text with alignment and kerning), and the `Shapes` extension
   helpers (rectangles, rounded rectangles, circles), and the `WordWrap` packer (a font- and
   unit-independent greedy word-wrap line packer shared by the Pptx and Vsdx text layout engines).

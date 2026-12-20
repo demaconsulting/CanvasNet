@@ -1,6 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
+using DemaConsulting.CanvasNet.Rendering;
 
 namespace DemaConsulting.CanvasNet.Charts;
 
@@ -62,7 +62,7 @@ public static partial class ChartRenderer
         try
         {
             surface.Clear(effectiveOptions.BackgroundColor);
-            var canvas = new RenderCanvas(surface);
+            var canvas = new DrawingContext(surface);
             var font = effectiveOptions.Font ?? SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
 
             var layout = ComputeLayout(chart, width, height, effectiveOptions, font);

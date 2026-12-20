@@ -109,8 +109,8 @@ supplied `transform` (row-vector convention matching `Geometry.Path.Transform(Ma
 gradient's existing `Transform` is applied first - mapping gradient-defining coordinates into the
 caller's original path-local coordinate space - then the supplied `transform` is applied on top of
 that, i.e. `Transform * transform`). This lets a caller that composes a gradient-painted fill with
-an outer coordinate-space transform (for example `Rendering.Canvas`'s current transform - see
-`Canvas.FillPath(Path, Gradient, FillRule)` in `canvas.md`) fold that outer transform into the
+an outer coordinate-space transform (for example `Rendering.DrawingContext`'s current transform - see
+`DrawingContext.FillPath(Path, Gradient, FillRule)` in `drawing-context.md`) fold that outer transform into the
 gradient's own coordinate mapping so the gradient continues to track the transformed shape, rather
 than remaining fixed in the shape's old, untransformed local frame. `WithTransform` never mutates
 the original instance - it returns a new gradient, preserving `Gradient`'s existing immutability
@@ -257,8 +257,8 @@ itself (`ArgumentNullException`).
 
 `GradientPaint`'s public types (`Gradient`, `LinearGradient`, `RadialGradient`, `GradientStop`,
 `GradientSpread`) are constructed directly by consumers of the CanvasNet package and passed to
-`PathFiller.Fill(Surface, Path, Gradient, FillRule, float)` or `Rendering.Canvas`'s
-gradient-paint `FillPath(Path, Gradient, FillRule)` overload (see `canvas.md`), which calls
+`PathFiller.Fill(Surface, Path, Gradient, FillRule, float)` or `Rendering.DrawingContext`'s
+gradient-paint `FillPath(Path, Gradient, FillRule)` overload (see `drawing-context.md`), which calls
 `Gradient.WithTransform` to fold its current transform into the gradient before filling. The
 internal `GradientEvaluator` helper is invoked exclusively by `ScanlineRasterizer`'s
 gradient-aware `Fill` overload (see *PathFiller Unit Design*, `path-filler.md`). The unit is

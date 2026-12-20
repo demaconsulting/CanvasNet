@@ -293,14 +293,14 @@ by the rounding) while an interior pixel away from every corner remains fully op
 the system integrates the `Geometry` subsystem's corner-rounding pre-processing with the
 `Drawing` subsystem's fill rasterizer.
 
-### Integration: Fill Round Rect Under Translated Canvas Matches Direct Placement
+### Integration: Fill Round Rect Under Translated DrawingContext Matches Direct Placement
 
-**Test**: `CanvasNet_SystemIntegration_FillRoundRectUnderTranslatedCanvas_MatchesDirectPlacement`
+**Test**: `CanvasNet_SystemIntegration_FillRoundRectUnderTranslatedDrawingContext_MatchesDirectPlacement`
 
 Exercises end-to-end system behavior across the `Rendering`, `Geometry`, `Drawing`, and `Canvas`
-subsystems together: draws a rounded rectangle via `Rendering.Canvas.FillRoundRect` through a
-translated `Rendering.Canvas` transform, and separately draws the same rounded rectangle directly
-at the equivalent absolute coordinates on an untransformed `Rendering.Canvas`. Asserts both
+subsystems together: draws a rounded rectangle via `Rendering.DrawingContext.FillRoundRect` through a
+translated `Rendering.DrawingContext` transform, and separately draws the same rounded rectangle directly
+at the equivalent absolute coordinates on an untransformed `Rendering.DrawingContext`. Asserts both
 surfaces are painted identically, pixel for pixel, confirming the `Rendering` subsystem's shape
 helpers correctly compose with its transform stack all the way down to pixel output.
 
@@ -314,15 +314,15 @@ Liberation Sans fallback font, splits a sentence into word and space tokens whos
 first four words. Asserts the result has several lines, joining the lines gives the original sentence,
 each line (without trailing space) measures within the width, and the words appear in order, unsplit.
 
-### Integration: Draw and Measure Text via Canvas Renders and Measures Expected Result
+### Integration: Draw and Measure Text via DrawingContext Renders and Measures Expected Result
 
-**Test**: `CanvasNet_SystemIntegration_DrawAndMeasureTextViaCanvas_RendersAndMeasuresExpectedResult`
+**Test**: `CanvasNet_SystemIntegration_DrawAndMeasureTextViaDrawingContext_RendersAndMeasuresExpectedResult`
 
 Exercises end-to-end system behavior across the `Rendering`, `Fonts`, `Geometry`, `Drawing`, and
 `Canvas` subsystems together: loads a synthetic TrueType font through `TrueTypeFont`'s public API,
 measures a text run through `TextRenderer.MeasureText` and asserts the reported width, ascent, and
 descent agree with the font's declared advance width and metrics, then draws the same text run
-through `TextRenderer.DrawText` onto a public `Rendering.Canvas`. Asserts non-trivial rendered
+through `TextRenderer.DrawText` onto a public `Rendering.DrawingContext`. Asserts non-trivial rendered
 pixel coverage on the underlying `Surface`, confirming the `Rendering` subsystem's text
 measurement and text drawing boundaries integrate correctly end to end through the fully public
 API surface.
@@ -338,18 +338,18 @@ including the corners farthest from where the original per-pixel data was set �
 the clear color, confirming the system's public `Clear` API integrates correctly and fully
 overwrites pre-existing pixel data across the whole surface.
 
-### Integration: Canvas Clear Then Read Wrapped Surface Pixel Returns Expected Color
+### Integration: DrawingContext Clear Then Read Wrapped Surface Pixel Returns Expected Color
 
-**Test**: `CanvasNet_SystemIntegration_CanvasClearThenReadWrappedSurfacePixel_ReturnsExpectedColor`
+**Test**: `CanvasNet_SystemIntegration_DrawingContextClearThenReadWrappedSurfacePixel_ReturnsExpectedColor`
 
-Exercises end-to-end system behavior for the `Rendering.Canvas` passthrough onto its wrapped
+Exercises end-to-end system behavior for the `Rendering.DrawingContext` passthrough onto its wrapped
 `Surface`'s vectorized bulk-fill operation, distinct from the `Surface`-only evidence above:
-constructs a `Surface`, wraps it in a `Rendering.Canvas` through the public API, pre-fills the
-wrapped surface with distinct per-pixel data, then calls `Canvas.Clear` with a single color. Reads
-pixels back directly from the underlying wrapped `Surface` (not merely through the `Canvas`) and
+constructs a `Surface`, wraps it in a `Rendering.DrawingContext` through the public API, pre-fills the
+wrapped surface with distinct per-pixel data, then calls `DrawingContext.Clear` with a single color. Reads
+pixels back directly from the underlying wrapped `Surface` (not merely through the `DrawingContext`) and
 asserts every sampled pixel — including the corners farthest from where the original per-pixel
 data was set — exactly matches the clear color, confirming that a regression in the
-`Canvas.Clear` -> `Surface.Clear` passthrough would be caught at the system level even if it were
+`DrawingContext.Clear` -> `Surface.Clear` passthrough would be caught at the system level even if it were
 otherwise masked by `Rendering` unit-level test isolation.
 
 ### Integration: Dispose Surface Then Use It Throws ObjectDisposedException

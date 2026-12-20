@@ -1,7 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -182,7 +181,7 @@ public static class GridOverlay
     private static int DrawLabels(Surface surface, int spacing, Rgba32 color, int verticalLines, int horizontalLines)
     {
         var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-        var canvas = new RenderCanvas(surface);
+        var canvas = new DrawingContext(surface);
         var sample = TextRenderer.MeasureText("0", font, LabelFontSize);
         var ascent = sample.Ascent;
         var boxHeight = (int)Math.Ceiling(sample.Ascent + sample.Descent) + 2;

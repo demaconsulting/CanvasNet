@@ -114,7 +114,7 @@ public abstract class Gradient
     ///     this gradient's existing <see cref="Transform"/> is applied first - mapping
     ///     gradient-defining coordinates into the caller's original path-local coordinate space -
     ///     then <paramref name="transform"/> is applied on top of that, e.g. a
-    ///     <see cref="Rendering.Canvas"/>'s current transform mapping path-local space into
+    ///     <see cref="Rendering.DrawingContext"/>'s current transform mapping path-local space into
     ///     surface space).
     /// </summary>
     /// <param name="transform">The additional transform to compose after this gradient's own <see cref="Transform"/>.</param>

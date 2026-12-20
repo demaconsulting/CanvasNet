@@ -316,7 +316,7 @@ than blending against existing pixel data. Unlike `CompositeOver(Rgba32)`, no Po
 formula is evaluated — every pixel becomes exactly `color`, regardless of `color.A` or of what
 was previously stored there. This is the recommended way to establish a known background before
 drawing (for example clearing a surface to transparent black before filling shapes onto it).
-Never throws. `Canvas.Clear(Rgba32)` is a thin, transform-independent passthrough to this method.
+Never throws. `DrawingContext.Clear(Rgba32)` is a thin, transform-independent passthrough to this method.
 
 #### Surface Transformations
 
@@ -3458,12 +3458,12 @@ Bezier segments first because an arc cannot be re-expressed under an arbitrary m
 A subpath the builder still had open is kept as open when the next one is appended, and a `null`
 path throws `ArgumentNullException`. The builder is not thread-safe.
 
-### Rendering (transform-aware Canvas, text, and shapes)
+### Rendering (transform-aware DrawingContext, text, and shapes)
 
-The `Rendering` subsystem adds a transform-aware `Canvas` wrapper over `Surface`, along with
+The `Rendering` subsystem adds a transform-aware `DrawingContext` wrapper over `Surface`, along with
 text rendering and shape helpers.
 
-#### Canvas transform stack
+#### DrawingContext transform stack
 
 ```csharp
 using DemaConsulting.CanvasNet.Canvas;
@@ -3471,13 +3471,13 @@ using DemaConsulting.CanvasNet.Rendering;
 using System.Numerics;
 
 using var surface = new Surface(200, 200);
-var canvas = new Canvas(surface);
+var context = new DrawingContext(surface);
 
-canvas.Save();
-canvas.Translate(100, 100);
-canvas.RotateDegrees(45f);
+context.Save();
+context.Translate(100, 100);
+context.RotateDegrees(45f);
 // ... drawing here is in a rotated, translated frame
-canvas.Restore(); // pops back to the identity
+context.Restore(); // pops back to the identity
 ```
 
 `Save` pushes the current transform; `Restore` pops it. `Restore` on an empty stack throws
@@ -3491,7 +3491,7 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
 
 using var surface = new Surface(200, 200);
-var canvas = new Canvas(surface);
+var context = new DrawingContext(surface);
 
 // Load a TrueType font.
 using var stream = File.OpenRead("OpenSans-Regular.ttf");
@@ -3502,10 +3502,10 @@ var metrics = TextRenderer.MeasureText("Hello", font, size: 32f);
 Console.WriteLine($"width={metrics.Width} ascent={metrics.Ascent}");
 
 // Draw text at a baseline anchor with alignment.
-canvas.DrawText("Hello", x: 100, y: 100, TextAlign.Center, font, size: 32f, new Rgba32(0, 0, 0, 255));
+context.DrawText("Hello", x: 100, y: 100, TextAlign.Center, font, size: 32f, new Rgba32(0, 0, 0, 255));
 ```
 
-`DrawText` respects the Canvas current transform, so translated/rotated text works too.
+`DrawText` respects the DrawingContext current transform, so translated/rotated text works too.
 
 `DrawText`, `MeasureText`, `CreateTextPath`, and `TruncateToWidth` all take a character that `font` has no
 glyph for - for example `∝` (U+221D) or `≫` (U+226B) in a Liberation font - from the bundled Noto fonts
@@ -3527,7 +3527,7 @@ using System.Numerics;
 using var stream = File.OpenRead("OpenSans-Regular.ttf");
 var font = TrueTypeFont.Load(stream);
 
-// The text as one outline path: baseline at y = 100, right edge at x = 180, no canvas transform applied.
+// The text as one outline path: baseline at y = 100, right edge at x = 180, no drawing-context transform applied.
 var outline = TextRenderer.CreateTextPath("Hello", font, size: 32f, x: 180, y: 100, TextAlign.Right);
 
 // Move it, then fill it (or stroke it, or use it as a clip) like any other path.
@@ -3575,11 +3575,11 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Rendering;
 
 using var surface = new Surface(200, 200);
-var canvas = new Canvas(surface);
+var context = new DrawingContext(surface);
 var red = new Rgba32(255, 0, 0, 255);
-canvas.FillRect(10, 10, 50, 50, red);
-canvas.FillRoundRect(70, 10, 50, 50, radius: 12f, red);
-canvas.FillCircle(150, 35, radius: 20f, red);
+context.FillRect(10, 10, 50, 50, red);
+context.FillRoundRect(70, 10, 50, 50, radius: 12f, red);
+context.FillCircle(150, 35, radius: 20f, red);
 ```
 
 `FillRoundRect` clamps `radius` to half of the shorter side; degenerate zero-size shapes are
@@ -3594,7 +3594,7 @@ using DemaConsulting.CanvasNet.Rendering;
 using System.Numerics;
 
 using var surface = new Surface(200, 200);
-var canvas = new Canvas(surface);
+var context = new DrawingContext(surface);
 var red = new Rgba32(255, 0, 0, 255);
 
 var polygon = new PathBuilder()
@@ -3606,7 +3606,7 @@ var polygon = new PathBuilder()
     .Build();
 
 var rounded = CornerRoundEffect.Apply(polygon, radius: 12f);
-canvas.FillPath(rounded, red);
+context.FillPath(rounded, red);
 ```
 
 `CornerRoundEffect` rounds polyline corners only; curved corners are preserved as documented.
@@ -3619,7 +3619,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Rendering;
 
 using var surface = new Surface(200, 200);
-var canvas = new Canvas(surface);
+var context = new DrawingContext(surface);
 var userInput = "#80FF0000";
 
 var opaqueRed = Rgba32.Parse("#FF0000");     // A=255
@@ -3627,7 +3627,7 @@ var translucentRed = Rgba32.Parse("#80FF0000"); // A=128
 
 if (Rgba32.TryParse(userInput, out var color))
 {
-    canvas.FillRect(10, 10, 50, 50, color);
+    context.FillRect(10, 10, 50, 50, color);
 }
 ```
 

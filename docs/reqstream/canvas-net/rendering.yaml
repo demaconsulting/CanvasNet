@@ -2,7 +2,7 @@
 # Software Subsystem Requirements for Rendering
 #
 # The Rendering subsystem provides higher-level rendering primitives that compose Canvas,
-# Geometry, Drawing, and Fonts into a transform-aware surface API (Canvas), text rendering
+# Geometry, Drawing, and Fonts into a transform-aware surface API (DrawingContext), text rendering
 # (TextRenderer), convenience shape helpers (Shapes), and a font-independent line packer (WordWrap).
 
 sections:
@@ -23,34 +23,34 @@ sections:
               byte-identical no-transform regression preserves existing renders when the new
               wrapper is adopted.
             children:
-              - CanvasNet-Rendering-Canvas-Save
-              - CanvasNet-Rendering-Canvas-Restore
-              - CanvasNet-Rendering-Canvas-RestoreEmpty
-              - CanvasNet-Rendering-Canvas-Translate
-              - CanvasNet-Rendering-Canvas-RotateDegrees
-              - CanvasNet-Rendering-Canvas-FillPath
-              - CanvasNet-Rendering-Canvas-FillPathGradient
-              - CanvasNet-Rendering-Canvas-StrokePath
-              - CanvasNet-Rendering-Canvas-Identity
-              - CanvasNet-Rendering-Canvas-Validation
+              - CanvasNet-Rendering-DrawingContext-Save
+              - CanvasNet-Rendering-DrawingContext-Restore
+              - CanvasNet-Rendering-DrawingContext-RestoreEmpty
+              - CanvasNet-Rendering-DrawingContext-Translate
+              - CanvasNet-Rendering-DrawingContext-RotateDegrees
+              - CanvasNet-Rendering-DrawingContext-FillPath
+              - CanvasNet-Rendering-DrawingContext-FillPathGradient
+              - CanvasNet-Rendering-DrawingContext-StrokePath
+              - CanvasNet-Rendering-DrawingContext-Identity
+              - CanvasNet-Rendering-DrawingContext-Validation
 
           - id: CanvasNet-Rendering-Clear
             title: >-
-              The Rendering subsystem shall provide a Canvas.Clear passthrough that fills every
+              The Rendering subsystem shall provide a DrawingContext.Clear passthrough that fills every
               pixel of the wrapped Surface with a constant color, unaffected by the current
               transform.
             justification: |
-              Clearing a Canvas's whole surface to a known background color is a common first
+              Clearing a DrawingContext's whole surface to a known background color is a common first
               step before drawing and involves no geometry to transform, so it is exposed as a
               thin, transform-independent passthrough rather than a transform-aware entry point
               like FillPath/StrokePath.
             children:
-              - CanvasNet-Rendering-Canvas-Clear
+              - CanvasNet-Rendering-DrawingContext-Clear
 
           - id: CanvasNet-Rendering-TextRendering
             title: >-
               The Rendering subsystem shall measure and render TrueType text at a chosen pixel
-              size, summing per-glyph advances plus kerning, honoring the Canvas current
+              size, summing per-glyph advances plus kerning, honoring the DrawingContext current
               transform, and supporting Left/Center/Right alignment relative to the anchor
               x-coordinate with a baseline anchor y-coordinate, convert a run into a single
               outline path in the caller's coordinate space, and shorten a run to a width with an
@@ -58,7 +58,7 @@ sections:
             justification: |
               Text rendering is a standard higher-level primitive callers need alongside path
               rendering; measurement and drawing must agree on layout, and text must inherit
-              any transform applied to the Canvas. Vector renderers additionally need the same
+              any transform applied to the DrawingContext. Vector renderers additionally need the same
               layout as geometry, so they need not re-implement it, and labels must fit their
               allotted width without a private truncation rule in every renderer.
             children:
@@ -78,7 +78,7 @@ sections:
             title: >-
               The Rendering subsystem shall provide convenience fill and stroke helpers for
               axis-aligned rectangles, rounded rectangles, and circles, each honoring the
-              Canvas current transform.
+              DrawingContext current transform.
             justification: |
               Rectangles, rounded rectangles, and circles are the most common primitives; a
               caller should not have to construct a Path manually for each.

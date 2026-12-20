@@ -1,13 +1,13 @@
 ### TextRenderer Unit Design
 
 The `TextRenderer` class is a stateless static class that measures and renders TrueType text
-against a `Rendering.Canvas`, and converts text into outline geometry. Its entry points are the
+against a `Rendering.DrawingContext`, and converts text into outline geometry. Its entry points are the
 static `MeasureText`, `CreateTextPath`, and `TruncateToWidth` methods and the `DrawText` extension
-method on `Rendering.Canvas`.
+method on `Rendering.DrawingContext`.
 
 #### Purpose
 
-`TextRenderer` composes `Fonts.TrueTypeFont` glyph/metric queries with `Rendering.Canvas` fills
+`TextRenderer` composes `Fonts.TrueTypeFont` glyph/metric queries with `Rendering.DrawingContext` fills
 to measure and draw strings of text, so callers do not need to hand-write glyph iteration,
 advance-width/kerning accumulation, or alignment-offset math themselves. `CreateTextPath` exposes
 the same layout as a single `Geometry.Path`, for renderers that need text as geometry (to apply
@@ -40,7 +40,7 @@ where:
 
 ##### DrawText
 
-Given a `Rendering.Canvas`, a string, an anchor `(x, y)` at the text baseline, a `TextAlign`,
+Given a `Rendering.DrawingContext`, a string, an anchor `(x, y)` at the text baseline, a `TextAlign`,
 a `TrueTypeFont`, a pixel `size`, and a fill `Rgba32`, `DrawText` walks the string as Unicode
 runes (through the private glyph-placement walker described below) and for each glyph with an
 outline:
@@ -50,12 +50,12 @@ outline:
    `Matrix3x2.CreateScale(scale, -scale) * Matrix3x2.CreateTranslation(penX + alignOffset, y)`
    (the scale being that of the font that supplies the glyph)
    which converts y-up font design units to y-down pixel space and positions the pen.
-3. Composes that with `canvas.CurrentTransform` so scene transforms apply to text as they do
+3. Composes that with `context.CurrentTransform` so scene transforms apply to text as they do
    to filled paths.
 4. Bakes the composed transform into the glyph path and dispatches directly to
-   `Drawing.PathFiller.Fill` with the fill color, rather than `canvas.FillPath` - the glyph
+   `Drawing.PathFiller.Fill` with the fill color, rather than `context.FillPath` - the glyph
    path is already in transformed/surface space at this point, so routing it back through
-   `canvas.FillPath` would apply the canvas's current transform a second time.
+   `context.FillPath` would apply the drawing context's current transform a second time.
 5. Advances the pen by the scaled advance width plus scaled kerning with the next glyph.
 
 `alignOffset` is `0` for `Left`, `-width / 2` for `Center`, and `-width` for `Right`, where
@@ -72,12 +72,12 @@ Given a string, a `TrueTypeFont`, a pixel `size`, an anchor `(x, y)` at the text
    x-position, and the scale of the font that supplies it.
 3. Each outline is appended to one `PathBuilder` with
    `AppendPath(outline, Matrix3x2.CreateScale(scale, -scale) * Matrix3x2.CreateTranslation(pen, y))`.
-   No canvas transform is involved: the caller applies its own transform to the returned path.
+   No drawing-context transform is involved: the caller applies its own transform to the returned path.
 4. The builder's path is returned; text with no contour data (empty or whitespace) yields
    `Path.Empty`.
 
 `CreateTextPath` is deliberately **not** the implementation of `DrawText`: `DrawText` fills every
-glyph separately (so overlapping glyphs composite one after another) and composes the canvas
+glyph separately (so overlapping glyphs composite one after another) and composes the drawing-context
 transform into each glyph matrix, which is bit-for-bit what the existing tests pin, whereas
 `CreateTextPath` produces one merged shape for a single fill-rule evaluation. Both share the
 private walker, so the rune iteration, kerning-before-advance order, and float accumulation order
@@ -147,7 +147,7 @@ characters uses `GlyphFallback.FindMissing`.
 
 #### Dependencies
 
-`TextRenderer` depends on this subsystem's own `Canvas` unit, the `Fonts` subsystem's
+`TextRenderer` depends on this subsystem's own `DrawingContext` unit, the `Fonts` subsystem's
 `TrueTypeFont` unit (glyph outlines, advance widths, kerning, and `Ascender`/`Descender`/
 `UnitsPerEm` metrics) and `GlyphFallback` unit (the bundled fallback chain), the `Geometry` subsystem's `Path` and
 `PathBuilder` units

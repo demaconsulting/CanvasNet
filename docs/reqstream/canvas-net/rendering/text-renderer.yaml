@@ -26,17 +26,17 @@ sections:
 
               - id: CanvasNet-Rendering-TextRenderer-Draw
                 title: >-
-                  The TextRenderer DrawText extension method shall render a string on a Canvas
+                  The TextRenderer DrawText extension method shall render a string on a DrawingContext
                   at a given (x, y) baseline anchor by filling each glyph outline transformed by
                   the current transform composed with the glyph pen position, using the given
                   color.
                 justification: |
-                  Drawing composes with the Canvas transform stack so scenes can transform text
+                  Drawing composes with the DrawingContext transform stack so scenes can transform text
                   identically to other primitives; baseline anchoring is the standard glyph
                   reference.
                 tests:
                   - TextRenderer_DrawText_LeftAlign_RendersGlyphsWithoutThrowing
-                  - TextRenderer_DrawText_UnderTranslatedCanvas_ShiftsGlyphsByTranslation
+                  - TextRenderer_DrawText_UnderTranslatedDrawingContext_ShiftsGlyphsByTranslation
 
               - id: CanvasNet-Rendering-TextRenderer-Alignment
                 title: >-
@@ -53,15 +53,15 @@ sections:
 
               - id: CanvasNet-Rendering-TextRenderer-TransformComposition
                 title: >-
-                  The TextRenderer DrawText extension method shall compose the Canvas current
+                  The TextRenderer DrawText extension method shall compose the DrawingContext current
                   transform with the per-glyph pen and unit-flip transforms so translated or
-                  rotated canvases render text under the composed transform.
+                  rotated drawing contexts render text under the composed transform.
                 justification: |
                   Text must behave like other primitives under transforms; the same scene graph
                   transform should apply to filled paths and to filled glyph paths.
                 tests:
-                  - TextRenderer_DrawText_UnderTranslatedCanvas_ShiftsGlyphsByTranslation
-                  - TextRenderer_DrawText_UnderRotatedCanvas_MatchesManuallyPreTransformedGlyphFill
+                  - TextRenderer_DrawText_UnderTranslatedDrawingContext_ShiftsGlyphsByTranslation
+                  - TextRenderer_DrawText_UnderRotatedDrawingContext_MatchesManuallyPreTransformedGlyphFill
 
               - id: CanvasNet-Rendering-TextRenderer-Validation
                 title: >-

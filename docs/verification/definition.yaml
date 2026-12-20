@@ -43,7 +43,7 @@ input-files:
   - docs/verification/canvas-net/fonts/font-resolver.md
   - docs/verification/canvas-net/fonts/glyph-fallback.md
   - docs/verification/canvas-net/rendering.md
-  - docs/verification/canvas-net/rendering/canvas.md
+  - docs/verification/canvas-net/rendering/drawing-context.md
   - docs/verification/canvas-net/rendering/text-renderer.md
   - docs/verification/canvas-net/rendering/shapes.md
   - docs/verification/canvas-net/files.md

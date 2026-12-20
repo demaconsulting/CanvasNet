@@ -2,7 +2,6 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Rendering;
-using RenderCanvas = DemaConsulting.CanvasNet.Rendering.Canvas;
 
 namespace DemaConsulting.CanvasNet.Charts;
 
@@ -20,7 +19,7 @@ public static partial class ChartRenderer
     /// <param name="titleRect">The title band's rectangle, as computed by <see cref="ComputeLayout"/>.</param>
     /// <param name="options">The effective render options.</param>
     /// <param name="font">The resolved text font.</param>
-    private static void PaintTitle(RenderCanvas canvas, Chart chart, Rect titleRect, ChartRenderOptions options, TrueTypeFont font)
+    private static void PaintTitle(DrawingContext canvas, Chart chart, Rect titleRect, ChartRenderOptions options, TrueTypeFont font)
     {
         if (titleRect.Width <= 0f || titleRect.Height <= 0f)
         {
