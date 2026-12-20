@@ -2142,20 +2142,25 @@ budgets exist and before the first child is painted, only when `HasPositionBindi
 
 **Budget order (issue #182).** The shared effects work budget and the resolver limits
 (`requested pixels + ResolverCallOverheadUnits`, and the excess of an oversized result) are charged where paint order
-reaches an image, whether or not the image is bound, so which images are admitted, which effects run, and what the
-resolver is asked do not depend on the bindings. A binding may name an image that comes after the element it positions,
-and the element has to be painted with its bound coordinates, so the position cannot be had during one walk.
+reaches an image, whether or not the image is bound, so the admitted images, the applied effects, and the resolver
+requests do not depend on the bindings. A binding may name an image that comes after the element it positions, and the
+element has to be painted with its bound coordinates, so the position cannot be had during one walk.
 `ResolveBoundImages` therefore runs a dry run of the whole walk (`RenderGroupElement` over a scratch surface of the size
 of the target) with its own context: its own budgets, counters, and caches, and no hint, unsupported-feature, or binding
 report to the host (`dryRun`). In it `RecordResolvedImage` asks a bound image through `ResolveWithPositions` with the
 union of its selectors, any other image through `Resolve`, and records every answer in an `ImageReplay`, in the order
 asked, by image and requested size. The final walk paints with the rewritten elements and a fresh budget;
 `ReplayResolvedImage` takes each recorded answer back at the same request (charging an oversized result again where
-paint order reaches the image) and asks the host only for a request the dry run did not make, so the resolver is asked
-once per request however many walks there are, a non-deterministic resolver cannot make the walks disagree, and the work
-counters of the final walk are those of the document without bindings. The replay owns the pictures, held until the end
-of the render (bounded by the work budget), and `RenderOnto` releases them in a `finally`. A document with no binding
-that passed `CheckBinding` has no dry run, and a document without a binding is rendered as before.
+paint order reaches the image), so the host is asked once per request however many walks there are (the host's resolver
+counts what it loads against its own limits, such as the number of images and the decoded pixels, so asking again would
+spend them twice), and a non-deterministic resolver cannot make the walks disagree. A request the dry run did not admit
+stays declined in the final walk: it is not asked, not charged, only counted as a rejected charge, so the bound
+coordinates, which can make an earlier element cheaper, do not change which images are drawn. The replay owns the
+pictures, held until the end of the render (bounded by the work budget), the image path does not dispose them
+(`ImageReplay.Owns`), and `RenderOnto` releases them in a `finally`. The placement transform of a bound image is the one
+of the layout (the space of the target), never the transform the painter has while it paints, which is relative to the
+offscreen layer of an enclosing group with a clip-path, mask, filter, or opacity. A document with no binding that passed
+`CheckBinding` has no dry run, and a document without a binding is rendered as before.
 
 **Cost.** A document with a resolvable binding is walked twice (about twice the time of a render, and one more scratch
 surface the size of the target), plus the retained pictures; nothing else pays. Simulating only the charges was rejected
@@ -2164,10 +2169,12 @@ way, so the simulation would be the walk itself; charging a reservation in the p
 cannot tell a binding before its image whether the image will be admitted.
 
 **Residual.** The dry run walks the document as written. A bound element's own effects (a filter, a mask, or a clip path
-on a `line`, whose region follows its end points) can charge more at the bound coordinates than at the written ones;
-with an exhausted budget the final walk may then decline an image the dry run drew. `ReportPositionBindings` checks the
+on a `line`, whose region follows its end points) can charge differently at the bound coordinates than at the written
+ones. When they charge less, nothing changes for the images (a declined request stays declined). When they charge more,
+with an exhausted budget, the final walk may decline an image the dry run drew; `ReportPositionBindings` checks the
 images the final walk drew (`Context.DrawnImages`) and reports such a binding `svg-binding-unavailable`; the element
-stays where it was painted.
+stays where it was painted. An element that is not an image (and an image of a `data:` URI) is charged where the final
+walk reaches it, at its bound geometry.
 
 **Same render.** The picture a binding is matched against is the very surface the painter draws (the replayed one), and
 the work charged is that of an unbound image. A binding before its image resolves, because the dry run reaches the image

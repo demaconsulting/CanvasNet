@@ -180,6 +180,7 @@ public class SvgPositionBindingBudgetTests
         Assert.Equal(Red, unbound.Surface[25, 50]);
         Assert.Equal(0, unbound.Surface[75, 50].A);
         Assert.Equal(unbound.Requests, bound.Requests);
+        Assert.DoesNotContain(bound.Requests, request => request.StartsWith("q.png", StringComparison.Ordinal));
         Assert.Equal(unbound.Counters, bound.Counters);
         Assert.True(SamePixels(unbound.Surface, bound.Surface));
         Assert.Equal(Black, bound.Surface[5, 90]);
@@ -207,7 +208,7 @@ public class SvgPositionBindingBudgetTests
         // Assert: node:a is at 1,2 of the 4 by 4 picture fitted into the 300 by 300 square at -250,0
         Assert.Equal(1, unbound.Counters.Rejections);
         Assert.Equal(unbound.Requests, bound.Requests);
-        Assert.Equal(unbound.Counters, bound.Counters);
+        Assert.Equal(1, bound.Requests.Count(request => request.StartsWith("p.png", StringComparison.Ordinal)));
         Assert.True(SamePixels(unbound.Surface, bound.Surface));
         var report = Assert.Single(bound.Reports);
         Assert.True(report.IsResolved, report.Message);
@@ -280,6 +281,40 @@ public class SvgPositionBindingBudgetTests
         Assert.Equal(SvgPositionBinding.UnavailableCode, report.Code);
         Assert.Null(report.X);
         Assert.True(bound.Counters.Rejections > 0);
+    }
+
+    /// <summary>
+    ///     Test that an image the dry run declined stays declined, and is not even charged, when the bound coordinates make an
+    ///     earlier filtered element cheaper in the final walk: the bindings must not change which images are admitted.
+    /// </summary>
+    [Fact]
+    public void SvgCodec_Binding_ExhaustedBudget_ImageDeclinedInTheDryRun_StaysDeclinedWhenBoundElementsGetCheaper()
+    {
+        // Arrange: a filtered line is large where it is written and small where p.png's node:a is, so it is cheaper once it is
+        // bound; the fillers exceed the budget by less than that saving, so q.png (last) is declined in the dry run only
+        var filter = "<defs><filter id='f'>" + string.Concat(Enumerable.Repeat("<feOffset dx='1'/>", 6)) + "</filter></defs>";
+        var p = Picture("p.png", -250, 0);
+        var q = Picture("q.png", 50, 0);
+        var line = "<line x1='0' y1='0' x2='575' y2='650' stroke='black' filter='url(#f)'{0}/>";
+        using var fixedCost = Render(Doc(filter + string.Format(line, string.Empty) + p + q));
+        using var fillerOnly = Render(Doc(Fillers(1)));
+        var fillerCost = fillerOnly.Counters.Work;
+        var count = (int)((CumulativeBudget - fixedCost.Counters.Work) / fillerCost) + 1;
+        using var unbound = Render(Doc(filter + string.Format(line, string.Empty) + p + Fillers(count) + q));
+
+        // Act
+        using var bound = Render(Doc(filter + string.Format(line, " cn:x2y2='#p node:a'") + p + Fillers(count) + q));
+
+        // Assert: the baseline declines q.png once; with the binding the line is cheaper by more than the excess, yet q.png is
+        // still not asked for, not charged (the rejection is only counted), and not drawn
+        Assert.Equal(1, unbound.Counters.Rejections);
+        Assert.Equal(unbound.Requests, bound.Requests);
+        Assert.DoesNotContain(bound.Requests, request => request.StartsWith("q.png", StringComparison.Ordinal));
+        Assert.True(bound.Counters.Work < unbound.Counters.Work);
+        Assert.Equal(1, bound.Counters.Rejections);
+        Assert.Equal(0, bound.Surface[75, 50].A);
+        Assert.Equal(Red, bound.Surface[25, 50]);
+        Assert.True(Assert.Single(bound.Reports).IsResolved);
     }
 
     /// <summary>

@@ -2484,7 +2484,8 @@ with a `dx` all resolve. A value without `#`, without a selector, with an empty 
 **Tests**: `SvgCodec_Binding_Transforms_AreAppliedBothWays`,
 `SvgCodec_Binding_PreserveAspectRatio_FitsTheActualSurface`, `SvgCodec_Binding_OutputSize_GivesTheSameUserCoordinates`,
 `SvgCodec_Binding_BoundImage_IsLoadedOnceAndPainted`, `SvgCodec_Binding_WorkBudget_IsChargedOnce`,
-`SvgCodec_Binding_ImageWithValidEffects_StillResolves`
+`SvgCodec_Binding_ImageWithValidEffects_StillResolves`,
+`SvgCodec_Binding_InsideGroupWithEffects_ResolvesInTheSpaceOfTheOutput`
 
 A callout in a translated, rotated, and scaled group lands at the inverse of that group (computed by the test with
 `Matrix3x2`) applied to 20,30; an image in a translated and halved group and an image rotated about 50,50 give 20,15 and
@@ -2493,7 +2494,10 @@ A callout in a translated, rotated, and scaled group lands at the inverse of tha
 and the image is asked for at the size the painter asks for. A bound image with two bound elements is asked for once
 with both selectors, its picture is painted, and a black line bound to it stops at the bound point; and the work charged
 to the shared budget with a binding equals the work without it. A bound image with a filter or a mask whose region is
-valid still resolves to 20,30 from one call, with the same work as without the binding.
+valid still resolves to 20,30 from one call, with the same work as without the binding. A bound image and a bound line
+inside a group with a `clip-path`, an `opacity`, or both with a `transform` (whose content the painter draws on an
+offscreen layer) resolve to the same 20,30 (the image and the line share the group's transform), since the numbers are
+in the space of the output and not of the layer.
 
 #### CanvasNetSvg-SvgCodec-PositionBindingBudgetOrder: Same Images With And Without A Binding
 
@@ -2515,8 +2519,11 @@ the same requests, counters, and pixels as without it. A filtered `q.png` that t
 not its effects is declined once, is never asked of the resolver, and its binding is unavailable (before the fix it
 resolved). A filtered line whose end point is bound to `q.png` charges more at the bound coordinates than at the written
 ones, so the final walk declines `q.png`, which the dry run drew: the resolver is asked for `q.png` once and the binding
-is unavailable. A hidden image is not asked of the resolver and its binding is unavailable. A document with a binding,
-an unresolved text on a path, and a binding handler reports the text once with count 1 and the binding once.
+is unavailable. A filtered line that is large where it is written and small where `p.png`'s `node:a` is, so cheaper once
+bound, with fillers that exceed the budget by less than the saving: `q.png`, declined in the dry run, is still not asked
+of the resolver, not charged, counted as one rejection, and not drawn, and the binding to `p.png` resolves. A hidden
+image is not asked of the resolver and its binding is unavailable. A document with a binding, an unresolved text on a
+path, and a binding handler reports the text once with count 1 and the binding once.
 
 #### CanvasNetSvg-SvgCodec-PositionBindingFailures: Codes And Fallback
 

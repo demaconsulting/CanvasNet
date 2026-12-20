@@ -120,20 +120,17 @@ internal static partial class SvgModelRenderer
 
         // Every attribute of the namespace of every element, in document order
         var works = new List<BindingWork>();
-        var elementIndex = 0;
-        foreach (var node in DocumentOrder(context.Document.Root))
+        var annotated = DocumentOrder(context.Document.Root)
+            .Select((node, index) => (Node: node, Index: index, Binding: context.Document.Notes.BindingOf(node)))
+            .Where(element => element.Binding is not null);
+        foreach (var (node, elementIndex, binding) in annotated)
         {
-            if (context.Document.Notes.BindingOf(node) is { } binding)
+            foreach (var (name, value) in binding!.Attributes)
             {
-                foreach (var (name, value) in binding.Attributes)
-                {
-                    var work = new BindingWork { Element = node, Name = name, Value = value, Prefix = "cn", Index = elementIndex };
-                    CheckBinding(work, layout, referenced, context);
-                    works.Add(work);
-                }
+                var work = new BindingWork { Element = node, Name = name, Value = value, Prefix = "cn", Index = elementIndex };
+                CheckBinding(work, layout, referenced, context);
+                works.Add(work);
             }
-
-            elementIndex++;
         }
 
         // Each image is asked for once, for all the bindings that name it
@@ -351,13 +348,12 @@ internal static partial class SvgModelRenderer
     /// <param name="Selection">The union of their selectors, as the resolver is asked for it.</param>
     private sealed record BoundImage(SvgImage Image, List<BindingWork> Works, PositionSelection Selection);
 
-    /// <summary>Where the painter placed a bound image: its box in local units and its accumulated transform.</summary>
+    /// <summary>Where the painter placed a bound image: its box in local units.</summary>
     /// <param name="X">The placement x.</param>
     /// <param name="Y">The placement y.</param>
     /// <param name="Width">The placement width.</param>
     /// <param name="Height">The placement height.</param>
-    /// <param name="Transform">The accumulated local-to-pixel transform of the image.</param>
-    private readonly record struct BoundPlacement(float X, float Y, float Width, float Height, Matrix3x2 Transform);
+    private readonly record struct BoundPlacement(float X, float Y, float Width, float Height);
 
     /// <summary>What the dry run learned about a bound image that paint order admitted.</summary>
     /// <param name="Resolution">The resolver's answer, or <see langword="null"/> when it gave nothing or the budget declined it.</param>
@@ -365,25 +361,27 @@ internal static partial class SvgModelRenderer
     private readonly record struct BoundPicture(ImageResolution? Resolution, BoundPlacement Placement);
 
     /// <summary>
-    ///     The pictures the resolver returned during the dry run, kept so that the final walk takes each back at the same
-    ///     request instead of asking the host again; the render owns them and releases them all at its end.
+    ///     What the resolver was asked, and what it gave, during the dry run: the final walk takes each answer back where paint
+    ///     order reaches the image, so the host is asked once per request (the resolvers count what they load against their
+    ///     own limits), and a request the dry run did not admit stays declined, so which images are drawn does not depend on
+    ///     the bindings. The render owns the pictures until its end; they are bounded by the work budget of the render.
     /// </summary>
     private sealed class ImageReplay : IDisposable
     {
-        /// <summary>The recorded results, by image and requested size, in the order the dry run asked.</summary>
+        /// <summary>The recorded answers, by image and requested size, in the order the dry run asked.</summary>
         private readonly Dictionary<SvgNode, Dictionary<(int Width, int Height), Queue<Surface?>>> _recorded = new(ReferenceEqualityComparer.Instance);
 
-        /// <summary>The pictures the final walk took (or asked the host for), which it still draws from.</summary>
-        private readonly List<Surface> _taken = [];
+        /// <summary>The pictures the render owns.</summary>
+        private readonly HashSet<Surface> _owned = new(ReferenceEqualityComparer.Instance);
 
-        /// <summary>Gets or sets a value indicating whether the dry run is over and the results are taken back.</summary>
+        /// <summary>Gets or sets a value indicating whether the dry run is over and the final walk replays it.</summary>
         public bool Replaying { get; set; }
 
-        /// <summary>Records what the resolver returned for a request of the dry run.</summary>
+        /// <summary>Records the answer to a request of the dry run.</summary>
         /// <param name="image">The image.</param>
         /// <param name="width">The requested width in device pixels.</param>
         /// <param name="height">The requested height in device pixels.</param>
-        /// <param name="surface">The picture, or <see langword="null"/> when none is drawn.</param>
+        /// <param name="surface">The picture, which the render now owns, or <see langword="null"/> when none is drawn.</param>
         public void Record(SvgNode image, int width, int height, Surface? surface)
         {
             if (!_recorded.TryGetValue(image, out var bySize))
@@ -396,53 +394,44 @@ internal static partial class SvgModelRenderer
                 bySize[(width, height)] = queue = new Queue<Surface?>();
             }
 
+            if (surface is not null)
+            {
+                _owned.Add(surface);
+            }
+
             queue.Enqueue(surface);
         }
 
-        /// <summary>Takes back the next result the dry run recorded for a request.</summary>
+        /// <summary>Tells whether the dry run made, and the final walk has not yet replayed, a request.</summary>
         /// <param name="image">The image.</param>
         /// <param name="width">The requested width in device pixels.</param>
         /// <param name="height">The requested height in device pixels.</param>
-        /// <param name="surface">The picture, or <see langword="null"/> when none is drawn.</param>
-        /// <returns><see langword="false"/> when the dry run made no such request, so the host has to be asked.</returns>
-        public bool TryTake(SvgNode image, int width, int height, out Surface? surface)
-        {
-            if (_recorded.TryGetValue(image, out var bySize) && bySize.TryGetValue((width, height), out var queue) && queue.Count > 0)
-            {
-                surface = queue.Dequeue();
-                if (surface is not null)
-                {
-                    _taken.Add(surface);
-                }
+        /// <returns><see langword="true"/> when the final walk may make the request.</returns>
+        public bool Has(SvgNode image, int width, int height) =>
+            _recorded.TryGetValue(image, out var bySize) && bySize.TryGetValue((width, height), out var queue) && queue.Count > 0;
 
-                return true;
-            }
+        /// <summary>Takes the next recorded answer.</summary>
+        /// <param name="image">The image.</param>
+        /// <param name="width">The requested width in device pixels.</param>
+        /// <param name="height">The requested height in device pixels.</param>
+        /// <returns>The picture, or <see langword="null"/> when none is drawn.</returns>
+        public Surface? Take(SvgNode image, int width, int height) => _recorded[image][(width, height)].Dequeue();
 
-            surface = null;
-            return false;
-        }
-
-        /// <summary>Takes ownership of a picture the final walk asked the host for.</summary>
-        /// <param name="surface">The picture, or <see langword="null"/>.</param>
-        public void Adopt(Surface? surface)
-        {
-            if (surface is not null)
-            {
-                _taken.Add(surface);
-            }
-        }
+        /// <summary>Tells whether the render owns a picture, so the image path must not release it.</summary>
+        /// <param name="surface">The picture.</param>
+        /// <returns><see langword="true"/> for a picture the dry run recorded.</returns>
+        public bool Owns(Surface surface) => _owned.Contains(surface);
 
         /// <inheritdoc/>
         public void Dispose()
         {
-            foreach (var surface in _recorded.Values.SelectMany(bySize => bySize.Values).SelectMany(queue => queue))
+            _recorded.Clear();
+            foreach (var surface in _owned)
             {
-                surface?.Dispose();
+                surface.Dispose();
             }
 
-            _recorded.Clear();
-            _taken.ForEach(surface => surface.Dispose());
-            _taken.Clear();
+            _owned.Clear();
         }
     }
 
@@ -550,11 +539,13 @@ internal static partial class SvgModelRenderer
         Dictionary<SvgNode, BindingLayout> layout,
         Context context)
     {
-        // The same transform the painter used for the picture
+        // The same transform the painter uses for the picture. The image's transform is the one of the layout, in the space of
+        // the target: the transform the painter has while it paints is relative to the offscreen layer of an enclosing group
+        // that has a clip-path, mask, filter or opacity, so it is not used here
         var surface = resolution.Surface;
         var fit = ComputePreserveAspectRatioFit(
             Vector2.Zero, new Vector2(surface.Width, surface.Height), placement.Width, placement.Height, ToCodecAspectRatio(group.Image.AspectRatio));
-        var imageToDevice = Affine.From(fit) * Affine.From(Matrix3x2.CreateTranslation(placement.X, placement.Y)) * Affine.From(placement.Transform);
+        var imageToDevice = Affine.From(fit) * Affine.From(Matrix3x2.CreateTranslation(placement.X, placement.Y)) * Affine.From(layout[group.Image].Transform);
         foreach (var work in group.Works)
         {
             MatchBinding(work, positions, resolution.PositionsTruncated, imageToDevice, layout[work.Element].Transform, context);
@@ -611,35 +602,17 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>
-    ///     Takes back the picture the dry run recorded for a request, charging what a picture larger than the request costs
-    ///     where paint order reaches the image; a request the dry run did not make is asked of the host.
+    ///     Replays a request of the dry run where paint order reaches the image: the recorded picture is the one the
+    ///     positions of a bound image come from, and an oversized one is charged again.
     /// </summary>
     /// <param name="image">The image.</param>
-    /// <param name="href">The trimmed reference.</param>
     /// <param name="pixelWidth">The requested width in device pixels.</param>
     /// <param name="pixelHeight">The requested height in device pixels.</param>
-    /// <param name="resolver">The host's resolver.</param>
     /// <param name="replay">The record of the dry run.</param>
     /// <param name="budget">The shared effects budget of the final walk.</param>
     /// <returns>The picture, owned by the replay, or <see langword="null"/> when none is drawn.</returns>
-    private static Surface? ReplayResolvedImage(
-        SvgImage image,
-        string href,
-        int pixelWidth,
-        int pixelHeight,
-        IImageResolver resolver,
-        ImageReplay replay,
-        FilterWorkBudget budget)
-    {
-        if (replay.TryTake(image, pixelWidth, pixelHeight, out var recorded))
-        {
-            return ChargeResolvedExcess(recorded, pixelWidth, pixelHeight, budget, disposeOnDecline: false);
-        }
-
-        var surface = InvokeImageResolver(resolver, budget, href, pixelWidth, pixelHeight);
-        replay.Adopt(surface);
-        return surface;
-    }
+    private static Surface? ReplayResolvedImage(SvgImage image, int pixelWidth, int pixelHeight, ImageReplay replay, FilterWorkBudget budget) =>
+        ChargeResolvedExcess(replay.Take(image, pixelWidth, pixelHeight), pixelWidth, pixelHeight, budget, disposeOnDecline: false);
 
     /// <summary>Matches one binding against the positions of its picture and, on a match, rewrites the receiving element.</summary>
     /// <param name="work">The binding.</param>

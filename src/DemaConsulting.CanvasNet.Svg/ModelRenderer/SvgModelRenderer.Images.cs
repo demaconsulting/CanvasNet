@@ -30,8 +30,7 @@ internal static partial class SvgModelRenderer
     /// </summary>
     /// <param name="WorkUnits">The units charged, in addition to the effects pipeline, before <paramref name="Loader"/> runs.</param>
     /// <param name="Loader">Loads the picture; returns <see langword="null"/> for a tolerant no-op.</param>
-    /// <param name="Retained">Whether the render owns the loaded picture (the replay of the position bindings), so the painter must not release it.</param>
-    private readonly record struct ImageLoad(long WorkUnits, Func<Surface?> Loader, bool Retained = false);
+    private readonly record struct ImageLoad(long WorkUnits, Func<Surface?> Loader);
 
     /// <summary>
     ///     Renders an <c>image</c>: resolves its placement and its picture, fits the picture into the placement per
@@ -101,10 +100,11 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        // The loaded surface is owned here and released once its pixels were sampled, or the placement was unusable; one the
-        // position bindings keep is owned by the render
+        // The loaded surface is owned here and released once its pixels were sampled, or the placement was unusable. The one
+        // exception is a surface that the position bindings keep for their render (the picture of a bound image): the render
+        // owns it, so the image path does not dispose it
         var loaded = imageLoad.Value.Loader();
-        using var decoded = imageLoad.Value.Retained ? null : loaded;
+        using var decoded = loaded is not null && context.Replay?.Owns(loaded) == true ? null : loaded;
         if (loaded == null)
         {
             return;
@@ -230,13 +230,14 @@ internal static partial class SvgModelRenderer
     /// <param name="height">The placement height in local units.</param>
     /// <param name="transform">The accumulated local-to-pixel transform; finite.</param>
     /// <param name="context">The render context, which carries the resolver and the budget.</param>
-    /// <returns>The load.</returns>
+    /// <returns>The load, or <see langword="null"/> when the final walk of a render with position bindings reaches a request the dry run did not admit.</returns>
     /// <remarks>
-    ///     A render with position bindings walks the document twice (see <c>ResolvePositionBindings</c>): the dry run resolves
-    ///     and records each picture, the final walk replays it, so the resolver is asked once per request whichever walk
-    ///     reaches the image, and the charge of each walk is made where paint order reaches the image.
+    ///     A render with position bindings walks the document twice (see <c>ResolvePositionBindings</c>): the dry run asks the
+    ///     host and records every request it admits, the final walk replays them where paint order reaches the images. A
+    ///     request the dry run did not admit (its charge was declined there) stays declined, and is not even charged, so the
+    ///     bound coordinates, which can change what an earlier element costs, cannot change which images are admitted.
     /// </remarks>
-    private static ImageLoad CreateResolverImageLoad(
+    private static ImageLoad? CreateResolverImageLoad(
         SvgImage image,
         string href,
         float x,
@@ -257,11 +258,19 @@ internal static partial class SvgModelRenderer
             return new ImageLoad(workUnits, () => InvokeImageResolver(resolver, budget, href, pixelWidth, pixelHeight));
         }
 
+        if (replay.Replaying)
+        {
+            if (replay.Has(image, pixelWidth, pixelHeight))
+            {
+                return new ImageLoad(workUnits, () => ReplayResolvedImage(image, pixelWidth, pixelHeight, replay, budget));
+            }
+
+            budget.RecordRejection();
+            return null;
+        }
+
         return new ImageLoad(
             workUnits,
-            () => replay.Replaying
-                ? ReplayResolvedImage(image, href, pixelWidth, pixelHeight, resolver, replay, budget)
-                : RecordResolvedImage(image, href, new BoundPlacement(x, y, width, height, transform), pixelWidth, pixelHeight, resolver, replay, context),
-            Retained: true);
+            () => RecordResolvedImage(image, href, new BoundPlacement(x, y, width, height), pixelWidth, pixelHeight, resolver, replay, context));
     }
 }

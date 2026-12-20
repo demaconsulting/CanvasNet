@@ -555,6 +555,30 @@ public class SvgPositionBindingTests
     }
 
     /// <summary>
+    ///     Test that a bound image and a bound element inside a group with a <c>clip-path</c>, whose content the painter
+    ///     draws on an offscreen layer that starts at the region of the group, resolve to the same user coordinates as
+    ///     without the group: the numbers are in the space of the output, not of the layer.
+    /// </summary>
+    /// <param name="group">The group element that has effects.</param>
+    [Theory]
+    [InlineData("g clip-path='url(#c)'")]
+    [InlineData("g opacity='0.5'")]
+    [InlineData("g clip-path='url(#c)' transform='translate(3 4)'")]
+    public void SvgCodec_Binding_InsideGroupWithEffects_ResolvesInTheSpaceOfTheOutput(string group)
+    {
+        // Arrange: node:a of the 40 by 20 picture at 10,20 is 20,30 (plus the translation of the third group)
+        var svg = Doc(
+            "<defs><clipPath id='c'><rect x='5' y='6' width='90' height='88'/></clipPath></defs>"
+            + $"<{group}>{Image}<line x1='0' y1='0' x2='1' y2='1' cn:x2y2='#img node:a'/></g>");
+
+        // Act
+        var report = Assert.Single(Bind(svg, new PositionResolver()));
+
+        // Assert
+        AssertAt(report, 20, 30);
+    }
+
+    /// <summary>
     ///     Renders a document with the work counters and returns the work charged.
     /// </summary>
     /// <param name="svg">The document.</param>

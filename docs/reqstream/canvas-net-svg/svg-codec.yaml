@@ -2267,6 +2267,7 @@ sections:
               - SvgCodec_Binding_BoundImage_IsLoadedOnceAndPainted
               - SvgCodec_Binding_WorkBudget_IsChargedOnce
               - SvgCodec_Binding_ImageWithValidEffects_StillResolves
+              - SvgCodec_Binding_InsideGroupWithEffects_ResolvesInTheSpaceOfTheOutput
 
           - id: CanvasNetSvg-SvgCodec-PositionBindingBudgetOrder
             title: >-
@@ -2285,6 +2286,7 @@ sections:
               - SvgCodec_Binding_ExhaustedBudget_BoundImageThatPaintOrderAdmits_ResolvesWithTheSameWork
               - SvgCodec_Binding_ExhaustedBudget_ImageWhoseEffectsAreDeclined_IsUnavailable
               - SvgCodec_Binding_ExhaustedBudget_BoundElementsOwnEffectsTakeTheImagesBudget_IsUnavailable
+              - SvgCodec_Binding_ExhaustedBudget_ImageDeclinedInTheDryRun_StaysDeclinedWhenBoundElementsGetCheaper
               - SvgCodec_Binding_HiddenImage_IsNotLoadedAndIsUnavailable
               - SvgCodec_Binding_DryRun_ReportsNothingToTheHost
 
