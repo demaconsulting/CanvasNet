@@ -31,7 +31,8 @@ public class RealPathTests
         Assert.NotNull(file);
         Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Path), "Folder", "File.txt"), file.FinalPath));
         Assert.Equal(7, file.Length);
-        Assert.Equal("content", new StreamReader(file.Stream).ReadToEnd());
+        using var reader = new StreamReader(file.Stream);
+        Assert.Equal("content", reader.ReadToEnd());
     }
 
     /// <summary>
@@ -170,6 +171,41 @@ public class RealPathTests
         Assert.Equal(OpenFailure.Refused, linked.Failure);
         Assert.Contains("symbolic link or junction", linked.Reason, StringComparison.Ordinal);
         Assert.Equal(OpenFailure.None, throughLinkedRoot.Failure);
+    }
+
+    /// <summary>
+    ///     Validates that a contained open tells what an entry is before it reports a refusal: a link that leads nowhere
+    ///     is a missing file and a directory is not a regular file in both link modes, while an existing file outside the
+    ///     roots stays a refusal.
+    /// </summary>
+    /// <param name="block">Whether to confine with the block mode (otherwise the within mode).</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RealPath_Open_ContainedRefusals_KeepTheMissingAndNotAFileClassification(bool block)
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("outside/o.txt", "outside");
+        Directory.CreateDirectory(directory.Combine("root"));
+        Directory.CreateDirectory(directory.Combine("outside/folder"));
+        if (!SandboxLinkSupport.TryCreateFileLink(
+                Path.GetFullPath(directory.Combine("root/dangling.txt")), Path.GetFullPath(directory.Combine("outside/nowhere.txt")), out var reason))
+        {
+            Assert.Skip("File symbolic links cannot be created in this environment: " + reason);
+        }
+
+        var plan = new ContainmentPlan([Path.GetFullPath(directory.Combine("root"))], block ? LinkMode.Block : LinkMode.Within);
+
+        // Act
+        var dangling = RealPath.Open(Path.GetFullPath(directory.Combine("root/dangling.txt")), plan);
+        var folder = RealPath.Open(Path.GetFullPath(directory.Combine("outside/folder")), plan);
+        var outsideFile = RealPath.Open(Path.GetFullPath(directory.Combine("outside/o.txt")), plan);
+
+        // Assert
+        Assert.Equal(OpenFailure.Missing, dangling.Failure);
+        Assert.Equal(OpenFailure.NotRegularFile, folder.Failure);
+        Assert.Equal(OpenFailure.Refused, outsideFile.Failure);
     }
 
     /// <summary>

@@ -155,7 +155,9 @@ internal static partial class RealPath
             }
             catch (PathAccessException ex)
             {
-                return Refusal(ex);
+                // A refusal never hides what the entry is: a link that leads nowhere is a missing file and a directory or
+                // device is not a file under every policy, whatever the scope would have refused about it
+                return Classify(fullPath) ?? Refusal(ex);
             }
             catch (PathException ex)
             {
@@ -208,9 +210,11 @@ internal static partial class RealPath
     /// <returns>The on-disk spelling, or the path as written.</returns>
     internal static string ExactSpelling(string fullPath)
     {
-        // The framework expands the short (8.3) names of a Windows path that exist when it makes the path full, which
-        // FileScope does not do (a contained scope refuses a short name), so the spelling starts from that
-        var expanded = Path.GetFullPath(fullPath);
+        // The short (8.3) names that exist are expanded first, which FileScope does not do (a contained scope refuses a
+        // short name), so the spelling starts from the long names
+        var expanded = OperatingSystem.IsWindows() && fullPath.Contains('~', StringComparison.Ordinal)
+            ? ExpandShortNames(fullPath)
+            : fullPath;
         try
         {
             return FsPath.GetOnDiskCase(expanded);
@@ -219,6 +223,25 @@ internal static partial class RealPath
             or NotSupportedException)
         {
             return expanded;
+        }
+    }
+
+    /// <summary>
+    ///     Expands the short (8.3) names of an existing Windows path into their long spelling. The framework does it when
+    ///     it makes a path full (it asks the file system for the long name of a path that contains a <c>~</c>), which is
+    ///     the one place managed code reaches that fact; a component that does not exist stays as written.
+    /// </summary>
+    /// <param name="fullPath">The full path.</param>
+    /// <returns>The long spelling, or the path as written when it cannot be expanded.</returns>
+    internal static string ExpandShortNames(string fullPath)
+    {
+        try
+        {
+            return Path.GetFullPath(fullPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return fullPath;
         }
     }
 
@@ -251,6 +274,42 @@ internal static partial class RealPath
         {
             using var scope = Scope.Trusted(ScopeBase);
             return scope.TryGetRealPath(fullPath, out var real, out _) ? real : null;
+        }
+        catch (Exception ex) when (ex is PathException or PathAccessException or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Finds out, after a scope refused a path, whether the entry is missing or is not a regular file, which is the
+    ///     answer under every policy (a dangling link is a missing file; a directory or a device is not a file). The
+    ///     entry is queried for its facts only, through a scope that follows links and enforces no roots: nothing is read
+    ///     and nothing is opened beyond the query, and a file that does exist stays a refusal.
+    /// </summary>
+    /// <param name="fullPath">The full path as written.</param>
+    /// <returns>
+    ///     <see cref="OpenFailure.Missing"/> or <see cref="OpenFailure.NotRegularFile"/>, or <see langword="null"/> when
+    ///     the entry is a regular file or cannot be told.
+    /// </returns>
+    private static OpenAttempt? Classify(string fullPath)
+    {
+        try
+        {
+            using var scope = Scope.Trusted(ScopeBase);
+            if (scope.TryGetInfo(fullPath, out var info, out _))
+            {
+                return info is not null && info.Kind != EntryKind.File ? OpenAttempt.Failed(OpenFailure.NotRegularFile) : null;
+            }
+
+            // No facts and no exception: the entry cannot be reached (a link that leads nowhere), unless the scope refuses
+            // the path, which it reports by throwing
+            return scope.Exists(fullPath) ? null : OpenAttempt.Failed(OpenFailure.Missing);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return OpenAttempt.Failed(OpenFailure.Missing);
         }
         catch (Exception ex) when (ex is PathException or PathAccessException or IOException or UnauthorizedAccessException
             or ArgumentException or NotSupportedException)

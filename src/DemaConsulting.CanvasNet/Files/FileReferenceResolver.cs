@@ -444,7 +444,48 @@ public sealed partial class FileReferenceResolver
             };
         }
 
-        CheckPolicy(candidate, shown, relativeTo, file.RealPath, CaptureBeforeOpen(candidate));
+        // The top-level file was opened without confinement, so what a restrictive policy decides about it by path cannot
+        // tell a hard link or a link swapped in since. The file is opened again as the policy asks (confined, deciding on
+        // the handle) and the policy then judges that open file, exactly as for any other reference
+        var snapshot = CaptureBeforeOpen(candidate);
+        var plan = _policy.PlanFor(candidate.Key, candidate.Origin);
+        if (plan is null)
+        {
+            CheckPolicy(candidate, shown, relativeTo, file.RealPath, snapshot);
+            return;
+        }
+
+        _hooks?.BeforeOpen?.Invoke(candidate.Key);
+        var attempt = RealPath.Open(candidate.Key, plan);
+        if (attempt.Failure == OpenFailure.Refused)
+        {
+            throw Denied(
+                shown,
+                candidate.Key,
+                RealPath.TryGetRealPathForDiagnostics(candidate.Key),
+                FileAccessDecision.Deny(attempt.Reason!, attempt.Hint),
+                attempt.Cause);
+        }
+
+        if (attempt.File is null)
+        {
+            // The file is gone, or is no longer a readable regular file: the confined open cannot vouch for it, so the
+            // cached content is not delivered (fail closed)
+            throw new FileReferenceException(
+                FileReferenceFailureKind.RealPathUnavailable,
+                shown,
+                "the real path of the opened file cannot be determined on this system")
+            {
+                RequestedPath = candidate.Key,
+                PolicyName = _policy.Name,
+            };
+        }
+
+        using (attempt.File)
+        {
+            var realPath = _hooks?.RealPathOf is { } realPathOf ? realPathOf(attempt.File.FinalPath) : attempt.File.FinalPath;
+            CheckPolicy(candidate, shown, relativeTo, realPath ?? file.RealPath, snapshot);
+        }
     }
 
     /// <summary>

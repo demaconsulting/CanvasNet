@@ -70,7 +70,10 @@ read.
   blocking on a named pipe, reports its final path from the handle, and, in a contained scope, walks the path from the
   held root handle and decides on the opened handle, so a link swapped in below a root after the caller's checks is
   refused at the open and the file behind it is never opened. The stream of the returned file reads the entry that was
-  opened and checked.
+  opened and checked. When a contained scope refuses the path, the entry is asked about by name through a trusted scope
+  (`TryGetInfo`, which reads nothing) before the refusal is reported: an entry that cannot be reached (a dangling link)
+  is `Missing` and one that is not a file (a directory, a device) is `NotRegularFile`, under every policy; an existing
+  regular file stays `Refused`.
 - `TryGetFolderLocation(fullPath)` - the real location of an existing folder in the letter case stored on disk (a linked
   folder reports its target): `Scope.TryGetRealPath` on a trusted scope, accepted only when the result is a directory.
   A missing folder, a file, a path the scope refuses, and a folder the process may search but not read (execute-only on
@@ -80,8 +83,9 @@ read.
   letter case stored on disk. A path with a component that does not exist, that matches several entries ignoring case
   (and none spelled exactly), or whose folder cannot be listed is returned as written, so it can then only fail to
   match; an exception of FileScope is never propagated. It resolves by name, so it is called before a file is opened and
-  only rewrites the text a real path is compared with. The short (8.3) names that exist are expanded first by
-  `Path.GetFullPath`, which the framework does for a Windows path that contains a tilde; FileScope itself refuses a
+  only rewrites the text a real path is compared with. The short (8.3) names that exist are expanded first
+  (`FileAccessPolicy.LongSpelling` / `RealPath.ExpandShortNames`, through `Path.GetFullPath`, which the framework does
+  for a Windows path that contains a tilde); FileScope itself refuses a
   short name in a contained scope.
 - `TryGetRealPathForDiagnostics(fullPath)` - the real path of a file or folder by name (`Scope.TryGetRealPath`), for the
   diagnostics of a refusal only; a decision is never made from it, because the name may name something else by the time

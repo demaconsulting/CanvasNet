@@ -96,8 +96,9 @@ progress) is evaluated by resolving now.
 - `UnderRoots(...)` - validates the roots (null list or entry: `ArgumentNullException`; no root, an empty, white-space
   or invalid root: `ArgumentException`) and captures their real locations. `PreCheck` denies a written path outside
   every root, in the root's given or captured real spelling (`the path as written is outside the allowed roots`), and
-  any path when every root did not exist at creation (the dead-root denial: the allowed root did not exist when the
-  policy was created, so it allows nothing), so nothing is opened to find out. `Check`
+  any path inside a root that did not exist at creation and inside no root that did (the dead-root denial: the allowed
+  root it is in did not exist when the policy was created, so it allows nothing, whatever other roots exist), so
+  nothing is opened to find out. `Check`
   repeats the written-path test (with the on-disk spelling from the snapshot) and then requires the real path inside the
   captured real location of a root (`its real path is outside the allowed roots`); a path inside a root that did not
   exist at creation gets the dead-root denial. The written-path tests use `RealPath.IsUnderAsWritten` (platform case

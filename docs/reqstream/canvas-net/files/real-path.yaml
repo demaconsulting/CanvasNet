@@ -53,9 +53,12 @@ sections:
                   or a file used as a folder, as missing.
                 justification: |
                   The resolvers refuse anything that is not a regular file and try the next candidate for a missing
-                  one, which needs the type of the open file rather than of the name.
+                  one, which needs the type of the entry rather than of the name; a contained open that refuses a path
+                  still tells a link that leads nowhere (missing) and a directory (not a file) from a file it refuses.
                 tests:
                   - RealPath_Open_MissingAndNonRegularEntries_AreToldApart
+                  - "ubuntu@RealPath_Open_ContainedRefusals_KeepTheMissingAndNotAFileClassification"
+                  - "macos@RealPath_Open_ContainedRefusals_KeepTheMissingAndNotAFileClassification"
                   - "ubuntu@RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock"
                   - "macos@RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock"
 

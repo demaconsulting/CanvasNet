@@ -79,13 +79,23 @@ public abstract partial class FileAccessPolicy
     }
 
     /// <summary>
-    ///     Gets the on-disk spelling of a full path: every existing component in the letter case stored on disk
-    ///     (<see cref="RealPath.ExactSpelling"/>). Resolves by name, so it is called before a file is opened; it only
-    ///     rewrites the text a real path is compared with.
+    ///     Gets the long spelling of a full path: the short (8.3) names of a Windows path that exist expanded
+    ///     (<see cref="RealPath.ExpandShortNames"/>); a path without a short name, and any path elsewhere, is returned
+    ///     as written. Resolves by name, so it only rewrites the text a path is compared with.
+    /// </summary>
+    /// <param name="path">The full path.</param>
+    /// <returns>The long spelling.</returns>
+    internal static string LongSpelling(string path) =>
+        OperatingSystem.IsWindows() && path.Contains('~', StringComparison.Ordinal) ? RealPath.ExpandShortNames(path) : path;
+
+    /// <summary>
+    ///     Gets the on-disk spelling of a full path: short (8.3) names expanded (<see cref="LongSpelling"/>) and every
+    ///     existing component in the letter case stored on disk (<see cref="RealPath.ExactSpelling"/>). Resolves by
+    ///     name, so it is called before a file is opened; it only rewrites the text a real path is compared with.
     /// </summary>
     /// <param name="path">The full path.</param>
     /// <returns>The on-disk spelling.</returns>
-    internal static string ExactSpelling(string path) => RealPath.ExactSpelling(path);
+    internal static string ExactSpelling(string path) => RealPath.ExactSpelling(LongSpelling(path));
 
     /// <summary>
     ///     Computes the real path a file must have when no link lies below the anchor.
@@ -189,8 +199,12 @@ public abstract partial class FileAccessPolicy
                 return FileAccessDecision.Deny("the path as written is outside the allowed roots", RootsHint);
             }
 
-            // Every root missing when the policy was created: nothing can be allowed, and nothing is opened to find out
-            return Array.Exists(_roots, root => root.Canonical is not null) ? null : DeadRootDenial;
+            // A path inside a root that did not exist when the policy was created (and inside no root that did) is
+            // denied here, whatever other roots exist: that root allows nothing, and nothing is opened to find out
+            return Array.Exists(_roots, root => root.Canonical is null && root.ContainsWrittenPath(requestedPath))
+                && !Array.Exists(_roots, root => root.Canonical is not null && root.ContainsWrittenPath(requestedPath))
+                    ? DeadRootDenial
+                    : null;
         }
 
         /// <inheritdoc/>
@@ -245,11 +259,11 @@ public abstract partial class FileAccessPolicy
                 return true;
             }
 
-            // A path written in another letter case on a case-sensitive platform is compared in its on-disk spelling too,
-            // when the resolver captured one before the open
-            return exactPath is not null
-                && !string.Equals(exactPath, path, StringComparison.Ordinal)
-                && Array.Exists(_roots, root => root.ContainsWrittenPath(exactPath));
+            // A path written with short (8.3) names or in another letter case is compared in its on-disk spelling too
+            // (short names exist on Windows only); without a captured spelling only the short names are expanded
+            var expanded = exactPath ?? LongSpelling(path);
+            return !string.Equals(expanded, path, StringComparison.Ordinal)
+                && Array.Exists(_roots, root => root.ContainsWrittenPath(expanded));
         }
 
         /// <summary>

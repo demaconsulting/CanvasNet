@@ -362,12 +362,10 @@ public class FileReferenceResolverTests
         using var directory = new SandboxTempDirectory();
         var blocked = directory.Write("base/a.txt", "from base");
         directory.Write("two/a.txt", "from two");
-        FileStream? holder = null;
-        if (OperatingSystem.IsWindows())
-        {
-            holder = new FileStream(blocked, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        }
-        else if (!FileTestSupport.TryMakeUnreadable(blocked))
+        using var holder = OperatingSystem.IsWindows()
+            ? new FileStream(blocked, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+            : null;
+        if (holder is null && !FileTestSupport.TryMakeUnreadable(blocked))
         {
             Assert.Skip(FileTestSupport.PermissionsNotEnforced);
         }
@@ -389,7 +387,6 @@ public class FileReferenceResolverTests
         }
         finally
         {
-            holder?.Dispose();
             FileTestSupport.RestoreReadable(blocked);
         }
     }

@@ -274,6 +274,33 @@ public class FileReferenceResolverRaceTests
     }
 
     /// <summary>
+    ///     Validates that a hard-linked file first read as the top-level file is refused when a reference reaches it
+    ///     again under a confining policy (the cached transition is checked by a confined open, which sees the hard
+    ///     link), while the top-level read itself still works.
+    /// </summary>
+    [Fact]
+    public void FileReferenceResolver_Resolve_HardLinkedTopLevelFileReferencedAgain_IsRefusedUnderRoots()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("canvasnet-");
+        scratch.RequireLink(LinkKind.HardLink);
+        scratch.WriteText("root/real.txt", "real");
+        Assert.True(scratch.TryCreateLink(LinkKind.HardLink, "root/hard.txt", "root/real.txt", out _, out var reason), reason);
+        var root = scratch.PathOf("root");
+        var resolver = new FileReferenceResolver(
+            new FileReferenceOptions { BaseDirectory = root, FileAccess = FileAccessPolicy.UnderRoots(root) }, Ct);
+
+        // Act
+        var top = resolver.ResolveTopLevel("hard.txt");
+        var ex = Assert.Throws<FileReferenceException>(() => resolver.Resolve("hard.txt"));
+
+        // Assert
+        Assert.Equal("real", Encoding.UTF8.GetString(top!.Content.Span));
+        Assert.Equal(FileReferenceFailureKind.AccessDenied, ex.Kind);
+        Assert.Contains("hard link", ex.Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Validates on a plain tree without links that the decision uses the real path reported for the handle: an
     ///     injected outside real path is denied by both restrictive policies.
     /// </summary>

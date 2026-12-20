@@ -201,6 +201,9 @@ sections:
                   - FileReferenceResolver_Resolve_OutsideLinkUnderNoSymlinks_IsRefusedByTheOpenItself
                   - FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused
                   - FileReferenceResolver_Resolve_HardLinkInsideTheRootToAnOutsideFile_IsRefusedUnderRoots
+                  - "windows@FileReferenceResolver_Resolve_HardLinkedTopLevelFileReferencedAgain_IsRefusedUnderRoots"
+                  - "ubuntu@FileReferenceResolver_Resolve_HardLinkedTopLevelFileReferencedAgain_IsRefusedUnderRoots"
+                  - "macos@FileReferenceResolver_Resolve_HardLinkedTopLevelFileReferencedAgain_IsRefusedUnderRoots"
                   - FileReferenceResolver_Resolve_DirectoryLinkLeavingTheRoots_IsAccessDenied
                   - FileReferenceResolver_Resolve_DirectoryLinkUnderNoSymlinks_IsAccessDenied
                   - FileReferenceResolver_Resolve_DirectoryLinkStayingInsideTheRoots_IsAllowed

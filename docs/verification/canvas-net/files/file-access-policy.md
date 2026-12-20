@@ -51,6 +51,7 @@ Any request is allowed; the name is `any` (also as `ToString`); no real path and
 `FileAccessPolicy_UnderRoots_SiblingWithSharedPrefix_IsDenied`,
 `FileAccessPolicy_UnderRoots_RealPathOutsideEveryRoot_IsDeniedWithReasonAndHint`,
 `FileAccessPolicy_UnderRoots_RootCreatedAfterThePolicy_AllowsNothing`,
+`FileAccessPolicy_UnderRoots_OneExistingAndOneMissingRoot_DeniesTheMissingRootBeforeTheOpen`,
 `FileAccessPolicy_UnderRoots_WrittenPathOutsideEveryRoot_IsDeniedByThePreCheck`,
 `FileAccessPolicy_UnderRoots_InvalidRoots_Throw`,
 `FileAccessPolicy_UnderRoots_RealPathDifferingFromARootInLetterCase_IsDenied`,

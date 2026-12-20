@@ -89,7 +89,9 @@ file; with `MaxFiles` set, no more than that many distinct keys are opened or re
   `InvalidPath`, and callback mode is an `InvalidOperationException`. The candidate's origin is the file's own folder,
   so its references are judged from there. The outcome is flagged `Exempt`; a later `Resolve` that reaches the same
   key applies the skipped checks (`CheckExemptFile`: the network target, `RealPathUnavailable` for a restrictive
-  policy without a real path, and the policy).
+  policy without a real path, and, for a policy with a confinement plan, a confined open of the file again, which
+  sees a hard link or a link swapped in since that the path-based policy check cannot, followed by the policy check
+  of that open file).
 - `DescribeInvalidText` - backslashes become forward slashes; refuses an empty text, a control character, a device
   path (`//?/`, `//./`), a network path (a leading `//`), and a colon anywhere except the drive of an absolute Windows
   path (`C:/`); in callback mode also an absolute or drive path.

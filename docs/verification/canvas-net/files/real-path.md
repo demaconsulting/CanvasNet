@@ -91,11 +91,13 @@ and skips when permissions are not enforced (a process running as root).
 ##### CanvasNet-Files-RealPath-RegularFile: Only a Regular File Is Delivered
 
 **Tests**: `RealPath_Open_MissingAndNonRegularEntries_AreToldApart`,
-`RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock` (Linux, macOS)
+`RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock` (Linux, macOS),
+`RealPath_Open_ContainedRefusals_KeepTheMissingAndNotAFileClassification` (Linux, macOS)
 
 A missing file and a missing folder are `Missing`; a file used as a folder is `Missing` or `InvalidPath`, depending on
 what the system reports; a directory is `NotRegularFile`. On Linux and macOS `/dev/null` and a named pipe are
-`NotRegularFile`.
+`NotRegularFile`. When a contained open refuses the path, a link that leads nowhere is still `Missing` and a directory
+is still `NotRegularFile` (the entry is asked about by name first); a regular file stays `Refused`.
 
 ##### CanvasNet-Files-RealPath-NonBlockingOpen: Named Pipes and Missing Files
 
