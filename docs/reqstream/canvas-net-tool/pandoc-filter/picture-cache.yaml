@@ -56,15 +56,18 @@ sections:
 
       - id: CanvasNetTool-PandocFilter-PictureCache-AtomicWrite
         title: >-
-          The PictureCache unit shall write a text file of the cache as UTF-8 without a byte order mark through a
-          temporary file renamed into place, leaving no temporary file (also when writing it fails), and shall keep a
-          file that is already there.
+          The PictureCache unit shall write a text file of the cache as UTF-8 without a byte order mark atomically
+          through FileScope (a temporary file in its folder renamed into place in one step, with missing folders
+          created), with no temporary file of its own for a text, leaving no temporary file and no new file when
+          writing it fails, and shall keep a file that is already there.
         justification: |
           A build running at the same time never reads a half-written marker, and a file already there holds the same
-          text because its name is a hash of it. A failed write must not leave temporary files to pile up in the cache.
+          text because its name is a hash of it. A failed write must not leave temporary files to pile up in the
+          cache.
         tests:
           - PictureCache_WriteTextAtomically_NewAndExisting_WritesOnce
-          - PictureCache_WriteTextAtomically_WriteFailsAfterCreate_RemovesThePartialFile
+          - PictureCache_WriteTextAtomically_NewFile_LeavesOnlyTheFile
+          - PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind
 
       - id: CanvasNetTool-PandocFilter-PictureCache-Commit
         title: >-

@@ -40,66 +40,72 @@ does and writes the text as UTF-8 without a byte-order mark to the same kind of 
 `StageEncoded`; the `WriteResult` has the format `Svg`, the size of the picture, and `Flattened` false. Only
 `NoClobber` of the options applies.
 
-**CheckTarget(outputPath, inputPath, noClobber)**: throws `same-input-output` when the two paths are identical after
-full-path normalization and symbolic link or junction resolution: the same full path, or links in either path (to a
-file, or to any folder on the way, including a link whose target itself goes through a link, as `/var` does on macOS)
-lead to the same file (compared ignoring case on Windows and macOS, whose file systems are case-insensitive by default -
-which can only refuse more, never less). It compares path names, not file identity, so a hard link to the input is not
-detected; that is safe because the input is read and decoded completely before any output is written, and an output is
-written to a new temporary file that is moved over the target name, which replaces that directory entry instead of
-writing into the existing file - a hard-linked output name gets a new file and the input keeps its content. Platform
-file-identity checks would need operating-system-specific APIs and add no data safety. `CheckTarget` also throws
-`output-write-failed` when the output is an existing directory, is not a valid path (empty, a null character, too long,
-a format the system does not support), or has a file where one of its folders should be (a folder that does not exist is
-fine: `Write` creates it), and `output-exists` when it exists and `noClobber` is set. The operations call it before
-loading the input so that an output mistake is reported before any work is done; `Write` calls it again.
+**CheckTarget(outputPath, inputPath, noClobber)**: throws `same-input-output` when the two paths name the same file (the
+private `IsSameFile` rule, which `CheckTargets` shares). The rule has three steps, each through the OTS library
+FileScope: the two full paths are equal (compared ignoring case on Windows and macOS, whose file systems are
+case-insensitive by default - which can only refuse more, never less); or both paths name an existing file and
+`Scope.TryIsSameFile` says they have the same file identity (read from the opened handles, not from the names, so a
+symbolic link or junction to the file or to any folder on the way, a hard link, and a different letter case on a
+case-insensitive volume are all detected); or both paths have the same real path from `Scope.TryGetRealPath` (the real
+path of the deepest existing folder followed by the rest as written), which finds two outputs that do not exist yet and
+reach one new file through a linked folder. A path that cannot be resolved is not the same file as the other path, as
+the written paths already differ. A hard-linked output is therefore refused like any other name of the input; earlier
+releases compared path names only and accepted it. `CheckTarget` also throws `output-write-failed` when the output is an
+existing directory, is not a valid path (empty, a null character, too long, a format the system does not support), or
+has a file where one of its folders should be (a folder that does not exist is fine: `Write` creates it), and
+`output-exists` when it exists and `noClobber` is set. The operations call it before loading the input so that an output
+mistake is reported before any work is done; `Write` calls it again.
 
 **CheckTargets(outputPaths, inputPaths, noClobber)**: the check of a command with several outputs and inputs, without
 writing anything. For each output, in order: the path must be usable (`output-write-failed`), must not be the same
 file as any input (`same-input-output`, by the same `IsSameFile` comparison as `CheckTarget`), must not be an existing
 directory (`output-write-failed`) and, with `noClobber`, must not exist (`output-exists`); then it must not be the same
-file as an output before it (`usage-error`: two outputs cannot share a file). Null arguments or elements throw
+file as an output before it (`usage-error`: two outputs cannot share a file, also when two new outputs reach one file
+through a linked folder). Null arguments or elements throw
 `ArgumentNullException`. `CheckTarget` and `CheckTargets` share the private helpers that make these checks.
 
-`Stage` and `StageSvg` share the private `StageEncoded`, which creates the directory and the temporary file and
-reports a failure as `output-write-failed`.
+`Stage` and `StageSvg` share the private `StageEncoded`, which creates the temporary file exclusively with FileScope's
+`Scope.CreateNew` (it creates the missing folders and never follows a link, so a link planted at the temporary name is
+never written through) and reports a failure as `output-write-failed`.
 
 **Write(surface, outputPath, inputPathForGuard, options)**: stages the output with `Stage` and commits it at once
 (`Stage(...)` then `Commit()`), so a single output is written atomically.
 
-**Stage(surface, outputPath, inputPathForGuard, options)**: validates the arguments (a quality outside 1 to 100 is
-a defect of the caller and throws `ArgumentOutOfRangeException`), resolves the format, checks the target, flattens
-the surface over `FlattenBackground` when the format is JPEG and any pixel is not opaque (using
-`Surface.FlattenOver` and `Surface.HasTransparency`), creates the target directory when needed, and encodes into a
-temporary file in the target
-directory (a short fixed name with a new GUID, so a long target name cannot make the temporary name too long;
-created with `CreateNew`). It returns a `StagedOutput` that holds the temporary file and the `WriteResult` (with
-the size of the encoded file). A failure while staging deletes the temporary file and is reported as
+**Stage(surface, outputPath, inputPathForGuard, options)**: validates the arguments (a quality outside 1 to 100 is a
+defect of the caller and throws `ArgumentOutOfRangeException`), resolves the format, checks the target, flattens the
+surface over `FlattenBackground` when the format is JPEG and any pixel is not opaque (using `Surface.FlattenOver` and
+`Surface.HasTransparency`), and encodes into a temporary file in the target directory (a short fixed name with a new
+GUID, so a long target name cannot make the temporary name too long; created with FileScope's `Scope.CreateNew`, which
+also creates the target directory when needed). It returns a `StagedOutput` that holds the temporary file and the
+`WriteResult` (with the size of the encoded file). A failure while staging deletes the temporary file and is reported as
 `output-write-failed`.
 
-**ImageWriter.PublishAll(outputs)**: publishes staged outputs all or nothing. For each target in order, an
-existing target is renamed to a unique backup in the same directory (`.canvasnet-{guid}.bak`, a short fixed name like
-the temporary files) and the temporary file is moved into place (a target that appeared under `--no-clobber` is
-`output-exists`). When any step fails, every target that was touched is rolled back, including the one whose step
-failed (its backup is restored over whatever now holds the name, a target that did not exist stays absent, and a failed
-backup rename leaves nothing to restore): each published new file is deleted and its backup restored, every restore is
-attempted even if another fails, the remaining temporary files are deleted, and the original error is reported
-(`output-write-failed` or `output-exists`); on success
-the backups are deleted, and failing to delete one is ignored. The residual case is a failure to restore a backup: the
-error then also names the backup that still holds the previous content. **StagedOutput.Commit()** publishes one output
-through `PublishAll` and returns the `WriteResult`. **StagedOutput.Dispose()**: deletes the temporary file unless
-it was committed, so a staged output that is abandoned (because a later output failed) leaves nothing behind.
-A command that writes several outputs stages all of them first and publishes them with `PublishAll` only when every
-one was staged, so a failure while rendering or encoding leaves no new or partial output and every existing output
-untouched, and a failure while publishing is rolled back. The encoders are PNG (RGBA), JPEG (at the quality), BMP (32
-bits per pixel, with alpha), and TIFF (uncompressed, with alpha); all are deterministic, so the same pixels and options
-give the same bytes. The surface passed in is never modified or disposed.
+**ImageWriter.PublishAll(outputs)**: publishes staged outputs all or nothing. For each target in order, an existing
+target is renamed to a unique backup in the same directory (`.canvasnet-{guid}.bak`, a short fixed name like the
+temporary files) and the temporary file is moved into place with `File.Move` (without overwriting under `--no-clobber`,
+so a target that appeared meanwhile is `output-exists`). These renames, the no-clobber move, and the rollback stay
+CanvasNet code: FileScope has no atomic no-clobber publish and no commit of several files, which is a gap to raise with
+FileScope. When any step fails, every target that was touched is rolled back, including the one whose step failed (its
+backup is restored over whatever now holds the name, a target that did not exist stays absent, and a failed backup
+rename leaves nothing to restore): each published new file is deleted and its backup restored, every restore is
+attempted even if another fails, the remaining temporary files are deleted (with `Scope.TryDelete`, as are the backups),
+and the original error is reported (`output-write-failed` or `output-exists`); on success the backups are deleted, and
+failing to delete one is ignored. The residual case is a failure to restore a backup: the error then also names the
+backup that still holds the previous content. **StagedOutput.Commit()** publishes one output through `PublishAll` and
+returns the `WriteResult`. **StagedOutput.Dispose()**: deletes the temporary file unless it was committed, so a staged
+output that is abandoned (because a later output failed) leaves nothing behind. A command that writes several outputs
+stages all of them first and publishes them with `PublishAll` only when every one was staged, so a failure while
+rendering or encoding leaves no new or partial output and every existing output untouched, and a failure while
+publishing is rolled back. The encoders are PNG (RGBA), JPEG (at the quality), BMP (32 bits per pixel, with alpha), and
+TIFF (uncompressed, with alpha); all are deterministic, so the same pixels and options give the same bytes. The surface
+passed in is never modified or disposed.
 
 #### Error Handling
 
 `ViewerException` with `usage-error` (format), `same-input-output`, `output-exists`, and `output-write-failed` (an
 `IOException`, `UnauthorizedAccessException`, or `NotSupportedException` while creating the directory, writing the
-file, or moving it; the cause is attached and the message names the output). An `IOException` after a successful
+file, or moving it, or a FileScope `PathException` or `PathAccessException` while staging; the cause is attached and
+the message names the output). An `IOException` after a successful
 check while `NoClobber` is set and the target now exists (another process created it) is reported as
 `output-exists`. Null arguments throw `ArgumentNullException`. Any other exception is a defect and propagates.
 
@@ -109,6 +115,9 @@ check while `NoClobber` is set and the target now exists (another process create
 - **SourceLoader** (the format names) - `ToFormatName`.
 - **CanvasNet core library** - `Surface` (including `FlattenOver` and `HasTransparency`), `Rgba32`, and the PNG, JPEG,
   BMP, and TIFF codecs.
+- **DemaConsulting.FileScope** (OTS) - a trusted `Scope`: `CreateNew` (the exclusive creation of a staged file),
+  `TryDelete` (temporary and backup files), `TryIsSameFile` and `TryGetRealPath` (the same-file rule). Not provided, so
+  CanvasNet code: an atomic no-clobber publish and a commit of several files (`PublishAll`).
 
 #### Callers
 

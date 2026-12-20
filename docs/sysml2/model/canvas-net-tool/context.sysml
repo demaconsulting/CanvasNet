@@ -13,6 +13,6 @@ package CanvasNetTool_Context {
         }
     }
 
-    // Creates the missing folders of the log file before opening it
-    dependency Context to CanvasNetTool_PathHelpers::PathHelpers;
+    // Creates the log file, and the missing folders of its path, with FileScope (replacing a file that is there)
+    dependency Context to OtsDependencies::FileScope;
 }

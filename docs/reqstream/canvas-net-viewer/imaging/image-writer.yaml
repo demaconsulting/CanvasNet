@@ -4,7 +4,9 @@
 # The ImageWriter class writes pixels to a PNG, JPEG, BMP, or TIFF file. It decides the format from the
 # --format option or the file name extension, flattens transparency for JPEG, writes through a temporary
 # file so that an output is never half written, and applies the overwrite policy: an existing output is
-# replaced unless no-clobber is requested, and an output that is the input is always refused.
+# replaced unless no-clobber is requested, and an output that is the input is always refused. The temporary
+# files are created and deleted through the OTS library FileScope; FileScope has no atomic no-clobber publish and
+# no commit of several files, so the move into place and the all-or-nothing publish are the unit's own code.
 
 sections:
   - title: ImageWriter Unit Requirements
@@ -53,14 +55,16 @@ sections:
 
       - id: CanvasNetViewer-Imaging-ImageWriter-AtomicWrite
         title: >-
-          The ImageWriter class shall encode to a temporary file in the target directory (with a name
-          that does not depend on the length of the target's name) and move it over the target, leaving
-          no temporary file behind, creating a missing target directory, and reporting a file or
-          directory that cannot be written as output-write-failed.
+          The ImageWriter class shall encode to a temporary file in the target directory (created
+          exclusively through FileScope, with a name that does not depend on the length of the target's
+          name) and move it over the target, leaving no temporary file behind, creating a missing
+          target directory, and reporting a file or directory that cannot be written as
+          output-write-failed.
         justification: |
           A failed write must never leave a half-written output or clutter the directory, and an
           existing output must only ever be replaced by a complete one. A valid long file name must not
-          fail only because the temporary file's name is longer.
+          fail only because the temporary file's name is longer. The exclusive creation never follows
+          a link planted at the temporary name.
         tests:
           - ImageWriter_Write_ExistingOutput_IsOverwrittenWithoutLeftovers
           - ImageWriter_Write_MissingDirectory_IsCreated
@@ -78,9 +82,11 @@ sections:
         justification: |
           A command that writes several outputs (every page, every comparison picture) must not leave
           a mix of new and old files when one move fails. Only a failure to restore a backup itself can
-          leave a previous file under its backup name, which is reported.
+          leave a previous file under its backup name, which is reported. FileScope has no commit of
+          several files, so the backup, move, and rollback steps are the unit's own code.
         tests:
           - ImageWriter_PublishAll_FailureOnStep_RestoresEverything
+          - ImageWriter_PublishAll_FailureOnMove_KeepsTheOldContentAndLeavesNoTemporaryFiles
           - ImageWriter_PublishAll_FailureAfterNameIsOccupied_ReplacesOccupantWithBackup
           - ImageWriter_PublishAll_SameTargetTwiceAndFailure_RestoresOriginal
           - ImageWriter_PublishAll_Success_ReplacesAllAndLeavesNoBackups
@@ -100,29 +106,31 @@ sections:
       - id: CanvasNetViewer-Imaging-ImageWriter-SamePath
         title: >-
           The ImageWriter class shall refuse an output that is the same file as the input (identical
-          paths after full-path normalization and symbolic link or junction resolution, including
-          through links to the file or to any folder on the way, also when a link's target itself goes
-          through a link), an output that is an existing directory, and an output that is not a usable
-          path (invalid, or below a file), before writing anything, and shall offer the same check
-          without writing so that a command can report it before loading the input.
+          full paths, the same file identity as FileScope reads it from the opened files, which covers
+          symbolic links and junctions to the file or to any folder on the way, hard links, and a
+          different letter case on a case-insensitive volume), an output that is an existing directory,
+          and an output that is not a usable path (invalid, or below a file), before writing anything,
+          and shall offer the same check without writing so that a command can report it before loading
+          the input.
         justification: |
           Writing over the input would destroy it before the render is complete, and a path that can
           never be written should be an expected error reported before any pixels are decoded.
-          Hard links are not detected, and need not be: the input is read completely before any output
-          is written, and the output is a new temporary file moved over the target name, so a
-          hard-linked output name receives a new file and the input keeps its content.
+          Comparing file identity finds every name of the input, so a hard-linked output is refused as
+          well; earlier releases compared path names only and accepted it.
         tests:
           - ImageWriter_Write_OutputIsInput_ThrowsSameInputOutput
           - ImageWriter_CheckTarget_Problems_AreReported
           - ImageWriter_CheckTarget_LinkedDirectory_IsSameFile
           - ImageWriter_CheckTarget_LinkTargetThroughLink_IsSameFile
+          - ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile
           - ImageWriter_CheckTarget_UnusablePath_IsOutputWriteFailed
 
       - id: CanvasNetViewer-Imaging-ImageWriter-MultipleTargets
         title: >-
           The ImageWriter class shall check every output of a command against every input in one step,
           without writing anything, refusing an output that is any one of the inputs
-          (same-input-output), two outputs that are the same file (usage-error), an existing output when
+          (same-input-output), two outputs that are the same file (usage-error, also when two new
+          outputs reach one file through a linked folder, by their real paths), an existing output when
           no-clobber is requested (output-exists), and an output that is a directory or not a usable
           path (output-write-failed).
         justification: |
@@ -132,6 +140,7 @@ sections:
         tests:
           - ImageWriter_CheckTargets_OutputIsAnyInput_ThrowsSameInputOutput
           - ImageWriter_CheckTargets_TwoOutputsSameFile_ThrowsUsageError
+          - ImageWriter_CheckTargets_NewOutputsThroughALinkedFolder_AreTheSameFile
           - ImageWriter_CheckTargets_DistinctPaths_Passes
           - ImageWriter_CheckTargets_NoClobberAndExistingOutput_ThrowsOutputExists
 

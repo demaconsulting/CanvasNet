@@ -54,8 +54,9 @@ value and is given a second time, under any of its names (`--results` and `--res
 `-?`/`-h`/`--help`, `--silent`, `--validate`, and `--json`. Any other token goes to `AcceptCommandToken`: after the
 command name has been seen it is appended to the command arguments; before it, a token that starts with a dash (and is
 longer than one character) is rejected with an `ArgumentException` ("Unsupported argument '{token}'"), and any other
-token becomes the command name. After parsing, `OpenLogFile` creates the missing folders of the log file
-(`PathHelpers.CreateParentDirectory`) and opens it with auto-flush.
+token becomes the command name. After parsing, `OpenLogFile` creates the log file with FileScope's
+`Scope.CreateOrReplace` (the missing folders of the log file are created, an existing file is replaced crash-safely
+and never written through a link) and opens it with auto-flush.
 
 **WriteLine**: Writes a message to standard output (unless silent) and to the log file (if open).
 
@@ -95,13 +96,14 @@ of them sets the error state.
 the command name, a missing option value (including a value that is another global option), or an out-of-range or
 non-integer `--depth`; the messages are concise and carry no parameter-name suffix. It throws
 `InvalidOperationException` ("Failed to open log file '{path}': {detail}") when the folder of the log file cannot be
-created or the file cannot be opened. These exceptions propagate to `Program.Execute`, which reports them as expected
-failures. `WriteLine`, `WriteWarning`, `WriteDiagnostics`, and `WriteError` do not throw (except `WriteDiagnostics` for
-a null argument). `Dispose` is idempotent.
+created or the file cannot be opened (also when FileScope refuses the path). These exceptions propagate to
+`Program.Execute`, which reports them as expected failures. `WriteLine`, `WriteWarning`, `WriteDiagnostics`, and
+`WriteError` do not throw (except `WriteDiagnostics` for a null argument). `Dispose` is idempotent.
 
 ### Dependencies
 
-- **PathHelpers** - `CreateParentDirectory` creates the missing folders of the log file.
+- **DemaConsulting.FileScope** (OTS) - a trusted `Scope`: `CreateOrReplace` creates the log file and the missing folders
+  of its path.
 - **.NET BCL** - `Console`, `StreamWriter`, and `Path` are the only other dependencies. `WriteDiagnostics` takes the
   `ImageDiagnostic` record of the imaging subsystem as data; no other tool unit is used.
 

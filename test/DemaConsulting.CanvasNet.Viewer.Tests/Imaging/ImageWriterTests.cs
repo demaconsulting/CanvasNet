@@ -1,6 +1,7 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 
@@ -637,6 +638,84 @@ public class ImageWriterTests
         Assert.Equal(ErrorCodes.SameInputOutput, exception.Code);
         Assert.Equal(ErrorCodes.SameInputOutput, viaOuter.Code);
         ImageWriter.CheckTarget(Path.Join(link, "other.png"), input, false);
+    }
+
+    /// <summary>
+    ///     Test that an output that is a hard link to the input (a second directory entry for the same file) is refused:
+    ///     FileScope compares the file identity of the opened files, which a name comparison cannot see.
+    /// </summary>
+    [Fact]
+    public void ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile()
+    {
+        // Arrange: an input and a hard link to it in another folder
+        using var scratch = ScratchDirectory.Create("canvasnet-");
+        scratch.RequireLink(LinkKind.HardLink);
+        var input = scratch.WriteText("a/in.png", "x");
+        Assert.True(scratch.TryCreateLink(LinkKind.HardLink, "b/hard.png", "a/in.png", out var hard, out var reason), reason);
+
+        // Act
+        var exception = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(hard, input, false));
+        var others = Assert.Throws<ViewerException>(() => ImageWriter.CheckTargets([input, hard], [], false));
+
+        // Assert: the same file by identity; a different file in the same folder is not
+        Assert.Equal(ErrorCodes.SameInputOutput, exception.Code);
+        Assert.Equal(ErrorCodes.UsageError, others.Code);
+        ImageWriter.CheckTarget(scratch.PathOf("b/other.png"), input, false);
+    }
+
+    /// <summary>
+    ///     Test that two outputs that do not exist yet but reach one new file through a linked folder (a junction on
+    ///     Windows, a symbolic link elsewhere, so no privilege is needed) are the same file, by their real paths.
+    /// </summary>
+    [Fact]
+    public void ImageWriter_CheckTargets_NewOutputsThroughALinkedFolder_AreTheSameFile()
+    {
+        // Arrange: real/ and a link to it; neither output exists
+        using var scratch = ScratchDirectory.Create("canvasnet-");
+        var kind = OperatingSystem.IsWindows() ? LinkKind.Junction : LinkKind.SymbolicLinkFolder;
+        scratch.RequireLink(kind);
+        scratch.CreateFolder("real");
+        Assert.True(scratch.TryCreateLink(kind, "link", "real", out var link, out var reason), reason);
+        var direct = scratch.PathOf("real/out.png");
+        var linked = Path.Join(link, "out.png");
+
+        // Act
+        var same = Assert.Throws<ViewerException>(() => ImageWriter.CheckTargets([direct, linked], [], false));
+
+        // Assert: the same new file; a different name through the link is another file
+        Assert.Equal(ErrorCodes.UsageError, same.Code);
+        ImageWriter.CheckTargets([direct, Path.Join(link, "other.png")], [], false);
+    }
+
+    /// <summary>
+    ///     Test that a staged output whose publish fails keeps the previous content of an existing output and leaves no
+    ///     temporary or backup file: the all-or-nothing publish of FileScope-created temporary files.
+    /// </summary>
+    [Fact]
+    public void ImageWriter_PublishAll_FailureOnMove_KeepsTheOldContentAndLeavesNoTemporaryFiles()
+    {
+        // Arrange: an existing output and a staged replacement whose move fails
+        using var directory = new TempDirectory();
+        var target = directory.Combine("out.png");
+        File.WriteAllText(target, "old content");
+        using var surface = new Surface(2, 2);
+        var staged = new List<ImageWriter.StagedOutput> { ImageWriter.Stage(surface, target, "in.png", WriteOptions.Default) };
+
+        // Act
+        var exception = Assert.Throws<ViewerException>(() => ImageWriter.PublishAll(
+            staged,
+            (step, _) =>
+            {
+                if (step == ImageWriter.PublishStep.Move)
+                {
+                    throw new IOException("move failed");
+                }
+            }));
+
+        // Assert
+        Assert.Equal(ErrorCodes.OutputWriteFailed, exception.Code);
+        Assert.Equal("old content", File.ReadAllText(target));
+        Assert.Equal(["out.png"], Directory.GetFileSystemEntries(directory.Path).Select(Path.GetFileName).ToArray());
     }
 
     /// <summary>

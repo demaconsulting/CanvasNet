@@ -104,9 +104,11 @@ escaped). Each placeholder must be in the template exactly once.
 **CheckProtocol(protocol, filterPath)** (C#): accepts `MinProtocol` to `MaxProtocol` and refuses anything else (see
 Error Handling). The path in the messages is `filterPath`, or `DefaultPath` when it is null or empty.
 
-**Write(path)** (C#): writes `Bytes` to `<path>.<random 9-digit number>.partial` in the same folder (created when
-missing), then moves it over `path` (`File.Move` with overwrite), so a Pandoc run that starts meanwhile reads either the
-old shim or the new one, never half of it. Returns the number of bytes written.
+**Write(path)** (C#): writes `Bytes` with FileScope's `Scope.WriteFile`, which writes a temporary file in the folder of
+`path` and renames it over `path` in one step (creating the folder when missing, and replacing an existing file, or a
+link as a name, without writing through it), so a Pandoc run that starts meanwhile reads either the old shim or the new
+one, never half of it, and a failed write keeps the old shim and leaves no temporary file. The unit has no temporary
+name of its own. Returns the number of bytes written.
 
 #### Error Handling
 
@@ -132,9 +134,9 @@ old shim or the new one, never half of it. Returns the number of bytes written.
   `Write the shim again: dotnet canvasnet pandoc-filter --write-shim <path>`.
 - `usage-error` for a newer protocol: `<path> speaks protocol <n>; this tool speaks protocol 1 at most`, hint
   `Update DemaConsulting.CanvasNet.Tool in .config/dotnet-tools.json (dotnet tool update DemaConsulting.CanvasNet.Tool)`.
-- `output-write-failed` when `Write` fails with an `IOException`, `UnauthorizedAccessException`, `ArgumentException`, or
-  `NotSupportedException`: `Could not write the shim to '<path>': <reason>`, hint `Check the path and its
-  permissions.`; the partial file is deleted first.
+- `output-write-failed` when `Write` fails with an `IOException`, `UnauthorizedAccessException`, `ArgumentException`,
+  `NotSupportedException`, or a FileScope `PathException` or `PathAccessException`: `Could not write the shim to
+  '<path>': <reason>`, hint `Check the path and its permissions.`; FileScope leaves no temporary file behind.
 
 A missing embedded resource is a defect of the build: `InvalidOperationException` with
 `The resource 'DemaConsulting.CanvasNet.Tool.PandocFilter.canvasnet.lua' is not embedded in the tool.` So is a template
@@ -144,7 +146,7 @@ without a placeholder or with a placeholder twice: `InvalidOperationException` w
 #### Dependencies
 
 - **ToolException** and **ErrorCodes** (Viewer library) - the `usage-error` and `output-write-failed` errors.
-- **PictureCache** - `Delete` removes the partial file after a failed write.
+- **DemaConsulting.FileScope** (OTS) - a trusted `Scope`: `WriteFile`, the atomic write of the shim.
 - **PictureAttributes** - `BlockClasses`, `DrawBlockClasses`, and `PictureSuffixes`, the tables `Generate` writes into
   the fast path.
 - **Pandoc Lua API** (shim) - `pandoc.pipe`, `pandoc.read`, `pandoc.write`, `pandoc.json.decode`, `pandoc.utils`,

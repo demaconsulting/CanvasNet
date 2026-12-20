@@ -56,37 +56,43 @@ file as its kind. All are joined to the cache folder with `FilterPaths.Join`.
 `RandomNumberGenerator.GetInt32` (100000000 to 999999999).
 
 **WriteTextAtomically(path, content)**: returns when the file already exists (it holds the same text, as its name is a
-hash of it); otherwise writes the text as UTF-8 without a byte order mark to `<path>.<9 random digits>.partial` and
-commits it. When the write fails, the temporary file (which may have been created before the failure) is deleted
-before the error is raised. An internal overload takes the writer (`File.WriteAllBytes` in production), so a test can
-make the write fail after the file was created.
+hash of it); otherwise writes the text as UTF-8 without a byte order mark with FileScope's `Scope.WriteFile`, which
+writes a temporary file in the folder of the target and renames it into place in one step and creates a missing folder.
+A text file therefore has no `.partial` temporary of its own, and there is no write seam: a reader never sees a partial
+file, and a write that fails (a full disk, say) leaves no temporary file and no new file behind, and is reported as one
+error. When another build writes the same file at the same time, one replaces the other with the same text. The
+no-clobber rename of a picture is not available in FileScope, so `Commit` below stays CanvasNet code.
 
 **Commit(partial, target, failure)**: renames the temporary file to the cache name with `File.Move` without
-overwriting. When the rename fails (another build wrote the same file first, or the rename itself failed), the
+overwriting (the commit of a picture, `*.partial.png` or `*.partial.svg`, written by a drawing job). When the rename
+fails (another build wrote the same file first, or the rename itself failed), the
 temporary file is deleted, and the file is kept when it is there (the lost-race rule: the other copy is identical); when
 it is not there, the commit fails.
 
 **ReadText(path)**: the UTF-8 text of a marker or another cache file, or `null` when it cannot be read.
-**Delete(path)**: deletes a file, ignoring a failure (`os.remove`); a temporary file left behind is harmless, as no
-cache name ends in `.partial.*`.
+**Delete(path)**: deletes a file with `Scope.TryDelete`, ignoring a failure (`os.remove`); a temporary file left behind
+is harmless, as no cache name ends in `.partial.*`.
 
 #### Error Handling
 
 `WriteTextAtomically` throws `ToolException` with `ErrorCodes.PandocFilterError` (`pandoc-filter-error`) and the
-message `could not write <partial>` when the temporary file cannot be written (`IOException` or
-`UnauthorizedAccessException`; the temporary file is deleted first), and `Commit` throws it with the caller's message
+message `could not write <path>` when the file cannot be written (`IOException`, `UnauthorizedAccessException`,
+`ArgumentException`, `NotSupportedException`, or a FileScope `PathException` or `PathAccessException`; nothing is left
+behind), and `Commit` throws it with the caller's message
 when the rename failed and the target is not there (for a text file, `could not write <path>`). `ReadText` returns
-`null` and `Delete` ignores `IOException` and `UnauthorizedAccessException`.
+`null` and `Delete` ignores the failure.
 
 #### Dependencies
 
 - **FilterPaths** - `Join`, `FileName`, `Stem`, `FileExists`, and `ReadFile`.
 - **FilterSettings** - `Sha1Hex` for the name of a code block's source.
 - **ToolException** (tool) and **ErrorCodes** (Viewer library) - the error and its code.
-- **.NET base class library** - `IncrementalHash`, `RandomNumberGenerator`, and `File`.
+- **DemaConsulting.FileScope** (OTS) - a trusted `Scope`: `WriteFile` (the atomic write of a text file, creating
+  missing folders) and `TryDelete`. Not provided, so CanvasNet code: an atomic no-clobber rename (`Commit`).
+- **.NET base class library** - `IncrementalHash`, `RandomNumberGenerator` (the digits of `PartialFile`), and `File`
+  (the rename of `Commit`).
 
 #### Callers
 
 - **PandocFilterEngine** - computes the keys, names the pictures, copies, markers, and code block sources, reads the
   markers, and writes the code block sources and markers; its drawing jobs draw into partial files and commit them.
-- **PandocFilterShim** - deletes a temporary file with `Delete`.

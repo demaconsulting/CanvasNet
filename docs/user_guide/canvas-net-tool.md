@@ -1748,7 +1748,8 @@ The measure options:
 
 The `abs` style draws the difference of each channel, and `--gain` amplifies the differences in `--diff` and in the
 third panel of `--side-by-side`. The format of each picture comes from its extension (PNG, JPEG, BMP, TIFF). A picture
-may not be one of the inputs (`same-input-output`), two pictures may not be the same file (`usage-error`), an existing
+may not be one of the inputs, even through a link or a hard link (`same-input-output`; the files are compared by file
+identity), two pictures may not be the same file (`usage-error`), an existing
 picture is replaced unless `--no-clobber` is given, and every picture is created and encoded before any is moved into
 place: if any picture cannot be created or encoded, none is written, and the pictures are published all or nothing (if
 one cannot be moved into place, the others are rolled back and every previous picture is restored).
@@ -2262,10 +2263,10 @@ This list is also the `canvasnet help files` card, bullet by bullet; a test keep
   URI, and a symbolic link or junction.
 - **`roots`**: Only a file inside one of the folders of the policy (`FileAccessPolicy.UnderRoots(folders)`). Both the
   path as written and the real path of the opened file must be inside, so a link that leads out is denied, and so is a
-  path outside that links back in.
+  path outside that links back in. A file with more than one hard link is refused.
 - **`no-symlinks`**: A reference may not pass through a symbolic link or junction below the folder of the input it
-  starts from (`FileAccessPolicy.NoSymlinks`); that folder and the folders above it are trusted. A hard link cannot be
-  detected.
+  starts from (`FileAccessPolicy.NoSymlinks`); that folder and the folders above it are trusted. A file with more than
+  one hard link is refused.
 - **`roots,no-symlinks`**: Both rules (`FileAccessPolicy.Combine` of `UnderRoots(folder)` and `NoSymlinks`, named
   roots+no-symlinks). With the folder of the input as the root, it is exactly the confinement that earlier versions
   applied by default. For a document you do not trust, confine it to its folder.

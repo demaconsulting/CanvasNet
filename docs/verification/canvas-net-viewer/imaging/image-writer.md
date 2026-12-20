@@ -6,7 +6,10 @@
 gradient and one with transparency), written into a temporary directory, and decoded again with the codec of the
 output format, so the expected pixels come from the generator and the decode from the codec, never from the writer.
 The overwrite and atomic-write behavior is checked by looking at the directory contents after success and after
-failure, and a failing write is provoked by putting a file where the output's directory would have to be.
+failure, and a failing write is provoked by putting a file where the output's directory would have to be. The
+same-file rule is checked with real links (a junction on Windows, symbolic links and hard links where the system
+allows them) in a scratch folder; the temporary files are created by the OTS library FileScope, so a test never
+substitutes a fake file system.
 
 #### Test Environment
 
@@ -48,14 +51,19 @@ where a folder should be) is `output-write-failed` naming the output and the fil
 
 **ImageWriter_PublishAll_FailureOnStep_RestoresEverything**,
 **ImageWriter_PublishAll_FailureAfterNameIsOccupied_ReplacesOccupantWithBackup**,
-**ImageWriter_PublishAll_SameTargetTwiceAndFailure_RestoresOriginal** and
+**ImageWriter_PublishAll_SameTargetTwiceAndFailure_RestoresOriginal**,
+**ImageWriter_PublishAll_FailureOnMove_KeepsTheOldContentAndLeavesNoTemporaryFiles** and
 **ImageWriter_PublishAll_Success_ReplacesAllAndLeavesNoBackups**: with three staged outputs, of which the first and
 third exist, a failure injected (through the internal seam) on the move of the first, second or third output, or on the
 backup rename of the first or third, is reported as `output-write-failed`; the two existing files are byte-identical to
 before at their original names, the new second file is gone, and no temporary or backup file remains. When the move
 fails after something else (a partial file) took the target name, the backup still replaces it; a target listed twice
-is restored to its original content; when every move succeeds all outputs are the new image and no backup remains.
-_Not verified, by design:_ a failure to restore a backup itself (the error then names the backup file).
+is restored to its original content; when every move succeeds all outputs are the new image and no backup remains. A
+single staged output whose move fails (`ImageWriter_PublishAll_FailureOnMove_...`) keeps the old content of its target
+and leaves only the target in the folder: the temporary file that FileScope created is deleted, and no backup is left.
+_Not verified, by design:_ a failure to restore a backup itself (the error then names the backup file). The publication
+(the backup rename, the move without overwrite, the rollback) is CanvasNet code, because FileScope has no atomic
+no-clobber publish and no commit of several files; these tests are its evidence.
 
 **ImageWriter_Write_NoClobberAndExistingOutput_ThrowsOutputExistsAndKeepsFile** and
 **ImageWriter_Write_NoClobberAndNewOutput_WritesFile**: no-clobber refuses an existing file, leaves it untouched and
@@ -64,14 +72,20 @@ leaves no temporary file, and still writes a new one.
 **ImageWriter_Write_OutputIsInput_ThrowsSameInputOutput** and **ImageWriter_CheckTarget_Problems_AreReported**: an
 output named through a different spelling of the input path is refused and the input is untouched;
 `CheckTarget` reports the input as output, an existing directory, and (with no-clobber) an existing file, and accepts a
-fresh path and a file it may overwrite. _Not verified, by design:_ a hard link to the input is not detected (the guard
-compares paths after normalization and link resolution, not file identity); it is safe because the input is read
-completely before any output is written and the output is a new temporary file moved over the target name.
+fresh path and a file it may overwrite.
 
-**ImageWriter_CheckTarget_LinkedDirectory_IsSameFile** and **ImageWriter_CheckTarget_LinkTargetThroughLink_IsSameFile**:
-an output reaching the input through a symbolic link to its folder, or through a link whose stored target itself goes
-through another link (as `/var` does on macOS), is refused as `same-input-output`, while another name in the same
-folder is accepted; the tests skip themselves only where the operating system refuses to create symbolic links.
+**ImageWriter_CheckTarget_LinkedDirectory_IsSameFile**, **ImageWriter_CheckTarget_LinkTargetThroughLink_IsSameFile**,
+and **ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile**: an output reaching the input through a symbolic link
+to its folder, through a link whose stored target itself goes through another link (as `/var` does on macOS), or
+through a hard link in another folder is refused as `same-input-output` (the same file identity, read by FileScope
+from the opened files, which a comparison of names cannot see; a hard-linked output is also a `usage-error` as the
+second of two outputs), while another name in the same folder is accepted; the symbolic link tests skip themselves
+only where the operating system refuses to create symbolic links, and the hard link test where it refuses hard links.
+
+**ImageWriter_CheckTargets_NewOutputsThroughALinkedFolder_AreTheSameFile**: two outputs that do not exist yet, one
+named directly and one through a link to its folder (a junction on Windows, a symbolic link elsewhere), have no file
+identity but the same real path, so they are a `usage-error` as two outputs for one file, while a different name
+through the link is accepted.
 
 **ImageWriter_CheckTarget_UnusablePath_IsOutputWriteFailed**: an empty path, a path with a null character, and a path
 below a file are `output-write-failed` (the last names the file that is in the way); a folder that does not exist is

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Tool.PandocFilter;
 
@@ -221,45 +222,31 @@ internal static class PictureCache
     /// <param name="path">The file.</param>
     /// <param name="content">The text, written as UTF-8 without a byte order mark.</param>
     /// <exception cref="ToolException">
-    ///     Thrown with <see cref="ErrorCodes.PandocFilterError"/> when the temporary file cannot be written, or the file is
-    ///     not there after the rename failed.
+    ///     Thrown with <see cref="ErrorCodes.PandocFilterError"/> when the file cannot be written.
     /// </exception>
-    /// <remarks>A file that is there already holds the same text: its name is a hash of it.</remarks>
+    /// <remarks>
+    ///     A file that is there already holds the same text: its name is a hash of it. FileScope writes the file through
+    ///     a temporary file in its folder and renames it into place in one step (creating missing folders), so a reader
+    ///     never sees a partial file, and a write that fails leaves no temporary file and no new file. When another
+    ///     build writes the same file at the same time, one replaces the other with the same text.
+    /// </remarks>
     internal static void WriteTextAtomically(string path, string content)
-    {
-        WriteTextAtomically(path, content, File.WriteAllBytes);
-    }
-
-    /// <summary>
-    ///     Writes a text file atomically unless it exists, writing the temporary file with the given writer.
-    /// </summary>
-    /// <param name="path">The file.</param>
-    /// <param name="content">The text, written as UTF-8 without a byte order mark.</param>
-    /// <param name="write">Writes bytes to a new file (<see cref="File.WriteAllBytes(string, byte[])"/>, or a test's writer).</param>
-    /// <exception cref="ToolException">
-    ///     Thrown with <see cref="ErrorCodes.PandocFilterError"/> when the temporary file cannot be written (it is removed
-    ///     first), or the file is not there after the rename failed.
-    /// </exception>
-    internal static void WriteTextAtomically(string path, string content, Action<string, byte[]> write)
     {
         if (FilterPaths.FileExists(path))
         {
             return;
         }
 
-        var partial = $"{path}.{RandomDigits()}.partial";
         try
         {
-            write(partial, Encoding.UTF8.GetBytes(content));
+            using var scope = Scope.Trusted();
+            scope.WriteFile(path, Encoding.UTF8.GetBytes(content));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+            or PathException or PathAccessException)
         {
-            // A write that failed after the file was created (a full disk, say) must not leave the temporary file behind
-            Delete(partial);
-            throw new ToolException(ErrorCodes.PandocFilterError, $"could not write {partial}", null, ex);
+            throw new ToolException(ErrorCodes.PandocFilterError, $"could not write {path}", null, ex);
         }
-
-        Commit(partial, path, $"could not write {path}");
     }
 
     /// <summary>
@@ -307,9 +294,10 @@ internal static class PictureCache
     {
         try
         {
-            File.Delete(path);
+            using var scope = Scope.Trusted();
+            scope.TryDelete(path, out _);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
         {
             // Nothing to do: a partial file left behind is harmless, as no name of the cache ends in .partial.*
         }

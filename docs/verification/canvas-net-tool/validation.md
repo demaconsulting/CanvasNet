@@ -9,7 +9,10 @@ executes every self-test, so the tests that only read the outcome of a not-silen
 (the summary, each self-test's pass and record, and the order of the self-tests) share one such run
 through `ValidationRunFixture`, which starts it the first time a test reads it and deletes its results file at the
 end. The tests of the other options (silent, depth, the silent run with a `.trx` results path, the `.xml` and
-unsupported results paths, the null context) run with their own context.
+unsupported results paths, the null context) run with their own context. Each self-test of the run creates its
+temporary directory with FileScope's `ScratchDirectory` (through the nested `TemporaryDirectory`) and deletes it
+when it ends; no test asserts on that directory, because every self-test that passes proves it was created and
+writable.
 
 ### Test Environment
 

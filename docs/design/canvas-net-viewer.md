@@ -149,6 +149,14 @@ project without private assets, because `CanvasNetHelp` exposes its `HelpSource`
 package declares it as a dependency): it reads, validates, filters, links, and renders the help cards, and its build
 targets embed them; see *DemaConsulting.HelpCards Integration Design* (`ots/help-cards.md`).
 
+The `Imaging` subsystem uses the OTS library `DemaConsulting.FileScope` for the files it writes (it arrives through the
+core package, which references it, so the Viewer adds no package reference of its own): `ImageWriter` and `SvgFlattener`
+create their staged temporary files exclusively with `Scope.CreateNew`, `ImageWriter` deletes temporary and backup files
+with `Scope.TryDelete`, and the same-file rule of `ImageWriter` compares file identity with `Scope.TryIsSameFile` and
+real paths with `Scope.TryGetRealPath`. FileScope has no atomic no-clobber publish and no commit of several files, so
+the publication of the staged outputs (the move without overwrite and the all-or-nothing `ImageWriter.PublishAll` with
+its rollback) stays CanvasNet code; see *DemaConsulting.FileScope Integration Design* (`ots/file-scope.md`).
+
 No other system depends on `CanvasNetViewer` except `CanvasNetTool`, which is a command-line shell over the `Imaging`
 operations, creates the resolver for the SVG files it renders, and layers its command-line help cards on the library
 cards in a source that imports `CanvasNetHelp.Source`; a format package must never reference the viewer. The `Help`

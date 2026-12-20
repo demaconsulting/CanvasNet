@@ -13,8 +13,8 @@ package CanvasNetTool_PandocFilterCommand {
         }
     }
 
-    // Creates the missing folders of the output file before writing it
-    dependency PandocFilterCommand to CanvasNetTool_PathHelpers::PathHelpers;
+    // Writes the output file with FileScope (atomically, creating the missing folders of its path)
+    dependency PandocFilterCommand to OtsDependencies::FileScope;
 
     // The pandoc-filter command is the front end of the PandocFilter subsystem
     dependency pandocFilterCommandUsesPandocFilter from PandocFilterCommand to CanvasNetTool_PandocFilterSubsystem::PandocFilter;

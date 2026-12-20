@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -62,10 +63,12 @@ public sealed record WriteResult(string Path, OutputFormat Format, int Width, in
 /// <remarks>
 ///     <para>
 ///         The format comes from the <c>--format</c> option or else from the file name extension. The image is
-///         encoded to a temporary file in the target directory and then moved over the target, so a failure while
+///         encoded to a temporary file in the target directory (created exclusively through FileScope) and then moved
+///         over the target, so a failure while
 ///         encoding never leaves a half-written output and an existing output is only replaced by a complete one. The
 ///         target is overwritten unless <see cref="WriteOptions.NoClobber"/> is set, and an output that is the same
-///         file as the input (by path, after link resolution) is always refused. A missing target directory is created.
+///         file as the input (by file identity, so also through a link or a hard link) is always refused. A missing
+///         target directory is created.
 ///     </para>
 ///     <para>
 ///         The encoders are deterministic, so the same pixels written with the same options are the same bytes.
@@ -84,9 +87,6 @@ public static class ImageWriter
 
     /// <summary>The JPEG quality setting used when none is given.</summary>
     public const int DefaultQuality = 90;
-
-    /// <summary>The most links followed, one after another, when a path is resolved; the same limit as the operating system's.</summary>
-    private const int MaxLinkDepth = 40;
 
     /// <summary>
     ///     The output format of each file name extension (lower case, with the dot).
@@ -465,8 +465,10 @@ public static class ImageWriter
         var staged = new StagedOutput(temporary, fullPath, outputPath, noClobber);
         try
         {
-            Directory.CreateDirectory(directory);
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            // FileScope creates the temporary file exclusively (and its missing folders) without following a link, so a
+            // link planted at the name is never written through
+            using var scope = Scope.Trusted();
+            using (var stream = scope.CreateNew(temporary))
             {
                 encode(stream);
             }
@@ -474,7 +476,8 @@ public static class ImageWriter
             staged.Result = new WriteResult(outputPath, format, width, height, new FileInfo(temporary).Length, flattened);
             return staged;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or PathException
+            or PathAccessException)
         {
             staged.Dispose();
             throw new ViewerException(
@@ -652,16 +655,17 @@ public static class ImageWriter
     }
 
     /// <summary>
-    ///     Deletes a file, ignoring failure.
+    ///     Deletes a file through FileScope, ignoring failure.
     /// </summary>
     /// <param name="path">The file.</param>
     private static void TryDelete(string path)
     {
         try
         {
-            File.Delete(path);
+            using var scope = Scope.Trusted();
+            scope.TryDelete(path, out _);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
         {
             // A leftover backup must not fail a command whose outputs were all published
         }
@@ -746,14 +750,7 @@ public static class ImageWriter
             }
 
             // Nothing is left behind when the encode or the move failed
-            try
-            {
-                File.Delete(Temporary);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // The temporary file is only a leftover; failing to remove it must not hide the real result
-            }
+            TryDelete(Temporary);
         }
     }
 
@@ -789,22 +786,21 @@ public static class ImageWriter
     /// <param name="first">The first path.</param>
     /// <param name="second">The second path.</param>
     /// <returns>
-    ///     <see langword="true"/> when both paths are identical after full-path normalization and symbolic link or
-    ///     junction resolution.
+    ///     <see langword="true"/> when both paths are identical after full-path normalization, when both name an existing
+    ///     file with the same file identity, or when they have the same real path.
     /// </returns>
     /// <remarks>
     ///     <para>
-    ///         The check compares path names; it does not compare file identity, so it does not detect a hard link (a
-    ///         second directory entry for the same file). That is safe: the input is read and decoded completely
-    ///         before any output is written, and an output is written to a new temporary file and then moved over the
-    ///         target name, which replaces that directory entry rather than writing into the existing file. An output
-    ///         name that is a hard link to the input therefore receives a new file, and the input keeps its content.
+    ///         FileScope compares the file identity (volume and file index) of the two opened entries, so two names for
+    ///         one file are detected whatever makes them two: a symbolic link or junction (to the file or to any parent
+    ///         directory), a hard link (a second directory entry for the same file), or a different letter case on a
+    ///         case-insensitive volume. The identity is read from the opened handles, not from the names.
     ///     </para>
     ///     <para>
-    ///         Windows and macOS file systems are case-insensitive by default, so their paths are compared ignoring
-    ///         case; this errs on the side of refusing, which is harmless. Symbolic links and junctions (to files or
-    ///         to any parent directory) are resolved before the comparison, so two paths that reach the same file
-    ///         through a link are detected.
+    ///         A path that does not exist yet has no identity, so two paths are also compared by their real paths (the
+    ///         real path of the deepest existing folder followed by the rest as written), which finds two outputs that
+    ///         reach one new file through a linked folder. Windows and macOS file systems are case-insensitive by
+    ///         default, so written paths are compared ignoring case; this errs on the side of refusing, which is harmless.
     ///     </para>
     /// </remarks>
     private static bool IsSameFile(string first, string second)
@@ -812,49 +808,30 @@ public static class ImageWriter
         var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
-        return string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), comparison)
-            || string.Equals(ResolveLinks(first), ResolveLinks(second), comparison);
-    }
-
-    /// <summary>
-    ///     Resolves symbolic links in every component of a path.
-    /// </summary>
-    /// <param name="path">The path to resolve.</param>
-    /// <param name="depth">How many links have been followed to reach this path; bounds a chain of links.</param>
-    /// <returns>The full path with links replaced by their final targets; the plain full path when resolution fails.</returns>
-    /// <remarks>
-    ///     The target of a link is itself resolved, because the target text may name a path that goes through a link.
-    ///     This is the normal case on macOS, where the temporary folder <c>/var/...</c> is reached through the link
-    ///     <c>/var</c> to <c>/private/var</c>: a link in that folder stores a target that begins with <c>/var</c>.
-    /// </remarks>
-    private static string ResolveLinks(string path, int depth = 0)
-    {
-        var full = Path.GetFullPath(path);
-        if (depth > MaxLinkDepth)
+        var firstFull = Path.GetFullPath(first);
+        var secondFull = Path.GetFullPath(second);
+        if (string.Equals(firstFull, secondFull, comparison))
         {
-            return full;
+            return true;
         }
 
         try
         {
-            var root = Path.GetPathRoot(full) ?? string.Empty;
-            var current = root;
-            var separators = new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
-            foreach (var segment in full[root.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
+            using var scope = Scope.Trusted();
+            if (File.Exists(firstFull) && File.Exists(secondFull)
+                && scope.TryIsSameFile(firstFull, secondFull, out var same, out _) && same)
             {
-                current = Path.Join(current, segment);
-                FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
-                if (info.LinkTarget != null && info.ResolveLinkTarget(true) is { } target)
-                {
-                    current = ResolveLinks(target.FullName, depth + 1);
-                }
+                return true;
             }
 
-            return current;
+            return scope.TryGetRealPath(firstFull, out var firstReal, out _)
+                && scope.TryGetRealPath(secondFull, out var secondReal, out _)
+                && string.Equals(firstReal, secondReal, comparison);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
         {
-            return full;
+            // What cannot be resolved cannot be told to be the same file; the written paths already differ
+            return false;
         }
     }
 }

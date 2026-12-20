@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Tool.PandocFilter;
 
@@ -139,28 +140,22 @@ internal static class PandocFilterShim
     /// <returns>The number of bytes written.</returns>
     /// <exception cref="ToolException">Thrown with <see cref="ErrorCodes.OutputWriteFailed"/> when the file cannot be written.</exception>
     /// <remarks>
-    ///     The shim is written under a temporary name in the same folder and then moved into place, so a Pandoc run that
-    ///     starts meanwhile reads either the old shim or the new one, never half of it.
+    ///     FileScope writes the shim through a temporary file in the same folder and renames it into place in one step
+    ///     (creating the folder, and replacing an existing file or link as a name), so a Pandoc run that starts meanwhile
+    ///     reads either the old shim or the new one, never half of it, and a failed write keeps the old shim.
     /// </remarks>
     internal static int Write(string path)
     {
         var bytes = Bytes;
-        var partial = $"{path}.{RandomNumberGenerator.GetInt32(100_000_000, 1_000_000_000)}.partial";
         try
         {
-            var folder = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(folder))
-            {
-                Directory.CreateDirectory(folder);
-            }
-
-            File.WriteAllBytes(partial, bytes);
-            File.Move(partial, path, overwrite: true);
+            using var scope = Scope.Trusted();
+            scope.WriteFile(path, bytes);
             return bytes.Length;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+            or PathException or PathAccessException)
         {
-            PictureCache.Delete(partial);
             throw new ToolException(ErrorCodes.OutputWriteFailed, $"Could not write the shim to '{path}': {ex.Message}", "Check the path and its permissions.", ex);
         }
     }

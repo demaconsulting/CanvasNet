@@ -147,32 +147,44 @@ public class PictureCacheTests
     }
 
     /// <summary>
-    ///     Test that a temporary file whose write fails after it was created is removed before the error is raised.
+    ///     Test that a write that fails (a file stands where a folder of the path must be) is a located error, names the
+    ///     file, and leaves no temporary file and no new file behind: FileScope's atomic write keeps the folder as it was.
     /// </summary>
     [Fact]
-    public void PictureCache_WriteTextAtomically_WriteFailsAfterCreate_RemovesThePartialFile()
+    public void PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind()
     {
-        // Arrange: a writer that creates the temporary file, then fails as a full disk would
+        // Arrange: a file where the folder of the target must be
         using var directory = new TempDirectory();
-        var target = directory.Combine("flow.plain");
-        string? created = null;
-        void FailingWrite(string partial, byte[] bytes)
-        {
-            created = partial;
-            File.WriteAllBytes(partial, bytes[..1]);
-            throw new IOException("There is not enough space on the disk.");
-        }
+        File.WriteAllText(directory.Combine("blocker"), "in the way");
+        var target = directory.Combine("blocker/flow.plain");
 
         // Act
-        var error = Assert.Throws<ToolException>(() => PictureCache.WriteTextAtomically(target, "flowchart LR\n", FailingWrite));
+        var error = Assert.Throws<ToolException>(() => PictureCache.WriteTextAtomically(target, "flowchart LR\n"));
 
-        // Assert: the error names the temporary file, and neither it nor the target is left behind
-        Assert.NotNull(created);
+        // Assert
         Assert.Equal(ErrorCodes.PandocFilterError, error.Code);
-        Assert.Equal($"could not write {created}", error.Message);
-        Assert.IsType<IOException>(error.InnerException);
-        Assert.False(File.Exists(created));
-        Assert.Empty(Directory.GetFiles(directory.Path));
+        Assert.Equal($"could not write {target}", error.Message);
+        Assert.NotNull(error.InnerException);
+        Assert.Equal(["in the way"], Directory.GetFiles(directory.Path).Select(File.ReadAllText).ToArray());
+    }
+
+    /// <summary>
+    ///     Test that a text write replaces nothing that is already there and never leaves a temporary file in the folder
+    ///     of the file it writes.
+    /// </summary>
+    [Fact]
+    public void PictureCache_WriteTextAtomically_NewFile_LeavesOnlyTheFile()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var target = directory.Combine("deep/er/flow.plain");
+
+        // Act
+        PictureCache.WriteTextAtomically(target, "flowchart LR\n");
+
+        // Assert: the folders were created and the file is the only entry of its folder
+        Assert.Equal("flowchart LR\n", File.ReadAllText(target));
+        Assert.Equal(["flow.plain"], Directory.GetFileSystemEntries(Path.GetDirectoryName(target)!).Select(Path.GetFileName).ToArray());
     }
 
     /// <summary>

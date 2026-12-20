@@ -182,8 +182,10 @@ cards of `HelpTopics.Catalog`, depth first. This exercises the embedded help res
 **WriteResultsFile**: serializes the results to `context.ResultsFile`: `.trx` uses `TrxSerializer`, `.xml`
 uses `JUnitSerializer`; any other extension calls `context.WriteError` and writes nothing.
 
-**TemporaryDirectory** (nested class): creates a uniquely named directory under the system temporary
-directory and deletes it on `Dispose`, ignoring cleanup errors.
+**TemporaryDirectory** (nested class): wraps FileScope's `ScratchDirectory.Create("canvasnet_validation_")`: a uniquely
+named directory in the system temporary area (owner-only on Linux and macOS, never in the working directory); its path
+is `DirectoryPath`. `Dispose` deletes the directory and everything in it without following a link and without throwing.
+A directory that cannot be created is reported as an `InvalidOperationException`.
 
 ### Error Handling
 
@@ -200,6 +202,7 @@ format") and the exit code becomes 1.
 - **Context** - output channel and results configuration.
 - **Program** - `Program.Run` is called in-process to exercise the tool.
 - **PathHelpers** - `SafePathCombine` builds log paths inside temporary directories.
+- **DemaConsulting.FileScope** (OTS) - `ScratchDirectory`, the temporary directory of a self-test.
 - **HelpTopics** (Commands) - the source examples and the cards checked by `CanvasNetTool_HelpExamples`.
 - **DemaConsulting.TestResults** (OTS) - `TestResults`, `TestResult`, `TestOutcome`, and the
   `TrxSerializer` and `JUnitSerializer` of `TestResults.IO`. See *DemaConsulting.TestResults OTS Integration

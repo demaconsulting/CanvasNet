@@ -66,7 +66,7 @@ The end-to-end script needs Pandoc from the repository's tool manifest (`dotnet 
 - The shim's fast path lists exactly the code-block classes, the classes drawn only with `draw`, and the picture
   suffixes the engine draws, checks the class `draw`, and a template with a placeholder missing or repeated is refused;
   the pandoc help card names every listed class and `draw`.
-- Writing the shim creates its folder, replaces an existing file, returns the byte count, and leaves no partial file.
+- Writing the shim creates its folder, replaces an existing file, returns the byte count, and leaves no temporary file.
 - An older protocol names the `--write-shim` command for the shim's path; a newer one says to update the tool.
 - The end-to-end script, when run, reports all checks passed.
 
@@ -92,7 +92,7 @@ aside), so the repository's documents are built with the shim the tool writes.
 
 **PandocFilterShim_Write_NewFolderAndExistingFile_WritesTheShim**: writing to `docs/filters/canvasnet.lua` in a folder
 that does not exist creates it; writing again over a changed file restores the embedded bytes, returns their count, and
-leaves exactly one file in the folder (no partial file).
+leaves exactly one file in the folder (FileScope's atomic write leaves no temporary file).
 
 **PandocFilterShim_CheckProtocol_OutsideTheRange_NamesTheFix**: protocol 1 is accepted; protocol 0 for
 `docs/x/canvasnet.lua` is `usage-error` with the message `docs/x/canvasnet.lua speaks protocol 0; this tool needs

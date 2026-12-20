@@ -1,4 +1,5 @@
 using System.Text;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Tool.PandocFilter;
 
@@ -443,10 +444,17 @@ internal static class FilterPaths
     {
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var scope = Scope.Trusted();
+            if (!scope.TryOpenRead(path, out var file, out _))
+            {
+                return false;
+            }
+
+            file.Dispose();
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+            or PathException or PathAccessException)
         {
             return false;
         }
@@ -461,9 +469,11 @@ internal static class FilterPaths
     {
         try
         {
-            return File.ReadAllBytes(path);
+            using var scope = Scope.Trusted();
+            return scope.TryReadAllBytes(path, out var content, out _) ? content : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+            or PathException or PathAccessException)
         {
             return null;
         }

@@ -128,7 +128,7 @@ suppressed.
 **Context_WriteError_WritesToLogFile**: a silent context's error still reaches the log file.
 
 **Context_Create_LogFlag_MissingFolder_CreatesFolderAndLogFile**: a log file two missing folder levels deep is written
-after its folders are created.
+after its folders are created (by FileScope's `Scope.CreateOrReplace`, which also replaces a log file that is there).
 
 **Context_Create_ValueOptionFollowedByGlobalOption_ThrowsArgumentException**: `--log`, `--results`, `--result`, and
 `--depth` followed by another global option (`--silent`, `--json`, `-v`, `--help`) throw an `ArgumentException`

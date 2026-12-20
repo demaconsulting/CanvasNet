@@ -30,7 +30,7 @@ package CanvasNetTool {
             requirementFiles = ("docs/reqstream/canvas-net-tool.yaml");
         }
 
-        comment /* CanvasNetTool uses the CanvasNet libraries (the core Canvas, Codecs, Fonts, Rendering, and Positions subsystems and the sibling Svg, Pdf, Pptx, Vsdx, Render3D, Scad, VegaLite, Mermaid, PlantUml, MathMl, and Viewer systems; the Viewer system carries the Imaging subsystem, which calls the MathMl system to draw an equation) through ProjectReferences that are private assets of the tool package: the library assemblies are bundled into the tool package rather than declared as NuGet dependencies, so installing the tool never requires the sibling packages. They are modeled on the units that use them as non-owning dependency relationships, since all systems live in this same git repository rather than being third-party (OTS) or Shared Package dependencies. Charts is used transitively through Pptx. The tool's OTS runtime dependencies are DemaConsulting.TestResults, documented in docs/design/ots/test-results.md, and DemaConsulting.HelpCards (the help cards and the help command), documented in docs/design/ots/help-cards.md. */
+        comment /* CanvasNetTool uses the CanvasNet libraries (the core Canvas, Codecs, Fonts, Rendering, and Positions subsystems and the sibling Svg, Pdf, Pptx, Vsdx, Render3D, Scad, VegaLite, Mermaid, PlantUml, MathMl, and Viewer systems; the Viewer system carries the Imaging subsystem, which calls the MathMl system to draw an equation) through ProjectReferences that are private assets of the tool package: the library assemblies are bundled into the tool package rather than declared as NuGet dependencies, so installing the tool never requires the sibling packages. They are modeled on the units that use them as non-owning dependency relationships, since all systems live in this same git repository rather than being third-party (OTS) or Shared Package dependencies. Charts is used transitively through Pptx. The tool's OTS runtime dependencies are DemaConsulting.TestResults, documented in docs/design/ots/test-results.md, DemaConsulting.HelpCards (the help cards and the help command), documented in docs/design/ots/help-cards.md, and DemaConsulting.FileScope (the log file, the self-validation scratch folder, and the files of the Pandoc filter), documented in docs/design/ots/file-scope.md. */
 
         part program : Program;
         part context : Context;
@@ -44,5 +44,6 @@ package CanvasNetTool {
         // Runtime OTS shipped with the tool package
         part helpCards : OtsDependencies::HelpCards;
         part testResults : OtsDependencies::TestResults;
+        part fileScope : OtsDependencies::FileScope;
     }
 }
