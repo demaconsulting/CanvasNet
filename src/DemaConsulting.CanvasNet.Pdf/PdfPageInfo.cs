@@ -3,7 +3,8 @@ namespace DemaConsulting.CanvasNet.Pdf;
 /// <summary>
 ///     Reports a single PDF page's displayed (rotation-adjusted) size and effective rotation. The size is
 ///     that of the page's <c>/CropBox</c> clipped to its <c>/MediaBox</c> (the media box when there is no
-///     crop box), the area viewers display.
+///     crop box), the area viewers display. A page whose media box is missing, invalid or empty reports the
+///     US Letter size (612 x 792 points) instead.
 /// </summary>
 /// <param name="Width">
 ///     The page's displayed width, in points, after the effective <see cref="Rotation"/> has

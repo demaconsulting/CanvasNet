@@ -705,13 +705,16 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-RenderSizeValidation
             title: >-
-              The PdfDocument class shall propagate Surface's own width/height validation exception
-              from Render unwrapped rather than duplicating or replacing it.
+              The PdfDocument class shall reject an explicit Render width or height outside 1 to
+              Surface.MaxDimension with an ArgumentOutOfRangeException that names the argument and
+              the limit, before any surface is allocated.
             justification: |
-              The size limits belong to Surface; one source of truth keeps the two from drifting
-              apart and lets callers handle a single exception type for a bad size.
+              An explicit size is the caller's own choice, so an unusable one is a caller error; a
+              clear exception from Render itself, naming the argument and the limit, tells the
+              caller what to change instead of surfacing from deep inside the Surface constructor.
             tests:
               - PdfDocument_Render_InvalidWidth_PropagatesSurfaceArgumentOutOfRangeException
+              - PdfDocument_Render_ExplicitSizeAboveMaxDimension_ThrowsArgumentOutOfRangeException
 
           - id: CanvasNetPdf-PdfDocument-SurfaceOwnership
             title: >-
@@ -749,6 +752,38 @@ sections:
             tests:
               - PdfDocument_RenderWithDpi_ScalesPageSizeByDpiOver72
               - PdfDocument_RenderWithDpi_PropagatesOptionsBackgroundColor
+
+          - id: CanvasNetPdf-PdfDocument-RenderWithDpiFit
+            title: >-
+              The PdfDocument class shall, when a page at the requested resolution is larger than
+              Surface.MaxDimension pixels on its longer side, reduce the scale uniformly so that the
+              longer side is exactly Surface.MaxDimension and the aspect ratio is kept, and shall
+              never produce a side of less than one pixel.
+            justification: |
+              Large-format pages cannot be drawn at the requested resolution on a surface of limited
+              size; drawing them smaller, with the surface size showing the scale used, is a defined
+              result where the alternative is an exception from the Surface constructor.
+            tests:
+              - PdfDocument_RenderWithDpi_PageWiderThanMaxDimension_FitsLongerSideKeepingAspectRatio
+              - PdfDocument_RenderWithDpi_PageTooLargeAtPointResolution_Fits
+              - PdfDocument_RenderWithDpi_PathologicallyThinPage_KeepsShortSideAtLeastOnePixel
+
+          - id: CanvasNetPdf-PdfDocument-MediaBoxFallback
+            title: >-
+              The PdfDocument class shall use US Letter (612 by 792 points) for a page whose
+              /MediaBox is missing, is not a rectangle of four numbers or is empty, report that size
+              from GetPageInfo, and then apply the crop box rule to it.
+            justification: |
+              Other readers draw such a page as US Letter; a zero-size page cannot be rendered at
+              all, so callers would otherwise have to re-implement the page box fallback rules.
+            tests:
+              - PdfDocument_GetPageInfo_EmptyMediaBox_ReportsUsLetterAndRendersContent
+              - PdfDocument_GetPageInfo_EmptyMediaBoxWithCropBox_ClipsCropBoxToUsLetter
+              - PdfDocument_GetPageInfo_InvalidMediaBox_ReportsUsLetter
+              - PdfDocument_GetPageInfo_EmptyMediaBoxWithAncestorCropBox_UsesTheInheritedCropBox
+              - PdfDocument_GetPageInfo_EmptyMediaBoxWithIndirectCropBox_UsesTheReferencedCropBox
+              - PdfDocument_GetPageInfo_EmptyMediaBoxWithAncestorMediaBox_ReportsUsLetter
+              - PdfDocument_GetPageInfo_InheritedMediaBox_IsUsedWhenThePageDeclaresNone
 
           - id: CanvasNetPdf-PdfDocument-RenderDpiValidation
             title: >-
@@ -4421,12 +4456,14 @@ sections:
             title: >-
               The Pdf package image source shall open the document from the bytes of the request
               and draw page 1 over a transparent background at its natural size (the displayed page
-              size at 96 dots per inch) when no size is requested.
+              size at 96 dots per inch, reduced with the aspect ratio kept when it exceeds the
+              surface size limit) when no size is requested.
             justification: |
               A diagram links a document to show a page; the natural size is the size the page
               would have when printed at screen resolution.
             tests:
               - PdfImageSource_Render_NoRequestedSize_DrawsNaturalSizeOnTransparentBackground
+              - PdfImageSource_Render_PageLargerThanMaxDimension_KeepsAspectRatio
 
           - id: CanvasNetPdf-PdfDocument-ImageSourceFit
             title: >-

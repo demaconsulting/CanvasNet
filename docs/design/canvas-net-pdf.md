@@ -64,8 +64,9 @@ left out. Each skip records a note (`PdfRenderNote`: a severity, a code and a me
 
 **Page size.** A page's size is its `/CropBox` clipped to its `/MediaBox`, the area viewers display, swapped for a
 `/Rotate` of 90 or 270; PdfKit owns the clipping (the crop box it reports for a page is already limited to the media
-box, and a crop box that does not overlap the media box is ignored), CanvasNetPdf reads that box. `PdfPageInfo`
-reports the size and `Render` maps exactly that region to the surface.
+box, and a crop box that does not overlap the media box is ignored), CanvasNetPdf reads that box. A media box that is
+missing, invalid or empty is replaced by US Letter (612 by 792 points) and the crop box rule is applied to it.
+`PdfPageInfo` reports the size and `Render` maps exactly that region to the surface.
 
 **Encryption.** Documents protected by the Standard security handler (RC4, AES-128, AES-256 R5/R6) are decrypted by
 PdfKit. An omitted or empty password opens the document when the empty password works as either the user or the owner
@@ -128,15 +129,18 @@ options and result types). The `PdfDocument` members are:
   (path construction/painting with real device color, solid fills or shading/tiling pattern fills, placed image
   XObjects, nested Form XObjects and transparency groups, and shown text drawn from embedded fonts or an
   automatically substituted system/bundled fallback font). Validates `pageIndex` the same way as `GetPageInfo`,
-  propagates `Surface`'s own `width`/`height` validation unwrapped, tolerates damaged content (see *Leniency and
+  throws `ArgumentOutOfRangeException` naming `width` or `height` and the limit when either is outside 1 to
+  `Surface.MaxDimension`, tolerates damaged content (see *Leniency and
   fail-closed behavior*), throws `InvalidDataException` or `Codecs.UnsupportedImageFeatureException` for the
   five fail-closed conditions, and throws `ObjectDisposedException` once disposed. An object CanvasNetPdf cannot read is
   skipped rather than thrown (see *Leniency and fail-closed behavior*).
 - **PdfDocument.Render(int pageIndex, float dpi, PdfRenderOptions? options = null)**: Convenience overload preserving
   the page's own aspect ratio: reads `GetPageInfo(pageIndex)`'s rotation-adjusted point-space width/height,
   scales both by `dpi / 72`, rounds to the nearest pixel, and delegates to
-  `Render(int, int, int, PdfRenderOptions?)`. Throws `ArgumentOutOfRangeException` for a non-positive/non-finite
-  `dpi`, in addition to every exception `Render(int, int, int, PdfRenderOptions?)` itself can throw.
+  `Render(int, int, int, PdfRenderOptions?)`. A page whose longer side would exceed `Surface.MaxDimension` pixels is
+  scaled down uniformly so that the longer side fits and the aspect ratio is kept (the returned surface's size shows
+  the scale used), and a side is never less than one pixel. Throws `ArgumentOutOfRangeException` for a
+  non-positive/non-finite `dpi` (and never for the size of a page).
 - **PdfDocument.Dispose()**: Idempotent; releases the buffered document state. No other
   public member may be called afterward without throwing `ObjectDisposedException`.
 

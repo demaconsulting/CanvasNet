@@ -101,10 +101,16 @@ caller typically renders several pages of the same document.
   thread per document applies to the wrapped document as well.
 - **`PageCount` / `GetPageInfo(int)`** — O(1) lookups into `_pages`; an out-of-range index throws
   `ArgumentOutOfRangeException`.
-- **`Render(int, int, int, PdfRenderOptions?)` and `Render(int, float, PdfRenderOptions?)`** — allocate the surface
-  (`Surface`'s own dimension contract is propagated unwrapped), fill the background, build the base matrix
-  (`BuildBaseCtm`), and run PdfKit's `PdfContentInterpreter` over the page with `KitRenderDevice` as the device. The
+- **`Render(int, int, int, PdfRenderOptions?)`** — validates `pageIndex`, then the explicit `width` and `height`
+  (each must be 1 to `Surface.MaxDimension`; the `ArgumentOutOfRangeException` names the argument and the limit and is
+  thrown before anything is allocated), allocates the surface, fills the background, builds the base matrix
+  (`BuildBaseCtm`), and runs PdfKit's `PdfContentInterpreter` over the page with `KitRenderDevice` as the device. The
   caller owns the returned surface.
+- **`Render(int, float, PdfRenderOptions?)`** — computes the pixel size from the displayed page size times `dpi / 72`.
+  When the longer side would exceed `Surface.MaxDimension`, both sides are multiplied by the same factor so that the
+  longer side is exactly the limit and the aspect ratio is kept; each side is then rounded and held to at least one
+  pixel, so a very thin page never rounds a side to zero. The size of the returned surface therefore shows the scale
+  that was used. It then delegates to the width and height overload.
 - **`BuildBaseCtm`** — maps the page's box (the CropBox clipped to the MediaBox, origin at its lower-left corner)
   to the surface: a scale of `width / boxWidth` and `height / boxHeight`, a vertical flip (PDF's y axis points up), and
   the page's rotation. `/UserUnit` is not applied: sizes are in points (1/72 inch), as before.
@@ -122,6 +128,18 @@ viewers display; PdfKit supplies each page's crop box already defaulted to (when
 box. The
 rotation then swaps width and height for 90 and 270 degrees. `PdfPageInfo` reports this size and `Render` maps
 exactly this region to the surface, so content outside the crop box is not shown.
+
+A `/MediaBox` that is missing or is not a rectangle of four numbers is replaced by US Letter (`[0 0 612 792]`) by
+PdfKit. One that is a valid rectangle with no width or no height (for example `[0 0 0 0]`) is not, so
+`ResolveDisplayBox` in this unit replaces it with the same US Letter box, as other readers do. The crop box rule then
+applies to the substitute: PdfKit limited the crop box to the empty box, so the crop box entry is
+read again and clipped to US Letter: the effective entry is the page's own or that of the nearest ancestor `/Pages` node
+(`/CropBox` is inheritable), and the array or its numbers may be indirect. PdfKit does not expose the raw entry, so the
+`/Parent` chain is walked, bounded in depth and stopping at a node already visited. A media box declared by the page
+itself always wins over an inherited one, even when it is empty, so such a page is US Letter and never the size an
+ancestor declares; a page that declares none inherits one (PdfKit). A crop box that is empty or does not overlap US
+Letter is ignored, and so is an empty one when the media box is usable. `PdfPageInfo` therefore never reports a size
+of zero for such a page, and `Render` can draw it.
 
 ### PdfKit Adapter (`PdfDocument.PdfKit*.cs`)
 
@@ -590,7 +608,8 @@ and reads `request.Fragment.GetPositiveInt32("page")` before it reads the file, 
 (`image-fragment-invalid` through `ImageSourceRefusedException`) costs nothing. `Render(request)` opens the document
 with `PdfDocument.Open(request.OpenContent())`, throws `ImageSourceRefusedException` with the code
 `image-page-out-of-range` when the page is beyond `PageCount`, takes the displayed (rotation-adjusted, CropBox) size of
-the chosen page from `GetPageInfo` at 96 dots per inch as the natural size (points times 96/72, rounded), asks
+the chosen page from `GetPageInfo` at 96 dots per inch as the natural size (points times 96/72, rounded, reduced with
+the aspect ratio kept when its longer side would exceed `Surface.MaxDimension`), asks
 `request.SizeFor(naturalWidth, naturalHeight, fitInside: true)` for the largest size of the aspect ratio of the page
 inside the requested box, charges that size with `request.EnsureWithinBudget(width, height)` (a size that does not fit
 in the live budget is refused with `ImageSourceBudgetException` before any surface is allocated; the contract is on

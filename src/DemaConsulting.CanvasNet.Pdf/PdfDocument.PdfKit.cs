@@ -165,7 +165,7 @@ public sealed partial class PdfDocument
         {
             foreach (var page in kit.Pages)
             {
-                var box = page.CropBox;
+                var box = ResolveDisplayBox(kit, page);
                 var x0 = Math.Min(box.Left, box.Right);
                 var y0 = Math.Min(box.Bottom, box.Top);
                 var width = Math.Abs(box.Right - box.Left);
@@ -182,6 +182,136 @@ public sealed partial class PdfDocument
         }
 
         return pages.Count == 0 ? throw CreateNoPagesException() : pages;
+    }
+
+    /// <summary>The width of the US Letter page, in points, that stands in for a page without a usable media box.</summary>
+    private const double FallbackPageWidth = 612;
+
+    /// <summary>The height of the US Letter page, in points, that stands in for a page without a usable media box.</summary>
+    private const double FallbackPageHeight = 792;
+
+    /// <summary>
+    ///     Works out the box of a page that is displayed: its crop box, clipped to its media box. PdfKit already
+    ///     substitutes US Letter for a media box that is missing or not a rectangle of four numbers; this method
+    ///     does the same for one that is empty (no width or no height), as other readers do, and then applies the
+    ///     crop-box rule to the substitute - a crop box that is empty or does not overlap the media box is ignored.
+    ///     A media box the page itself declares always wins over an inherited one, even when it is empty, so an empty
+    ///     one is replaced by US Letter and never by an ancestor's.
+    /// </summary>
+    /// <param name="kit">The PdfKit document, which resolves indirect references.</param>
+    /// <param name="page">The PdfKit page.</param>
+    /// <returns>The displayed box, never empty.</returns>
+    private static Kit.PdfRectangle ResolveDisplayBox(Kit.PdfDocument kit, Kit.PdfPage page)
+    {
+        var media = page.MediaBox;
+        if (media.Width > 0 && media.Height > 0)
+        {
+            // A usable media box: PdfKit has already limited the crop box to it; an empty crop box is still no box
+            var crop = page.CropBox;
+            return crop.Width > 0 && crop.Height > 0 ? crop : media;
+        }
+
+        // An empty media box is replaced by US Letter; PdfKit limited the crop box to the empty box, so the effective
+        // crop box entry (the page's own or the nearest ancestor's, as /CropBox is inheritable) is read again to be
+        // limited to the substitute
+        var letter = new Kit.PdfRectangle(0, 0, FallbackPageWidth, FallbackPageHeight);
+        if (TryReadInheritedCropBox(kit, page, out var own))
+        {
+            var left = Math.Max(own.Left, letter.Left);
+            var bottom = Math.Max(own.Bottom, letter.Bottom);
+            var right = Math.Min(own.Right, letter.Right);
+            var top = Math.Min(own.Top, letter.Top);
+            if (right > left && top > bottom)
+            {
+                return new Kit.PdfRectangle(left, bottom, right, top);
+            }
+        }
+
+        return letter;
+    }
+
+    /// <summary>
+    ///     Reads the effective <c>/CropBox</c> of a page: the page's own entry, else that of the nearest ancestor
+    ///     <c>/Pages</c> node (PDF 32000-1 section 7.7.3.4) whose entry is a usable rectangle. An entry that is not one
+    ///     is passed over, like PdfKit does for a media box. PdfKit does not expose the raw inherited entry, so the
+    ///     <c>/Parent</c> chain is walked; it is bounded by <see cref="MaxPageTreeDepth"/> and stops at a node that was
+    ///     already visited, so a cyclic page tree cannot loop.
+    /// </summary>
+    /// <param name="kit">The PdfKit document, which resolves indirect references.</param>
+    /// <param name="page">The PdfKit page.</param>
+    /// <param name="rectangle">The normalized rectangle when this method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> when the page or an ancestor has a usable crop box.</returns>
+    private static bool TryReadInheritedCropBox(Kit.PdfDocument kit, Kit.PdfPage page, out Kit.PdfRectangle rectangle)
+    {
+        var visited = new HashSet<KitObjects.PdfDictionary>(ReferenceEqualityComparer.Instance);
+        var node = page.Dictionary;
+        for (var depth = 0; depth < MaxPageTreeDepth && visited.Add(node); depth++)
+        {
+            if (TryReadRectangle(kit, node.Get("CropBox"), out rectangle))
+            {
+                return true;
+            }
+
+            try
+            {
+                if (node.Get("Parent") is not { } parent || kit.Resolve(parent) is not KitObjects.PdfDictionary next)
+                {
+                    break;
+                }
+
+                node = next;
+            }
+            catch (Kit.PdfFormatException)
+            {
+                // A parent reference that loops or cannot be read ends the inheritance
+                break;
+            }
+        }
+
+        rectangle = default;
+        return false;
+    }
+
+    /// <summary>The most page-tree nodes, the page included, that are searched for an inherited entry.</summary>
+    private const int MaxPageTreeDepth = 64;
+
+    /// <summary>
+    ///     Reads a rectangle: an array of four finite numbers, which the array and its numbers may reach through
+    ///     indirect references.
+    /// </summary>
+    /// <param name="kit">The PdfKit document, which resolves indirect references.</param>
+    /// <param name="value">The PdfKit object, or <see langword="null"/> for none.</param>
+    /// <param name="rectangle">The normalized rectangle when this method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> when <paramref name="value"/> is such an array.</returns>
+    private static bool TryReadRectangle(Kit.PdfDocument kit, KitObjects.PdfObject? value, out Kit.PdfRectangle rectangle)
+    {
+        rectangle = default;
+        try
+        {
+            if (value is null || kit.Resolve(value) is not KitObjects.PdfArray { Count: 4 } array)
+            {
+                return false;
+            }
+
+            var numbers = new double[4];
+            for (var i = 0; i < 4; i++)
+            {
+                if (kit.Resolve(array[i]) is not KitObjects.PdfNumber number || !double.IsFinite(number.ToDouble()))
+                {
+                    return false;
+                }
+
+                numbers[i] = number.ToDouble();
+            }
+
+            rectangle = new Kit.PdfRectangle(numbers[0], numbers[1], numbers[2], numbers[3]);
+            return true;
+        }
+        catch (Kit.PdfFormatException)
+        {
+            // A reference that loops or cannot be read is an entry that is not a rectangle
+            return false;
+        }
     }
 
     /// <summary>The <see cref="Exception.Data"/> key under which <see cref="InvalidDataException"/> failures of <see cref="PdfDocument"/> carry a stable code.</summary>

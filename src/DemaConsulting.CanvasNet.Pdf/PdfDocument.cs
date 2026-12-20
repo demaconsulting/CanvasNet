@@ -57,7 +57,16 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         crop box (<c>/CropBox</c>, clipped to the <c>/MediaBox</c>; the media box when there is no crop
 ///         box), swapped for a rotation of 90 or 270 degrees, and <see cref="Render(int, int, int, PdfRenderOptions?)"/>
 ///         clips content to the crop box. <c>/UserUnit</c> is not applied: sizes are in default user space units
-///         (1/72 inch).
+///         (1/72 inch). A <c>/MediaBox</c> that is missing, is not a rectangle of four numbers, or is empty (no
+///         width or no height) is replaced by US Letter (<c>[0 0 612 792]</c>), as other readers do, and the crop
+///         box rule then applies to that: a crop box that is empty or does not overlap the media box is ignored.
+///     </para>
+///     <para>
+///         <strong>Page output size.</strong> <see cref="Render(int, float, PdfRenderOptions?)"/> draws a page larger
+///         than <see cref="Surface.MaxDimension"/> pixels at the requested resolution smaller instead of failing: the
+///         scale is reduced uniformly so that the longer side fits, and the aspect ratio is kept. The size of the
+///         returned surface shows the scale that was used. <see cref="Render(int, int, int, PdfRenderOptions?)"/>
+///         takes the pixel size exactly as given and rejects one outside 1 to <see cref="Surface.MaxDimension"/>.
 ///     </para>
 ///     <para>
 ///         <strong>Encryption:</strong> documents protected by the PDF <c>/Filter /Standard</c> security handler
@@ -313,9 +322,8 @@ public sealed partial class PdfDocument : IDisposable
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     Thrown when <paramref name="pageIndex"/> is negative or greater than or equal to
-    ///     <see cref="PageCount"/>, or when <paramref name="width"/>/<paramref name="height"/> is
-    ///     outside <see cref="Surface"/>'s own valid dimension range (propagated, unwrapped, from
-    ///     the <see cref="Surface(int, int)"/> constructor).
+    ///     <see cref="PageCount"/>, or when <paramref name="width"/> or <paramref name="height"/> is less than 1 or
+    ///     greater than <see cref="Surface.MaxDimension"/> (the exception names the argument and the limit).
     /// </exception>
     /// <exception cref="System.IO.InvalidDataException">
     ///     Thrown when a content resource limit is exhausted (more operations, glyphs, images, shadings or path
@@ -332,6 +340,18 @@ public sealed partial class PdfDocument : IDisposable
         if (pageIndex < 0 || pageIndex >= _pages.Count)
         {
             throw new ArgumentOutOfRangeException(nameof(pageIndex), pageIndex, "Page index is out of range.");
+        }
+
+        // An explicit size is the caller's choice, so a size the surface cannot have is rejected here, naming the
+        // argument and the limit, before anything is allocated
+        if (width < 1 || width > Surface.MaxDimension)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), width, $"The width must be between 1 and {Surface.MaxDimension} pixels.");
+        }
+
+        if (height < 1 || height > Surface.MaxDimension)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), height, $"The height must be between 1 and {Surface.MaxDimension} pixels.");
         }
 
         // The surface is owned by this method until it is returned; content execution can throw
@@ -377,7 +397,11 @@ public sealed partial class PdfDocument : IDisposable
     ///     rotation-adjusted <see cref="PdfPageInfo.Width"/>/<see cref="PdfPageInfo.Height"/> (in
     ///     points, 1/72 inch) via <see cref="GetPageInfo"/>, scales both by <paramref name="dpi"/>
     ///     / 72, and rounds to the nearest pixel before delegating to
-    ///     <see cref="Render(int, int, int, PdfRenderOptions?)"/>. Callers needing independent X/Y scaling (for
+    ///     <see cref="Render(int, int, int, PdfRenderOptions?)"/>. When the longer side would exceed
+    ///     <see cref="Surface.MaxDimension"/> pixels, both sides are reduced by the same factor so that the longer
+    ///     side is exactly <see cref="Surface.MaxDimension"/> and the aspect ratio is kept; the dimensions of the
+    ///     returned surface therefore show the scale that was actually used. A side is never less than one pixel.
+    ///     Callers needing independent X/Y scaling (for
     ///     example, non-square pixels, or a specific pixel size regardless of aspect ratio) should
     ///     call <see cref="Render(int, int, int, PdfRenderOptions?)"/> directly instead.
     /// </remarks>
@@ -398,10 +422,8 @@ public sealed partial class PdfDocument : IDisposable
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     Thrown when <paramref name="pageIndex"/> is negative or greater than or equal to
-    ///     <see cref="PageCount"/>, when <paramref name="dpi"/> is not a positive, finite number,
-    ///     or when the computed pixel width/height is outside <see cref="Surface"/>'s own valid
-    ///     dimension range (propagated, unwrapped, from the <see cref="Surface(int, int)"/>
-    ///     constructor).
+    ///     <see cref="PageCount"/>, or when <paramref name="dpi"/> is not a positive, finite number. A page too large
+    ///     for the resolution never throws: see the remarks.
     /// </exception>
     /// <exception cref="System.IO.InvalidDataException">
     ///     See <see cref="Render(int, int, int, PdfRenderOptions?)"/>.
@@ -417,8 +439,22 @@ public sealed partial class PdfDocument : IDisposable
 
         var info = GetPageInfo(pageIndex);
         var scale = dpi / 72.0;
-        var width = (int)Math.Round(info.Width * scale, MidpointRounding.AwayFromZero);
-        var height = (int)Math.Round(info.Height * scale, MidpointRounding.AwayFromZero);
+        var widthPixels = info.Width * scale;
+        var heightPixels = info.Height * scale;
+
+        // A page larger than the surface can be at this resolution is drawn smaller: both sides shrink by the same
+        // factor, so the longer one fits and the aspect ratio is kept
+        var longest = Math.Max(widthPixels, heightPixels);
+        if (longest > Surface.MaxDimension)
+        {
+            var fit = Surface.MaxDimension / longest;
+            widthPixels *= fit;
+            heightPixels *= fit;
+        }
+
+        // A very thin page would round a side to nothing; the surface needs at least one pixel on each side
+        var width = (int)Math.Clamp(Math.Round(widthPixels, MidpointRounding.AwayFromZero), 1, Surface.MaxDimension);
+        var height = (int)Math.Clamp(Math.Round(heightPixels, MidpointRounding.AwayFromZero), 1, Surface.MaxDimension);
         return Render(pageIndex, width, height, options);
     }
 

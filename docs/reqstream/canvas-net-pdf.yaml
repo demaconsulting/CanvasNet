@@ -204,13 +204,16 @@ sections:
         title: >-
           The library shall report a page's size from its CropBox clipped to its MediaBox (the
           media box when there is no crop box), and shall report the same size whatever the page's
-          /UserUnit entry says.
+          /UserUnit entry says. A page whose MediaBox is missing, invalid or empty shall be
+          reported at the US Letter size.
         tags: [system]
         justification: |
           Viewers display the crop box; callers need the size a viewer shows, including for a crop
-          box that extends beyond the media box.
+          box that extends beyond the media box, and a page that every reader draws as US Letter
+          must not report a size of zero.
         children:
           - CanvasNetPdf-PdfDocument-CropBoxPageSize
+          - CanvasNetPdf-PdfDocument-MediaBoxFallback
           - CanvasNetPdf-PdfDocument-UserUnitIgnored
         tests:
           - CanvasNetPdf_SystemIntegration_PdfGetPageInfo_ReportsCropBoxSize
@@ -246,8 +249,8 @@ sections:
         title: >-
           The library shall return a Surface of the caller-requested width and height for a valid
           page index, cleared to the configured background color (opaque white by default) and
-          painted with the page's content, propagating Surface's own dimension validation
-          unwrapped.
+          painted with the page's content, and shall reject a width or height outside 1 to
+          Surface.MaxDimension with an ArgumentOutOfRangeException that names the argument.
         tags: [system]
         justification: |
           Callers need a Surface-shaped render target sized to their own request (not derived from
@@ -263,13 +266,16 @@ sections:
         title: >-
           The library shall render a page at a caller-specified resolution in pixels per inch,
           sizing the surface from the page's size at 72 points per inch with its aspect ratio
-          preserved, and reject a resolution that is not positive and finite.
+          preserved, and reject a resolution that is not positive and finite. A page that would
+          exceed the largest surface at that resolution shall be drawn smaller, with the same
+          aspect ratio, so that its longer side fits.
         tags: [system]
         justification: |
           Callers frequently think in terms of a target resolution rather than an absolute pixel
-          size.
+          size, and a large-format page needs a defined result instead of an error.
         children:
           - CanvasNetPdf-PdfDocument-RenderWithDpi
+          - CanvasNetPdf-PdfDocument-RenderWithDpiFit
           - CanvasNetPdf-PdfDocument-RenderDpiValidation
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_Dpi_SizesSurfaceFromThePageSize
