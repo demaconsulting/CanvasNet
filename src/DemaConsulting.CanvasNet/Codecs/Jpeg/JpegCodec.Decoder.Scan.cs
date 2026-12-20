@@ -109,14 +109,14 @@ public static partial class JpegCodec
         ///     per ITU-T T.81 section G.1.1.1.1 (the same checks as libjpeg's progressive decoder): the
         ///     coefficient indices must stay inside the 64-entry block, a DC scan covers only the DC
         ///     coefficient, an AC scan covers one component, a refinement scan lowers the bit position by
-        ///     exactly one, and no bit position exceeds 13.
+        ///     exactly one, and neither bit position exceeds 13.
         /// </summary>
         private static void ValidateProgressiveScanParameters(int numComponentsInScan, int ss, int se, int ah, int al)
         {
             var valid = ss == 0
                 ? se == 0
                 : ss <= se && se <= 63 && numComponentsInScan == 1;
-            if (!valid || al > 13 || (ah != 0 && al != ah - 1))
+            if (!valid || ah > 13 || al > 13 || (ah != 0 && al != ah - 1))
             {
                 throw new InvalidDataException(
                     $"Invalid progressive JPEG scan parameters (Ss={ss}, Se={se}, Ah={ah}, Al={al}, components={numComponentsInScan}).");

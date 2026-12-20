@@ -99,7 +99,8 @@ public class JpegCodecProgressiveScanTests
             (Sos(1, 0, 0, 1, 0), [0x00]));
 
         // Act
-        using var surface = JpegCodec.Load(new MemoryStream(jpeg));
+        using var stream = new MemoryStream(jpeg);
+        using var surface = JpegCodec.Load(stream);
 
         // Assert
         Assert.Equal(8, surface.Width);
@@ -121,13 +122,15 @@ public class JpegCodecProgressiveScanTests
     [InlineData(5, 3, 0, 0)] // the start is after the end
     [InlineData(1, 5, 3, 0)] // a refinement scan lowers the bit position by exactly one
     [InlineData(1, 5, 0, 14)] // the bit position is at most 13
+    [InlineData(1, 5, 14, 13)] // the previous bit position is at most 13 too
     public void JpegCodec_Load_InvalidProgressiveScanParameters_ThrowsInvalidDataException(int ss, int se, int ah, int al)
     {
         // Arrange
         var jpeg = Jpeg(progressive: true, componentCount: 1, dcSymbol: 0, (Sos(1, ss, se, ah, al), [0x00]));
 
         // Act and Assert
-        var exception = Assert.Throws<InvalidDataException>(() => JpegCodec.Load(new MemoryStream(jpeg)));
+        using var stream = new MemoryStream(jpeg);
+        var exception = Assert.Throws<InvalidDataException>(() => JpegCodec.Load(stream));
         Assert.Contains("progressive", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -142,7 +145,8 @@ public class JpegCodecProgressiveScanTests
         var jpeg = Jpeg(progressive: true, componentCount: 2, dcSymbol: 0, (Sos(2, 1, 63, 0, 0), [0x00]));
 
         // Act and Assert
-        Assert.Throws<InvalidDataException>(() => JpegCodec.Load(new MemoryStream(jpeg)));
+        using var stream = new MemoryStream(jpeg);
+        Assert.Throws<InvalidDataException>(() => JpegCodec.Load(stream));
     }
 
     /// <summary>
@@ -156,7 +160,8 @@ public class JpegCodecProgressiveScanTests
         var jpeg = Jpeg(progressive: false, componentCount: 1, dcSymbol: 0, (Sos(0, 0, 63, 0, 0), [0x00]));
 
         // Act and Assert
-        Assert.Throws<InvalidDataException>(() => JpegCodec.Load(new MemoryStream(jpeg)));
+        using var stream = new MemoryStream(jpeg);
+        Assert.Throws<InvalidDataException>(() => JpegCodec.Load(stream));
     }
 
     /// <summary>
@@ -170,6 +175,7 @@ public class JpegCodecProgressiveScanTests
         var jpeg = Jpeg(progressive: false, componentCount: 1, dcSymbol: 17, (Sos(1, 0, 63, 0, 0), [0x00, 0x00, 0x00, 0x00]));
 
         // Act and Assert
-        Assert.Throws<InvalidDataException>(() => JpegCodec.Load(new MemoryStream(jpeg)));
+        using var stream = new MemoryStream(jpeg);
+        Assert.Throws<InvalidDataException>(() => JpegCodec.Load(stream));
     }
 }

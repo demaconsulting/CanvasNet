@@ -39,7 +39,7 @@ internal static class CorpusReplay
     /// <returns>The path of the corpus folder of the target.</returns>
     internal static string TestFolder(string target)
     {
-        return Path.Combine(AppContext.BaseDirectory, "Fuzz", "Corpus", target);
+        return Path.Join(AppContext.BaseDirectory, "Fuzz", "Corpus", target);
     }
 
     /// <summary>
@@ -50,17 +50,7 @@ internal static class CorpusReplay
     /// <returns>One description (the file name, the exception type, and its message) per defect found.</returns>
     internal static IReadOnlyList<string> Run(FuzzTargetAction action, IEnumerable<string> paths)
     {
-        var failures = new List<string>();
-        foreach (var path in paths)
-        {
-            var failure = RunOne(action, path);
-            if (failure != null)
-            {
-                failures.Add(failure);
-            }
-        }
-
-        return failures;
+        return [.. paths.Select(path => RunOne(action, path)).OfType<string>()];
     }
 
     /// <summary>
@@ -77,9 +67,11 @@ internal static class CorpusReplay
             action(data);
             return null;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Every exception that escapes a target is a finding; the stack trace says where it came from
+            // Catching everything is the purpose of a replay reporter: every exception that escapes a target is a finding,
+            // and the stack trace says where it came from. Memory exhaustion is the one exception that is not reported for
+            // one input: continuing under memory pressure would hide it, so it ends the replay.
             return $"{Path.GetFileName(path)}: {ex}";
         }
     }

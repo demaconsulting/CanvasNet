@@ -61,6 +61,10 @@ $HangTimeoutSeconds = 10
 $RssLimitMb = 2048
 $HeapHardLimit = '0x60000000'
 
+# The assemblies of the publish folder that may fail to instrument because they hold no instrumentable IL (for example a
+# resource-only or ready-to-run image); every other assembly that is not under test must instrument too. Empty today.
+$NotInstrumentable = @()
+
 # The longest input per target, in bytes; the seeds of every target are shorter
 $MaxLenByTarget = @{ codecs = 65536; svg = 65536; office = 262144; fonts = 393216; pdf = 131072 }
 
@@ -148,9 +152,16 @@ function Build-Harness {
             dotnet sharpfuzz $_.FullName *> $null
             [pscustomobject]@{ Name = $_.Name; Exit = $LASTEXITCODE }
         }
-        $failed = $results | Where-Object { $_.Exit -ne 0 } | ForEach-Object { $_.Name }
-        Write-Host "Instrumented $(@($results).Count - @($failed).Count) assemblies; not instrumentable (no code to cover): $($failed -join ', ')"
-        if ($failed -contains 'DemaConsulting.CanvasNet.dll') { throw 'The CanvasNet core assembly could not be instrumented' }
+        $failed = @($results | Where-Object { $_.Exit -ne 0 } | ForEach-Object { $_.Name })
+        Write-Host "Instrumented $(@($results).Count - $failed.Count) assemblies."
+
+        # A fuzz run over code that reports no coverage is blind, so a failure to instrument an assembly under test stops
+        # the run. Only an assembly that is expected to have no instrumentable IL may fail; the allow-list is explicit.
+        $required = $failed | Where-Object { $_ -like 'DemaConsulting.CanvasNet*.dll' -or $_ -like 'DemaConsulting.PdfKit*.dll' }
+        if ($required) { throw "These assemblies under test could not be instrumented: $($required -join ', ')" }
+        $unexpected = $failed | Where-Object { $_ -notin $NotInstrumentable }
+        if ($unexpected) { throw "These assemblies could not be instrumented and are not on the allow-list (`$NotInstrumentable in fuzz/run.ps1): $($unexpected -join ', ')" }
+        if ($failed) { Write-Host "Not instrumentable (allow-listed, no IL to cover): $($failed -join ', ')" }
     }
     finally {
         Pop-Location
