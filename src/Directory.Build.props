@@ -29,7 +29,7 @@
        under the owner AND policy). System.Numerics.Tensors is a runtime dependency of the core library, so every package
        that references the core resolves it too. -->
   <ItemGroup Label="Reviewed license conclusions (decided 2026-12-17)">
-    <SbomMarkConclude Include="System.Numerics.Tensors" Version="[10.0.0, 11.0.0)" Declared="MIT"
+    <SbomMarkConclude Include="System.Numerics.Tensors" Version="[11.0.0, 12.0.0)" Declared="MIT"
                       License="MIT AND BSD-3-Clause" Reason="nuspec MIT; aocl-libm-ose BSD-3-Clause code; decided 2026-12-17 under owner AND policy" />
   </ItemGroup>
 
