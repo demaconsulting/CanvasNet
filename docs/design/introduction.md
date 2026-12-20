@@ -2175,7 +2175,7 @@ line, not referenced as a library, and therefore has no baseline.
   (the API added or changed since), both starting with `#nullable enable` and listing one symbol per line, sorted
   case-insensitively. They are `AdditionalFiles` of the project, and the project references
   `Microsoft.CodeAnalysis.PublicApiAnalyzers` as a private build-time analyzer (`PrivateAssets` `all`), like the other
-  analyzers. Before the first stable release (0.3.0) everything is in the unshipped file; a library that exposes no
+  analyzers. Before the first stable release everything is in the unshipped file; a library that exposes no
   public API (`DemaConsulting.CanvasNet.Layout`, which its siblings reach through `InternalsVisibleTo`) has two files
   with only the header, which fails the build if a public type appears by accident.
 - **Enforcement.** The projects build with warnings as errors, so `RS0016` (a public symbol that is not in the baseline)

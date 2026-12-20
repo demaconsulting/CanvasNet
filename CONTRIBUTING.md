@@ -152,7 +152,7 @@ the public API is always a deliberate edit of the baseline that shows up in revi
 - `PublicAPI.Shipped.txt` is the API of the last release. It is never edited by hand except at a release.
 - `PublicAPI.Unshipped.txt` is the API added or changed since the last release. Add a line for a new public member,
   delete the line of a removed one, and replace the line of a changed one (a changed signature is a removal plus an
-  addition). Until the first stable release (0.3.0) the whole API is in the unshipped file.
+  addition). Until the first stable release the whole API is in the unshipped file.
 - To get the exact lines, build the project: each `RS0016` warning names the symbol, and the IDE quick fix
   ("Add to public API baseline files") writes the line in the right format. Keep each file sorted case-insensitively
   and start it with `#nullable enable`.
