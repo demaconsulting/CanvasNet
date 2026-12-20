@@ -383,6 +383,18 @@ internal static partial class SvgRenderSupport
         }
 
         /// <summary>
+        ///     Records a rejected charge without charging anything: the final walk of a render with position bindings declines a
+        ///     request that the dry run's budget declined, and counts it as the dry run did.
+        /// </summary>
+        public void RecordRejection()
+        {
+            if (_diagnostics != null)
+            {
+                _diagnostics.BudgetRejections++;
+            }
+        }
+
+        /// <summary>
         ///     The maximum combined "primitive count times filter-region pixel area" work this
         ///     codec will evaluate, across every filter application, for a single <c>Load</c>
         ///     call. 50,000,000 is exactly 10 times <see cref="MaxFilterPrimitiveWorkUnits"/> (the

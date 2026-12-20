@@ -3,6 +3,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.ImageSources;
+using DemaConsulting.CanvasNet.Positions;
 using DemaConsulting.CanvasNet.Svg.Model;
 using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 
@@ -142,29 +143,27 @@ internal static partial class SvgModelRenderer
         var scope = new Scope(0, -1, new GeometryWorkBudget());
         try
         {
-            // The bindings are resolved first, so the elements they position are painted at their bound coordinates
-            if (HasPositionBindings(document))
-            {
-                ResolvePositionBindings(rootState, fitTransform, context);
-            }
+            // The bindings are resolved first, so the elements they position are painted at their bound coordinates; the
+            // resolution is a dry run of the whole walk, so each bound image is admitted exactly where paint order admits it
+            var bindings = HasPositionBindings(document) ? ResolvePositionBindings(rootState, fitTransform, context, options) : null;
 
             // The root is a container like any other: its opacity, clip-path, mask, and filter apply to its content as one
             // group, in the user space the viewBox makes (the scope starts one level above zero so that its children are at
             // the depth they always were)
             RenderGroupElement(root, root.Children, rootState, fitTransform, context, scope);
 
+            if (bindings is not null)
+            {
+                ReportPositionBindings(bindings, context);
+            }
+
             context.Hints?.Report();
             context.Unsupported?.Report();
         }
         finally
         {
-            // The pictures a binding loaded are owned by the render
-            foreach (var preloaded in context.PreloadedImages.Values)
-            {
-                preloaded?.Dispose();
-            }
-
-            context.PreloadedImages.Clear();
+            // The pictures the dry run resolved are owned by the render
+            context.Replay?.Dispose();
         }
     }
 
@@ -323,11 +322,15 @@ internal static partial class SvgModelRenderer
         /// <param name="surface">The pixel target.</param>
         /// <param name="options">The load options, or <see langword="null"/>.</param>
         /// <param name="diagnostics">The optional work-counter sink.</param>
-        public Context(SvgDocument document, Surface surface, SvgLoadOptions? options, RenderDiagnostics? diagnostics)
+        /// <param name="dryRun">
+        ///     Whether this is the dry run of the position bindings: it reports nothing to the host (no hint, no unsupported
+        ///     feature, no binding), so only the resolver and the budgets observe it.
+        /// </param>
+        public Context(SvgDocument document, Surface surface, SvgLoadOptions? options, RenderDiagnostics? diagnostics, bool dryRun = false)
         {
             Document = document;
             Surface = surface;
-            _shared = new SharedState(options, diagnostics);
+            _shared = new SharedState(options, diagnostics, dryRun);
         }
 
         /// <summary>Initializes a new instance of the <see cref="Context"/> class over another surface.</summary>
@@ -377,8 +380,21 @@ internal static partial class SvgModelRenderer
         /// <summary>Gets the host's position-binding handler, or <see langword="null"/>.</summary>
         public Action<SvgPositionBinding>? BindingHandler => _shared.BindingHandler;
 
-        /// <summary>Gets the pictures that bindings loaded, by <c>image</c>; <see langword="null"/> for one that is not drawn.</summary>
-        public Dictionary<SvgNode, Surface?> PreloadedImages => _shared.PreloadedImages;
+        /// <summary>Gets or sets the pictures the dry run resolved, replayed by the final walk; <see langword="null"/> without bindings.</summary>
+        public ImageReplay? Replay
+        {
+            get => _shared.Replay;
+            set => _shared.Replay = value;
+        }
+
+        /// <summary>Gets the selectors the dry run asks each bound image for.</summary>
+        public Dictionary<SvgNode, PositionSelection> BoundImages => _shared.BoundImages;
+
+        /// <summary>Gets what the dry run learned about each bound image that paint order admitted.</summary>
+        public Dictionary<SvgNode, BoundPicture> BoundPictures => _shared.BoundPictures;
+
+        /// <summary>Gets the images the final walk drew.</summary>
+        public HashSet<SvgNode> DrawnImages => _shared.DrawnImages;
 
         /// <summary>Gets the elements that bindings rewrote, by the node they replace.</summary>
         public Dictionary<SvgNode, SvgNode> Overrides => _shared.Overrides;
@@ -406,29 +422,39 @@ internal static partial class SvgModelRenderer
     /// <summary>What every context of one render shares.</summary>
     /// <param name="options">The load options, or <see langword="null"/>.</param>
     /// <param name="diagnostics">The optional work-counter sink.</param>
-    private sealed class SharedState(SvgLoadOptions? options, RenderDiagnostics? diagnostics)
+    /// <param name="dryRun">Whether this is the dry run of the position bindings, which reports nothing to the host.</param>
+    private sealed class SharedState(SvgLoadOptions? options, RenderDiagnostics? diagnostics, bool dryRun)
     {
         /// <summary>Gets or sets the number of nodes visited so far.</summary>
         public int TotalElements { get; set; }
 
         /// <summary>Gets the arrowhead hint collector, or <see langword="null"/>.</summary>
-        public ArrowheadHintCollector? Hints { get; } = options?.HintHandler is { } handler ? new ArrowheadHintCollector(handler) : null;
+        public ArrowheadHintCollector? Hints { get; } = !dryRun && options?.HintHandler is { } handler ? new ArrowheadHintCollector(handler) : null;
 
         /// <summary>The parent of each node, built on first use because few documents need it.</summary>
         private Dictionary<SvgNode, SvgNode>? _parents;
 
         /// <summary>Gets the host's position-binding handler, or <see langword="null"/>.</summary>
-        public Action<SvgPositionBinding>? BindingHandler { get; } = options?.BindingHandler;
+        public Action<SvgPositionBinding>? BindingHandler { get; } = dryRun ? null : options?.BindingHandler;
 
-        /// <summary>Gets the pictures that bindings loaded, keyed by reference.</summary>
-        public Dictionary<SvgNode, Surface?> PreloadedImages { get; } = new(ReferenceEqualityComparer.Instance);
+        /// <summary>Gets or sets the pictures the dry run resolved, replayed by the final walk.</summary>
+        public ImageReplay? Replay { get; set; }
+
+        /// <summary>Gets the selectors the dry run asks each bound image for, keyed by reference.</summary>
+        public Dictionary<SvgNode, PositionSelection> BoundImages { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets what the dry run learned about each bound image that paint order admitted, keyed by reference.</summary>
+        public Dictionary<SvgNode, BoundPicture> BoundPictures { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets the images the final walk drew, by reference.</summary>
+        public HashSet<SvgNode> DrawnImages { get; } = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>Gets the elements that bindings rewrote, keyed by the node they replace.</summary>
         public Dictionary<SvgNode, SvgNode> Overrides { get; } = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>Gets the collector of the features that are not drawn, or <see langword="null"/>.</summary>
         public UnsupportedFeatureCollector? Unsupported { get; } =
-            options?.UnsupportedFeatureHandler is { } handler ? new UnsupportedFeatureCollector(handler) : null;
+            !dryRun && options?.UnsupportedFeatureHandler is { } handler ? new UnsupportedFeatureCollector(handler) : null;
 
         /// <summary>Enumerates the elements that contain a node, nearest first.</summary>
         /// <param name="document">The document.</param>

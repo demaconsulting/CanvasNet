@@ -1,4 +1,5 @@
 using System.Numerics;
+using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Positions;
@@ -93,46 +94,88 @@ internal static partial class SvgModelRenderer
 
     /// <summary>
     ///     Resolves every position binding of the document before it is painted: lays out the elements that are painted in
-    ///     place, checks each binding, loads each bound image once, matches the selectors, and reports every binding.
+    ///     place, checks each binding, then dry-runs the whole walk so that each bound image is loaded once, exactly where
+    ///     paint order admits it, and matches the selectors against what the dry run loaded.
     /// </summary>
     /// <param name="rootState">The root's cascaded state.</param>
     /// <param name="fitTransform">The transform that fits the viewBox onto the surface.</param>
-    /// <param name="context">The render context.</param>
-    private static void ResolvePositionBindings(ModelState rootState, Matrix3x2 fitTransform, Context context)
+    /// <param name="context">The render context of the final walk, which receives the rewritten elements and the replay.</param>
+    /// <param name="options">The load options, from which the dry run is made.</param>
+    /// <returns>The bindings, in document order, to be reported once the final walk is done.</returns>
+    /// <remarks>
+    ///     <para>
+    ///     The budgets (the shared effects work and the resolver's request charge) are charged where paint order reaches an
+    ///     image, so the pictures and the effects a document gets do not depend on its bindings. A binding wants the
+    ///     position of an image that may come after the elements it positions, so the answer cannot be had during one walk.
+    ///     The dry run is a complete walk onto a scratch surface with its own budgets and no report to the host; every
+    ///     resolver result it gets is kept (<see cref="ImageReplay"/>), and the final walk, which paints with the rewritten
+    ///     elements, takes each result back at the same request instead of asking the host again. Only a document with a
+    ///     binding that passed its checks pays for the second walk.
+    ///     </para>
+    /// </remarks>
+    private static List<BindingWork> ResolvePositionBindings(ModelState rootState, Matrix3x2 fitTransform, Context context, SvgLoadOptions? options)
     {
         var layout = BuildBindingLayout(context.Document.Root, rootState, fitTransform);
         var referenced = CollectReferencedNodes(context);
 
         // Every attribute of the namespace of every element, in document order
         var works = new List<BindingWork>();
-        var elementIndex = 0;
-        foreach (var node in DocumentOrder(context.Document.Root))
+        var annotated = DocumentOrder(context.Document.Root)
+            .Select((node, index) => (Node: node, Index: index, Binding: context.Document.Notes.BindingOf(node)))
+            .Where(element => element.Binding is not null);
+        foreach (var (node, elementIndex, binding) in annotated)
         {
-            if (context.Document.Notes.BindingOf(node) is { } binding)
+            foreach (var (name, value) in binding!.Attributes)
             {
-                foreach (var (name, value) in binding.Attributes)
-                {
-                    var work = new BindingWork { Element = node, Name = name, Value = value, Prefix = "cn", Index = elementIndex };
-                    CheckBinding(work, layout, referenced, context);
-                    works.Add(work);
-                }
+                var work = new BindingWork { Element = node, Name = name, Value = value, Prefix = "cn", Index = elementIndex };
+                CheckBinding(work, layout, referenced, context);
+                works.Add(work);
             }
-
-            elementIndex++;
         }
 
-        // Each image is loaded once, for all the bindings that name it
+        // Each image is asked for once, for all the bindings that name it
+        var groups = new List<BoundImage>();
         foreach (var group in works.Where(w => w.Code is null).GroupBy<BindingWork, SvgImage>(w => w.Image!, ReferenceEqualityComparer.Instance))
         {
-            ResolveImageBindings(group.Key, [.. group], layout[group.Key], layout, context);
+            if (PrepareImageBindings(group.Key, [.. group], layout[group.Key], context) is { } prepared)
+            {
+                groups.Add(prepared);
+            }
         }
 
-        if (context.BindingHandler is { } handler)
+        if (groups.Count > 0)
         {
-            foreach (var work in works)
+            ResolveBoundImages(groups, layout, rootState, fitTransform, context, options);
+        }
+
+        return works;
+    }
+
+    /// <summary>Reports every binding, in document order, to the host's handler.</summary>
+    /// <param name="works">The bindings.</param>
+    /// <param name="context">The render context of the final walk.</param>
+    /// <remarks>
+    ///     A binding whose image the final walk did not draw, though the dry run did, is unavailable. That needs the bound
+    ///     element's own effects to charge a different amount at its bound coordinates than at the written ones (an
+    ///     exhausted budget, and a filter, a mask, or a clip path on the element), so it is rare; the element stays where it
+    ///     was painted.
+    /// </remarks>
+    private static void ReportPositionBindings(List<BindingWork> works, Context context)
+    {
+        if (context.BindingHandler is not { } handler)
+        {
+            return;
+        }
+
+        foreach (var work in works)
+        {
+            if (work.Point is not null && !context.DrawnImages.Contains(work.Image!))
             {
-                handler(ToBindingReport(work));
+                work.Point = null;
+                work.Fail(SvgPositionBinding.UnavailableCode, $"the image '{work.ImageId}' was not drawn once the bound elements were painted (the work budget of the render is used up)");
             }
+
+            handler(ToBindingReport(work));
         }
     }
 
@@ -299,18 +342,109 @@ internal static partial class SvgModelRenderer
     private static bool IsReferenced(SvgNode node, HashSet<SvgNode> referenced, Context context) =>
         referenced.Contains(node) || context.AncestorsOf(node).Any(referenced.Contains);
 
-    /// <summary>Resolves the bindings that name one image: loads it once, then matches each selector.</summary>
+    /// <summary>A bound image and the bindings that name it, ready for the dry run.</summary>
+    /// <param name="Image">The image.</param>
+    /// <param name="Works">The checked bindings that name it, all with a selector within the limit.</param>
+    /// <param name="Selection">The union of their selectors, as the resolver is asked for it.</param>
+    private sealed record BoundImage(SvgImage Image, List<BindingWork> Works, PositionSelection Selection);
+
+    /// <summary>Where the painter placed a bound image: its box in local units.</summary>
+    /// <param name="X">The placement x.</param>
+    /// <param name="Y">The placement y.</param>
+    /// <param name="Width">The placement width.</param>
+    /// <param name="Height">The placement height.</param>
+    private readonly record struct BoundPlacement(float X, float Y, float Width, float Height);
+
+    /// <summary>What the dry run learned about a bound image that paint order admitted.</summary>
+    /// <param name="Resolution">The resolver's answer, or <see langword="null"/> when it gave nothing or the budget declined it.</param>
+    /// <param name="Placement">Where the painter placed the image.</param>
+    private readonly record struct BoundPicture(ImageResolution? Resolution, BoundPlacement Placement);
+
+    /// <summary>
+    ///     What the resolver was asked, and what it gave, during the dry run: the final walk takes each answer back where paint
+    ///     order reaches the image, so the host is asked once per request (the resolvers count what they load against their
+    ///     own limits), and a request the dry run did not admit stays declined, so which images are drawn does not depend on
+    ///     the bindings. The render owns the pictures until its end; they are bounded by the work budget of the render.
+    /// </summary>
+    private sealed class ImageReplay : IDisposable
+    {
+        /// <summary>The recorded answers, by image and requested size, in the order the dry run asked.</summary>
+        private readonly Dictionary<SvgNode, Dictionary<(int Width, int Height), Queue<Surface?>>> _recorded = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The pictures the render owns.</summary>
+        private readonly HashSet<Surface> _owned = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets or sets a value indicating whether the dry run is over and the final walk replays it.</summary>
+        public bool Replaying { get; set; }
+
+        /// <summary>Records the answer to a request of the dry run.</summary>
+        /// <param name="image">The image.</param>
+        /// <param name="width">The requested width in device pixels.</param>
+        /// <param name="height">The requested height in device pixels.</param>
+        /// <param name="surface">The picture, which the render now owns, or <see langword="null"/> when none is drawn.</param>
+        public void Record(SvgNode image, int width, int height, Surface? surface)
+        {
+            if (!_recorded.TryGetValue(image, out var bySize))
+            {
+                _recorded[image] = bySize = [];
+            }
+
+            if (!bySize.TryGetValue((width, height), out var queue))
+            {
+                bySize[(width, height)] = queue = new Queue<Surface?>();
+            }
+
+            if (surface is not null)
+            {
+                _owned.Add(surface);
+            }
+
+            queue.Enqueue(surface);
+        }
+
+        /// <summary>Tells whether the dry run made, and the final walk has not yet replayed, a request.</summary>
+        /// <param name="image">The image.</param>
+        /// <param name="width">The requested width in device pixels.</param>
+        /// <param name="height">The requested height in device pixels.</param>
+        /// <returns><see langword="true"/> when the final walk may make the request.</returns>
+        public bool Has(SvgNode image, int width, int height) =>
+            _recorded.TryGetValue(image, out var bySize) && bySize.TryGetValue((width, height), out var queue) && queue.Count > 0;
+
+        /// <summary>Takes the next recorded answer.</summary>
+        /// <param name="image">The image.</param>
+        /// <param name="width">The requested width in device pixels.</param>
+        /// <param name="height">The requested height in device pixels.</param>
+        /// <returns>The picture, or <see langword="null"/> when none is drawn.</returns>
+        public Surface? Take(SvgNode image, int width, int height) => _recorded[image][(width, height)].Dequeue();
+
+        /// <summary>Tells whether the render owns a picture, so the image path must not release it.</summary>
+        /// <param name="surface">The picture.</param>
+        /// <returns><see langword="true"/> for a picture the dry run recorded.</returns>
+        public bool Owns(Surface surface) => _owned.Contains(surface);
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            _recorded.Clear();
+            foreach (var surface in _owned)
+            {
+                surface.Dispose();
+            }
+
+            _owned.Clear();
+        }
+    }
+
+    /// <summary>
+    ///     Prepares the bindings that name one image: numbers the selectors, limits them, and checks that the painter would
+    ///     paint the image at all (the plan it makes before it looks at the reference; nothing is charged).
+    /// </summary>
     /// <param name="image">The image.</param>
     /// <param name="works">The checked bindings that name it.</param>
     /// <param name="imageLayout">The layout of the image.</param>
-    /// <param name="layout">The elements painted in place.</param>
     /// <param name="context">The render context.</param>
-    private static void ResolveImageBindings(
-        SvgImage image,
-        List<BindingWork> works,
-        BindingLayout imageLayout,
-        Dictionary<SvgNode, BindingLayout> layout,
-        Context context)
+    /// <returns>The image ready for the dry run, or <see langword="null"/> when none of its bindings can be resolved.</returns>
+    private static BoundImage? PrepareImageBindings(SvgImage image, List<BindingWork> works, BindingLayout imageLayout, Context context)
     {
         // The selectors of the image are numbered once; only a bounded number are sent to the resolver
         var texts = works.Select(w => w.Selector!.Text).Distinct(StringComparer.Ordinal).ToList();
@@ -323,92 +457,162 @@ internal static partial class SvgModelRenderer
         var selection = PositionSelection.Parse(texts.Take(PositionSelection.MaxSelectors));
 
         // The image must be painted at all for its positions to mean anything
-        if (PlanImagePaint(image, imageLayout.State, imageLayout.Transform, context, suppressEffects: false) is not { } plan)
+        if (PlanImagePaint(image, imageLayout.State, imageLayout.Transform, context, suppressEffects: false) is null)
         {
             works.ForEach(w => w.Fail(
                 SvgPositionBinding.UnavailableCode,
                 $"the image '{w.ImageId}' is not painted (its size, transform, filter or mask region leaves nothing to draw)"));
-            return;
+            return null;
         }
 
-        var resolution = LoadBoundImage(image, plan.Width, plan.Height, imageLayout.Transform, selection, context, out var problem);
-        if (resolution is null)
+        return new BoundImage(image, works, selection);
+    }
+
+    /// <summary>
+    ///     Dry-runs the walk onto a scratch surface, with the bound images asked for their positions where paint order
+    ///     reaches them, then matches each binding against what the dry run learned and rewrites the receiving elements.
+    /// </summary>
+    /// <param name="groups">The bound images.</param>
+    /// <param name="layout">The elements painted in place.</param>
+    /// <param name="rootState">The root's cascaded state.</param>
+    /// <param name="fitTransform">The transform that fits the viewBox onto the surface.</param>
+    /// <param name="context">The render context of the final walk.</param>
+    /// <param name="options">The load options.</param>
+    private static void ResolveBoundImages(
+        List<BoundImage> groups,
+        Dictionary<SvgNode, BindingLayout> layout,
+        ModelState rootState,
+        Matrix3x2 fitTransform,
+        Context context,
+        SvgLoadOptions? options)
+    {
+        // The dry run has its own counters, budgets, and caches, and reports nothing; only the host's resolver sees it. The
+        // replay is owned by the final context from here on, so it is released whichever way the walks end
+        var replay = new ImageReplay();
+        context.Replay = replay;
+        using var scratch = new Surface(context.Surface.Width, context.Surface.Height);
+        var dry = new Context(context.Document, scratch, options, null, dryRun: true) { Replay = replay };
+        foreach (var group in groups)
         {
-            works.ForEach(w => w.Fail(SvgPositionBinding.UnavailableCode, problem!));
-            return;
+            dry.BoundImages[group.Image] = group.Selection;
         }
 
-        if (resolution.Positions is not { } positions)
+        var root = context.Document.Root;
+        RenderGroupElement(root, root.Children, rootState, fitTransform, dry, new Scope(0, -1, new GeometryWorkBudget()));
+        replay.Replaying = true;
+
+        foreach (var group in groups)
         {
-            works.ForEach(w => w.Fail(SvgPositionBinding.UnsupportedCode, $"the source of the image '{w.ImageId}' reports no positions"));
-            return;
+            if (!dry.BoundPictures.TryGetValue(group.Image, out var picture))
+            {
+                group.Works.ForEach(w => w.Fail(
+                    SvgPositionBinding.UnavailableCode,
+                    $"the image '{w.ImageId}' is not drawn: it is hidden, or the work budget of the render is used up before paint order reaches it"));
+            }
+            else if (picture.Resolution is not { } resolution)
+            {
+                group.Works.ForEach(w => w.Fail(SvgPositionBinding.UnavailableCode, "the image was not drawn (see the warnings about the image)"));
+            }
+            else if (resolution.Positions is not { } positions)
+            {
+                group.Works.ForEach(w => w.Fail(SvgPositionBinding.UnsupportedCode, $"the source of the image '{w.ImageId}' reports no positions"));
+            }
+            else
+            {
+                MatchImageBindings(group, resolution, positions, picture.Placement, layout, context);
+            }
         }
+    }
 
-        // The same transform the painter will use for the picture
+    /// <summary>Matches the bindings of one image against its positions.</summary>
+    /// <param name="group">The image and its bindings.</param>
+    /// <param name="resolution">The resolver's answer.</param>
+    /// <param name="positions">The positions of the picture.</param>
+    /// <param name="placement">Where the painter placed the image.</param>
+    /// <param name="layout">The elements painted in place.</param>
+    /// <param name="context">The render context.</param>
+    private static void MatchImageBindings(
+        BoundImage group,
+        ImageResolution resolution,
+        IReadOnlyList<ImagePosition> positions,
+        BoundPlacement placement,
+        Dictionary<SvgNode, BindingLayout> layout,
+        Context context)
+    {
+        // The same transform the painter uses for the picture. The image's transform is the one of the layout, in the space of
+        // the target: the transform the painter has while it paints is relative to the offscreen layer of an enclosing group
+        // that has a clip-path, mask, filter or opacity, so it is not used here
         var surface = resolution.Surface;
         var fit = ComputePreserveAspectRatioFit(
-            Vector2.Zero, new Vector2(surface.Width, surface.Height), plan.Width, plan.Height, ToCodecAspectRatio(image.AspectRatio));
-        var imageToDevice = Affine.From(fit) * Affine.From(Matrix3x2.CreateTranslation(plan.X, plan.Y)) * Affine.From(imageLayout.Transform);
-        foreach (var work in works)
+            Vector2.Zero, new Vector2(surface.Width, surface.Height), placement.Width, placement.Height, ToCodecAspectRatio(group.Image.AspectRatio));
+        var imageToDevice = Affine.From(fit) * Affine.From(Matrix3x2.CreateTranslation(placement.X, placement.Y)) * Affine.From(layout[group.Image].Transform);
+        foreach (var work in group.Works)
         {
             MatchBinding(work, positions, resolution.PositionsTruncated, imageToDevice, layout[work.Element].Transform, context);
         }
     }
 
     /// <summary>
-    ///     Loads a bound image through the host resolver, once, at the device size the painter would request, and keeps the
-    ///     surface (or the fact that there is none) for the painter.
+    ///     Asks the host for a picture during the dry run and records the answer; a bound image is asked for its positions
+    ///     with the union of the selectors of its bindings, and what the dry run learned about it is kept for the matching.
     /// </summary>
     /// <param name="image">The image.</param>
-    /// <param name="width">The placement width in local units.</param>
-    /// <param name="height">The placement height in local units.</param>
-    /// <param name="transform">The image's accumulated transform.</param>
-    /// <param name="selection">The union of the selectors of its bindings.</param>
-    /// <param name="context">The render context.</param>
-    /// <param name="problem">Why nothing was loaded, when the result is <see langword="null"/>.</param>
-    /// <returns>The picture and its positions, or <see langword="null"/> when the picture is not drawn.</returns>
+    /// <param name="href">The trimmed reference.</param>
+    /// <param name="placement">Where the painter places the image.</param>
+    /// <param name="pixelWidth">The requested width in device pixels.</param>
+    /// <param name="pixelHeight">The requested height in device pixels.</param>
+    /// <param name="resolver">The host's resolver.</param>
+    /// <param name="replay">The record of the dry run.</param>
+    /// <param name="context">The context of the dry run.</param>
+    /// <returns>The picture, owned by the replay, or <see langword="null"/> when none is drawn.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the resolver throws a <see cref="FormatException"/>.</exception>
-    private static ImageResolution? LoadBoundImage(
+    private static Surface? RecordResolvedImage(
         SvgImage image,
-        float width,
-        float height,
-        Matrix3x2 transform,
-        PositionSelection selection,
-        Context context,
-        out string? problem)
+        string href,
+        BoundPlacement placement,
+        int pixelWidth,
+        int pixelHeight,
+        IImageResolver resolver,
+        ImageReplay replay,
+        Context context)
     {
-        // The painter asks nothing again for this image, whatever the outcome
-        context.PreloadedImages[image] = null;
-
-        var (pixelWidth, pixelHeight) = ComputeImageDevicePixels(width, height, transform);
-        if (!context.FilterBudget.TryCharge(((long)pixelWidth * pixelHeight) + ResolverCallOverheadUnits))
+        Surface? surface;
+        if (context.BoundImages.TryGetValue(image, out var selection) && resolver is IImagePositionResolver positionResolver)
         {
-            problem = "the work budget of the render is used up, so the image is not drawn";
-            return null;
+            ImageResolution? resolution;
+            try
+            {
+                resolution = positionResolver.ResolveWithPositions(href, pixelWidth, pixelHeight, selection);
+            }
+            catch (FormatException ex)
+            {
+                throw new InvalidOperationException("The SVG image resolver threw a FormatException.", ex);
+            }
+
+            surface = ChargeResolvedExcess(resolution?.Surface, pixelWidth, pixelHeight, context.FilterBudget);
+            context.BoundPictures.TryAdd(image, new BoundPicture(surface is null ? null : resolution, placement));
+        }
+        else
+        {
+            surface = InvokeImageResolver(resolver, context.FilterBudget, href, pixelWidth, pixelHeight);
         }
 
-        ImageResolution? resolution;
-        try
-        {
-            resolution = ((IImagePositionResolver)context.ImageResolver!).ResolveWithPositions(
-                image.Href!.Value.Raw.Trim(), pixelWidth, pixelHeight, selection);
-        }
-        catch (FormatException ex)
-        {
-            throw new InvalidOperationException("The SVG image resolver threw a FormatException.", ex);
-        }
-
-        var surface = ChargeResolvedExcess(resolution?.Surface, pixelWidth, pixelHeight, context.FilterBudget);
-        if (surface is null)
-        {
-            problem = "the image was not drawn (see the warnings about the image)";
-            return null;
-        }
-
-        context.PreloadedImages[image] = surface;
-        problem = null;
-        return resolution;
+        replay.Record(image, pixelWidth, pixelHeight, surface);
+        return surface;
     }
+
+    /// <summary>
+    ///     Replays a request of the dry run where paint order reaches the image: the recorded picture is the one the
+    ///     positions of a bound image come from, and an oversized one is charged again.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="pixelWidth">The requested width in device pixels.</param>
+    /// <param name="pixelHeight">The requested height in device pixels.</param>
+    /// <param name="replay">The record of the dry run.</param>
+    /// <param name="budget">The shared effects budget of the final walk.</param>
+    /// <returns>The picture, owned by the replay, or <see langword="null"/> when none is drawn.</returns>
+    private static Surface? ReplayResolvedImage(SvgImage image, int pixelWidth, int pixelHeight, ImageReplay replay, FilterWorkBudget budget) =>
+        ChargeResolvedExcess(replay.Take(image, pixelWidth, pixelHeight), pixelWidth, pixelHeight, budget, disposeOnDecline: false);
 
     /// <summary>Matches one binding against the positions of its picture and, on a match, rewrites the receiving element.</summary>
     /// <param name="work">The binding.</param>
