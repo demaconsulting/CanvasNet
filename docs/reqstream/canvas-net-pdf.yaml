@@ -153,6 +153,7 @@ sections:
           - CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback
           - CanvasNetPdf-PdfDocument-UnreadableColorSpaceSkipsPaint
           - CanvasNetPdf-PdfDocument-ColorSpaceSelfReferenceSkipsPaint
+          - CanvasNetPdf-PdfDocument-CyclicColorSpacesEndCleanly
           - CanvasNetPdf-PdfDocument-TransparencyGroupMalformedGeometry
           - CanvasNetPdf-PdfDocument-UnsupportedFilterSkipped
           - CanvasNetPdf-PdfDocument-SymbolicFontSkipped

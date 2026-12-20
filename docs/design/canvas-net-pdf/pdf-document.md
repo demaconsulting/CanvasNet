@@ -350,6 +350,16 @@ These readers throw `InvalidDataException` for malformed input and `UnsupportedI
 unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
 (see *Leniency and the Fail-Closed Boundary*).
 
+Every nested color-space resolution (a name looked up in `/Resources/ColorSpace`, an `ICCBased` `/Alternate`, an
+`Indexed` base, a `Separation`/`DeviceN` alternate, a `Pattern` base) goes through one guarded resolver. It counts the
+nesting depth against a limit of 32, and it keeps the set of color-space values being resolved on the current path, so
+a color space that refers back to itself, directly or through a cycle, is caught at the first repeat. Either failure is
+an `InvalidDataException`, which the adapter notes as malformed data and skips (the name-cycle case above). One case is
+not a failure: an `ICCBased` `/Alternate` that cycles or nests too deeply counts as "no usable /Alternate", and the
+space resolves to the device space implied by `/N`. Functions (including stitching functions that refer to
+sub-functions), tiling patterns, soft-mask groups and Form XObjects have their own nesting limits; shading color spaces
+and soft-mask group `/CS` entries use the same guarded resolver.
+
 ### Inline Images (`PdfDocument.InlineImages.cs`)
 
 An inline image (`BI ... ID ... EI`) is painted by the same `KitPaintImage` as an image XObject. `BridgeInlineImage`
