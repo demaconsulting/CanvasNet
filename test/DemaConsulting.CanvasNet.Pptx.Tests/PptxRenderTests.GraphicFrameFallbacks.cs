@@ -59,14 +59,17 @@ public partial class PptxRenderTests
     [InlineData("direct")]
     [InlineData("inner")]
     [InlineData("outer")]
-    public void Render_OleFrameWithPreviewPicture_DrawsThePreviewInTheFrameRectangle(string layout)
+    public void PptxDocument_Render_OleFrameWithPreviewPicture_DrawsThePreviewInTheFrameRectangle(string layout)
     {
+        // Arrange: an OLE frame over the middle third, with a red preview
         using var stream = BuildRenderPackage(OleFrameXml(layout), media: ("png", "image/png", BuildPngBytes(Red)));
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act: strict mode, so a skip would throw
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { StrictUnsupportedElements = true, OnElementSkipped = skipped.Add });
 
+        // Assert: the preview fills the frame's rectangle and nothing else, and nothing is reported
         Assert.Equal(Red, surface[45, 30]);
         Assert.Equal(Red, surface[31, 1]);
         Assert.Equal(Red, surface[58, 58]);
@@ -77,15 +80,18 @@ public partial class PptxRenderTests
 
     /// <summary>Proves an OLE object with no preview picture is skipped and reported, and throws in strict mode.</summary>
     [Fact]
-    public void Render_OleFrameWithoutPreviewPicture_IsSkippedAndReported()
+    public void PptxDocument_Render_OleFrameWithoutPreviewPicture_IsSkippedAndReported()
     {
+        // Arrange: a red column, then an OLE frame with no preview
         using var stream = BuildRenderPackage(
             ColumnShapeXml(2, "Left", 0, 3048000, "FF0000") + OleFrameXml("direct", pictureXml: string.Empty));
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
+        // Assert: the frame is skipped and reported, the column is drawn, and strict mode throws
         Assert.Equal(Red, surface[10, 30]);
         AssertColumnUntouched(surface, 31, 58);
         var report = Assert.Single(skipped);
@@ -96,14 +102,17 @@ public partial class PptxRenderTests
 
     /// <summary>Proves a preview picture that cannot be decoded skips (and reports) the OLE frame - the fallback itself failed.</summary>
     [Fact]
-    public void Render_OleFrameWithUndecodablePreview_IsSkippedAndReported()
+    public void PptxDocument_Render_OleFrameWithUndecodablePreview_IsSkippedAndReported()
     {
+        // Arrange: a preview whose image bytes are not a PNG
         using var stream = BuildRenderPackage(OleFrameXml("outer"), media: ("png", "image/png", [1, 2, 3, 4]));
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
+        // Assert: nothing is drawn, and the frame is reported as malformed data
         AssertColumnUntouched(surface, 31, 58);
         var report = Assert.Single(skipped);
         Assert.Equal((PptxElementKind.GraphicFrame, "Worksheet", "pptx-invalid-data"), (report.Kind, report.Name, report.Feature));
@@ -111,8 +120,9 @@ public partial class PptxRenderTests
 
     /// <summary>Proves alternate content that is not an OLE object stays ignored, as before.</summary>
     [Fact]
-    public void Render_AlternateContentThatIsNotAnOleFrame_IsStillIgnored()
+    public void PptxDocument_Render_AlternateContentThatIsNotAnOleFrame_IsStillIgnored()
     {
+        // Arrange: alternate content holding an unsupported shape and a green fallback shape
         const string alternate =
             """
             <mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
@@ -124,8 +134,10 @@ public partial class PptxRenderTests
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
+        // Assert: neither branch is drawn or reported
         AssertColumnUntouched(surface, 0, 89);
         Assert.Empty(skipped);
     }
@@ -177,17 +189,20 @@ public partial class PptxRenderTests
         </dsp:sp>
         """;
 
-    /// <summary>Wraps shapes into a <c>dsp:drawing</c> part.</summary>
-    private static string DiagramDrawingXml(params string[] shapes) =>
+    /// <summary>Wraps shapes into a <c>dsp:drawing</c> part, with the given root group properties.</summary>
+    private static string DiagramDrawingXml(string rootGroupPropertiesXml, params string[] shapes) =>
         $"""
         <dsp:drawing xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{RelationshipRoot}">
           <dsp:spTree>
             <dsp:nvGrpSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvGrpSpPr/></dsp:nvGrpSpPr>
-            <dsp:grpSpPr/>
+            {rootGroupPropertiesXml}
             {string.Join("\n", shapes)}
           </dsp:spTree>
         </dsp:drawing>
         """;
+
+    /// <summary>A root group with no transform.</summary>
+    private const string EmptyRootGroup = "<dsp:grpSpPr/>";
 
     private const string SolidRedFill = """<a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>""";
     private const string SolidBlueFill = """<a:solidFill><a:srgbClr val="0000FF"/></a:solidFill>""";
@@ -205,18 +220,21 @@ public partial class PptxRenderTests
     ///     graphic frame's transform, drawn by the ordinary shape code, and nothing is reported.
     /// </summary>
     [Fact]
-    public void Render_SmartArtWithCachedDrawing_DrawsTheDrawingInsideTheFrame()
+    public void PptxDocument_Render_SmartArtWithCachedDrawing_DrawsTheDrawingInsideTheFrame()
     {
+        // Arrange: a red and a blue shape in opposite quarters of the frame
         var drawing = DiagramDrawingXml(
+            EmptyRootGroup,
             DiagramShapeXml("Red", 0, 0, 1524000, 3429000, "rect", SolidRedFill),
             DiagramShapeXml("Blue", 1524000, 3429000, 1524000, 3429000, "rect", SolidBlueFill));
         using var stream = BuildRenderPackage(SmartArtFrameXml(), extraSlideParts: SmartArtParts(SmartArtDataXml, drawing));
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act: strict mode, so a skip would throw
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { StrictUnsupportedElements = true, OnElementSkipped = skipped.Add });
 
-        // The frame starts at 3,048,000 EMU (pixel 30): red is its top-left quarter, blue its bottom-right quarter
+        // Assert: the frame starts at 3,048,000 EMU (pixel 30): red is its top-left quarter, blue its bottom-right
         Assert.Equal(Red, surface[37, 15]);
         Assert.Equal(Blue, surface[52, 45]);
         Assert.Equal(White, surface[37, 45]);
@@ -226,15 +244,71 @@ public partial class PptxRenderTests
     }
 
     /// <summary>
+    ///     Proves the drawing's root group transform maps the shapes' child space onto the frame: a root
+    ///     <c>grpSpPr/a:xfrm</c> with a 2x scale and a child origin offset places the same shapes as the identity case.
+    /// </summary>
+    [Fact]
+    public void PptxDocument_Render_SmartArtWithRootGroupTransform_MapsChildSpaceOntoTheFrame()
+    {
+        // Arrange: child space is half the frame's size and starts at x = 500,000, so the shapes' own
+        // coordinates are halved and shifted; the root transform must undo that
+        const string rootGroup =
+            """
+            <dsp:grpSpPr>
+              <a:xfrm><a:off x="0" y="0"/><a:ext cx="3048000" cy="6858000"/><a:chOff x="500000" y="0"/><a:chExt cx="1524000" cy="3429000"/></a:xfrm>
+            </dsp:grpSpPr>
+            """;
+        var drawing = DiagramDrawingXml(
+            rootGroup,
+            DiagramShapeXml("Red", 500000, 0, 762000, 1714500, "rect", SolidRedFill),
+            DiagramShapeXml("Blue", 1262000, 1714500, 762000, 1714500, "rect", SolidBlueFill));
+        using var stream = BuildRenderPackage(SmartArtFrameXml(), extraSlideParts: SmartArtParts(SmartArtDataXml, drawing));
+        using var document = PptxDocument.Open(stream);
+        var skipped = new List<PptxSkippedElement>();
+
+        // Act
+        using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { StrictUnsupportedElements = true, OnElementSkipped = skipped.Add });
+
+        // Assert: the same quarters as without a root transform
+        Assert.Equal(Red, surface[37, 15]);
+        Assert.Equal(Blue, surface[52, 45]);
+        Assert.Equal(White, surface[37, 45]);
+        Assert.Equal(White, surface[52, 15]);
+        Assert.Empty(skipped);
+    }
+
+    /// <summary>
+    ///     Proves a root group transform that cannot be read skips (and reports) the diagram as malformed data.
+    /// </summary>
+    [Fact]
+    public void PptxDocument_Render_SmartArtWithMalformedRootGroupTransform_IsSkippedAsInvalidData()
+    {
+        // Arrange: a root xfrm with no ext
+        const string rootGroup = """<dsp:grpSpPr><a:xfrm><a:off x="0" y="0"/></a:xfrm></dsp:grpSpPr>""";
+        var drawing = DiagramDrawingXml(rootGroup, DiagramShapeXml("Red", 0, 0, 1524000, 3429000, "rect", SolidRedFill));
+        using var stream = BuildRenderPackage(SmartArtFrameXml(), extraSlideParts: SmartArtParts(SmartArtDataXml, drawing));
+        using var document = PptxDocument.Open(stream);
+        var skipped = new List<PptxSkippedElement>();
+
+        // Act
+        using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
+
+        // Assert
+        AssertColumnUntouched(surface, 31, 58);
+        Assert.Equal(("Diagram 2", "pptx-invalid-data"), (Assert.Single(skipped).Name, skipped[0].Feature));
+    }
+
+    /// <summary>
     ///     Proves the drawing's own relationships are used for its pictures: a shape with a picture fill resolves
     ///     <c>r:embed</c> against the drawing part's <c>.rels</c> (where <c>rId1</c> is the image), not the slide's
     ///     (where <c>rId1</c> is the layout).
     /// </summary>
     [Fact]
-    public void Render_SmartArtShapeWithPictureFill_ResolvesTheImageAgainstTheDrawingPart()
+    public void PptxDocument_Render_SmartArtShapeWithPictureFill_ResolvesTheImageAgainstTheDrawingPart()
     {
+        // Arrange: a picture-filled shape, and a drawing .rels whose rId1 is the image
         const string pictureFill = """<a:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>""";
-        var drawing = DiagramDrawingXml(DiagramShapeXml("Picture", 0, 0, 3048000, 6858000, "rect", pictureFill));
+        var drawing = DiagramDrawingXml(EmptyRootGroup, DiagramShapeXml("Picture", 0, 0, 3048000, 6858000, "rect", pictureFill));
         var parts = SmartArtParts(SmartArtDataXml, drawing).Append(
             (string.Empty, string.Empty, "ppt/diagrams/_rels/drawing1.xml.rels",
              $"""<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{RelationshipRoot}/image" Target="../media/image1.png"/></Relationships>""")).ToList();
@@ -242,8 +316,10 @@ public partial class PptxRenderTests
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { StrictUnsupportedElements = true, OnElementSkipped = skipped.Add });
 
+        // Assert
         Assert.Equal(Red, surface[45, 30]);
         Assert.Empty(skipped);
     }
@@ -253,17 +329,21 @@ public partial class PptxRenderTests
     ///     its name - while the frame's other shapes are drawn.
     /// </summary>
     [Fact]
-    public void Render_SmartArtDrawingShapeFails_SkipsOnlyThatShape()
+    public void PptxDocument_Render_SmartArtDrawingShapeFails_SkipsOnlyThatShape()
     {
+        // Arrange: a red shape and an unsupported "sun" shape
         var drawing = DiagramDrawingXml(
+            EmptyRootGroup,
             DiagramShapeXml("Red", 0, 0, 1524000, 6858000, "rect", SolidRedFill),
             DiagramShapeXml("Sunny", 1524000, 0, 1524000, 6858000, "sun", SolidBlueFill));
         using var stream = BuildRenderPackage(SmartArtFrameXml(), extraSlideParts: SmartArtParts(SmartArtDataXml, drawing));
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
+        // Assert: red is drawn, the sun is not, and the report carries its slide-coordinate frame
         Assert.Equal(Red, surface[37, 30]);
         AssertColumnUntouched(surface, 46, 58);
         var report = Assert.Single(skipped);
@@ -277,20 +357,24 @@ public partial class PptxRenderTests
     ///     Proves a SmartArt diagram without a cached drawing is skipped and reported as the diagram, and throws in
     ///     strict mode.
     /// </summary>
+    /// <param name="variant">Why the diagram has no drawing.</param>
     [Theory]
     [InlineData("no-extension")]
     [InlineData("no-data-relationship")]
-    public void Render_SmartArtWithoutDrawingPart_IsSkippedAndReported(string variant)
+    public void PptxDocument_Render_SmartArtWithoutDrawingPart_IsSkippedAndReported(string variant)
     {
+        // Arrange: a red column, then a diagram whose data part (or relIds) names no drawing
         var frame = variant == "no-data-relationship" ? SmartArtFrameXml(relIdsAttributes: string.Empty) : SmartArtFrameXml();
         using var stream = BuildRenderPackage(
             ColumnShapeXml(2, "Left", 0, 3048000, "FF0000") + frame,
-            extraSlideParts: SmartArtParts(SmartArtDataWithoutDrawingXml, DiagramDrawingXml()));
+            extraSlideParts: SmartArtParts(SmartArtDataWithoutDrawingXml, DiagramDrawingXml(EmptyRootGroup)));
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
+        // Assert: the diagram is skipped and reported, the column is drawn, and strict mode throws
         Assert.Equal(Red, surface[10, 30]);
         AssertColumnUntouched(surface, 31, 58);
         var report = Assert.Single(skipped);
@@ -301,30 +385,35 @@ public partial class PptxRenderTests
 
     /// <summary>Proves a drawing relationship that dangles is skipped and reported (as a diagram with no cached drawing).</summary>
     [Fact]
-    public void Render_SmartArtWithDanglingDrawingRelationship_IsSkippedAndReported()
+    public void PptxDocument_Render_SmartArtWithDanglingDrawingRelationship_IsSkippedAndReported()
     {
-        // The data part names rId11, but the slide declares the drawing under another ID
+        // Arrange: the data part names rId11, but the slide declares the drawing under another ID
         using var stream = BuildRenderPackage(
-            SmartArtFrameXml(), extraSlideParts: SmartArtParts(SmartArtDataXml, DiagramDrawingXml(), drawingRelationshipId: "rId77"));
+            SmartArtFrameXml(), extraSlideParts: SmartArtParts(SmartArtDataXml, DiagramDrawingXml(EmptyRootGroup), drawingRelationshipId: "rId77"));
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
+        // Assert
         Assert.Equal("pptx-graphic-frame-kind", Assert.Single(skipped).Feature);
     }
 
     /// <summary>Proves a cached drawing part that is not a <c>dsp:drawing</c> is reported as malformed data.</summary>
     [Fact]
-    public void Render_SmartArtWithMalformedDrawingPart_IsSkippedAsInvalidData()
+    public void PptxDocument_Render_SmartArtWithMalformedDrawingPart_IsSkippedAsInvalidData()
     {
+        // Arrange: a drawing part with the wrong root element
         using var stream = BuildRenderPackage(
             SmartArtFrameXml(), extraSlideParts: SmartArtParts(SmartArtDataXml, """<notADrawing/>"""));
         using var document = PptxDocument.Open(stream);
         var skipped = new List<PptxSkippedElement>();
 
+        // Act
         using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
+        // Assert
         Assert.Equal(("Diagram 2", "pptx-invalid-data"), (Assert.Single(skipped).Name, skipped[0].Feature));
     }
 }

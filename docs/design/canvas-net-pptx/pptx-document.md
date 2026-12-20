@@ -1871,7 +1871,9 @@ and `Render_MasterMetafilePicture_TolerantReportsMasterSourceStrictThrows` in `P
 `PrepareConnector`, `PrepareGraphicFrame` and `PrepareArrowhead` (each returns the paint action, see
 "Atomicity" below); their resolution and painting order are unchanged.
 
-**Requirement**: `CanvasNetPptx-PptxDocument-ElementContainment` and its sub-requirements. Before
+**Requirements**: `CanvasNetPptx-PptxDocument-ElementContainment`, `-ElementContainmentAtomicity`,
+`-ElementContainmentReporting`, `-ElementContainmentStrictMode`, `-ElementContainmentLimits` and
+`-SlideLevelFailures`. Before
 this change one unsupported or malformed element (an OLE object, SmartArt, an unsupported chart
 kind, a radial gradient, an unsupported preset, a bad guide reference, an undecodable image) made
 `Render` throw and lose the whole slide. Now each shape-tree element succeeds or is skipped on its
@@ -1922,7 +1924,9 @@ own transform cannot be read is a skipped `Group` node (its children cannot be p
 child of a group skips only that child. A placeholder with a malformed `idx` is left out of the flat
 placeholder list and kept as a skipped node.
 
-**Reporting.** The shape ID and name come from the `cNvPr` under the element's `nv*Pr` child. The
+**Reporting.** The shape ID and name come from the `cNvPr` under the element's `nv*Pr` child. A positioned
+`p:pic` with no `p:blipFill` is malformed data (reported, thrown in strict mode); only an element with no
+position at all is skipped silently. The
 frame is the axis-aligned bounding box of the element's `xfrm`, transformed by the accumulated group
 transforms and back from pixels to slide EMU (`NodeRenderContext.SurfaceToSlideEmu`); it is `null`
 when the element has no readable `xfrm` (a placeholder that inherits its position, or a malformed
@@ -1949,7 +1953,8 @@ unpainted.
 
 #### Graphic Frame Fallbacks
 
-**Requirement**: `CanvasNetPptx-PptxDocument-GraphicFrameFallbacks`. An OLE object and a SmartArt
+**Requirements**: `CanvasNetPptx-PptxDocument-OleObjectPreview`, `CanvasNetPptx-PptxDocument-SmartArtCachedDrawing`
+and `CanvasNetPptx-PptxDocument-GraphicFrameFallbackFailures`. An OLE object and a SmartArt
 diagram are graphic frames whose own content CanvasNet does not interpret, but whose files carry a
 drawable representation. `PptxDocument.GraphicFrames.cs` and the shape-tree walker use it; an element
 drawn from its fallback is a normal node and is never reported as skipped.
@@ -1985,8 +1990,11 @@ iterative), because `dsp:sp`, `dsp:spPr`, `dsp:txBody`, `dsp:style`, `dsp:nvSpPr
 their `p:` counterparts: `ParseShapeTreeCore` and the whole render path therefore run unchanged
 
 - the parser is reused, not forked. The result is a `PptxDiagramDrawing` (drawing part path plus the
-parsed children) on the node. The shape coordinates are EMU from the frame's own origin, so
-`RenderDiagramNode` draws each child with `frame.Transform * parentToSurface` as its parent transform,
+parsed children, and the root transform) on the node. The drawing's root `dsp:grpSpPr/a:xfrm` maps the children's
+space onto the frame exactly like a `p:grpSp` (`ResolveGroupChildTransform`: `off`/`ext` with `chOff`/`chExt`);
+without one the transform is the identity, so the shape coordinates are EMU from the frame's own origin. An
+unreadable root transform skips the diagram as `pptx-invalid-data`. `RenderDiagramNode` draws each child with
+`rootTransform * frame.Transform * parentToSurface` as its parent transform,
 and with the drawing part as `OwnerPartPath` (a shape's picture fill resolves its `r:embed` against the
 drawing's own `.rels`). Each child is contained on its own like a group's, and the group-depth limit
 applies. The drawing's own context has no table-blip, chart, or nested-diagram resolvers (none occurs).
@@ -2008,7 +2016,7 @@ applied: the text is laid out in the shape's frame. An OLE object's embedded dat
 **Real-file regression coverage**: `aiden0z-1-chart-and-complex.pptx`'s own
 `ppt/slideLayouts/slideLayout1.xml` contains a real, non-placeholder, `userDrawn="1"`
 `<a:custGeom>` freeform shape named "Freeform 5", exercised by
-`PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0PaintsSlide1ThrowsUnsupportedFeature`
+`PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0AndSlide1PaintContent`
 (`PptxFixturesCorpusTests.cs`). This fixture's own `bg1` theme color and its own slide master
 background both already resolve to pure white, the same color this freeform shape itself is
 filled, so a pixel sample alone cannot show a dramatic visual contrast against the background (the
@@ -2034,9 +2042,9 @@ silently: `Render_MasterNonPlaceholderPicture_PaintsOnEverySlideUsingThatMasterR
 Two further regression tests cover the graceful-skip containment fix described above:
 `Render_MasterNonPlaceholderPictureWithUnsupportedFormat_SkipsThatShapeAndStillRendersSlideContent`
 (a master's own EMF picture shape is skipped and the slide's own content still paints) and
-`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StillThrowsPptxUnsupportedFeatureException` (a
-slide's own non-metafile unsupported picture still hard-fails `Render`, proving the containment is scoped to
-master/layout-owned shapes only).
+`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StrictThrowsPptxUnsupportedFeatureException` (a
+slide's own non-metafile unsupported picture is now contained like any other element in tolerant mode and
+still throws in strict mode; master/layout shapes follow the same rule, see "Element Containment").
 
 #### Phase 2 Follow-Up: Bullets and Numbering Rendering
 
@@ -3599,9 +3607,9 @@ master-owned, the pre-existing master/layout decorative-shape containment (`Rend
 `skipPlaceholderShapes`-gated `catch (PptxUnsupportedFeatureException)`, see the Master/Layout
 Decorative Shape Rendering follow-up above) silently swallowed that one shape's exception - the
 logo was simply invisible, with the rest of the slide still rendering normally. A **slide-level**
-(non-master/layout) picture using this same SVG-only pattern had no such containment and still
-hard-failed `Render` entirely, exactly like any other `PptxUnsupportedFeatureException` thrown by
-a slide's own shape.
+(non-master/layout) picture using this same SVG-only pattern had no such containment and used to
+hard-fail `Render` entirely, like any other `PptxUnsupportedFeatureException` thrown by
+a slide's own shape (since the element-containment change it is skipped and reported in tolerant mode).
 
 **What changed**: `ResolvePictureSurface` no longer throws for this case. When
 `<a:blip>` declares neither `r:embed` nor `r:link`, a new `ResolveSvgBlipEmbedId(XElement blip)`

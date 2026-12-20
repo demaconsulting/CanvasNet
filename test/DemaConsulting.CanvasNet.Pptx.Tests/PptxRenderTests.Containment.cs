@@ -561,6 +561,39 @@ public partial class PptxRenderTests
         Assert.Throws<InvalidDataException>(() => document.Render(0, ContainmentWidth, ContainmentHeight));
     }
 
+    /// <summary>
+    ///     Proves a positioned picture with no <c>blipFill</c> is malformed data: skipped and reported in tolerant
+    ///     mode, and a throw in strict mode (it used to vanish silently).
+    /// </summary>
+    [Fact]
+    public void PptxDocument_Render_PositionedPictureWithoutBlipFill_IsReportedAndStrictThrows()
+    {
+        // Arrange: a red column and a positioned picture with no blipFill element at all
+        const string noBlipFillPicture =
+            """
+            <p:pic>
+              <p:nvPicPr><p:cNvPr id="9" name="NoFill"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+              <p:spPr>
+                <a:xfrm><a:off x="3048000" y="0"/><a:ext cx="3048000" cy="6858000"/></a:xfrm>
+                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+              </p:spPr>
+            </p:pic>
+            """;
+        using var stream = BuildRenderPackage(ColumnShapeXml(2, "Left", 0, 3048000, "FF0000") + noBlipFillPicture);
+        using var document = PptxDocument.Open(stream);
+        var skipped = new List<PptxSkippedElement>();
+
+        // Act
+        using var surface = document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { OnElementSkipped = skipped.Add });
+
+        // Assert
+        Assert.Equal(Red, surface[10, 30]);
+        var report = Assert.Single(skipped);
+        Assert.Equal((PptxElementKind.Picture, "NoFill", "pptx-invalid-data"), (report.Kind, report.Name, report.Feature));
+        Assert.Throws<InvalidDataException>(
+            () => document.Render(0, ContainmentWidth, ContainmentHeight, new PptxRenderOptions { StrictUnsupportedElements = true }));
+    }
+
     /// <summary>Reads a text entry of a package.</summary>
     private static string ReadEntry(MemoryStream package, string name)
     {

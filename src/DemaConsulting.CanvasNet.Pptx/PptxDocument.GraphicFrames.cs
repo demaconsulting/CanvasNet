@@ -106,12 +106,9 @@ public sealed partial class PptxDocument
 
         // Rename in place and iteratively (the root is a fresh parse): a deeply nested drawing must not
         // drive a recursive copy.
-        foreach (var element in spTree.DescendantsAndSelf().ToList())
+        foreach (var element in spTree.DescendantsAndSelf().Where(e => e.Name.Namespace == DiagramDrawingNamespace).ToList())
         {
-            if (element.Name.Namespace == DiagramDrawingNamespace)
-            {
-                element.Name = PresentationNamespace + element.Name.LocalName;
-            }
+            element.Name = PresentationNamespace + element.Name.LocalName;
         }
 
         return (drawingPartPath, spTree);

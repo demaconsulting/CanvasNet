@@ -85,7 +85,9 @@ public sealed class PptxRenderOptions
     /// <summary>
     ///     Optional callback invoked once for each element skipped under the default tolerant mode (see
     ///     <see cref="StrictUnsupportedElements"/>), after the element was skipped and before the next one is
-    ///     drawn. Never invoked in strict mode, where the exception is thrown instead.
+    ///     drawn. Skipped-element reports are never delivered in strict mode, where the exception is thrown
+    ///     instead; the non-throwing SVG raster-fallback note (see the remarks) is the one report that is
+    ///     delivered in both modes.
     /// </summary>
     /// <remarks>
     ///     <para>

@@ -317,9 +317,15 @@ public sealed partial class PptxDocument
         {
             var (drawingPartPath, spTree) = context.ResolveDiagramDrawing(graphicData);
             var drawingContext = context with { ResolveBlipImage = null, ResolveChartPart = null, ResolveDiagramDrawing = null };
+
+            // The drawing's root group may map its child space onto the frame (off/ext with chOff/chExt),
+            // exactly like a p:grpSp; without an xfrm the children are already in frame coordinates.
+            var rootTransform = spTree.Element(PresentationNamespace + "grpSpPr")?.Element(DrawingNamespace + "xfrm") is { } rootXfrm
+                ? ResolveGroupChildTransform(rootXfrm)
+                : Matrix3x2.Identity;
             var children = ParseShapeTreeCore(spTree, drawingContext, depth + 1);
             return new PptxGraphicFrameShapeNode(
-                graphicFrame, Table: null, Chart: null, Diagram: new PptxDiagramDrawing(drawingPartPath, children));
+                graphicFrame, Table: null, Chart: null, Diagram: new PptxDiagramDrawing(drawingPartPath, children, rootTransform));
         }
 
         return new PptxGraphicFrameShapeNode(

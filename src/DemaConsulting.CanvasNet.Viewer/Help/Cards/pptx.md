@@ -67,7 +67,10 @@ the operations of the Imaging namespace.
 - `Background`: The color the slide is cleared to first (white by
   default); a declared slide background is painted over it.
 - `ThrowOnUnsupportedFeature`: Strict mode: fail with unsupported-feature when
-  the first element would be skipped.
+  the first element would be skipped (an unsupported shape or fill, an EMF,
+  WMF, linked, or undecodable picture, an unsupported chart feature, an OLE
+  object with no preview picture, a SmartArt diagram with no cached drawing, or
+  malformed element data).
 
 ## Diagnostics
 

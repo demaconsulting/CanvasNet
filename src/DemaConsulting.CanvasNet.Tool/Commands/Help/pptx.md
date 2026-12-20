@@ -23,6 +23,8 @@ examples:
 - `--dpi <D>`: Resolution in dots per inch (default 96, at most {{maxDpi}}).
 - `--background <color>`: The color the slide is cleared to first (white by
   default).
-- `--strict`: Fail with unsupported-feature when the first element (an EMF or
-  WMF picture, an unsupported shape or fill) would be skipped; without it each
-  skipped element is a pptx-* entry of diagnostics[].
+- `--strict`: Fail with unsupported-feature when the first element would be
+  skipped: an unsupported shape or fill, an EMF, WMF, linked, or undecodable
+  picture, an unsupported chart feature, an OLE object with no preview picture,
+  a SmartArt diagram with no cached drawing, or malformed element data. Without
+  it each skipped element is a pptx-* entry of diagnostics[].

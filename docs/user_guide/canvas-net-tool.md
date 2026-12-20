@@ -1431,11 +1431,14 @@ a warning `--strict` never fails on), text it does not draw or draws without a f
 `svg-text-unsupported`, which `--strict` fails on), and the notes of the files it embeds; what else the SVG library
 cannot draw in the file itself (animation, an unknown filter primitive) is simply not drawn.
 
-A PPTX element that the library does not implement (an unknown preset shape, a radial gradient, an OLE object with no
-preview picture, a SmartArt diagram with no cached drawing) or cannot read (a malformed image or guide reference) is
-skipped like any other: the rest of the slide
+A PPTX element that the library does not implement (an unknown preset shape, a radial or path gradient, an EMF or WMF
+picture, a linked image, an unsupported chart feature, an OLE object with no preview picture, a SmartArt diagram with
+no cached drawing) or cannot read (a malformed image, guide reference, or element) is skipped like any other: the rest
+of the slide
 is drawn and the element is reported as `Unsupported: pptx-...: slide N, <kind> '<name>': <reason>`; `--strict` turns
-the first such report into a failure (`unsupported-feature`), as it does for the approximated constructs of a VSDX. A
+the first such report into a failure (`unsupported-feature`), as it does for the approximated constructs of a VSDX. An
+OLE object that carries a preview picture and a SmartArt diagram that carries its cached drawing are drawn, not
+reported. A
 slide that cannot be read at all (a broken slide part, a missing layout, master, or theme) is a failure with or without
 `--strict`.
 

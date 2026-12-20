@@ -436,13 +436,15 @@ public sealed partial class PptxDocument
             return;
         }
 
+        // The preparation is done, so painting is next: it also releases a transient SVG surface. The
+        // note is reported afterwards, so a callback that throws cannot leave that surface undisposed.
+        paint?.Invoke(surface);
+
         if (svgFallbackNote is not null)
         {
-            // The picture is drawn (from its raster fallback); this is a note, not a skip.
+            // The picture was drawn (from its raster fallback); this is a note, not a skip.
             ReportSkippedElement(GetNodeElement(node), GetNodeKind(node), svgFallbackNote, context, parentToSurface, options);
         }
-
-        paint?.Invoke(surface);
     }
 
     /// <summary>
@@ -582,7 +584,7 @@ public sealed partial class PptxDocument
                 return;
             }
 
-            childToSurface = ResolveShapeFrame(xfrmElement).Transform * parentToSurface;
+            childToSurface = diagram.RootTransform * ResolveShapeFrame(xfrmElement).Transform * parentToSurface;
         }
         catch (Exception ex) when (IsContainable(ex) && !(options?.StrictUnsupportedElements ?? false))
         {
@@ -849,11 +851,8 @@ public sealed partial class PptxDocument
             return null;
         }
 
-        var blipFillElement = node.PicElement.Element(PresentationNamespace + "blipFill");
-        if (blipFillElement is null)
-        {
-            return null;
-        }
+        var blipFillElement = node.PicElement.Element(PresentationNamespace + "blipFill") ??
+            throw new InvalidDataException("A positioned <p:pic> element has no <p:blipFill> child.");
 
         var frame = ResolveShapeFrame(xfrmElement);
         var localToSurface = frame.Transform * parentToSurface;

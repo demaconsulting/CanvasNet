@@ -82,10 +82,14 @@ internal sealed record PptxGraphicFrameShapeNode(
 ///     own <c>.rels</c>, not the slide's.
 /// </param>
 /// <param name="Children">
-///     The drawing's shapes, in document order. Their frames are in the coordinate space of the graphic frame
-///     (its own origin, EMU).
+///     The drawing's shapes, in document order. Their frames are in the child coordinate space of the drawing's
+///     root group (see <paramref name="RootTransform"/>).
 /// </param>
-internal sealed record PptxDiagramDrawing(string DrawingPartPath, IReadOnlyList<PptxShapeTreeNode> Children);
+/// <param name="RootTransform">
+///     The transform of the drawing's root <c>dsp:grpSpPr/a:xfrm</c> (child space to the graphic frame's own
+///     coordinate space, EMU from its origin), or the identity when the root declares none.
+/// </param>
+internal sealed record PptxDiagramDrawing(string DrawingPartPath, IReadOnlyList<PptxShapeTreeNode> Children, Matrix3x2 RootTransform);
 
 /// <summary>A <c>&lt;p:grpSp&gt;</c> group shape-tree node, recursively carrying its own children.</summary>
 /// <param name="GroupElement">The raw <c>&lt;p:grpSp&gt;</c> element.</param>

@@ -1849,89 +1849,137 @@ sections:
           - id: CanvasNetPptx-PptxDocument-ElementContainment
             title: >-
               The PptxDocument class's Render methods shall, by default (tolerant mode), skip a
-              single shape-tree element - a graphic frame (an OLE object, SmartArt, or an
-              unsupported chart kind), a shape (an unsupported preset geometry or bad custom
-              geometry), a fill, outline or color (a radial or path gradient, a gradFill with no
-              gsLst), a picture (a linked or missing blip, a non-image part, an undecodable
-              image), or a connector - that fails with a PptxUnsupportedFeatureException, an
+              single shape-tree element - a graphic frame, shape, fill, outline, color, picture or
+              connector - that fails with a PptxUnsupportedFeatureException, an
               InvalidDataException, an image decoder's exception, or an unsupported-image-feature
               exception, and shall render every other element of the slide, its layout and its
-              master, including the siblings of a failing child inside a group. Containment shall
-              be atomic: an element shall be drawn completely or not at all, with its geometry,
-              fills, outline, colors, images and text layout resolved before any pixel of it is
-              drawn, and a skipped element shall draw nothing (no placeholder). Each skipped
-              element shall be reported to the optional PptxRenderOptions.OnElementSkipped callback
-              as a PptxSkippedElement carrying the slide index, the shape id and name when known,
-              the element kind, the frame in slide EMU when known, the source part (slide, layout
-              or master), the exception, and a stable feature code (the exception's own Feature, or
-              "pptx-invalid-data", "pptx-image-feature", "pptx-chart-feature", or
-              "pptx-unsupported-feature"). When PptxRenderOptions.StrictUnsupportedElements is
-              true, the first such element shall instead make Render throw its exception, and the
-              callback shall not be invoked.
+              master, including the siblings of a failing child inside a group.
             justification: |
               Found by rasterizing 95 real-world decks: 56 slides in 30 decks were lost entirely
               because one OLE frame, SmartArt diagram, radial gradient, preset, color or image on
               the slide failed, discarding the title, text and pictures that were drawable. The
-              rest of the slide is far more useful than no image, an AI-agent or batch consumer
-              needs to be told exactly which element was left out (and where), and a half-drawn
-              element would be misleading, so each element must be all or nothing. Strict mode
-              keeps the previous all-or-nothing fidelity for callers that need it. Master and
-              layout elements are held to the same rule, because one failure there would otherwise
-              discard every slide that shares it.
+              rest of the slide is far more useful than no image. Master and layout elements are
+              held to the same rule, because one failure there would otherwise discard every slide
+              that shares it.
             tests:
               - Render_UnsupportedPresetBetweenOtherShapes_SkipsOnlyThatShapeAndReportsIt
-              - Render_ShapeWhoseOutlineFailsAfterItsFillResolved_DrawsNothingOfThatShape
               - Render_RadialGradientFill_IsContainedAndReported
               - Render_GradientFillWithoutStops_IsContainedAsInvalidData
-              - Render_UnsupportedPresetInStrictMode_Throws
-              - PptxRenderOptions_StrictUnsupportedElements_DefaultsToFalse
               - Render_PictureWithUndecodableImage_IsContainedAndReported
               - Render_PictureWithLinkedBlip_IsContainedAndReported
               - Render_PictureWithoutBlip_IsContainedAndReported
+              - PptxDocument_Render_PositionedPictureWithoutBlipFill_IsReportedAndStrictThrows
               - Render_GroupChildFails_SkipsOnlyThatChildAndReportsItsSlideFrame
-              - Render_MasterGraphicFrameAndPlaceholder_ReportsOnlyTheDrawnElementWithMasterSource
               - Render_ConnectorWithUnsupportedPreset_TolerantReportsStrictThrows
-              - Render_ShapeWithMalformedXfrm_IsContainedWithNullFrame
+              - Render_MasterGraphicFrameAndPlaceholder_ReportsOnlyTheDrawnElementWithMasterSource
               - ParseShapeTree_GraphicFrameUnsupportedKind_ProducesSkippedNodeKeepsSiblings
               - ParseShapeTree_GraphicFrameInsideGroupUnsupportedKind_SkipsOnlyThatChild
               - ParseShapeTree_PlaceholderWithMalformedIdx_ProducesSkippedShapeNode
               - PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_SkippedByDefaultStrictThrows
 
-          - id: CanvasNetPptx-PptxDocument-GraphicFrameFallbacks
+          - id: CanvasNetPptx-PptxDocument-ElementContainmentAtomicity
+            title: >-
+              The PptxDocument class's Render methods shall draw each shape-tree element
+              completely or not at all: an element's geometry, fills, outline, colors, images and
+              text layout shall be resolved before any pixel of it is drawn, and a skipped element
+              shall draw nothing (no placeholder box).
+            justification: |
+              A half-drawn element - for example a filled shape whose outline failed - would be
+              misleading, and an omission must look like an omission.
+            tests:
+              - Render_ShapeWhoseOutlineFailsAfterItsFillResolved_DrawsNothingOfThatShape
+              - Render_UnsupportedPresetBetweenOtherShapes_SkipsOnlyThatShapeAndReportsIt
+              - Render_PictureWithUndecodableImage_IsContainedAndReported
+
+          - id: CanvasNetPptx-PptxDocument-ElementContainmentReporting
+            title: >-
+              The PptxDocument class's Render methods shall report each skipped element to the
+              optional PptxRenderOptions.OnElementSkipped callback as a PptxSkippedElement
+              carrying the slide index, the shape id and name when known, the element kind, the
+              frame in slide EMU when known, the source part (slide, layout or master), the
+              exception, and a stable feature code (the exception's own Feature, or
+              "pptx-invalid-data", "pptx-image-feature", "pptx-chart-feature", or
+              "pptx-unsupported-feature"), including an element that is malformed because a
+              required child is missing.
+            justification: |
+              An AI-agent or batch consumer needs to be told exactly which element was left out,
+              where it was, and why, instead of trusting an incomplete image.
+            tests:
+              - Render_UnsupportedPresetBetweenOtherShapes_SkipsOnlyThatShapeAndReportsIt
+              - Render_ShapeWithMalformedXfrm_IsContainedWithNullFrame
+              - Render_GroupChildFails_SkipsOnlyThatChildAndReportsItsSlideFrame
+              - Render_MasterGraphicFrameAndPlaceholder_ReportsOnlyTheDrawnElementWithMasterSource
+              - PptxDocument_Render_PositionedPictureWithoutBlipFill_IsReportedAndStrictThrows
+              - Render_PictureWithoutBlip_IsContainedAndReported
+
+          - id: CanvasNetPptx-PptxDocument-ElementContainmentStrictMode
+            title: >-
+              The PptxDocument class's Render methods shall be tolerant by default, and when
+              PptxRenderOptions.StrictUnsupportedElements is true shall instead throw the exception
+              of the first element that cannot be drawn, without invoking the OnElementSkipped
+              callback.
+            justification: |
+              Strict mode keeps all-or-nothing fidelity for callers that need it, while the default
+              serves callers that prefer a mostly complete image.
+            tests:
+              - PptxRenderOptions_StrictUnsupportedElements_DefaultsToFalse
+              - Render_UnsupportedPresetInStrictMode_Throws
+              - PptxDocument_Render_PositionedPictureWithoutBlipFill_IsReportedAndStrictThrows
+              - Render_ConnectorWithUnsupportedPreset_TolerantReportsStrictThrows
+              - CanvasNetPptx_SystemIntegration_ElementContainment_UnsupportedShapeIsSkippedReportedAndStrictThrows
+
+          - id: CanvasNetPptx-PptxDocument-OleObjectPreview
             title: >-
               The PptxDocument class's Render methods shall draw an OLE object graphic frame
               (uri .../presentationml/2006/ole) as the preview picture its p:oleObj carries (p:pic),
               including when the frame or the oleObj is inside mc:AlternateContent (read through
-              mc:Fallback), placing it in the graphic frame's own rectangle, and shall draw a
-              SmartArt graphic frame (uri .../drawingml/2006/diagram) from the drawing the file
-              caches for it - found through the frame's dgm:relIds data part, its
-              dsp:dataModelExt relationship, and the diagramDrawing part - by reading the drawing's
-              dsp:spTree with the same shape-tree parser and drawing each shape within the frame's
-              transform, resolving its images against the drawing part. An element drawn from such
-              a fallback shall not be reported as skipped; an OLE object with no preview picture and
-              a SmartArt diagram with no cached drawing shall be skipped and reported
-              (PptxElementKind.GraphicFrame, feature "pptx-graphic-frame-kind"), as shall a
-              fallback that itself fails (for example an undecodable preview image), and a failing
-              shape of a cached drawing shall skip only that shape.
+              mc:Fallback), placing it in the graphic frame's own rectangle and not reporting it
+              as skipped, while leaving alternate content that is not an OLE frame ignored.
             justification: |
-              Both kinds are common in real decks (18 and 9 of the 56 slides lost in the survey that
-              motivated element containment) and both files already carry a drawable
-              representation: the preview image PowerPoint shows for an OLE object, and the
-              drawing PowerPoint caches so that readers need not run the diagram layout engine.
-              Drawing them gives a faithful slide instead of a hole, and reusing the shape-tree
-              parser keeps fills, text, and groups in a diagram consistent with other shapes.
+              OLE objects were 18 of the 56 slides lost in the survey that motivated element
+              containment, and the file already carries the preview image PowerPoint itself shows.
             tests:
-              - Render_OleFrameWithPreviewPicture_DrawsThePreviewInTheFrameRectangle
-              - Render_OleFrameWithoutPreviewPicture_IsSkippedAndReported
-              - Render_OleFrameWithUndecodablePreview_IsSkippedAndReported
-              - Render_AlternateContentThatIsNotAnOleFrame_IsStillIgnored
-              - Render_SmartArtWithCachedDrawing_DrawsTheDrawingInsideTheFrame
-              - Render_SmartArtShapeWithPictureFill_ResolvesTheImageAgainstTheDrawingPart
-              - Render_SmartArtDrawingShapeFails_SkipsOnlyThatShape
-              - Render_SmartArtWithoutDrawingPart_IsSkippedAndReported
-              - Render_SmartArtWithDanglingDrawingRelationship_IsSkippedAndReported
-              - Render_SmartArtWithMalformedDrawingPart_IsSkippedAsInvalidData
+              - PptxDocument_Render_OleFrameWithPreviewPicture_DrawsThePreviewInTheFrameRectangle
+              - PptxDocument_Render_AlternateContentThatIsNotAnOleFrame_IsStillIgnored
+
+          - id: CanvasNetPptx-PptxDocument-SmartArtCachedDrawing
+            title: >-
+              The PptxDocument class's Render methods shall draw a SmartArt graphic frame
+              (uri .../drawingml/2006/diagram) from the drawing the file caches for it - found
+              through the frame's dgm:relIds data part, its dsp:dataModelExt relationship, and the
+              diagramDrawing part - by reading the drawing's dsp:spTree with the same shape-tree
+              parser, mapping the shapes through the drawing's root group transform and the frame's
+              transform, resolving their images against the drawing part, and not reporting the
+              diagram as skipped.
+            justification: |
+              SmartArt was 9 of the 56 slides lost in the survey, and PowerPoint caches a drawing
+              so that readers need not run the diagram layout engine. Reusing the shape-tree
+              parser keeps fills, text, and groups consistent with other shapes.
+            tests:
+              - PptxDocument_Render_SmartArtWithCachedDrawing_DrawsTheDrawingInsideTheFrame
+              - PptxDocument_Render_SmartArtWithRootGroupTransform_MapsChildSpaceOntoTheFrame
+              - PptxDocument_Render_SmartArtShapeWithPictureFill_ResolvesTheImageAgainstTheDrawingPart
               - PptxDocument_Render_ShpShapesFixture_Slide0DrawsDiagramFromCachedDrawingSlide1PaintsContent
+
+          - id: CanvasNetPptx-PptxDocument-GraphicFrameFallbackFailures
+            title: >-
+              The PptxDocument class's Render methods shall skip and report an OLE object with no
+              preview picture and a SmartArt diagram with no cached drawing (PptxElementKind.GraphicFrame,
+              feature "pptx-graphic-frame-kind"), and a graphic frame whose fallback itself fails
+              (an undecodable preview image, a malformed drawing part or root transform, as
+              "pptx-invalid-data"), and a failing shape of a cached drawing shall skip only that
+              shape.
+            justification: |
+              An omission must stay visible, and a fault in one shape of a diagram must not take
+              the whole diagram with it.
+            tests:
+              - PptxDocument_Render_OleFrameWithoutPreviewPicture_IsSkippedAndReported
+              - PptxDocument_Render_OleFrameWithUndecodablePreview_IsSkippedAndReported
+              - PptxDocument_Render_SmartArtWithoutDrawingPart_IsSkippedAndReported
+              - PptxDocument_Render_SmartArtWithDanglingDrawingRelationship_IsSkippedAndReported
+              - PptxDocument_Render_SmartArtWithMalformedDrawingPart_IsSkippedAsInvalidData
+              - PptxDocument_Render_SmartArtWithMalformedRootGroupTransform_IsSkippedAsInvalidData
+              - PptxDocument_Render_SmartArtDrawingShapeFails_SkipsOnlyThatShape
 
           - id: CanvasNetPptx-PptxDocument-ElementContainmentLimits
             title: >-
@@ -1939,16 +1987,12 @@ sections:
               cancellation (OperationCanceledException), a resource-limit failure (an image-source
               budget exception, the group nesting depth limit, the render-wide SVG picture
               budget), OutOfMemoryException, or a programming error (ArgumentException,
-              NullReferenceException, InvalidOperationException) raised while resolving an element,
-              and shall not treat a slide-level failure - an unreadable slide part, or a layout
-              relationship that cannot be resolved - as a skippable element; each shall propagate
-              from Render unchanged.
+              NullReferenceException, InvalidOperationException) raised while resolving an element;
+              each shall propagate from Render unchanged.
             justification: |
               Containment exists to survive one bad element, not to hide that the caller canceled,
               that a limit protecting the process was hit, or that the library itself has a bug. An
-              allow-list of exactly the per-element data and feature failures keeps those out. A
-              slide whose layout cannot be resolved has no master or theme to draw anything
-              against, so it is a failure of the slide, not of an element.
+              allow-list of exactly the per-element data and feature failures keeps those out.
             tests:
               - IsContainable_ElementFailuresAndOtherExceptions_OnlyElementFailuresAreContained
               - ParseShapeTree_GroupNestingLimit_IsNotContainedByElementContainment
@@ -1956,6 +2000,16 @@ sections:
               - Render_CallbackThrowsOperationCanceled_Propagates
               - Render_GroupNestedBeyondTheDepthLimit_ThrowsEvenInTolerantMode
               - Render_SvgOnlyPictureOverRenderWideBudget_ThrowsInvalidDataException
+
+          - id: CanvasNetPptx-PptxDocument-SlideLevelFailures
+            title: >-
+              The PptxDocument class's Render methods shall not treat a slide-level failure - an
+              unreadable slide part, or a layout relationship that cannot be resolved - as a
+              skippable element; it shall propagate from Render as an InvalidDataException.
+            justification: |
+              A slide whose layout cannot be resolved has no master or theme to draw anything
+              against, so it is a failure of the slide, not of an element.
+            tests:
               - Render_SlideWithoutLayoutRelationship_ThrowsInvalidDataExceptionInTolerantMode
 
           - id: CanvasNetPptx-PptxDocument-BulletProperties
