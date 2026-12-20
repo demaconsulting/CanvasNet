@@ -127,7 +127,7 @@ public sealed partial class FileReferenceResolver
         _searchPaths = [.. options.SearchPaths];
         _policy = options.FileAccess;
         _cancellation = cancellationToken;
-        _hooks = hooks;
+        _hooks = hooks ?? FileOpenHooks.Current;
         KeyComparer = StringComparer.Ordinal;
         _outcomes = new Dictionary<string, Outcome?>(KeyComparer);
         _counted = new HashSet<string>(KeyComparer);

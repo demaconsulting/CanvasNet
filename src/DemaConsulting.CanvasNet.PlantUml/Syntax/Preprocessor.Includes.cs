@@ -125,6 +125,16 @@ internal static partial class Preprocessor
 
             var file = includes.Load(path, _from, statement, name);
 
+            // A file read from a network share (or a file system not known to be local) that the host allowed by naming its
+            // root was read with reduced guarantees: say so at every directive that reads it, whether or not it is read again
+            if (file.File.ReducedGuarantees)
+            {
+                reports.Add(PlantUmlPendingReport.Warning(
+                    PlantUmlDiagnosticCodes.IncludeReducedGuarantees,
+                    $"the file '{path}' of '!{name}' was read with reduced guarantees (network or unknown file system)",
+                    statement.Location));
+            }
+
             // The diagram's own file is recorded by its path as given, which can differ from the real path of the same
             // file (a linked folder such as macOS /var), so it is also recognized by the path the include resolved to
             var isRoot = includes.RootIdentity is { } rootPath && includes.KeyComparer.Equals(file.File.Key, rootPath);

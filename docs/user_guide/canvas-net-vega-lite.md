@@ -3299,6 +3299,8 @@ The identifiers, with their kind, and where and when each is reported:
 - **`vl-data-parse-failed`** (Warning): The `data` object, at render time: values that an explicit `format.parse`
   conversion (or the implicit date parse of a temporal field) could not read (one warning per field and type; those
   values are `null`).
+- **`vl-data-reduced-guarantees`** (Warning): The `url` of a data file that was read with reduced guarantees (a network
+  share a file-access roots policy accepted), at render time; the file is used.
 - **`vl-data-values-text`** (Unsupported): `data/values` given as a string, or a top-level dataset that `data.name`
   refers to given as a string.
 - **`vl-data-geo`** (Unsupported): `sphere`, `graticule`, a topojson format, or `values` (or a referenced dataset) given

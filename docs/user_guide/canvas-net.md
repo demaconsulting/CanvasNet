@@ -2271,7 +2271,10 @@ or combined: naming a root that is on one is your consent, so the files under it
 They are still confined to the allowed folders, but the checks that need a local file system (the refusal of a hard
 link, the guard against a link swapped in during the open) may not hold, so `FolderImageResolver` reports each picture
 read that way as the warning `image-reduced-guarantees` (`FolderImageResolver.ReducedGuaranteesCode`; the picture is
-drawn). A local root keeps every guarantee. `NoSymlinks` alone has no root you named, so a starting folder on a share is
+drawn), and the format libraries report the other files they read through the same engine in their own warning
+channels (`FileReference.ReducedGuarantees`): `scad-include-reduced-guarantees` (`ScadDiagnosticCodes`),
+`plantuml-include-reduced-guarantees` (`PlantUmlDiagnosticCodes`) and `vl-data-reduced-guarantees` (Vega-Lite data
+files). A local root keeps every guarantee. `NoSymlinks` alone has no root you named, so a starting folder on a share is
 refused (`AccessDenied`, with a hint to use `UnderRoots` or the default policy), and a folder you did not name is never
 accepted on a share.
 The default policy and a policy made with `FromDelegate` are not confined and read hard-linked files and files on any

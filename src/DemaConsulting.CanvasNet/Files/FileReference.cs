@@ -86,8 +86,9 @@ public sealed class FileReference
     /// <summary>
     ///     Gets a value indicating whether the file was read with reduced guarantees: it (or a root of the file-access
     ///     policy) is on a network share or a file system that is not known to be local, which the host accepted by
-    ///     naming the root itself. The race-safety checks that need a local file system (the refusal of a hard link, a
-    ///     link swapped in during the open) may not hold for such a file. A caller that reports to a user warns about it.
+    ///     naming the root itself. The checks that need a local file system (the refusal of a hard link, the guard
+    ///     against a link swapped in during the open) may not hold for such a file, so a consumer that reports to a user
+    ///     warns about it.
     /// </summary>
-    internal bool ReducedGuarantees { get; }
+    public bool ReducedGuarantees { get; }
 }

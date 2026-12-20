@@ -86,12 +86,16 @@ sections:
                   shall skip a second !include of a file (and of the diagram's own file), include a file again for
                   !include_many, and refuse a second !include_once, a missing file, a refused file (with the refusal
                   as the inner exception), a file that is not valid UTF-8, and a text without a folder with a located
-                  plantuml-include-failed error and a hint.
+                  plantuml-include-failed error and a hint; a file the engine read with reduced guarantees (on a
+                  network share that a roots policy accepted) shall still be included and be reported as the
+                  located warning plantuml-include-reduced-guarantees at every directive that reads it.
                 justification: |
                   Real diagrams share their settings and fragments through local include files; reading them must be
-                  as safe as reading any other referenced file, and every failure must point at the directive.
+                  as safe as reading any other referenced file, every failure must point at the directive, and a host
+                  that accepted a share must be told when a file was read without the checks of a local file system.
                 tests:
                   - PlantUmlPreprocessor_Include_ReadsTheFileInPlace
+                  - PlantUmlPreprocessor_Include_ReadWithReducedGuarantees_IsAWarningAtEveryDirective
                   - PlantUmlPreprocessor_Include_RepeatsFollowTheDirective
                   - PlantUmlPreprocessor_Include_FailuresAreLocated
                   - PlantUmlPreprocessor_Include_DeniedFile_CarriesTheRefusal

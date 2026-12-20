@@ -24,8 +24,8 @@ examples:
   name the folder with --file-access roots,no-symlinks --allow-root <folder>,
   or to use --file-access any. --allow-root with --file-access no-symlinks is
   a usage-error, so name the mode roots,no-symlinks.
-- `JSON`: The warning is in diagnostics[] with the code
-  image-reduced-guarantees, and is written to standard error without --json.
+- `JSON`: The warning is in diagnostics[] with its code (for example
+  image-reduced-guarantees), and is written to standard error without --json.
 - `Pandoc filter`: Where the filter confines pictures, the roots it passes
   (CANVASNET_ROOTS, or by default the working directory and the folder of the
   picture) name those folders themselves, so a document on a network share is

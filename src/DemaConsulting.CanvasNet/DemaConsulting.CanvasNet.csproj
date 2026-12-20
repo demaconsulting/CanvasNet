@@ -99,6 +99,14 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Tests" />
+    <!-- Grants the test projects of the libraries that read referenced files through FileReferenceResolver (and the
+         viewer's SVG flattener) access to FileOpenHooks.ScopedReducedGuarantees, the test seam that makes every file
+         read through a resolver created in the test report reduced guarantees, as a file on a network share does (CI
+         has no share), so each library's warning for such a read can be proven. -->
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Scad.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.PlantUml.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.VegaLite.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer.Tests" />
     <!-- Grants DemaConsulting.CanvasNet.Pdf access to Fonts.SystemFontCatalog's internal
          LoadBundledFallbackCore, reused (not duplicated) by its Symbol/ZapfDingbats bundled Noto
          substitute-font resolution path - see PdfDocument.FontFallback.cs's

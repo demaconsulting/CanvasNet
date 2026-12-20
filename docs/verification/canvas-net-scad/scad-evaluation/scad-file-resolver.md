@@ -128,6 +128,8 @@ that file-name case follows the platform.
 `ScadFileResolverLinkTests.ScadFileResolverLink_Translate_EveryFailureKind_ProducesLocatedWording`,
 `ScadFileResolverLinkTests.ScadFileResolverLink_Translate_TooLarge_IsSourceTooLong`,
 `ScadFileResolverLinkTests.ScadFileResolverLink_Load_RealDanglingLink_IsMissingUnderEveryPolicy`,
+`ScadFileResolverReducedGuaranteesTests.ScadFileResolverReducedGuarantees_Load_IncludeAndUse_AreWarnedAtTheirDirectives`,
+`ScadFileResolverReducedGuaranteesTests.ScadFileResolverReducedGuarantees_Load_LocalFile_HasNoWarning`,
 `ScadFileResolverLinkTests.ScadFileResolverLink_Load_RealDirectoryLink_EscapingRoot_NoSymlinks_IsDenied`,
 `ScadFileResolverLinkTests.ScadFileResolverLink_Load_RealDirectoryLink_EscapingRoot_UnderRoots_IsDenied`,
 `ScadFileResolverLinkTests.ScadFileResolverLink_Load_RealDirectoryLink_EscapingRoot_Default_IsFollowed`,
@@ -137,37 +139,38 @@ that file-name case follows the platform.
 `ScadFileResolverLinkTests.ScadFileResolverLink_Load_RealFileLink_Default_IsFollowed`,
 `ScadFileResolverLinkTests.ScadFileResolverLink_Load_RealLinkedBaseDirectoryItself_IsAllowed`
 
-Asserts that, in resolver mode, absolute paths, drive letters, colons, empty paths, control characters (C0, DEL and
-C1), and paths climbing above the logical root throw an evaluation error without asking the callback, that dot-dot
-segments inside the root are allowed, and that a nested file whose own include escapes the root is rejected. In
-file-system mode, under `UnderRoots(base)`, the same texts are located errors (the confinement of the former sandbox);
-under the default policy the texts that are never allowed (a UNC path, stray colons, empty paths, control characters)
-are still located errors whose inner exception is the `FileReferenceException`. Under `UnderRoots` a library folder
-confines its own candidates, an existing file outside every root is refused while one inside is read, and a sibling
-folder sharing a name prefix with a root is denied by `roots`; under the default policy a library candidate may leave
-its folder and a file outside the base directory is read. A base directory that is not a valid path is a located
-error. A file is judged by the roots of the policy, not by the folder it was found under: with the library folder as
-the only root, the nested `../x.scad` of a library file is denied whether the file was found through the base
-directory (named `x.scad`) or through the library path (named `../x.scad`), and with the base directory as the root
-both are read. The translation scenarios assert, for every failure kind (path text, network path, denied by the policy,
-real path unavailable, not a regular file, cannot be read, invalid configured directory, too many files) and for a
-file both under the base directory and outside it, the OpenSCAD message, the location of the directive, the file named
-relative to the base directory when under it and as written otherwise, the refusal kept as the inner exception, and the
-absence of any host directory; a file that is too large is the source-size `InvalidDataException`. With real links, a
-dangling file link is the `scad-include-not-found` warning under the default policy and under `NoSymlinks`; a
-directory link (a junction on Windows) that leaves the root is denied by `NoSymlinks` (naming `no-symlinks` and no host
-directory), denied by `UnderRoots(root)` because its real path is outside the allowed roots, and followed by default;
-a directory link inside the root is denied by `NoSymlinks` while the real folder works, and allowed by
-`UnderRoots(root)`; a file link (skipped where file links cannot be created) is denied by `NoSymlinks` whatever its
-target and followed by default; and a base directory that is itself reached through a link is trusted under the
-default policy and under `NoSymlinks`. The end-to-end
-`ScadDocumentEvaluateSafetyTests.ScadDocument_Evaluate_FileSystemNoSymlinks_DirectoryLinkEscape_IsDenied` is
-additional evidence.
-*Not verified, by design:* a hard link has no marker that tells it from a regular file, and its real path is the path
-of the link, so under `UnderRoots` a hard link inside a root to a file outside it is read like a regular file; this is
-a documented residual risk of the file-system mode (see the design, *File-system mode*), and no test claims otherwise.
-A component swapped for a link around the open cannot change the decision: the core engine judges the real path of the
-file it opened, which is covered at the core unit (`CanvasNet-Files-FileReferenceResolver-RaceFree`).
+Asserts that, in resolver mode, absolute paths, drive letters, colons, empty paths, control characters (C0, DEL and C1),
+and paths climbing above the logical root throw an evaluation error without asking the callback, that dot-dot segments
+inside the root are allowed, and that a nested file whose own include escapes the root is rejected. In file-system mode,
+under `UnderRoots(base)`, the same texts are located errors (the confinement of the former sandbox); under the default
+policy the texts that are never allowed (a UNC path, stray colons, empty paths, control characters) are still located
+errors whose inner exception is the `FileReferenceException`. Under `UnderRoots` a library folder confines its own
+candidates, an existing file outside every root is refused while one inside is read, and a sibling folder sharing a name
+prefix with a root is denied by `roots`; under the default policy a library candidate may leave its folder and a file
+outside the base directory is read. A base directory that is not a valid path is a located error. A file is judged by
+the roots of the policy, not by the folder it was found under: with the library folder as the only root, the nested
+`../x.scad` of a library file is denied whether the file was found through the base directory (named `x.scad`) or
+through the library path (named `../x.scad`), and with the base directory as the root both are read. An include and a
+use of a file the engine read with reduced guarantees (a network share a roots policy accepted, simulated by the
+internal seam) are used and are each the `scad-include-reduced-guarantees` warning located at their directive; the same
+include from a local folder has no warning. The translation scenarios assert, for every failure kind (path text, network
+path, denied by the policy, real path unavailable, not a regular file, cannot be read, invalid configured directory, too
+many files) and for a file both under the base directory and outside it, the OpenSCAD message, the location of the
+directive, the file named relative to the base directory when under it and as written otherwise, the refusal kept as the
+inner exception, and the absence of any host directory; a file that is too large is the source-size
+`InvalidDataException`. With real links, a dangling file link is the `scad-include-not-found` warning under the default
+policy and under `NoSymlinks`; a directory link (a junction on Windows) that leaves the root is denied by `NoSymlinks`
+(naming `no-symlinks` and no host directory), denied by `UnderRoots(root)` because its real path is outside the allowed
+roots, and followed by default; a directory link inside the root is denied by `NoSymlinks` while the real folder works,
+and allowed by `UnderRoots(root)`; a file link (skipped where file links cannot be created) is denied by `NoSymlinks`
+whatever its target and followed by default; and a base directory that is itself reached through a link is trusted under
+the default policy and under `NoSymlinks`. The end-to-end
+`ScadDocumentEvaluateSafetyTests.ScadDocument_Evaluate_FileSystemNoSymlinks_DirectoryLinkEscape_IsDenied` is additional
+evidence. *Not verified, by design:* a hard link has no marker that tells it from a regular file, and its real path is
+the path of the link, so under `UnderRoots` a hard link inside a root to a file outside it is read like a regular file;
+this is a documented residual risk of the file-system mode (see the design, *File-system mode*), and no test claims
+otherwise. A component swapped for a link around the open cannot change the decision: the core engine judges the real
+path of the file it opened, which is covered at the core unit (`CanvasNet-Files-FileReferenceResolver-RaceFree`).
 
 ##### CanvasNetScad-ScadEvaluation-ScadFileResolver-AliasCycle: A File Reached Again Through A Link
 

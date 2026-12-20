@@ -648,6 +648,7 @@ once published and new ones may be added, so handle an unknown code like `scad-w
 | --- | --- |
 | `scad-anchor-invalid` | an anchor declaration that cannot be read or placed (its message also starts with the code) |
 | `scad-include-not-found` | an `include` or `use` file that could not be opened |
+| `scad-include-reduced-guarantees` | an `include` or `use` file read with reduced guarantees (a share); it is used |
 | `scad-unknown-variable`, `scad-unknown-function`, `scad-unknown-module` | a name that is not defined |
 | `scad-unknown-argument`, `scad-duplicate-argument`, `scad-argument-count` | the arguments of a call |
 | `scad-invalid-argument` | a value a built-in cannot use; the instance (or the value) is ignored |

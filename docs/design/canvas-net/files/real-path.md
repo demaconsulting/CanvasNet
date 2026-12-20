@@ -14,7 +14,9 @@ internal source files in the `DemaConsulting.CanvasNet.Files` namespace:
   paths and of paths as written, the deepest shared folder, the Windows device names and namespaces, and whether a
   path is a Windows network location
 - `FileOpenHooks.cs` - `FileOpenHooks` (internal sealed class): the test seams around the open (`BeforeOpen`,
-  `AfterOpen`, `RealPathOf`, `DirectoryLocationOf`)
+  `AfterOpen`, `RealPathOf`, `DirectoryLocationOf`, `CreateScope`, `ReducedGuaranteesOf`) and the ambient hooks a
+  resolver created without hooks of its own uses (`Current`, set only by `Scoped` and `ScopedReducedGuarantees` in a
+  test's asynchronous flow)
 
 #### Purpose
 

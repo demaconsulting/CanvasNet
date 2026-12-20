@@ -73,6 +73,9 @@ internal sealed class DataLoader
     /// <summary>The field that holds the value of a row when the values are primitives (or the default field of a sequence).</summary>
     public const string PrimitiveField = "data";
 
+    /// <summary>The id of the warning for a data file that was read with reduced guarantees.</summary>
+    public const string DataReducedGuaranteesId = "vl-data-reduced-guarantees";
+
     /// <summary>The number of rows between two cancellation checks.</summary>
     private const int CancellationInterval = 1024;
 
@@ -693,6 +696,17 @@ internal sealed class DataLoader
         var location = url.GetLocation(_sourceName);
         var localPath = FeatureCatalog.LocalPathOfFileUri(text);
         var file = localPath is null ? _resolver.Load(text, location) : _resolver.Load(localPath, location, text);
+
+        // A file read from a network share (or a file system not known to be local) that the host allowed by naming its
+        // root was read with reduced guarantees: say so at every data URL that reads it
+        if (file.ReducedGuarantees)
+        {
+            _warnings.Add(new FeatureReport(
+                DataReducedGuaranteesId,
+                $"The data file '{file.Display}' was read with reduced guarantees (network or unknown file system).",
+                location,
+                FeatureReportKind.Warning));
+        }
         var dataLocation = data.GetLocation(_sourceName);
         return type switch
         {

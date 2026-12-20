@@ -1,3 +1,4 @@
+using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.VegaLite.Data;
 using DemaConsulting.CanvasNet.VegaLite.SpecModel;
 
@@ -355,6 +356,41 @@ public class DataLoaderTests
         Assert.Equal(1, fileUri.RowCount);
         Assert.Contains($"The data file '{missingUri}' was not found", missing.Message, StringComparison.Ordinal);
         Assert.Contains("absolute paths have no meaning for the file source", inCallback.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that a data file read with reduced guarantees (a file on a network share that a roots policy accepted;
+    ///     CI has none, so the internal seam of the file engine reports it) is loaded and is the warning
+    ///     <c>vl-data-reduced-guarantees</c> at its <c>url</c>, while the same file from a local folder reports nothing.
+    /// </summary>
+    [Fact]
+    public void DataLoader_Load_FileReadWithReducedGuarantees_IsLoadedWithAWarning()
+    {
+        // Arrange
+        using var directory = new DataTempDirectory();
+        directory.Write("t.csv", "k,v\na,1\n");
+        var tree = SpecParser.Parse("{\"data\":{\"url\":\"t.csv\"},\"mark\":\"point\"}");
+        var open = new VegaLiteOpenOptions { BaseDirectory = directory.Path };
+        var local = new DataLoader(null, null, open, cancellationToken: Ct);
+        _ = local.Load(tree.Root["data"]);
+
+        // Act
+        DataLoader reduced;
+        DataTable table;
+        using (FileOpenHooks.ScopedReducedGuarantees())
+        {
+            reduced = new DataLoader(null, null, open, cancellationToken: Ct);
+            table = reduced.Load(tree.Root["data"]);
+        }
+
+        // Assert
+        Assert.Empty(local.Warnings);
+        Assert.Equal(1, table.RowCount);
+        var warning = Assert.Single(reduced.Warnings);
+        Assert.Equal(DataLoader.DataReducedGuaranteesId, warning.Id);
+        Assert.Equal(FeatureReportKind.Warning, warning.Kind);
+        Assert.Contains("The data file 't.csv' was read with reduced guarantees (network or unknown file system)", warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(directory.Path, warning.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

@@ -65,6 +65,13 @@ public static class ScadDiagnosticCodes
     /// <summary>An <c>include</c> or <c>use</c> file that could not be opened (<c>scad-include-not-found</c>).</summary>
     public const string IncludeNotFound = "scad-include-not-found";
 
+    /// <summary>
+    ///     An <c>include</c> or <c>use</c> file that was read with reduced guarantees: it is on a network share or a file
+    ///     system that is not known to be local, which a roots file-access policy accepted by naming the root
+    ///     (<c>scad-include-reduced-guarantees</c>). The file is used.
+    /// </summary>
+    public const string IncludeReducedGuarantees = "scad-include-reduced-guarantees";
+
     /// <summary>A variable that is not defined and is treated as <c>undef</c> (<c>scad-unknown-variable</c>).</summary>
     public const string UnknownVariable = "scad-unknown-variable";
 

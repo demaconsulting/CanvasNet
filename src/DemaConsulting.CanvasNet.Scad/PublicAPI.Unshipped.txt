@@ -7,6 +7,7 @@ const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.DuplicateArgument = "sca
 const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.DuplicateDefinition = "scad-duplicate-definition" -> string!
 const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.EvaluationError = "scad-evaluation-error" -> string!
 const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.IncludeNotFound = "scad-include-not-found" -> string!
+const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.IncludeReducedGuarantees = "scad-include-reduced-guarantees" -> string!
 const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.InvalidArgument = "scad-invalid-argument" -> string!
 const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.SyntaxError = "scad-syntax-error" -> string!
 const DemaConsulting.CanvasNet.Scad.ScadDiagnosticCodes.TypeMismatch = "scad-type-mismatch" -> string!

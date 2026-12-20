@@ -97,11 +97,19 @@ share. `NoSymlinks` alone carries none: its anchor is only where a reference sta
 the reason "the folder the reference starts from is on a network share or a file system that is not known to be local"
 and the hint to name the folder as an allowed root (`--file-access roots,no-symlinks --allow-root <folder>`,
 `FileAccessPolicy.UnderRoots`) or to use the default policy (`--file-access any`). The file the scope opened reports
-`ReducedGuarantees`; the resolver carries it on the internal `FileReference.ReducedGuarantees`, and
-`FolderImageResolver` (and the viewer's SVG flattener) report each such picture as the warning
-`image-reduced-guarantees` (`FolderImageResolver.ReducedGuaranteesCode`), which names the link and no host path (the
-detail holds them) and is not an error in strict mode. The internal `FileOpenHooks` can replace the scope factory and
-the reported flag, so the tests simulate a share (CI has none).
+`ReducedGuarantees`; the resolver carries it on the public `FileReference.ReducedGuarantees`, and every consumer that
+has a warning channel reports each such read there, in its own code pattern (`image-` for pictures, `scad-`,
+`plantuml-`, `vl-` for the libraries; the file is used in every case and strict mode never makes it an error):
+`FolderImageResolver` and the viewer's SVG flattener give `image-reduced-guarantees`
+(`FolderImageResolver.ReducedGuaranteesCode`, which names the link and no host path; the detail holds them),
+`ScadFileResolver` gives `scad-include-reduced-guarantees` (`ScadDiagnosticCodes.IncludeReducedGuarantees`) at the
+directive, the PlantUML preprocessor gives `plantuml-include-reduced-guarantees`
+(`PlantUmlDiagnosticCodes.IncludeReducedGuarantees`) as a pending report at the directive, and the Vega-Lite
+`DataLoader` gives `vl-data-reduced-guarantees` at the `url`. Mermaid, MathML, PDF, PPTX and SVG documents read files
+only through `FolderImageResolver`, so their pictures are covered by it. The internal `FileOpenHooks` can replace the
+scope factory and the reported flag, and a test sets them for every resolver created in its asynchronous flow
+(`FileOpenHooks.Scoped`, `ScopedReducedGuarantees`; the core grants `InternalsVisibleTo` to the test projects of the
+consumers), so the tests simulate a share (CI has none); production code never sets them.
 
 **Pre-open snapshot.** A built-in policy never resolves a folder by name after a file was opened. The internal
 `AnchorsOf(requestedPath, baseDirectory)` names the trusted folders a policy compares against (`NoSymlinks`: its anchor;

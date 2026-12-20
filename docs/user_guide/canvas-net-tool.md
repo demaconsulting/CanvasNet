@@ -2246,12 +2246,14 @@ service that shows notes to untrusted authors should remove it.
 A folder on a **network share** (or a file system the system does not know to be local) is read only under `roots`,
 because naming the folder with `--allow-root` is the consent: the files are still confined to the allowed folders, but
 the checks that need a local file system (the refusal of a hard link, and of a link swapped in during the open) may not
-hold, so each picture read that way is the warning **`image-reduced-guarantees`** (the picture is drawn, and `--strict`
-does not fail on it). A local folder keeps every guarantee. `no-symlinks` alone refuses a share, with a hint to use
-`--file-access roots,no-symlinks --allow-root <share folder>` or `--file-access any`, and `any` reads it like any file.
-The Pandoc filter passes the working directory and the picture's folder as roots when it confines pictures, so a
-document on a share is read with the same warning; with its default mode (`any`) nothing changes.
-`canvasnet help shares` summarizes this.
+hold, so each file read that way is used and reported as a warning of its kind (**`image-reduced-guarantees`** for a
+picture, **`scad-include-reduced-guarantees`** for an OpenSCAD include or use file,
+**`plantuml-include-reduced-guarantees`** for a PlantUML `!include` file, and **`vl-data-reduced-guarantees`** for a
+Vega-Lite data file; `--strict` does not fail on them). A local folder keeps every guarantee. `no-symlinks` alone
+refuses a share, with a hint to use `--file-access roots,no-symlinks --allow-root <share folder>` or
+`--file-access any`, and `any` reads it like any file. The Pandoc filter passes the working directory and the picture's
+folder as roots when it confines pictures, so a document on a share is read with the same warning; with its default mode
+(`any`) nothing changes. `canvasnet help shares` summarizes this.
 
 ```bash
 # Links must stay in the docs and assets folders

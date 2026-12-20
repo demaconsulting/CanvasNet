@@ -12,6 +12,43 @@ namespace DemaConsulting.CanvasNet.Files;
 /// </remarks>
 internal sealed class FileOpenHooks
 {
+    /// <summary>The hooks of the current asynchronous flow (a test's), or <see langword="null"/>.</summary>
+    private static readonly AsyncLocal<FileOpenHooks?> CurrentHooks = new();
+
+    /// <summary>
+    ///     Gets the hooks that a <see cref="FileReferenceResolver"/> created without hooks of its own uses: the ones set
+    ///     by <see cref="Scoped(FileOpenHooks)"/> in the current asynchronous flow, or <see langword="null"/> (always, in
+    ///     production code). They let a test of a format library that creates its own resolver reach the seams.
+    /// </summary>
+    public static FileOpenHooks? Current => CurrentHooks.Value;
+
+    /// <summary>
+    ///     Sets the hooks for the resolvers created in the current asynchronous flow until the result is disposed.
+    /// </summary>
+    /// <param name="hooks">The hooks.</param>
+    /// <returns>The scope; dispose it to restore the previous hooks.</returns>
+    public static IDisposable Scoped(FileOpenHooks hooks)
+    {
+        var previous = CurrentHooks.Value;
+        CurrentHooks.Value = hooks;
+        return new Restore(previous);
+    }
+
+    /// <summary>
+    ///     Sets hooks that report every file as read with reduced guarantees (as a file on a network share is), for the
+    ///     resolvers created in the current asynchronous flow until the result is disposed.
+    /// </summary>
+    /// <returns>The scope; dispose it to restore the previous hooks.</returns>
+    public static IDisposable ScopedReducedGuarantees() => Scoped(new FileOpenHooks { ReducedGuaranteesOf = _ => true });
+
+    /// <summary>Restores the previous hooks when disposed.</summary>
+    /// <param name="previous">The hooks to restore.</param>
+    private sealed class Restore(FileOpenHooks? previous) : IDisposable
+    {
+        /// <inheritdoc/>
+        public void Dispose() => CurrentHooks.Value = previous;
+    }
+
     /// <summary>
     ///     Gets the action run with the full path just before the file is opened.
     /// </summary>

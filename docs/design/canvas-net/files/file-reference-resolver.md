@@ -64,11 +64,12 @@ contains a host directory nor a policy reason, which may name host paths.
 `TooManyFiles`.
 
 **`FileReferenceResolver`** is created for one operation with the options, a cancellation token and (internally) the
-`FileOpenHooks` test seams. It holds the outcome of every key that was looked up (a file, a remembered failure, or a
-miss; a file read by `ResolveTopLevel` is flagged `Exempt`) and the set of keys counted against `MaxFiles`. **It is
-not thread-safe**: one instance per operation. A
-candidate (private record `Candidate`) carries its `Key` and its `Origin`: the base directory or search path of the
-candidate, or the origin of the referring file (in callback mode the logical directory, which no policy sees).
+`FileOpenHooks` test seams (a resolver created without hooks uses the ambient `FileOpenHooks.Current`, which only a test
+sets, so the format libraries' tests reach the seams of the resolvers they create). It holds the outcome of every key
+that was looked up (a file, a remembered failure, or a miss; a file read by `ResolveTopLevel` is flagged `Exempt`) and
+the set of keys counted against `MaxFiles`. **It is not thread-safe**: one instance per operation. A candidate (private
+record `Candidate`) carries its `Key` and its `Origin`: the base directory or search path of the candidate, or the
+origin of the referring file (in callback mode the logical directory, which no policy sees).
 
 **Invariants**: no byte of a referenced file is read before the policy (when it needs the real path) allowed the open
 handle (the top-level file of `ResolveTopLevel` is not judged; a reference that reaches it later is);

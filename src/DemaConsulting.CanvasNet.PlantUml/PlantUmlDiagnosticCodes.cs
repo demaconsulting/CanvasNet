@@ -35,6 +35,13 @@ public static class PlantUmlDiagnosticCodes
     public const string IncludeFailed = "plantuml-include-failed";
 
     /// <summary>
+    ///     A file that an <c>!include</c> directive names was read with reduced guarantees: it is on a network share or a
+    ///     file system that is not known to be local, which a roots file-access policy accepted by naming the root
+    ///     (a warning; the file is used).
+    /// </summary>
+    public const string IncludeReducedGuarantees = "plantuml-include-reduced-guarantees";
+
+    /// <summary>
     ///     A resource limit of <see cref="PlantUmlLimits"/> is exceeded: while the text is read
     ///     (<see cref="PlantUmlSyntaxException"/>) or while the diagram is laid out or painted
     ///     (<see cref="PlantUmlRenderException"/>); the message names the property.

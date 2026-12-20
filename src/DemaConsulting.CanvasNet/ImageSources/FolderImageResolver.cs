@@ -298,14 +298,8 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
                 FileAccess = _options.FileAccess,
                 MaxFiles = (int)Math.Min((long)_options.MaxImages + (topLevelFile ? 1 : 0), int.MaxValue)
             },
-            _options.CancellationToken,
-            OpenHooks);
+            _options.CancellationToken);
     }
-
-    /// <summary>
-    ///     Gets the test seams of the open of a file, or <see langword="null"/> (production code sets none).
-    /// </summary>
-    internal FileOpenHooks? OpenHooks { get; init; }
 
     /// <summary>
     ///     Gets every file name extension the sources claim (lower case, with the dot), sorted and without duplicates.

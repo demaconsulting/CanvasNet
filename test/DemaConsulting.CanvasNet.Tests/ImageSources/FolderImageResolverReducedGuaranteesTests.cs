@@ -28,11 +28,9 @@ public class FolderImageResolverReducedGuaranteesTests
         folder.WriteText("share/docs/logo.stub", "x");
         var stub = new StubImageSource("stub", [Ext]);
         var hooks = new FileOpenHooks { CreateScope = NetworkShare, ReducedGuaranteesOf = _ => true };
+        using var seam = FileOpenHooks.Scoped(hooks);
         var resolver = new FolderImageResolver(
-            site, [stub], new FolderImageResolverOptions { FileAccess = FileAccessPolicy.UnderRoots(site) })
-        {
-            OpenHooks = hooks,
-        };
+            site, [stub], new FolderImageResolverOptions { FileAccess = FileAccessPolicy.UnderRoots(site) });
 
         // Act
         var surface = resolver.Resolve("logo.stub", 10, 10);

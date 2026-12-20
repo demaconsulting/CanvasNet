@@ -24,9 +24,12 @@ depends on whether you named the folder.
   a root or to use the default policy. A folder you did not name is never
   accepted on a share.
 - `any`: The default policy reads a share like any other file.
-- `image-reduced-guarantees`: Warning: a picture read with reduced guarantees.
-  It is drawn; the message names the link and no host path (the detail holds
-  them), strict mode does not make it an error, and the code is
-  `FolderImageResolver.ReducedGuaranteesCode`.
+- `warnings`: Every file read with reduced guarantees is used and warned about,
+  by the code of its kind: image-reduced-guarantees for a picture
+  (`FolderImageResolver.ReducedGuaranteesCode`),
+  scad-include-reduced-guarantees, plantuml-include-reduced-guarantees, or
+  vl-data-reduced-guarantees for an include or a data file. The message names
+  the file as written and no host path (the detail holds them), and strict mode
+  does not make it an error.
 - `macOS`: Only APFS volumes are known to be local, so a folder on any other
   file system there needs the same consent.
