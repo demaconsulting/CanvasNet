@@ -760,6 +760,10 @@ sections:
               - PdfDocument_GetPageInfo_EmptyMediaBox_ReportsUsLetterAndRendersContent
               - PdfDocument_GetPageInfo_EmptyMediaBoxWithCropBox_ClipsCropBoxToUsLetter
               - PdfDocument_GetPageInfo_InvalidMediaBox_ReportsUsLetter
+              - PdfDocument_GetPageInfo_EmptyMediaBoxWithAncestorCropBox_UsesTheInheritedCropBox
+              - PdfDocument_GetPageInfo_EmptyMediaBoxWithIndirectCropBox_UsesTheReferencedCropBox
+              - PdfDocument_GetPageInfo_EmptyMediaBoxWithAncestorMediaBox_ReportsUsLetter
+              - PdfDocument_GetPageInfo_InheritedMediaBox_IsUsedWhenThePageDeclaresNone
 
           - id: CanvasNetPdf-PdfDocument-RenderDpiValidation
             title: >-

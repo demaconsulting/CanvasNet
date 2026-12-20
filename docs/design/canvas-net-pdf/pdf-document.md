@@ -132,10 +132,14 @@ exactly this region to the surface, so content outside the crop box is not shown
 A `/MediaBox` that is missing or is not a rectangle of four numbers is replaced by US Letter (`[0 0 612 792]`) by
 PdfKit. One that is a valid rectangle with no width or no height (for example `[0 0 0 0]`) is not, so
 `ResolveDisplayBox` in this unit replaces it with the same US Letter box, as other readers do. The crop box rule then
-applies to the substitute: PdfKit limited the crop box to the empty box, so the page's own direct `/CropBox` entry is
-read again and clipped to US Letter, and a crop box that is empty or does not overlap it is ignored. A crop box that is
-empty is also ignored when the media box is usable. `PdfPageInfo` therefore never reports a size of zero for such a
-page, and `Render` can draw it.
+applies to the substitute: PdfKit limited the crop box to the empty box, so the crop box entry is
+read again and clipped to US Letter: the effective entry is the page's own or that of the nearest ancestor `/Pages` node
+(`/CropBox` is inheritable), and the array or its numbers may be indirect. PdfKit does not expose the raw entry, so the
+`/Parent` chain is walked, bounded in depth and stopping at a node already visited. A media box declared by the page
+itself always wins over an inherited one, even when it is empty, so such a page is US Letter and never the size an
+ancestor declares; a page that declares none inherits one (PdfKit). A crop box that is empty or does not overlap US
+Letter is ignored, and so is an empty one when the media box is usable. `PdfPageInfo` therefore never reports a size
+of zero for such a page, and `Render` can draw it.
 
 ### PdfKit Adapter (`PdfDocument.PdfKit*.cs`)
 

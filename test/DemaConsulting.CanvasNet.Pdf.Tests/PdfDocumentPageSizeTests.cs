@@ -19,25 +19,42 @@ public class PdfDocumentPageSizeTests
     /// </summary>
     /// <param name="pageEntries">The extra entries of the page dictionary (for example its <c>/MediaBox</c>).</param>
     /// <param name="content">The content stream of the page.</param>
+    /// <param name="pagesEntries">The extra entries of the <c>/Pages</c> node that is the parent of the page.</param>
+    /// <param name="extraObjects">The bodies of further indirect objects, numbered from 5.</param>
     /// <returns>The bytes of the document.</returns>
-    private static byte[] BuildPdf(string pageEntries, string content = "BT ET")
+    private static byte[] BuildPdf(string pageEntries, string content = "BT ET", string pagesEntries = "", params string[] extraObjects)
     {
-        var bodies = new[]
+        var bodies = new List<string>
         {
             "<< /Type /Catalog /Pages 2 0 R >>",
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            $"<< /Type /Pages /Kids [3 0 R] /Count 1 {pagesEntries} >>",
             $"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << >> {pageEntries} >>",
             $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
         };
+        bodies.AddRange(extraObjects);
 
         var text = new StringBuilder("%PDF-1.7\n");
-        for (var i = 0; i < bodies.Length; i++)
+        for (var i = 0; i < bodies.Count; i++)
         {
             text.Append(i + 1).Append(" 0 obj\n").Append(bodies[i]).Append("\nendobj\n");
         }
 
-        text.Append("trailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n");
+        text.Append($"trailer\n<< /Root 1 0 R /Size {bodies.Count + 1} >>\n%%EOF\n");
         return Encoding.ASCII.GetBytes(text.ToString());
+    }
+
+    /// <summary>
+    ///     Opens a one-page PDF document built by <see cref="BuildPdf"/>; the document does not keep the stream.
+    /// </summary>
+    /// <param name="pageEntries">The extra entries of the page dictionary.</param>
+    /// <param name="content">The content stream of the page.</param>
+    /// <param name="pagesEntries">The extra entries of the parent <c>/Pages</c> node.</param>
+    /// <param name="extraObjects">The bodies of further indirect objects, numbered from 5.</param>
+    /// <returns>The opened document; the caller disposes it.</returns>
+    private static PdfDocument OpenPdf(string pageEntries, string content = "BT ET", string pagesEntries = "", params string[] extraObjects)
+    {
+        using var stream = new MemoryStream(BuildPdf(pageEntries, content, pagesEntries, extraObjects));
+        return PdfDocument.Open(stream);
     }
 
     /// <summary>
@@ -48,7 +65,7 @@ public class PdfDocumentPageSizeTests
     public void PdfDocument_RenderWithDpi_PageWiderThanMaxDimension_FitsLongerSideKeepingAspectRatio()
     {
         // Arrange: 4000 x 400 points is 8333 x 833 pixels at 150 dpi
-        using var document = PdfDocument.Open(new MemoryStream(BuildPdf("/MediaBox [0 0 4000 400]")));
+        using var document = OpenPdf("/MediaBox [0 0 4000 400]");
 
         // Act
         using var surface = document.Render(0, 150f);
@@ -66,7 +83,7 @@ public class PdfDocumentPageSizeTests
     public void PdfDocument_RenderWithDpi_PageTooLargeAtPointResolution_Fits()
     {
         // Arrange: 20000 x 1000 points is 20000 x 1000 pixels at 72 dpi
-        using var document = PdfDocument.Open(new MemoryStream(BuildPdf("/MediaBox [0 0 20000 1000]")));
+        using var document = OpenPdf("/MediaBox [0 0 20000 1000]");
 
         // Act
         using var surface = document.Render(0, 72f);
@@ -84,7 +101,7 @@ public class PdfDocumentPageSizeTests
     public void PdfDocument_RenderWithDpi_PathologicallyThinPage_KeepsShortSideAtLeastOnePixel()
     {
         // Arrange: 40000 x 1 points shrinks to 8192 x 0.2 pixels
-        using var document = PdfDocument.Open(new MemoryStream(BuildPdf("/MediaBox [0 0 40000 1]")));
+        using var document = OpenPdf("/MediaBox [0 0 40000 1]");
 
         // Act
         using var surface = document.Render(0, 72f);
@@ -107,7 +124,7 @@ public class PdfDocumentPageSizeTests
     public void PdfDocument_Render_ExplicitSizeAboveMaxDimension_ThrowsArgumentOutOfRangeException(int width, int height, string expectedParameter)
     {
         // Arrange
-        using var document = PdfDocument.Open(new MemoryStream(BuildPdf("/MediaBox [0 0 100 100]")));
+        using var document = OpenPdf("/MediaBox [0 0 100 100]");
 
         // Act
         var exception = Assert.Throws<ArgumentOutOfRangeException>(() => document.Render(0, width, height));
@@ -125,7 +142,7 @@ public class PdfDocumentPageSizeTests
     public void PdfDocument_GetPageInfo_EmptyMediaBox_ReportsUsLetterAndRendersContent()
     {
         // Arrange
-        using var document = PdfDocument.Open(new MemoryStream(BuildPdf("/MediaBox [0 0 0 0] /CropBox [0 0 0 0]", RedLetterContent)));
+        using var document = OpenPdf("/MediaBox [0 0 0 0] /CropBox [0 0 0 0]", RedLetterContent);
 
         // Act
         var info = document.GetPageInfo(0);
@@ -145,7 +162,7 @@ public class PdfDocumentPageSizeTests
     public void PdfDocument_GetPageInfo_EmptyMediaBoxWithCropBox_ClipsCropBoxToUsLetter()
     {
         // Arrange: the crop box reaches beyond the right edge of the 612 x 792 substitute
-        using var document = PdfDocument.Open(new MemoryStream(BuildPdf("/MediaBox [0 0 0 0] /CropBox [500 100 900 300]")));
+        using var document = OpenPdf("/MediaBox [0 0 0 0] /CropBox [500 100 900 300]");
 
         // Act
         var info = document.GetPageInfo(0);
@@ -161,13 +178,80 @@ public class PdfDocumentPageSizeTests
     public void PdfDocument_GetPageInfo_InvalidMediaBox_ReportsUsLetter()
     {
         // Arrange
-        using var document = PdfDocument.Open(new MemoryStream(BuildPdf("/MediaBox [0 0 100]")));
+        using var document = OpenPdf("/MediaBox [0 0 100]");
 
         // Act
         var info = document.GetPageInfo(0);
 
         // Assert
         Assert.Equal(new PdfPageInfo(612, 792, 0), info);
+    }
+
+    /// <summary>
+    ///     Test that the crop box a page inherits from its <c>/Pages</c> node is applied, clipped to the US Letter
+    ///     substitute, when the page's own media box is empty.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_GetPageInfo_EmptyMediaBoxWithAncestorCropBox_UsesTheInheritedCropBox()
+    {
+        // Arrange
+        using var document = OpenPdf("/MediaBox [0 0 0 0]", pagesEntries: "/CropBox [100 100 300 400]");
+
+        // Act
+        var info = document.GetPageInfo(0);
+
+        // Assert
+        Assert.Equal(new PdfPageInfo(200, 300, 0), info);
+    }
+
+    /// <summary>
+    ///     Test that a crop box written as an indirect array is applied, clipped to the US Letter substitute, when the
+    ///     page's own media box is empty.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_GetPageInfo_EmptyMediaBoxWithIndirectCropBox_UsesTheReferencedCropBox()
+    {
+        // Arrange: the crop box is object 5, and its last number is object 6
+        using var document = OpenPdf("/MediaBox [0 0 0 0] /CropBox 5 0 R", "BT ET", string.Empty, "[100 100 300 6 0 R]", "400");
+
+        // Act
+        var info = document.GetPageInfo(0);
+
+        // Assert
+        Assert.Equal(new PdfPageInfo(200, 300, 0), info);
+    }
+
+    /// <summary>
+    ///     Test that the media box of the page wins over an inherited one even when it is empty: the page is US Letter,
+    ///     not the size its ancestor declares.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_GetPageInfo_EmptyMediaBoxWithAncestorMediaBox_ReportsUsLetter()
+    {
+        // Arrange
+        using var document = OpenPdf("/MediaBox [0 0 0 0]", pagesEntries: "/MediaBox [0 0 200 100]");
+
+        // Act
+        var info = document.GetPageInfo(0);
+
+        // Assert
+        Assert.Equal(new PdfPageInfo(612, 792, 0), info);
+    }
+
+    /// <summary>
+    ///     Test that a media box inherited from the <c>/Pages</c> node is used when the page declares none.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_GetPageInfo_InheritedMediaBox_IsUsedWhenThePageDeclaresNone()
+    {
+        // Arrange
+        using var document = OpenPdf(string.Empty, pagesEntries: "/MediaBox [0 0 200 100]");
+
+        // Act
+        var info = document.GetPageInfo(0);
+
+        // Assert
+        Assert.Equal(new PdfPageInfo(200, 100, 0), info);
     }
 
     /// <summary>

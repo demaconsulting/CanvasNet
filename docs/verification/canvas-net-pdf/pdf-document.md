@@ -773,12 +773,18 @@ source for the natural size of a page is verified by
 
 **Tests**: `PdfDocument_GetPageInfo_EmptyMediaBox_ReportsUsLetterAndRendersContent`,
 `PdfDocument_GetPageInfo_EmptyMediaBoxWithCropBox_ClipsCropBoxToUsLetter`,
-`PdfDocument_GetPageInfo_InvalidMediaBox_ReportsUsLetter`
+`PdfDocument_GetPageInfo_InvalidMediaBox_ReportsUsLetter`,
+`PdfDocument_GetPageInfo_EmptyMediaBoxWithAncestorCropBox_UsesTheInheritedCropBox`,
+`PdfDocument_GetPageInfo_EmptyMediaBoxWithIndirectCropBox_UsesTheReferencedCropBox`,
+`PdfDocument_GetPageInfo_EmptyMediaBoxWithAncestorMediaBox_ReportsUsLetter`,
+`PdfDocument_GetPageInfo_InheritedMediaBox_IsUsedWhenThePageDeclaresNone`
 
 Opens pages whose `/MediaBox` is `[0 0 0 0]` (with an empty `/CropBox`), is empty with a crop box that reaches beyond
 the substitute, or has only three numbers, and asserts `GetPageInfo` reports 612 by 792 (or the crop box clipped to that
-area). For the first page it also renders at 72 dpi and asserts the surface is 612 by 792 with the page's content
-painted.
+area). The crop box is also read when it is inherited from the `/Pages` node and when it is an indirect array with an
+indirect number. An empty media box on the page is US Letter even when the `/Pages` node declares another, while a
+page that declares none still inherits that of the node. For the first page it also renders at 72 dpi and asserts the
+surface is 612 by 792 with the page's content painted.
 
 #### CanvasNetPdf-PdfDocument-RenderDpiValidation: A Non-Positive or Non-Finite DPI Is Rejected
 
