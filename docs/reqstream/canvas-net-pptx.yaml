@@ -278,6 +278,24 @@ sections:
           - CanvasNetPptx_SystemIntegration_Images_SvgBlipPictureRendersSvgAndFallsBackToPng
           - CanvasNetPptx_SystemIntegration_Images_MetafilePictureIsSkippedReportedAndStrictThrows
 
+      - id: CanvasNetPptx-ElementContainment
+        title: >-
+          The library shall draw a slide even when one shape-tree element cannot be drawn (an
+          unsupported or malformed construct): that element shall be skipped completely, with
+          nothing of it drawn, and reported to the caller with its identity, kind, frame and the
+          reason, while every other element is drawn; a caller that needs all-or-nothing fidelity
+          shall be able to opt in to failing on the first such element. Cancellation, resource
+          limits and failures of the slide as a whole shall never be absorbed.
+        tags: [system]
+        justification: |
+          Real decks routinely hold an OLE object, a SmartArt diagram or an uncommon shape; losing
+          the whole slide because of one of them makes the library useless on real files, while
+          silently dropping one makes the image misleading, so each omission is reported.
+        children:
+          - CanvasNetPptx-PptxDocument-ElementContainment
+          - CanvasNetPptx-PptxDocument-ElementContainmentLimits
+        tests:
+          - CanvasNetPptx_SystemIntegration_ElementContainment_UnsupportedShapeIsSkippedReportedAndStrictThrows
       - id: CanvasNetPptx-TableShapes
         title: >-
           The library shall parse a table shape's declared rows, columns, and cells (resolving

@@ -32,12 +32,11 @@ public sealed partial class PptxDocument
     ///     <c>bg2</c>/<c>tx2</c> attributes) is missing.
     /// </exception>
     /// <remarks>
-    ///     This master's own shape tree is parsed with <see cref="ParseShapeTree"/>'s
-    ///     <c>containUnsupportedGraphicFrames</c> parameter set to <see langword="true"/>: a
-    ///     <c>&lt;p:graphicFrame&gt;</c> of a recognized-but-unsupported (non-table) kind placed
-    ///     directly on this master's own shape tree is skipped rather than aborting this entire
-    ///     cached parse - which would otherwise fail every slide using this master. A slide's own
-    ///     such graphic frame is unaffected and still hard-fails <see cref="GetSlide"/>.
+    ///     This master's own shape tree is parsed once and cached for every slide using it, so an
+    ///     element of it that cannot be parsed is kept as a <see cref="PptxSkippedShapeNode"/> (see
+    ///     <see cref="ParseShapeTree"/>) rather than aborting the whole cached parse - which would
+    ///     otherwise fail every slide using this master. Each render then reports it or, in strict
+    ///     mode, throws it.
     /// </remarks>
     internal PptxMaster GetMaster(string masterPartPath)
     {
@@ -78,7 +77,7 @@ public sealed partial class PptxDocument
         // full rationale and GetSlide's own colorMapResolver for the case where this is safe.
         var shapeTree = ParseShapeTree(
             spTree, () => GetTheme(themePartPath), tableStyleResolver: TryResolveTableStyle,
-            containUnsupportedGraphicFrames: true, resolveBlipImage: blip => ResolveAndOwnPictureSurface(masterPartPath, blip),
+            resolveBlipImage: blip => ResolveAndOwnPictureSurface(masterPartPath, blip),
             resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(masterPartPath, id)));
 
         var master = new PptxMaster(masterPartPath, themePartPath, placeholders, txStyles, background, shapeTree, colorMap);

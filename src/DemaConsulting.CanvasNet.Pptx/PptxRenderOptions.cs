@@ -54,38 +54,57 @@ public sealed class PptxRenderOptions
     public Rgba32 BackgroundColor { get; init; } = new(255, 255, 255, 255);
 
     /// <summary>
-    ///     When <see langword="false"/> (the default), a slide's own <c>&lt;p:pic&gt;</c> picture
-    ///     shape whose media is an EMF/WMF vector metafile (not decodable by this package) is
-    ///     skipped - nothing is drawn for that one picture - and the rest of the slide still
-    ///     renders. When <see langword="true"/>, such a picture makes <c>Render</c> throw
-    ///     <see cref="PptxUnsupportedFeatureException"/> (feature token
-    ///     <c>"pptx-image-metafile"</c>), as it did before this option existed.
+    ///     When <see langword="false"/> (the default), a shape-tree element that cannot be drawn - an
+    ///     unsupported feature (a preset geometry, a radial gradient, an OLE object, an unsupported chart
+    ///     kind, an EMF/WMF picture) or malformed data (a bad guide reference, an undecodable image) - is
+    ///     skipped: nothing at all is drawn for that one element, and the rest of the slide still renders.
+    ///     When <see langword="true"/>, the first such element makes <c>Render</c> throw the exception
+    ///     that describes it, as before this option existed.
     /// </summary>
     /// <remarks>
-    ///     Rendering EMF/WMF content is a known gap. Master/layout pictures are always skipped
-    ///     regardless of this option.
+    ///     <para>
+    ///         A skipped element is always all or nothing: its geometry, fills, colors, and images are
+    ///         resolved before anything is drawn, so no part of it ever reaches the surface. Inside a group,
+    ///         a failing child skips only that child. The same applies to the elements of the slide's
+    ///         layout and master.
+    ///     </para>
+    ///     <para>
+    ///         Failures that are not about one element are never contained, in either mode: a slide part
+    ///         that cannot be read, a layout, master, or theme relationship that cannot be resolved,
+    ///         cancellation, a resource limit (for example the render-wide SVG picture budget or the group
+    ///         nesting depth), and out-of-memory conditions.
+    ///     </para>
+    ///     <para>
+    ///         Rendering EMF/WMF pictures is a known gap and is reported as a skipped element in tolerant
+    ///         mode (<c>"pptx-image-metafile"</c>).
+    ///     </para>
     /// </remarks>
-    public bool StrictUnsupportedPictures { get; init; }
+    public bool StrictUnsupportedElements { get; init; }
 
     /// <summary>
-    ///     Optional callback invoked once for each slide-own (or group-nested) EMF/WMF picture
-    ///     skipped under the default tolerant mode, receiving the
-    ///     <see cref="PptxUnsupportedFeatureException"/> that
-    ///     describes the skipped picture (its <see cref="PptxUnsupportedFeatureException.Feature"/>
-    ///     is <c>"pptx-image-metafile"</c>). Never invoked when
-    ///     <see cref="StrictUnsupportedPictures"/> is <see langword="true"/> (the exception is
-    ///     thrown instead). Master/layout pictures are skipped silently in both modes and are
-    ///     never reported.
+    ///     Optional callback invoked once for each element skipped under the default tolerant mode (see
+    ///     <see cref="StrictUnsupportedElements"/>), after the element was skipped and before the next one is
+    ///     drawn. Never invoked in strict mode, where the exception is thrown instead.
     /// </summary>
     /// <remarks>
-    ///     The same callback also receives the note recorded when a slide-own (or group-nested)
-    ///     SVG picture is drawn from its raster fallback because its SVG could not be rendered
-    ///     (see <see cref="PreferSvgPictures"/>): its
-    ///     <see cref="PptxUnsupportedFeatureException.Feature"/> is
-    ///     <c>"pptx-svg-picture-fallback"</c> and nothing is skipped - the picture is still
-    ///     drawn. That note is delivered in strict mode too (it is never thrown).
+    ///     <para>
+    ///         An element of the slide's layout or master that is skipped is reported on every render of a
+    ///         slide that uses it (see <see cref="PptxSkippedElement.Source"/>), because each render is
+    ///         independent. A placeholder of a layout or master is never drawn and so is never reported.
+    ///     </para>
+    ///     <para>
+    ///         The callback also receives the note recorded when an SVG picture is drawn from its raster
+    ///         fallback because its SVG could not be rendered (see
+    ///         <see cref="PreferSvgPictures"/>): its <see cref="PptxSkippedElement.Feature"/> is
+    ///         <c>"pptx-svg-picture-fallback"</c> and nothing is skipped - the picture is still drawn. That
+    ///         note is delivered in strict mode too (it is never thrown).
+    ///     </para>
+    ///     <para>
+    ///         An exception the callback throws propagates out of <c>Render</c> unchanged; this is how a
+    ///         caller cancels a render from inside the callback.
+    ///     </para>
     /// </remarks>
-    public Action<PptxUnsupportedFeatureException>? OnUnsupportedPictureSkipped { get; init; }
+    public Action<PptxSkippedElement>? OnElementSkipped { get; init; }
 
     /// <summary>
     ///     When <see langword="true"/> (the default), a <c>&lt;p:pic&gt;</c> picture whose
@@ -97,7 +116,7 @@ public sealed class PptxRenderOptions
     /// </summary>
     /// <remarks>
     ///     The raster fallback is also used (and an
-    ///     <see cref="OnUnsupportedPictureSkipped"/> note with feature token
+    ///     <see cref="OnElementSkipped"/> note with feature token
     ///     <c>"pptx-svg-picture-fallback"</c> is recorded) when the SVG part is missing or is not
     ///     a well-formed SVG, exceeds the SVG renderer's resource limits, or uses a feature the SVG
     ///     renderer reports as unsupported (for example <c>textPath</c> text). A picture that has

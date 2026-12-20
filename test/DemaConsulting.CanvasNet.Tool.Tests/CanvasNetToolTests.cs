@@ -1315,14 +1315,16 @@ public partial class CanvasNetToolTests
     [Fact]
     public void CanvasNetTool_Documents_UnsupportedFeature_ReportedAndStrictFails()
     {
-        // Arrange: a presentation with an EMF picture and a drawing with a geometry row of an unknown kind
+        // Arrange: a presentation with an EMF picture, one with a shape of a preset that does not exist, and a drawing with a geometry row of an unknown kind
         using var directory = new TempDirectory();
         var pptx = directory.Combine("deck.pptx");
         File.WriteAllBytes(pptx, FixtureFactory.CreatePptx(withMetafile: true));
+        var shape = directory.Combine("shape.pptx");
+        File.WriteAllBytes(shape, FixtureFactory.CreatePptx(withUnsupportedShape: true));
         var vsdx = directory.Combine("drawing.vsdx");
         File.WriteAllBytes(vsdx, FixtureFactory.CreateVsdx(withUnsupportedShape: true));
 
-        foreach (var (input, source) in new[] { (pptx, "pptx"), (vsdx, "vsdx") })
+        foreach (var (input, source) in new[] { (pptx, "pptx"), (shape, "pptx"), (vsdx, "vsdx") })
         {
             // Act: render it as is, and strictly
             var (exitCode, stdOut, _) = ToolHost.Invoke("render", input, "-o", directory.Combine("tolerant.png"), "--json");
@@ -1359,8 +1361,6 @@ public partial class CanvasNetToolTests
         File.WriteAllBytes(brokenPage, FixtureFactory.ReplaceZipEntry(FixtureFactory.CreateVsdx(), "visio/pages/page1.xml", "<broken"));
         var encrypted = directory.Combine("encrypted.pdf");
         File.WriteAllBytes(encrypted, FixtureFactory.CreatePdf(encrypted: true));
-        var unsupportedShape = directory.Combine("shape.pptx");
-        File.WriteAllBytes(unsupportedShape, FixtureFactory.CreatePptx(withUnsupportedShape: true));
         (string[] Args, string Code)[] cases =
         [
             ([pdf, "--page", "3"], "page-out-of-range"),
@@ -1368,7 +1368,6 @@ public partial class CanvasNetToolTests
             ([brokenSlide], "corrupt-input"),
             ([brokenPage], "corrupt-input"),
             ([encrypted], "unsupported-feature"),
-            ([unsupportedShape], "unsupported-feature"),
             ([pdf, "--page", "1", "--all-pages"], "usage-error")
         ];
 

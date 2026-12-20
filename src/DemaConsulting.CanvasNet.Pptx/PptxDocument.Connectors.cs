@@ -12,7 +12,7 @@ namespace DemaConsulting.CanvasNet.Pptx;
 ///     with its <c>&lt;p:style&gt;/&lt;a:lnRef&gt;</c> fallback into a single effective line style,
 ///     resolving its <c>&lt;a:headEnd&gt;</c>/<c>&lt;a:tailEnd&gt;</c> arrowheads, and computing its
 ///     geometry's own start/end points and tangent directions (needed to orient an arrowhead) - see
-///     <see cref="PptxDocument.RenderConnector"/> for how these are composed into a painted
+///     <see cref="PptxDocument.PrepareConnector"/> for how these are composed into a painted
 ///     connector.
 /// </summary>
 public sealed partial class PptxDocument
@@ -20,7 +20,7 @@ public sealed partial class PptxDocument
     /// <summary>
     ///     Resolves a connector shape's effective line style, merging its own <c>&lt;a:ln&gt;</c>
     ///     with its <c>&lt;p:style&gt;/&lt;a:lnRef&gt;</c> fallback on a <em>per-attribute</em>
-    ///     basis (width/paint/dash independently), unlike <see cref="RenderShape"/>'s own
+    ///     basis (width/paint/dash independently), unlike <see cref="PrepareShape"/>'s own
     ///     "a present <c>&lt;a:ln&gt;</c> always wins outright over style, in full" policy.
     /// </summary>
     /// <remarks>
@@ -28,7 +28,7 @@ public sealed partial class PptxDocument
     ///     commonly declares an <c>&lt;a:ln&gt;</c> that carries only an arrowhead
     ///     (<c>&lt;a:tailEnd&gt;</c>), no <c>w</c> attribute and no fill child at all, relying
     ///     entirely on its <c>&lt;p:style&gt;/&lt;a:lnRef&gt;</c> for its own visible width and
-    ///     color - under <see cref="RenderShape"/>'s own "whole-element" fallback policy, such a
+    ///     color - under <see cref="PrepareShape"/>'s own "whole-element" fallback policy, such a
     ///     connector would resolve to "no stroke" (a present but attribute-sparse <c>&lt;a:ln&gt;</c>
     ///     still wins outright over the style, in full, under that policy), which is the opposite
     ///     of its real, intended, visible appearance. This merge instead independently falls each
@@ -139,7 +139,7 @@ public sealed partial class PptxDocument
     /// <summary>
     ///     Computes a connector geometry path's own start/end points and tangent directions, in
     ///     the same local coordinate space <paramref name="geometryPath"/> itself is expressed in
-    ///     - the inputs <see cref="RenderConnector"/> needs to orient/position a
+    ///     - the inputs <see cref="PrepareConnector"/> needs to orient/position a
     ///     <c>&lt;a:headEnd&gt;</c>/<c>&lt;a:tailEnd&gt;</c> arrowhead (see
     ///     <see cref="PptxArrowheadGeometry"/>'s own local-space convention).
     /// </summary>

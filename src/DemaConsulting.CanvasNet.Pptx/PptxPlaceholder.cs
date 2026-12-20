@@ -200,18 +200,38 @@ internal static class PptxPlaceholderParser
     /// </summary>
     /// <param name="spTreeElement">The <c>&lt;p:spTree&gt;</c> element to walk.</param>
     /// <returns>The placeholder shapes found, in document order.</returns>
-    /// <exception cref="InvalidDataException">
-    ///     Thrown when a <c>&lt;p:ph&gt;</c> element's <c>idx</c> attribute is present but not a
-    ///     valid non-negative integer.
-    /// </exception>
+    /// <remarks>
+    ///     A malformed placeholder is left out of the list rather than failing the call (see
+    ///     <see cref="TryParsePlaceholderOrNull"/>).
+    /// </remarks>
     internal static IReadOnlyList<PptxPlaceholder> ParsePlaceholderShapes(XElement spTreeElement)
     {
         var placeholders = spTreeElement.Elements(PptxDocument.PresentationNamespace + "sp")
-            .Select(sp => TryParsePlaceholder(sp))
+            .Select(TryParsePlaceholderOrNull)
             .OfType<PptxPlaceholder>()
             .ToList();
 
         return placeholders;
+    }
+
+    /// <summary>
+    ///     Parses one <c>&lt;p:sp&gt;</c> into its placeholder, or <see langword="null"/> when it has none
+    ///     or its <c>&lt;p:ph&gt;</c> is malformed. A malformed shape is one failing element, not a
+    ///     failing slide: the shape-tree walker keeps it as a skipped node (see
+    ///     <see cref="PptxDocument.ParseShapeTree"/>), so it only needs to be left out of this list.
+    /// </summary>
+    /// <param name="spElement">The <c>&lt;p:sp&gt;</c> element.</param>
+    /// <returns>The placeholder, or <see langword="null"/>.</returns>
+    private static PptxPlaceholder? TryParsePlaceholderOrNull(XElement spElement)
+    {
+        try
+        {
+            return TryParsePlaceholder(spElement);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

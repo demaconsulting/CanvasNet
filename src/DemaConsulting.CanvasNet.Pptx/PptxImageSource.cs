@@ -23,10 +23,12 @@ namespace DemaConsulting.CanvasNet.Pptx;
 ///         The natural size of the slide is the size of the presentation at 96 dots per inch. The slide is drawn at the
 ///         largest size of its aspect ratio that fits inside the requested box
 ///         (<see cref="ImageSourceRequest.SizeFor(int, int, bool)"/> with <c>fitInside</c>), over a <b>transparent</b>
-///         background so the document that embeds it shows through. A picture on the slide that the library cannot decode
-///         is skipped and reported as an <see cref="ImageDiagnosticSeverity.Unsupported"/> note (source <c>pptx</c>, code
-///         the feature name); with <see cref="ImageSourceRequest.ThrowOnUnsupportedFeature"/> it throws
-///         <see cref="PptxUnsupportedFeatureException"/> instead. A file that is not a readable presentation throws the
+///         background so the document that embeds it shows through. An element on the slide that the library cannot draw
+///         (a picture it cannot decode, an unsupported shape) is skipped and reported as an
+///         <see cref="ImageDiagnosticSeverity.Unsupported"/> note (source <c>pptx</c>, code the feature name); with
+///         <see cref="ImageSourceRequest.ThrowOnUnsupportedFeature"/> it throws
+///         <see cref="PptxUnsupportedFeatureException"/> (or <see cref="InvalidDataException"/> for malformed data)
+///         instead. A file that is not a readable presentation throws the
 ///         <see cref="PptxDocument"/> exceptions.
 ///     </para>
 ///     <para>
@@ -85,7 +87,7 @@ public sealed class PptxImageSource : IImageSource, IFragmentImageSource
     /// <exception cref="ImageSourceRefusedException">Thrown when the slide does not exist (<see cref="FolderImageResolver.PageOutOfRangeCode"/>) or the <c>slide</c> or <c>page</c> value is not a whole number of 1 or more (<see cref="FolderImageResolver.FragmentInvalidCode"/>).</exception>
     /// <exception cref="InvalidOperationException">Thrown when the request has no file content (it was handed over by scheme).</exception>
     /// <exception cref="InvalidDataException">Thrown when the file is not a readable presentation.</exception>
-    /// <exception cref="PptxUnsupportedFeatureException">Thrown for an unsupported picture when the request asks for it.</exception>
+    /// <exception cref="PptxUnsupportedFeatureException">Thrown for an unsupported element when the request asks for it.</exception>
     /// <exception cref="OperationCanceledException">Thrown when the request is canceled.</exception>
     public ImageSourceResult Render(ImageSourceRequest request)
     {
@@ -116,14 +118,27 @@ public sealed class PptxImageSource : IImageSource, IFragmentImageSource
         var options = new PptxRenderOptions
         {
             BackgroundColor = new Rgba32(0, 0, 0, 0),
-            StrictUnsupportedPictures = request.ThrowOnUnsupportedFeature,
-            OnUnsupportedPictureSkipped = skipped => diagnostics.Add(
-                new ImageSourceDiagnostic("pptx", ImageDiagnosticSeverity.Unsupported, skipped.Feature, OneLine(skipped.Message)))
+            StrictUnsupportedElements = request.ThrowOnUnsupportedFeature,
+            OnElementSkipped = skipped => diagnostics.Add(
+                new ImageSourceDiagnostic("pptx", ImageDiagnosticSeverity.Unsupported, skipped.Feature, Describe(skipped)))
         };
 
         request.CancellationToken.ThrowIfCancellationRequested();
         var surface = document.Render(number - 1, width, height, options);
         return new ImageSourceResult(surface) { Diagnostics = diagnostics };
+    }
+
+    /// <summary>
+    ///     Describes a skipped element on one line: which element it is, and why it was not drawn.
+    /// </summary>
+    /// <param name="skipped">The skipped element.</param>
+    /// <returns>The note.</returns>
+    private static string Describe(PptxSkippedElement skipped)
+    {
+        var who = string.IsNullOrWhiteSpace(skipped.Name)
+            ? skipped.Kind.ToString()
+            : $"{skipped.Kind} '{skipped.Name}'";
+        return OneLine($"{who}: {skipped.Exception.Message}");
     }
 
     /// <summary>

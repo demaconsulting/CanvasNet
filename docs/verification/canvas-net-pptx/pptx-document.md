@@ -1362,14 +1362,14 @@ mapping independently of the `firstRow`/`bandRow` *styling* flags exercised by t
 
 **Tests**: `ParseShapeTree_GraphicFrameWithSupportedChart_DispatchesToChartNode`,
 `ParseShapeTree_GraphicFrameWithTable_StillDispatchesToTableNode`,
-`ParseShapeTree_GraphicFrameWithRadarChart_ThrowsPptxUnsupportedFeatureExceptionWithWrappedFeatureToken`,
+`ParseShapeTree_GraphicFrameWithRadarChart_ProducesSkippedNodeWithWrappedFeatureToken`,
 `ParseChart_ChartElementWithNoRelationshipId_ThrowsInvalidDataException`,
 `ParseChart_GraphicDataWithNoChartChild_ThrowsInvalidDataException`,
 `Render_ChartOnlySlide_PaintsVisibleContent`,
 `PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0AndSlide1PaintContent`,
 `PptxDocument_Render_SamplelibSamplePresentationFixture_EverySlidePaintsContent`,
 `PptxDocument_Render_PythonPptxChartLineFixture_RendersSuccessfully`,
-`PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_ThrowsPptxUnsupportedFeatureException`,
+`PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_SkippedByDefaultStrictThrows`,
 `PptxDocument_Render_ShpShapesFixture_Chart2NodeHasNonNullChart`
 
 Proves `ParseShapeTree` dispatches a `<p:graphicFrame>` declaring a supported chart kind (bar,
@@ -1428,7 +1428,7 @@ colliding with the new chart dispatch.
 `ParseShapeTree_Connector_ProducesConnectorShapeNode`,
 `ParseShapeTree_Group_ProducesGroupShapeNodeWithDirectSiblingChildren`,
 `ParseShapeTree_NestedGroups_EachResolveOwnChildTransformAndChildren`,
-`ParseShapeTree_GroupMissingXfrm_ThrowsInvalidDataException`,
+`ParseShapeTree_GroupMissingXfrm_ProducesSkippedGroupNodeKeepingSiblings`,
 `ParseShapeTree_GraphicFrameInsideGroup_ParsesTableUsingPropagatedThemeResolver`,
 `TryParsePlaceholder_FreeformShape_ReturnsNull`,
 `TryParsePlaceholder_NoTypeOrIdxAttributes_DefaultsToObjAndZero`,
@@ -1481,7 +1481,7 @@ non-numeric `idx` attribute with `InvalidDataException`.
 `PptxDocument_Render_TblCellFixture_RendersEverySlideWithVisibleContent`,
 `PptxDocument_Render_TxtFontPropsFixture_RendersEverySlideWithVisibleContent`,
 `PptxDocument_Render_TxtTextFrameFixture_RendersEverySlideWithVisibleContent`,
-`PptxDocument_Render_ShpShapesFixture_Slide0ThrowsUnsupportedFeatureSlide1PaintsContent`,
+`PptxDocument_Render_ShpShapesFixture_Slide0SkipsDiagramStrictThrowsSlide1PaintsContent`,
 `PptxDocument_Render_SamplelibSamplePresentationFixture_Slide4ThrowsUnsupportedFeatureOthersPaintContent`,
 `PptxDocument_Render_SldBackgroundFixture_RendersWithoutErrorBackgroundNotPainted`,
 `PptxDocument_Render_PhInheritPropsFixture_Slide0PaintsSlide1RendersWithoutError`,
@@ -1648,7 +1648,7 @@ pipeline verbatim rather than introducing a background-specific gradient path.
 `Render_MasterPlaceholderShape_DoesNotRenderItsOwnPromptContent`,
 `Render_LayoutPlaceholderShape_DoesNotRenderItsOwnPromptContent`,
 `Render_MasterNonPlaceholderPictureWithUnsupportedFormat_SkipsThatShapeAndStillRendersSlideContent`,
-`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StillThrowsPptxUnsupportedFeatureException`,
+`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StrictThrowsPptxUnsupportedFeatureException`,
 `Render_MasterSvgOnlyLogoPicture_PaintsVisiblePixelsInsteadOfBeingSkipped`,
 `PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0PaintsSlide1ThrowsUnsupportedFeature`
 
@@ -1673,8 +1673,9 @@ the slide's own content still paints normally over the full slide footprint - ra
 aborting the whole render; and, as the matching counter-proof that this containment is scoped
 only to master/layout-owned shapes (and, separately, to EMF/WMF pictures - see
 `CanvasNetPptx-PptxDocument-MetafilePictureTolerance`), that a **slide's own** picture shape
-referencing a non-metafile unsupported format still hard-fails `Render` with
-`PptxUnsupportedFeatureException`, exactly as before this containment was added. Proves, as a
+referencing a non-metafile unsupported format is now contained the same way in tolerant mode, and still
+throws `PptxUnsupportedFeatureException` in strict mode (see
+`CanvasNetPptx-PptxDocument-ElementContainment`). Proves, as a
 regression guard for the Phase 2
 Follow-Up "SVG-Only Picture Blip Rendering" fix (mirroring a real-world deck's
 master-logo scenario), that a master-owned "SVG-only" `<p:pic>` (no raster
@@ -1700,19 +1701,78 @@ the synthetic tests above carry the primary, deliberately-contrasting-color proo
 `Render_SlideOwnMetafilePicture_SkipsPictureReportsItAndRendersRestOfSlide`,
 `Render_MetafilePictureInsideGroup_DefaultOptions_SkipsPictureAndRendersRestOfSlide`,
 `Render_SlideOwnMetafilePicture_StrictMode_ThrowsPptxUnsupportedFeatureException`,
-`Render_MasterMetafilePicture_SkippedSilentlyWithoutCallbackInBothModes`,
-`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StillThrowsPptxUnsupportedFeatureException`
+`Render_MasterMetafilePicture_TolerantReportsMasterSourceStrictThrows`,
+`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_TolerantSkipsWithImageFormatFeature`,
+`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StrictThrowsPptxUnsupportedFeatureException`
 
 Proves, with synthetic minimal packages (placeholder media bytes - the metafile is never parsed),
 that all four EMF/WMF content types raise the distinct `"pptx-image-metafile"` feature token; that
 by default a slide's own metafile picture is skipped while the slide's other shape still paints
 (sampled under and beside the skipped picture's footprint) and exactly one report reaches
-`OnUnsupportedPictureSkipped`; that the same holds for a picture nested in a group; that
-`StrictUnsupportedPictures = true` makes `Render` throw `PptxUnsupportedFeatureException` with the
-metafile token and never invokes the callback; that a master's own metafile picture is skipped
-silently in both modes (no callback, no throw); and that a non-metafile unsupported content type
-still throws with the `"pptx-image-format"` token, proving the tolerance is scoped to EMF/WMF.
+`OnElementSkipped`; that the same holds for a picture nested in a group; that
+`StrictUnsupportedElements = true` makes `Render` throw `PptxUnsupportedFeatureException` with the
+metafile token and never invokes the callback; that a master's own metafile picture is reported with
+`PptxSourcePart.Master` in tolerant mode and throws in strict mode; and that a non-metafile unsupported
+content type carries the `"pptx-image-format"` token, proving the metafile token is specific to EMF/WMF.
 No EMF/WMF rendering is verified because none exists (known gap).
+
+#### CanvasNetPptx-PptxDocument-ElementContainment: Element Containment
+
+**Tests**: `Render_UnsupportedPresetBetweenOtherShapes_SkipsOnlyThatShapeAndReportsIt`,
+`Render_ShapeWhoseOutlineFailsAfterItsFillResolved_DrawsNothingOfThatShape`,
+`Render_RadialGradientFill_IsContainedAndReported`,
+`Render_GradientFillWithoutStops_IsContainedAsInvalidData`,
+`Render_UnsupportedPresetInStrictMode_Throws`,
+`PptxRenderOptions_StrictUnsupportedElements_DefaultsToFalse`,
+`Render_PictureWithUndecodableImage_IsContainedAndReported`,
+`Render_PictureWithLinkedBlip_IsContainedAndReported`,
+`Render_PictureWithoutBlip_IsContainedAndReported`,
+`Render_GroupChildFails_SkipsOnlyThatChildAndReportsItsSlideFrame`,
+`Render_MasterGraphicFrameAndPlaceholder_ReportsOnlyTheDrawnElementWithMasterSource`,
+`Render_ConnectorWithUnsupportedPreset_TolerantReportsStrictThrows`,
+`Render_ShapeWithMalformedXfrm_IsContainedWithNullFrame`,
+`ParseShapeTree_GraphicFrameUnsupportedKind_ProducesSkippedNodeKeepsSiblings`,
+`ParseShapeTree_GraphicFrameInsideGroupUnsupportedKind_SkipsOnlyThatChild`,
+`ParseShapeTree_PlaceholderWithMalformedIdx_ProducesSkippedShapeNode`,
+`PptxDocument_Render_ShpShapesFixture_Slide0SkipsDiagramStrictThrowsSlide1PaintsContent`,
+`PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_SkippedByDefaultStrictThrows`
+
+Proves, on in-memory decks drawn at 90 x 60 pixels (one pixel is 101,600 EMU) with a red, a failing, and a
+blue column, that an element that cannot be drawn is skipped while its siblings paint, and that every
+pixel of the skipped element's column is still the background: for an unsupported preset, for a radial
+gradient fill, and - the atomicity proof - for a shape whose fill resolves but whose outline fails (the
+old paint order drew the fill first). Each skip carries the shape ID, name, kind, source part, feature
+code, exception, and a frame in slide EMU (within a few EMU of the declared one, and carried through a
+group's offset and 2x scale for a failing group child). Malformed data (a `gradFill` with no `gsLst`, an
+undecodable PNG, a `blipFill` without `blip`, a malformed `xfrm`) is contained with `pptx-invalid-data` (the
+last with a `null` frame), and a linked blip with `pptx-image-link`. A master's unsupported graphic frame is
+reported on each of two renders with `PptxSourcePart.Master`, while a failing master placeholder is never
+drawn and never reported. A connector with an unsupported preset is skipped in tolerant mode, where it was
+previously invisible and unreported in both. Strict mode throws the first element's exception without
+invoking the callback, and the default is tolerant. The parse-level tests prove the cached tree holds a
+`PptxSkippedShapeNode` for an unsupported graphic frame, a failing group child, and a malformed
+placeholder, with the siblings intact; the two corpus fixtures prove it on real files (a SmartArt frame
+beside a chart and a table, and an unsupported radar chart).
+
+#### CanvasNetPptx-PptxDocument-ElementContainmentLimits: Failures Element Containment Must Not Absorb
+
+**Tests**: `IsContainable_ElementFailuresAndOtherExceptions_OnlyElementFailuresAreContained`,
+`ParseShapeTree_GroupNestingLimit_IsNotContainedByElementContainment`,
+`Render_UncontainableExceptionWhileResolvingElement_Propagates`,
+`Render_CallbackThrowsOperationCanceled_Propagates`,
+`Render_GroupNestedBeyondTheDepthLimit_ThrowsEvenInTolerantMode`,
+`Render_SvgOnlyPictureOverRenderWideBudget_ThrowsInvalidDataException`,
+`Render_SlideWithoutLayoutRelationship_ThrowsInvalidDataExceptionInTolerantMode`
+
+Proves the filter directly (cancellation, `TaskCanceledException`, an image-source budget exception,
+out-of-memory, `ArgumentException`, `NullReferenceException`, and `InvalidOperationException` are not
+containable, while the per-element failures are), and proves it end to end without any clock: the
+exception is injected through the internal SVG-picture work-charge seam while a picture is being
+resolved, with a pre-canceled token for cancellation, and `Render` throws that exact type in the default
+tolerant mode with nothing reported. A callback that throws `OperationCanceledException` also propagates.
+The two limits reported as `InvalidDataException` - the group nesting depth (at parse and at render time)
+and the render-wide SVG picture budget - still throw, because they are marked as limits. A slide whose
+layout relationship is missing throws `InvalidDataException`: a slide-level failure, not an element.
 
 #### CanvasNetPptx-PptxDocument-BulletProperties: Bullet/Numbering Property Parsing and Choice-Group Inheritance
 

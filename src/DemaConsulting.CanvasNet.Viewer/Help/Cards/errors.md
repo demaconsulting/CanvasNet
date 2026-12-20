@@ -35,8 +35,8 @@ Strict mode is `ViewerRenderOptions.ThrowOnUnsupportedFeature`
 - `scad, vega-lite, mermaid, plantuml, mathml, vsdx`: Every
   unsupported-feature diagnostic becomes an unsupported-feature error and no
   output is written.
-- `pptx`: A skipped EMF or WMF picture becomes an error. Other unsupported
-  shapes, fills, and pictures are errors with or without strict mode.
+- `pptx`: The first skipped element (an EMF or WMF picture, an unsupported
+  shape or fill, an object such as OLE or SmartArt) becomes an error.
 - `svg`: An image that was not drawn (svg-image-unresolved, or
   svg-image-too-large) and an unsupported feature of a model, chart, or diagram
   it embeds become unsupported-feature errors, and an image the file-access

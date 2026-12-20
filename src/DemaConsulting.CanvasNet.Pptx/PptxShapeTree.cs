@@ -11,8 +11,9 @@ namespace DemaConsulting.CanvasNet.Pptx;
 ///     <c>&lt;p:spTree&gt;</c>/<c>&lt;p:grpSp&gt;</c> - a <c>&lt;p:sp&gt;</c>
 ///     (<see cref="PptxSpShapeNode"/>), a <c>&lt;p:pic&gt;</c> (<see cref="PptxPictureShapeNode"/>),
 ///     a <c>&lt;p:graphicFrame&gt;</c> (<see cref="PptxGraphicFrameShapeNode"/>), a nested
-///     <c>&lt;p:grpSp&gt;</c> (<see cref="PptxGroupShapeNode"/>), or a <c>&lt;p:cxnSp&gt;</c>
-///     connector (<see cref="PptxConnectorShapeNode"/>). <c>&lt;p:contentPart&gt;</c>/any other
+///     <c>&lt;p:grpSp&gt;</c> (<see cref="PptxGroupShapeNode"/>), a <c>&lt;p:cxnSp&gt;</c>
+///     connector (<see cref="PptxConnectorShapeNode"/>), or an element that failed to parse
+///     (<see cref="PptxSkippedShapeNode"/>). <c>&lt;p:contentPart&gt;</c>/any other
 ///     element kind are not represented at all - <see cref="PptxDocument.ParseShapeTree"/>
 ///     silently skips them (see its own remarks).
 /// </summary>
@@ -77,3 +78,14 @@ internal sealed record PptxGroupShapeNode(XElement GroupElement, Matrix3x2 Child
 /// </summary>
 /// <param name="CxnSpElement">The raw <c>&lt;p:cxnSp&gt;</c> element.</param>
 internal sealed record PptxConnectorShapeNode(XElement CxnSpElement) : PptxShapeTreeNode;
+
+/// <summary>
+///     A shape-tree element that could not be parsed - a <c>&lt;p:graphicFrame&gt;</c> of an unsupported or
+///     malformed kind, or a <c>&lt;p:grpSp&gt;</c> whose own transform is unreadable. The failure is kept in
+///     the (cached) tree rather than thrown, so it is decided per render: tolerant mode reports and skips the
+///     element, strict mode rethrows <paramref name="Exception"/>.
+/// </summary>
+/// <param name="Element">The raw element that failed to parse.</param>
+/// <param name="Kind">The kind of element.</param>
+/// <param name="Exception">The containable exception that the parse threw.</param>
+internal sealed record PptxSkippedShapeNode(XElement Element, PptxElementKind Kind, Exception Exception) : PptxShapeTreeNode;

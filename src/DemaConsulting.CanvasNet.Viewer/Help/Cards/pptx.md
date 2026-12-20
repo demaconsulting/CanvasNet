@@ -34,18 +34,23 @@ Each slide is a page, drawn as an image.
 
 ## Unsupported
 
-- EMF and WMF pictures: they are skipped and reported (see diagnostics);
-  strict mode turns the report into an error. Those on a layout or master are
-  skipped silently.
-- These always fail the page with unsupported-feature, with or without strict
-  mode: radial and path gradients (pptx-gradient-path), preset shapes or pattern
-  fills the library lacks (pptx-pattern-fill), linked images that are not
-  embedded (pptx-image-link), and picture formats it cannot decode
-  (pptx-image-format).
-- `pptx-chart-<token>`: A chart feature that cannot be drawn fails the page with
-  unsupported-feature; the token names the feature.
+- Any element the library cannot draw is skipped and reported (see diagnostics);
+  the rest of the slide is drawn, and strict mode turns the first report into an
+  error. This covers EMF and WMF pictures (pptx-image-metafile), preset shapes
+  or pattern fills the library lacks (pptx-preset-geometry, pptx-pattern-fill),
+  radial and path gradients (pptx-gradient-path), linked images that are not
+  embedded (pptx-image-link), picture formats it cannot decode
+  (pptx-image-format), objects such as OLE and SmartArt
+  (pptx-graphic-frame-kind), and malformed data in one element
+  (pptx-invalid-data). Elements of a layout or master are reported on every
+  slide that uses them.
+- `pptx-chart-<token>`: A chart feature that cannot be drawn skips the chart;
+  the token names the feature.
 - A shape, picture, or graphic frame that has no position anywhere in its
   ancestry is skipped silently.
+- A slide that cannot be read at all (a broken slide part, or a layout, master,
+  or theme it points to that is missing) fails the page, with or without strict
+  mode.
 
 ## Options
 
@@ -59,15 +64,14 @@ the operations of the Imaging namespace.
 - `Background`: The color the slide is cleared to first (white by
   default); a declared slide background is painted over it.
 - `ThrowOnUnsupportedFeature`: Strict mode: fail with unsupported-feature when
-  an EMF or WMF picture would be skipped.
+  the first element would be skipped.
 
 ## Diagnostics
 
-- `pptx-image-metafile`: {source: pptx, severity: unsupported}: an EMF or WMF
-  picture was skipped. It is the only skipped-picture report; in strict mode it
-  is an unsupported-feature error.
-- The other pptx-* identifiers appear in the message of an unsupported-feature
-  error, not in the diagnostics.
+- `pptx-*` identifiers such as `pptx-image-metafile`, `pptx-preset-geometry`, or
+  `pptx-invalid-data`: {source: pptx, severity: unsupported}: an element was
+  skipped; the message names the slide, the element, and the reason. In strict
+  mode the first one is an unsupported-feature error.
 - `unsupported-feature`: Error code: see the list of failures above.
 - `page-out-of-range`: Error code: the page is beyond the last slide.
 

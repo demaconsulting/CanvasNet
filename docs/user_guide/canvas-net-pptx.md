@@ -58,7 +58,8 @@ Console.WriteLine($"{width}x{height}"); // Output: the pixel size of the surface
   `ObjectDisposedException`.
 
 `Render` throws `ArgumentOutOfRangeException` for an invalid slide index, `dpi` or surface size,
-and `InvalidDataException` for malformed slide content. A shape, picture or graphic frame that
+and `InvalidDataException` when the slide itself cannot be read (a slide part that is malformed, or a
+layout, master or theme relationship that cannot be resolved). A shape, picture or graphic frame that
 declares no position anywhere in its ancestry is skipped silently.
 
 #### PptxRenderOptions
@@ -68,26 +69,48 @@ the defaults):
 
 - `BackgroundColor`: The color the surface is cleared to first (opaque white by default). A slide,
   layout or master `<p:bg>` fill, when declared, is painted over it.
-- `StrictUnsupportedPictures`: See the EMF/WMF section below.
-- `OnUnsupportedPictureSkipped`: See the EMF/WMF and SVG sections below.
+- `StrictUnsupportedElements`: `false` by default (tolerant). See *Skipped Elements* below.
+- `OnElementSkipped`: See *Skipped Elements* and the SVG section below.
 - `PreferSvgPictures`: See the SVG pictures section below (`true` by default).
 
-A well-formed but unsupported construct (for example a radial or path gradient, an unsupported
-preset geometry or pattern-fill preset, a linked non-embedded image, or an unsupported raster image
-format) makes `Render` throw `PptxUnsupportedFeatureException`, an `IOException` whose `Feature`
-property carries a stable token such as `pptx-image-link`, `pptx-image-format`, `pptx-pattern-fill` or
+`PptxUnsupportedFeatureException` is an `IOException` whose `Feature` property carries a stable token
+such as `pptx-image-link`, `pptx-image-format`, `pptx-pattern-fill`, `pptx-preset-geometry` or
 `pptx-gradient-path`. A chart that cannot be rendered is reported as `pptx-chart-` followed by the
 chart feature token.
 
-### PPTX EMF/WMF Pictures
+### PPTX Skipped Elements
 
-`PptxDocument.Render` cannot draw EMF/WMF vector metafile pictures (a known gap). By default, a
-slide's `<p:pic>` whose media is an EMF or WMF is skipped - nothing is drawn for that picture and
-the rest of the slide renders normally. To learn which pictures were skipped, set
-`PptxRenderOptions.OnUnsupportedPictureSkipped` (it reports only the slide's own or group-nested
-pictures; EMF/WMF pictures on a layout or master are skipped silently in both modes); to make
-`Render` fail instead, set `PptxRenderOptions.StrictUnsupportedPictures = true`, which makes it throw
-`PptxUnsupportedFeatureException` (`Feature` is `"pptx-image-metafile"`).
+A real deck often holds one element that `PptxDocument.Render` cannot draw: an OLE object, a SmartArt
+diagram, an unsupported chart kind, a shape with a preset geometry or a radial gradient the library does not
+implement, an EMF/WMF picture, or one malformed image or guide reference. By default (tolerant mode) that one
+element is **skipped** - nothing at all is drawn for it, not even a part of it, and no placeholder box - and
+the rest of the slide renders normally. This applies to every element of the slide, of its layout, and of its
+master, and inside a group a failing child skips only that child.
+
+To learn what was skipped, set `PptxRenderOptions.OnElementSkipped`. It receives a `PptxSkippedElement` for
+each skipped element:
+
+- `SlideIndex`: The zero-based index of the slide being rendered.
+- `ShapeId`, `Name`: The `id` and `name` of the element's `<p:cNvPr>`, or `null`.
+- `Kind`: A `PptxElementKind`: `GraphicFrame`, `Shape`, `Picture`, `Group` (a group whose own transform is
+  unreadable) or `Connector`.
+- `Frame`: A `PptxFrameEmu` (EMU, from the slide's top-left corner; the bounding box after rotation and group
+  transforms), or `null` when the element has no readable frame.
+- `Source`: A `PptxSourcePart`: `Slide`, `Layout` or `Master`.
+- `Exception`: The `PptxUnsupportedFeatureException` (unsupported feature) or `InvalidDataException` (or image
+  decoder exception) that describes the cause.
+- `Feature`: A stable code: the exception's `Feature` (for example `pptx-preset-geometry`,
+  `pptx-gradient-path`, `pptx-image-metafile`, `pptx-graphic-frame-kind`), or `pptx-invalid-data` for malformed
+  data, `pptx-image-feature` for an image feature a codec does not support.
+
+An element of a layout or master is reported on every render of a slide that uses it; a placeholder of a
+layout or master is never drawn and never reported.
+
+To make `Render` fail instead, set `PptxRenderOptions.StrictUnsupportedElements = true`: the first such element
+makes it throw its exception, as before this option existed. Some failures are never contained, in either mode:
+a slide part that cannot be read, a layout, master or theme relationship that cannot be resolved (nothing
+can be drawn without them), cancellation, a resource limit (the group nesting depth, the render-wide SVG
+budget), and out-of-memory.
 
 ```csharp
 using DemaConsulting.CanvasNet.Pptx;
@@ -95,10 +118,14 @@ using DemaConsulting.CanvasNet.Pptx;
 using var document = PptxDocument.Open("slides.pptx");
 var options = new PptxRenderOptions
 {
-    OnUnsupportedPictureSkipped = ex => Console.WriteLine($"Skipped picture: {ex.Message}"),
+    OnElementSkipped = e => Console.WriteLine(
+        $"Slide {e.SlideIndex + 1}: {e.Kind} '{e.Name}' was not drawn ({e.Feature}): {e.Exception.Message}"),
 };
 using var surface = document.Render(0, 96f, options);
 ```
+
+Rendering EMF/WMF vector metafile pictures is a known gap: such a picture is skipped and reported with the
+feature code `"pptx-image-metafile"`.
 
 ### PPTX SVG Pictures
 
@@ -115,9 +142,9 @@ The PNG fallback is drawn instead when the SVG part is missing, is not declared 
 or exceeds the SVG
 renderer's limits, when the render-wide SVG budget (128 megapixels per `Render` call) is used up, or when the SVG
 renderer reports an unsupported feature (for example `textPath` text).
-For a slide's own (or group-nested) picture the callback `OnUnsupportedPictureSkipped` then receives a
-`PptxUnsupportedFeatureException` whose `Feature` is `"pptx-svg-picture-fallback"` and whose message gives
-the reason; nothing is thrown and the picture is still drawn (also with `StrictUnsupportedPictures`).
+For a picture the callback `OnElementSkipped` then receives a `PptxSkippedElement` whose `Feature` is
+`"pptx-svg-picture-fallback"` and whose `Exception` message gives the reason; nothing is thrown and the
+picture is still drawn (also with `StrictUnsupportedElements`).
 Set `PreferSvgPictures = false` to always draw the raster fallback, as legacy viewers do (no note is
 recorded). A picture with no raster fallback at all is always drawn from its SVG.
 
@@ -129,7 +156,7 @@ using var document = PptxDocument.Open("slides.pptx");
 // SVG pictures render crisp at 3x (288 DPI); report any that fell back to their PNG.
 var options = new PptxRenderOptions
 {
-    OnUnsupportedPictureSkipped = ex => Console.WriteLine($"{ex.Feature}: {ex.Message}"),
+    OnElementSkipped = e => Console.WriteLine($"{e.Feature}: {e.Exception.Message}"),
 };
 using var surface = document.Render(3, 288f, options);
 
@@ -143,7 +170,7 @@ using var legacy = document.Render(3, 288f, new PptxRenderOptions { PreferSvgPic
 draws **slide 1, or the slide the fragment of the link names** (`deck.pptx#slide=3`, or `#page=3`, counted from 1; if
 both are given the last one wins), through a `FolderImageResolver` of the core package (or
 `CanvasNetViewer.CreateImageResolver` of the Viewer package). The slide is fitted, without distortion, inside the size
-of its placement (its natural size is the slide size at 96 dots per inch) over a transparent background; a picture the
+of its placement (its natural size is the slide size at 96 dots per inch) over a transparent background; an element the
 renderer skips is returned as a note of the source `pptx`, or fails when `ThrowOnUnsupportedFeature` is set. The source
 implements `IFragmentImageSource` and declares `page` and `slide`; a slide that does not exist is reported as
 `image-page-out-of-range` and a value that is not a whole number from 1 as `image-fragment-invalid` (nothing is drawn),
@@ -167,10 +194,10 @@ using DemaConsulting.CanvasNet.Pptx;
 
 using var deck = PptxDocument.Open("slides.pptx");
 
-// Render the first slide at 96 DPI, reporting any EMF/WMF pictures that had to be skipped.
+// Render the first slide at 96 DPI, reporting any element that had to be skipped.
 var options = new PptxRenderOptions
 {
-    OnUnsupportedPictureSkipped = ex => Console.WriteLine($"Skipped picture: {ex.Message}"),
+    OnElementSkipped = e => Console.WriteLine($"Skipped {e.Kind} '{e.Name}': {e.Exception.Message}"),
 };
 using var slide = deck.Render(0, 96f, options);
 PngCodec.Save(slide, "slide1.png");

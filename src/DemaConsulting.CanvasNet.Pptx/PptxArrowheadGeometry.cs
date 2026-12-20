@@ -60,7 +60,7 @@ internal static class PptxArrowheadGeometry
     ///     <see cref="PptxArrowheadKind.Diamond"/>/<see cref="PptxArrowheadKind.Oval"/> each return
     ///     a closed, fillable path; <see cref="PptxArrowheadKind.Arrow"/> returns a small, open,
     ///     two-segment path meant to be <em>stroked</em>, not filled - see
-    ///     <see cref="PptxDocument.RenderConnector"/>'s own dispatch.
+    ///     <see cref="PptxDocument.PrepareArrowhead"/>'s own dispatch.
     /// </returns>
     internal static Path Build(PptxArrowheadStyle style, float lineWidthEmu)
     {

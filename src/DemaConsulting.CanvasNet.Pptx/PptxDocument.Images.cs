@@ -80,8 +80,8 @@ public sealed partial class PptxDocument
     ///     resolved media part's content type is not one of the five raster formats this package's
     ///     codecs decode (for example an unknown vector format), or (feature token
     ///     <c>"pptx-image-metafile"</c>) when it is an EMF/WMF vector metafile - which
-    ///     <c>Render</c> tolerates for a slide's own picture shape by skipping that one picture
-    ///     (see <see cref="PptxRenderOptions.StrictUnsupportedPictures"/>).
+    ///     <c>Render</c> tolerates by skipping that one picture
+    ///     (see <see cref="PptxRenderOptions.StrictUnsupportedElements"/>).
     /// </exception>
     /// <remarks>
     ///     A codec decode failure (corrupt image bytes) is <em>not</em> wrapped here - it
@@ -393,7 +393,7 @@ public sealed partial class PptxDocument
         var (width, height) = ComputeSvgPictureSize(srcRect, frame, localToSurface, ResolveSvgAspectRatio(bytes, info));
         if (!svgBudget.TryCharge((long)width * height))
         {
-            throw new InvalidDataException(
+            throw CreateLimitException(
                 $"The render-wide SVG picture budget of {svgBudget.Limit} pixels is exhausted ({svgBudget.Charged} charged, {(long)width * height} needed).");
         }
 
@@ -568,7 +568,7 @@ public sealed partial class PptxDocument
     /// <summary>
     ///     The <see cref="PptxUnsupportedFeatureException.Feature"/> token thrown for an EMF/WMF
     ///     vector metafile picture, which <c>Render</c> skips (rather than failing the slide)
-    ///     unless <see cref="PptxRenderOptions.StrictUnsupportedPictures"/> is set.
+    ///     unless <see cref="PptxRenderOptions.StrictUnsupportedElements"/> is set.
     /// </summary>
     internal const string MetafileFeatureToken = "pptx-image-metafile";
 

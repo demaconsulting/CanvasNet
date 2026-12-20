@@ -325,28 +325,35 @@ public class PptxFixturesCorpusTests
     ///     rendered successfully by Phase 4, see
     ///     <see cref="PptxDocument_Render_ShpShapesFixture_Chart2NodeHasNonNullChart"/> below -
     ///     and "Diagram 7", a SmartArt/diagram graphic frame still explicitly out of scope)
-    ///     throws <see cref="PptxUnsupportedFeatureException"/> - the already-graceful,
-    ///     already-designed "unsupported graphic-frame kind" path, triggered by "Diagram 7"
-    ///     alone (confirmed, not assumed - see the dedicated isolation test referenced above)
-    ///     while slide index 1 (connectors, a nested group, several <c>avLst</c>-bearing
-    ///     autoshapes, and a GIF image) renders cleanly and paints visible content.
+    ///     skips "Diagram 7" in the default tolerant mode (drawing everything else and reporting
+    ///     the skip) and throws <see cref="PptxUnsupportedFeatureException"/> in strict mode,
+    ///     triggered by "Diagram 7" alone (confirmed, not assumed - see the dedicated isolation
+    ///     test referenced above) while slide index 1 (connectors, a nested group, several
+    ///     <c>avLst</c>-bearing autoshapes, and a GIF image) renders cleanly and paints visible
+    ///     content.
     /// </summary>
     [Fact]
-    public void PptxDocument_Render_ShpShapesFixture_Slide0ThrowsUnsupportedFeatureSlide1PaintsContent()
+    public void PptxDocument_Render_ShpShapesFixture_Slide0SkipsDiagramStrictThrowsSlide1PaintsContent()
     {
         // Arrange
         using var document = PptxDocument.Open(Fixture("pythonpptx-shp-shapes.pptx"));
+        var skipped = new List<PptxSkippedElement>();
 
         // Assert: slide count
         Assert.Equal(2, document.SlideCount);
 
         // Act & Assert: slide 0's "Diagram 7" SmartArt/diagram graphic frame is a
-        // recognized-but-unsupported construct - the whole slide's Render call throws, rather
-        // than silently skipping or crashing ungracefully. "Chart 2" (the slide's own chart
-        // graphic frame) no longer contributes to this throw as of Phase 4 - see the dedicated
-        // isolation test below, which proves this directly rather than by elimination.
-        var exception = Assert.Throws<PptxUnsupportedFeatureException>(() => document.Render(0, Dpi, Transparent));
+        // recognized-but-unsupported construct - strict mode throws, tolerant mode skips just
+        // it and reports it. "Chart 2" (the slide's own chart graphic frame) does not
+        // contribute as of Phase 4 - see the dedicated isolation test below.
+        var exception = Assert.Throws<PptxUnsupportedFeatureException>(
+            () => document.Render(0, Dpi, new PptxRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0), StrictUnsupportedElements = true }));
         Assert.Equal("pptx-graphic-frame-kind", exception.Feature);
+
+        using var tolerant = document.Render(0, Dpi, new PptxRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0), OnElementSkipped = skipped.Add });
+        AssertPaintedSomePixel(tolerant);
+        var report = Assert.Single(skipped);
+        Assert.Equal((PptxElementKind.GraphicFrame, "Diagram 7", "pptx-graphic-frame-kind"), (report.Kind, report.Name, report.Feature));
 
         // Act & Assert: slide 1 has no chart/diagram content and renders cleanly.
         using var surface = document.Render(1, Dpi, Transparent);
@@ -374,11 +381,10 @@ public class PptxFixturesCorpusTests
         var spTree = root.Element(P + "cSld")!.Element(P + "spTree")!;
         var layoutPartPath = document.ResolveRelationshipByType(slidePartPath, "/slideLayout");
 
-        // Act: containUnsupportedGraphicFrames: true isolates "Chart 2" from its sibling
-        // "Diagram 7" SmartArt graphic frame - which would otherwise still propagate its own
-        // PptxUnsupportedFeatureException and abort this parse entirely (see the slide-level
-        // test above, which instead exercises the real, uncontained
-        // containUnsupportedGraphicFrames: false path that a full Render call actually takes).
+        // Act: element containment (always on while parsing) isolates "Chart 2" from its sibling
+        // "Diagram 7" SmartArt graphic frame - which becomes a skipped node holding its own
+        // PptxUnsupportedFeatureException instead of aborting this parse (see the slide-level
+        // test above, which renders the whole slide).
         // themeResolver resolves this slide's own real layout -> master -> theme chain (needed
         // because this slide tree also contains "Table 1", a real table graphic frame).
         var nodes = PptxDocument.ParseShapeTree(
@@ -389,7 +395,6 @@ public class PptxFixturesCorpusTests
                 var master = document.GetMaster(layout.MasterPartPath);
                 return document.GetTheme(master.ThemePartPath);
             },
-            containUnsupportedGraphicFrames: true,
             resolveChartPart: id => document.LoadPartXmlRoot(document.ResolveRelationship(slidePartPath, id)));
 
         var chart2 = nodes
@@ -908,23 +913,29 @@ public class PptxFixturesCorpusTests
     /// <summary>
     ///     Proves <c>pythonpptx-chart-unsupported-radar.pptx</c> (Phase 4's own new fixture - a
     ///     single <c>python-pptx</c>-generated <c>XL_CHART_TYPE.RADAR</c> radar chart, see
-    ///     <c>PptxFixtures\README.md</c> for provenance) throws
-    ///     <see cref="PptxUnsupportedFeatureException"/> with feature token
-    ///     <c>"pptx-chart-charts-openxml-radar-chart"</c> - a real-world (if synthetically
+    ///     <c>PptxFixtures\README.md</c> for provenance) is skipped by default - reported with feature
+    ///     token <c>"pptx-chart-charts-openxml-radar-chart"</c> - and throws
+    ///     <see cref="PptxUnsupportedFeatureException"/> with that token in strict mode - a real-world (if synthetically
     ///     generated) regression proof that <see cref="PptxDocument.ParseChart"/>'s
     ///     <c>"pptx-chart-" + ex.Feature</c> wrapping convention (see
     ///     <c>PptxDocument.Charts.cs</c>) is exercised against an actual OPC chart part, not just
     ///     hand-authored XML fragments.
     /// </summary>
     [Fact]
-    public void PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_ThrowsPptxUnsupportedFeatureException()
+    public void PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_SkippedByDefaultStrictThrows()
     {
         // Arrange
         using var document = PptxDocument.Open(Fixture("pythonpptx-chart-unsupported-radar.pptx"));
+        var skipped = new List<PptxSkippedElement>();
 
         // Act & Assert
         Assert.Equal(1, document.SlideCount);
-        var exception = Assert.Throws<PptxUnsupportedFeatureException>(() => document.Render(0, Dpi, Transparent));
+        var exception = Assert.Throws<PptxUnsupportedFeatureException>(
+            () => document.Render(0, Dpi, new PptxRenderOptions { StrictUnsupportedElements = true }));
         Assert.Equal("pptx-chart-charts-openxml-radar-chart", exception.Feature);
+
+        using var surface = document.Render(0, Dpi, new PptxRenderOptions { OnElementSkipped = skipped.Add });
+        var report = Assert.Single(skipped);
+        Assert.Equal((PptxElementKind.GraphicFrame, "pptx-chart-charts-openxml-radar-chart"), (report.Kind, report.Feature));
     }
 }

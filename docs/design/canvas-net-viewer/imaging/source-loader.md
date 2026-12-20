@@ -303,9 +303,10 @@ width and a height are given the page is fitted inside that box (largest size wi
 stretched) and centered over the background (a `fit` operation); renders the page with the library's
 `Render(index, width, height, options)`, whose background color is the background option (white by default, zero alpha
 for transparent), so no separate flatten step is needed; and returns the page with `IsVector` set, the `Info` sized at
-the natural size of that page, and the notes the render reported. The PPTX source passes `StrictUnsupportedPictures` and
-collects each skipped picture (`OnUnsupportedPictureSkipped`) as an `ImageDiagnostic` (`pptx`, `unsupported`, the
-feature token such as `pptx-image-metafile`, the first line of the message, the page); the VSDX source passes
+the natural size of that page, and the notes the render reported. The PPTX source passes `StrictUnsupportedElements` and
+collects each skipped element (`OnElementSkipped`) as an `ImageDiagnostic` (`pptx`, `unsupported`, the
+feature code such as `pptx-image-metafile` or `pptx-preset-geometry`, one line naming the slide, the element and the
+reason, the page); the VSDX source passes
 `ThrowOnUnsupportedFeature` and collects each approximated construct (`UnsupportedFeatureHandler`) the same way (`vsdx`,
 for example `vsdx-geometry-row-FutureRowKind`). The PDF source reads the internal render notes of the page it drew
 (`PdfDocument.RenderNotes`, visible to the viewer assembly) and reports each as an `ImageDiagnostic` (`pdf`,

@@ -276,6 +276,7 @@ sections:
           that is not what the document shows.
         tests:
           - SourceLoader_Load_PptxMetafilePicture_IsSkippedAndReported
+          - SourceLoader_Load_PptxUnsupportedShape_IsSkippedAndReported
           - SourceLoader_Load_VsdxUnsupportedRow_IsReportedAndStrictRefuses
           - SourceLoader_Load_PdfWithUnreadableFont_IsReportedAndStrictRefuses
           - SourceLoader_Load_PdfWithNothingLeftOut_HasNoDiagnosticsEvenWhenStrict
@@ -297,13 +298,12 @@ sections:
       - id: CanvasNetViewer-Imaging-SourceLoader-Strict
         title: >-
           The SourceLoader class shall, in strict mode, report a picture or construct that the library
-          would skip or approximate as an unsupported-feature error naming the file and the feature,
-          and shall report a construct the library cannot draw at all as the same error in both modes.
+          would skip or approximate as an unsupported-feature error naming the file and the feature.
         justification: |
           A caller who needs a faithful image wants a failure instead of a silent approximation.
         tests:
           - SourceLoader_Load_PptxMetafilePictureStrict_ThrowsUnsupportedFeature
-          - SourceLoader_Load_PptxUnsupportedShape_ThrowsUnsupportedFeature
+          - SourceLoader_Load_PptxUnsupportedShapeStrict_ThrowsUnsupportedFeature
           - SourceLoader_Load_VsdxUnsupportedRow_IsReportedAndStrictRefuses
           - SourceLoader_Load_SvgEmbeddingStrict_UnresolvedAndUnsupportedAreErrors
 

@@ -10,7 +10,7 @@ examples:
     kind: command
     language: shell
     content: 'canvasnet render slides.pptx --page 3 --dpi 150 --strict -o slide3.png --json'
-    description: Draw slide 3 at 150 dpi and fail if a picture would be skipped.
+    description: Draw slide 3 at 150 dpi and fail if an element would be skipped.
 ---
 
 ## Command line
@@ -23,5 +23,6 @@ examples:
 - `--dpi <D>`: Resolution in dots per inch (default 96, at most {{maxDpi}}).
 - `--background <color>`: The color the slide is cleared to first (white by
   default).
-- `--strict`: Fail with unsupported-feature when an EMF or WMF picture would be
-  skipped; the other pptx-* identifiers are not in diagnostics[].
+- `--strict`: Fail with unsupported-feature when the first element (an EMF or
+  WMF picture, an unsupported shape or fill) would be skipped; without it each
+  skipped element is a pptx-* entry of diagnostics[].

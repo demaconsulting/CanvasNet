@@ -16,7 +16,7 @@ namespace DemaConsulting.CanvasNet.Pptx.Tests;
 ///     <see cref="PptxDocument"/> surface, since this phase is pure integration of already-unit-
 ///     tested Phase 1c/1d/1e resolvers/painters.
 /// </summary>
-public class PptxRenderTests
+public partial class PptxRenderTests
 {
     /// <summary>
     ///     Builds a full, navigable presentation package (presentation -&gt; slide -&gt; layout -&gt;
@@ -3567,14 +3567,14 @@ public class PptxRenderTests
     }
 
     /// <summary>
-    ///     Proves a master's own EMF/WMF picture is skipped silently in both tolerant and strict
-    ///     modes: the callback is never invoked (it reports only a slide's own or group-nested
-    ///     pictures, not once per slide for an inherited one) and strict mode does not throw.
+    ///     Proves a master's own EMF/WMF picture is skipped and reported with
+    ///     <see cref="PptxSourcePart.Master"/> in tolerant mode, and that strict mode throws for it:
+    ///     containment covers the layout and master shape trees exactly like the slide's own.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Render_MasterMetafilePicture_SkippedSilentlyWithoutCallbackInBothModes(bool strict)
+    public void Render_MasterMetafilePicture_TolerantReportsMasterSourceStrictThrows(bool strict)
     {
         const string masterShapeTreeXml =
             """
@@ -3592,13 +3592,23 @@ public class PptxRenderTests
             masterShapeTreeXml: masterShapeTreeXml,
             masterMedia: ("emf", "image/x-emf", [1, 2, 3, 4]));
         using var document = PptxDocument.Open(stream);
-        var skipped = new List<PptxUnsupportedFeatureException>();
-        var options = new PptxRenderOptions { StrictUnsupportedPictures = strict, OnUnsupportedPictureSkipped = skipped.Add };
+        var skipped = new List<PptxSkippedElement>();
+        var options = new PptxRenderOptions { StrictUnsupportedElements = strict, OnElementSkipped = skipped.Add };
+
+        if (strict)
+        {
+            var ex = Assert.Throws<PptxUnsupportedFeatureException>(() => document.Render(0, 20, 20, options));
+            Assert.Equal("pptx-image-metafile", ex.Feature);
+            Assert.Empty(skipped);
+            return;
+        }
 
         using var surface = document.Render(0, 20, 20, options);
 
         Assert.Equal(new Rgba32(0, 0, 255, 255), surface[10, 10]);
-        Assert.Empty(skipped);
+        var report = Assert.Single(skipped);
+        Assert.Equal((PptxSourcePart.Master, PptxElementKind.Picture, "MasterPic", 3, "pptx-image-metafile"),
+            (report.Source, report.Kind, report.Name, report.ShapeId, report.Feature));
     }
 
     /// <summary>
@@ -3642,7 +3652,7 @@ public class PptxRenderTests
     ///     Regression test: a <strong>slide's own</strong> <c>&lt;p:pic&gt;</c> referencing an
     ///     EMF/WMF metafile is skipped by default (tolerant mode) - the rest of the slide still
     ///     paints - and the skip is reported via
-    ///     <see cref="PptxRenderOptions.OnUnsupportedPictureSkipped"/>.
+    ///     <see cref="PptxRenderOptions.OnElementSkipped"/>.
     /// </summary>
     [Theory]
     [InlineData("emf", "image/x-emf")]
@@ -3653,15 +3663,16 @@ public class PptxRenderTests
         var spTreeInnerXml = FullSlideShapeXml("SlideShape", "0000FF") + MetafilePictureXml(0, 0, 4572000, 6858000);
         using var stream = BuildRenderPackage(spTreeInnerXml, media: (extension, contentType, [1, 2, 3, 4]));
         using var document = PptxDocument.Open(stream);
-        var skipped = new List<PptxUnsupportedFeatureException>();
+        var skipped = new List<PptxSkippedElement>();
 
-        using var surface = document.Render(0, 20, 20, new PptxRenderOptions { OnUnsupportedPictureSkipped = skipped.Add });
+        using var surface = document.Render(0, 20, 20, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
         // The slide's own shape still paints (including under the skipped picture's footprint).
         Assert.Equal(new Rgba32(0, 0, 255, 255), surface[10, 10]);
         Assert.Equal(new Rgba32(0, 0, 255, 255), surface[2, 10]);
         var report = Assert.Single(skipped);
         Assert.Equal("pptx-image-metafile", report.Feature);
+        Assert.Equal((PptxSourcePart.Slide, PptxElementKind.Picture, "Pic"), (report.Source, report.Kind, report.Name));
     }
 
     /// <summary>Proves the skip also applies to a metafile picture nested in a group, and renders with default options.</summary>
@@ -3699,8 +3710,8 @@ public class PptxRenderTests
         var spTreeInnerXml = FullSlideShapeXml("SlideShape", "0000FF") + MetafilePictureXml(0, 0, 4572000, 6858000);
         using var stream = BuildRenderPackage(spTreeInnerXml, media: ("emf", "image/x-emf", [1, 2, 3, 4]));
         using var document = PptxDocument.Open(stream);
-        var skipped = new List<PptxUnsupportedFeatureException>();
-        var options = new PptxRenderOptions { StrictUnsupportedPictures = true, OnUnsupportedPictureSkipped = skipped.Add };
+        var skipped = new List<PptxSkippedElement>();
+        var options = new PptxRenderOptions { StrictUnsupportedElements = true, OnElementSkipped = skipped.Add };
 
         var ex = Assert.Throws<PptxUnsupportedFeatureException>(() => document.Render(0, 20, 20, options));
 
@@ -3709,16 +3720,33 @@ public class PptxRenderTests
     }
 
     /// <summary>
-    ///     Proves a slide's own picture with an unsupported non-metafile format still hard-fails
-    ///     (only EMF/WMF is tolerated).
+    ///     Proves a slide's own picture with an unsupported non-metafile format is skipped like any
+    ///     other unsupported element in tolerant mode, with its own feature code.
     /// </summary>
     [Fact]
-    public void Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StillThrowsPptxUnsupportedFeatureException()
+    public void Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_TolerantSkipsWithImageFormatFeature()
+    {
+        using var stream = BuildRenderPackage(MetafilePictureXml(0, 0, 9144000, 6858000), media: ("bin", "application/octet-stream", [1, 2, 3, 4]));
+        using var document = PptxDocument.Open(stream);
+        var skipped = new List<PptxSkippedElement>();
+
+        using var surface = document.Render(0, 20, 20, new PptxRenderOptions { OnElementSkipped = skipped.Add });
+
+        Assert.Equal("pptx-image-format", Assert.Single(skipped).Feature);
+    }
+
+    /// <summary>
+    ///     Proves a slide's own picture with an unsupported non-metafile format still throws in
+    ///     strict mode.
+    /// </summary>
+    [Fact]
+    public void Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StrictThrowsPptxUnsupportedFeatureException()
     {
         using var stream = BuildRenderPackage(MetafilePictureXml(0, 0, 9144000, 6858000), media: ("bin", "application/octet-stream", [1, 2, 3, 4]));
         using var document = PptxDocument.Open(stream);
 
-        var ex = Assert.Throws<PptxUnsupportedFeatureException>(() => document.Render(0, 20, 20));
+        var ex = Assert.Throws<PptxUnsupportedFeatureException>(
+            () => document.Render(0, 20, 20, new PptxRenderOptions { StrictUnsupportedElements = true }));
 
         Assert.Equal("pptx-image-format", ex.Feature);
     }
@@ -3815,9 +3843,9 @@ public class PptxRenderTests
     {
         using var stream = BuildSvgBlipPackage(BlueCircleSvg, SvgBlipPictureXml());
         using var document = PptxDocument.Open(stream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
 
-        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnElementSkipped = notes.Add });
 
         Assert.Equal(Blue, surface[40, 30]);
         Assert.Equal(White, surface[2, 2]);
@@ -3919,9 +3947,9 @@ public class PptxRenderTests
     {
         using var stream = BuildSvgBlipPackage("<svg this is not xml", SvgBlipPictureXml());
         using var document = PptxDocument.Open(stream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
 
-        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnElementSkipped = notes.Add });
 
         Assert.Equal(Red, surface[40, 30]);
         Assert.Equal("pptx-svg-picture-fallback", Assert.Single(notes).Feature);
@@ -3935,9 +3963,9 @@ public class PptxRenderTests
     {
         using var stream = BuildSvgBlipPackage(BlueCircleSvg, SvgBlipPictureXml(svgRelId), writeSvgPart: writeSvgPart);
         using var document = PptxDocument.Open(stream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
 
-        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnElementSkipped = notes.Add });
 
         Assert.Equal(Red, surface[40, 30]);
         Assert.Equal("pptx-svg-picture-fallback", Assert.Single(notes).Feature);
@@ -3950,9 +3978,9 @@ public class PptxRenderTests
         var oversized = $"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><!--{new string('x', 5_100_000)}--></svg>""";
         using var stream = BuildSvgBlipPackage(oversized, SvgBlipPictureXml());
         using var document = PptxDocument.Open(stream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
 
-        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnElementSkipped = notes.Add });
 
         Assert.Equal(Red, surface[40, 30]);
         Assert.Equal("pptx-svg-picture-fallback", Assert.Single(notes).Feature);
@@ -3971,14 +3999,14 @@ public class PptxRenderTests
             """;
         using var stream = BuildSvgBlipPackage(textPathSvg, SvgBlipPictureXml());
         using var document = PptxDocument.Open(stream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
 
-        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnElementSkipped = notes.Add });
 
         Assert.Equal(Red, surface[40, 30]);
         var note = Assert.Single(notes);
         Assert.Equal("pptx-svg-picture-fallback", note.Feature);
-        Assert.Contains("svg-text-not-drawn", note.Message);
+        Assert.Contains("svg-text-not-drawn", note.Exception.Message);
     }
 
     /// <summary>Proves <see cref="PptxRenderOptions.PreferSvgPictures"/> = false draws the PNG fallback and records no note.</summary>
@@ -3987,10 +4015,10 @@ public class PptxRenderTests
     {
         using var stream = BuildSvgBlipPackage(BlueCircleSvg, SvgBlipPictureXml());
         using var document = PptxDocument.Open(stream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
 
         using var surface = document.Render(
-            0, 80, 60, new PptxRenderOptions { PreferSvgPictures = false, OnUnsupportedPictureSkipped = notes.Add });
+            0, 80, 60, new PptxRenderOptions { PreferSvgPictures = false, OnElementSkipped = notes.Add });
 
         Assert.Equal(Red, surface[40, 30]);
         Assert.Equal(Red, surface[2, 2]);
@@ -4019,13 +4047,13 @@ public class PptxRenderTests
             frameXml: $"""<a:off x="0" y="{row * 2286000}"/><a:ext cx="3048000" cy="2286000"/>""");
         using var stream = BuildSvgBlipPackage(SolidBlueSvg, Picture(0) + Picture(1) + Picture(2));
         using var document = PptxDocument.Open(stream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
         var charges = new List<long>();
 
         // Each picture is 40x30 = 1200 pixels at 120x90: two fit in 2500 pixels, the third does not.
         var options = new PptxRenderOptions
         {
-            OnUnsupportedPictureSkipped = notes.Add,
+            OnElementSkipped = notes.Add,
             SvgPictureBudgetPixels = 2500,
             SvgPictureCharged = charges.Add,
         };
@@ -4038,7 +4066,7 @@ public class PptxRenderTests
         Assert.Equal(Red, surface[20, 75]);
         var note = Assert.Single(notes);
         Assert.Equal("pptx-svg-picture-fallback", note.Feature);
-        Assert.Contains("budget", note.Message);
+        Assert.Contains("budget", note.Exception.Message);
     }
 
     /// <summary>
@@ -4167,14 +4195,14 @@ public class PptxRenderTests
             media: ("png", "image/png", BuildPngBytes(Red)),
             slideSvgMedia: ("svg", "application/octet-stream", Encoding.UTF8.GetBytes(BlueCircleSvg)));
         using var document = PptxDocument.Open(stream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
 
-        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnElementSkipped = notes.Add });
 
         Assert.Equal(Red, surface[40, 30]);
         var note = Assert.Single(notes);
         Assert.Equal("pptx-svg-picture-fallback", note.Feature);
-        Assert.Contains("application/octet-stream", note.Message);
+        Assert.Contains("application/octet-stream", note.Exception.Message);
     }
 
     /// <summary>Proves an SVG-only picture whose part is not <c>image/svg+xml</c> fails (there is nothing to fall back to).</summary>
@@ -4203,9 +4231,13 @@ public class PptxRenderTests
         using var stream = BuildRenderPackage(
             svgOnlyPicture, slideSvgMedia: ("svg", "text/plain", Encoding.UTF8.GetBytes(SolidBlueSvg)));
         using var document = PptxDocument.Open(stream);
+        var skipped = new List<PptxSkippedElement>();
 
-        var ex = Assert.Throws<InvalidDataException>(() => document.Render(0, 80, 60));
+        var ex = Assert.Throws<InvalidDataException>(
+            () => document.Render(0, 80, 60, new PptxRenderOptions { StrictUnsupportedElements = true }));
+        using var tolerant = document.Render(0, 80, 60, new PptxRenderOptions { OnElementSkipped = skipped.Add });
 
         Assert.Contains("text/plain", ex.Message);
+        Assert.Equal(("pptx-invalid-data", PptxElementKind.Picture), (Assert.Single(skipped).Feature, skipped[0].Kind));
     }
 }

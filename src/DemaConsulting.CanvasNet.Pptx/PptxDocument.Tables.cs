@@ -621,21 +621,39 @@ public sealed partial class PptxDocument
         Matrix3x2 shapeToSurfaceTransform,
         Func<string, bool, bool, TrueTypeFont> fontResolver,
         PptxColorMap? colorMap = null,
-        int? slideNumber = null)
+        int? slideNumber = null) =>
+        PrepareTablePaint(table, theme, shapeToSurfaceTransform, fontResolver, colorMap, slideNumber)(surface);
+
+    /// <summary>
+    ///     The resolve half of <see cref="PaintTable"/>: resolves every cell's rectangle, border
+    ///     outlines, and text layout up front, and returns the action that paints them, so a
+    ///     table that cannot be resolved draws nothing at all (see <see cref="PaintTable"/> for
+    ///     the parameters).
+    /// </summary>
+    /// <returns>An action that paints the already-resolved table onto a surface.</returns>
+    internal static Action<Surface> PrepareTablePaint(
+        PptxTable table,
+        PptxTheme theme,
+        Matrix3x2 shapeToSurfaceTransform,
+        Func<string, bool, bool, TrueTypeFont> fontResolver,
+        PptxColorMap? colorMap,
+        int? slideNumber)
     {
+        var operations = new List<Action<Surface>>();
         foreach (var resolvedCell in ResolveCellRects(table, theme, fontResolver, colorMap, slideNumber: slideNumber))
         {
             var cellRectPath = Path.Rectangle(resolvedCell.XEmu, resolvedCell.YEmu, resolvedCell.WidthEmu, resolvedCell.HeightEmu)
                 .Transform(shapeToSurfaceTransform);
-            FillPaint(surface, cellRectPath, resolvedCell.Cell.Fill, shapeToSurfaceTransform);
+            var cellFill = resolvedCell.Cell.Fill;
+            operations.Add(surface => FillPaint(surface, cellRectPath, cellFill, shapeToSurfaceTransform));
 
-            PaintCellBorder(surface, resolvedCell.Cell.LeftBorder, shapeToSurfaceTransform,
+            AddCellBorder(operations, resolvedCell.Cell.LeftBorder, shapeToSurfaceTransform,
                 resolvedCell.XEmu, resolvedCell.YEmu, resolvedCell.XEmu, resolvedCell.YEmu + resolvedCell.HeightEmu);
-            PaintCellBorder(surface, resolvedCell.Cell.RightBorder, shapeToSurfaceTransform,
+            AddCellBorder(operations, resolvedCell.Cell.RightBorder, shapeToSurfaceTransform,
                 resolvedCell.XEmu + resolvedCell.WidthEmu, resolvedCell.YEmu, resolvedCell.XEmu + resolvedCell.WidthEmu, resolvedCell.YEmu + resolvedCell.HeightEmu);
-            PaintCellBorder(surface, resolvedCell.Cell.TopBorder, shapeToSurfaceTransform,
+            AddCellBorder(operations, resolvedCell.Cell.TopBorder, shapeToSurfaceTransform,
                 resolvedCell.XEmu, resolvedCell.YEmu, resolvedCell.XEmu + resolvedCell.WidthEmu, resolvedCell.YEmu);
-            PaintCellBorder(surface, resolvedCell.Cell.BottomBorder, shapeToSurfaceTransform,
+            AddCellBorder(operations, resolvedCell.Cell.BottomBorder, shapeToSurfaceTransform,
                 resolvedCell.XEmu, resolvedCell.YEmu + resolvedCell.HeightEmu, resolvedCell.XEmu + resolvedCell.WidthEmu, resolvedCell.YEmu + resolvedCell.HeightEmu);
 
             if (GetEffectiveCellTextBody(resolvedCell.Cell, slideNumber) is { } textBody)
@@ -654,19 +672,27 @@ public sealed partial class PptxDocument
                 });
 
                 var cellLocalToSurface = Matrix3x2.CreateTranslation(resolvedCell.XEmu, resolvedCell.YEmu) * shapeToSurfaceTransform;
-                PaintTextLayout(surface, layout, cellLocalToSurface);
+                operations.Add(surface => PaintTextLayout(surface, layout, cellLocalToSurface));
             }
         }
+
+        return surface =>
+        {
+            foreach (var operation in operations)
+            {
+                operation(surface);
+            }
+        };
     }
 
     /// <summary>
-    ///     Paints a single cell border edge, when present: builds a local-space line segment from
+    ///     Resolves a single cell border edge, when present: builds a local-space line segment from
     ///     <c>(x1Emu, y1Emu)</c> to <c>(x2Emu, y2Emu)</c>, strokes it via
     ///     <see cref="ResolveStrokeOutline"/>, transforms the stroked outline into surface space,
-    ///     and fills it with the border's own resolved paint.
+    ///     and appends the operation that fills it with the border's own resolved paint.
     /// </summary>
-    private static void PaintCellBorder(
-        Surface surface,
+    private static void AddCellBorder(
+        List<Action<Surface>> operations,
         PptxLineStyle? border,
         Matrix3x2 shapeToSurfaceTransform,
         float x1Emu, float y1Emu, float x2Emu, float y2Emu)
@@ -682,7 +708,7 @@ public sealed partial class PptxDocument
         var linePath = builder.Build();
 
         var strokedOutline = ResolveStrokeOutline(linePath, border, shapeToSurfaceTransform).Transform(shapeToSurfaceTransform);
-        FillPaint(surface, strokedOutline, border.Paint, shapeToSurfaceTransform);
+        operations.Add(surface => FillPaint(surface, strokedOutline, border.Paint, shapeToSurfaceTransform));
     }
 
     /// <summary>
@@ -708,7 +734,7 @@ public sealed partial class PptxDocument
     ///     <c>DrawingContext.cs</c>'s own <c>paint.WithTransform(_current)</c>). Used by every
     ///     call site in this shared partial class that paints a resolved <see cref="PptxPaint"/>
     ///     with a known local-to-surface transform in scope: this file's own two table call sites
-    ///     (<see cref="PaintTable"/>'s cell-fill call and <see cref="PaintCellBorder"/>'s
+    ///     (<see cref="PaintTable"/>'s cell-fill call and <see cref="AddCellBorder"/>'s
     ///     stroked-border call); <c>PptxDocument.Render.cs</c>'s
     ///     <c>RenderShape</c>/<c>RenderPicture</c>/<c>RenderConnector</c> fill and stroke-outline
     ///     calls; <c>PaintArrowhead</c>'s two arrowhead-paint calls (passing its own

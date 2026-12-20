@@ -18,7 +18,7 @@ see-also:
 - A SCAD model's echo output is kept as the model printed it ('ECHO: <text>',
   `ViewerImage.Echo`).
 - Only SCAD models, Vega-Lite charts, Mermaid and PlantUML diagrams, MathML
-  equations, PPTX documents (skipped EMF and WMF pictures), VSDX documents,
+  equations, PPTX documents (every skipped element), VSDX documents,
   and SVG files (an
   image that was not drawn, text that is not drawn or lacks a feature,
   svg-text-not-drawn and svg-text-unsupported, a hand-drawn arrowhead, and the
