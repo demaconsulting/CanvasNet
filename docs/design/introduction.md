@@ -2165,6 +2165,40 @@ tools/
     └── mermaid/                 — Generators of the Mermaid test goldens and upstream vectors
 ```
 
+## Public API Baselines
+
+Every library of `src/` records its public API in a baseline that the build enforces, so that no public type or member
+appears, disappears, or changes unnoticed. The `canvasnet` tool is an executable that is consumed through its command
+line, not referenced as a library, and therefore has no baseline.
+
+- **Files.** Each library folder has `PublicAPI.Shipped.txt` (the API of the last release) and `PublicAPI.Unshipped.txt`
+  (the API added or changed since), both starting with `#nullable enable` and listing one symbol per line, sorted
+  case-insensitively. They are `AdditionalFiles` of the project, and the project references
+  `Microsoft.CodeAnalysis.PublicApiAnalyzers` as a private build-time analyzer (`PrivateAssets` `all`), like the other
+  analyzers. Before the first stable release (0.3.0) everything is in the unshipped file; a library that exposes no
+  public API (`DemaConsulting.CanvasNet.Layout`, which its siblings reach through `InternalsVisibleTo`) has two files
+  with only the header, which fails the build if a public type appears by accident.
+- **Enforcement.** The projects build with warnings as errors, so `RS0016` (a public symbol that is not in the baseline)
+  and `RS0017` (a baseline line without a matching public symbol) fail `build.ps1` and the CI build; no separate gate is
+  needed, and `lint.ps1` does not read the baselines. `RS0026` and `RS0027` (overloads that default trailing
+  arguments) are suppressed for all libraries in `src/Directory.Build.props`, because the baseline already shows every
+  signature change.
+- **One baseline for both target frameworks.** The public API is identical on `net10.0` and `net11.0` (checked when the
+  baselines were generated), so there is one pair of files per library. An API that has to differ by target framework
+  would need a pair per framework.
+- **Updating.** A change of the public surface edits `PublicAPI.Unshipped.txt` in the same commit: build, read the
+  `RS0016` warnings (the quick fix "Add to public API baseline files" writes the lines), and add, replace, or delete
+  the lines. A removal of a shipped symbol is recorded as `*REMOVED*` plus the old line.
+- **Release.** Cutting a release moves the contents of `PublicAPI.Unshipped.txt` into `PublicAPI.Shipped.txt` and
+  leaves the unshipped file with only the header. From then on the shipped file is the compatibility record that a
+  reviewer compares a pull request against.
+- **Review.** The baseline is the reviewable list of what a package promises. A pull request that edits it is a
+  public API change and needs the design and user documentation of that change; making a type public needs a
+  consumer (a package, the tool, or a documented use), not only a test.
+
+The API documentation tool (`DemaConsulting.ApiMark.MSBuild`) only generates documentation from the same assembly; it
+does not check compatibility, which is why the baselines exist.
+
 ## Document Conventions
 
 Throughout this document:
