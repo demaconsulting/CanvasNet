@@ -143,8 +143,18 @@ location, driven entirely through the public `PptxDocument` surface.
 Exercises end-to-end system behavior for EMF/WMF picture tolerance: opens a full presentation
 package whose one slide contains an opaque full-slide shape followed by a `<p:pic>` referencing an
 embedded EMF. Confirms `Render` skips the picture while the other shape still paints, reports
-exactly one `"pptx-image-metafile"` skip through `OnUnsupportedPictureSkipped`, and that
-`StrictUnsupportedPictures = true` makes `Render` throw `PptxUnsupportedFeatureException`.
+exactly one `"pptx-image-metafile"` skip through `OnElementSkipped`, and that
+`StrictUnsupportedElements = true` makes `Render` throw `PptxUnsupportedFeatureException`.
+
+### Integration: Element Containment Unsupported Shape Is Skipped Reported And Strict Throws
+
+**Test**: `CanvasNetPptx_SystemIntegration_ElementContainment_UnsupportedShapeIsSkippedReportedAndStrictThrows`
+
+Exercises end-to-end element containment: opens a full presentation package whose one slide holds a red
+shape, a shape with an unsupported preset geometry, and a blue shape. Confirms `Render` draws the red and blue
+shapes, leaves the skipped shape's area as the background, reports exactly one skip through
+`OnElementSkipped` with the shape's name, ID, kind and `"pptx-preset-geometry"` code, and that
+`StrictUnsupportedElements = true` makes `Render` throw `PptxUnsupportedFeatureException`.
 
 ### Integration: Tables Graphic Frame Parses And Renders Cell Fill End To End
 

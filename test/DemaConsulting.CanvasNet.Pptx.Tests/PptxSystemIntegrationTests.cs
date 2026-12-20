@@ -932,13 +932,13 @@ public class PptxSystemIntegrationTests
             svgMedia: ("svg", "image/svg+xml", Svg("<svg not xml")));
         using var document = PptxDocument.Open(stream);
         using var malformedDocument = PptxDocument.Open(malformedStream);
-        var notes = new List<PptxUnsupportedFeatureException>();
+        var notes = new List<PptxSkippedElement>();
 
         // Act
         using var svgSurface = document.Render(0, 1200, 900);
         using var fallbackSurface = document.Render(0, 20, 20, new PptxRenderOptions { PreferSvgPictures = false });
         using var malformedSurface = malformedDocument.Render(
-            0, 20, 20, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+            0, 20, 20, new PptxRenderOptions { OnElementSkipped = notes.Add });
 
         // Assert: the SVG circle has an exact edge at 3x (center 600,450; radius 300)
         Assert.Equal(blue, svgSurface[897, 450]);
@@ -953,8 +953,8 @@ public class PptxSystemIntegrationTests
     ///     full-slide <c>&lt;p:sp&gt;</c> followed by a <c>&lt;p:pic&gt;</c> referencing an
     ///     embedded EMF metafile - proving, through the public render entry point, that the
     ///     metafile picture is skipped (the slide still renders), reported once through
-    ///     <see cref="PptxRenderOptions.OnUnsupportedPictureSkipped"/>, and that
-    ///     <see cref="PptxRenderOptions.StrictUnsupportedPictures"/> makes the render throw.
+    ///     <see cref="PptxRenderOptions.OnElementSkipped"/>, and that
+    ///     <see cref="PptxRenderOptions.StrictUnsupportedElements"/> makes the render throw.
     /// </summary>
     [Fact]
     public void CanvasNetPptx_SystemIntegration_Images_MetafilePictureIsSkippedReportedAndStrictThrows()
@@ -982,17 +982,75 @@ public class PptxSystemIntegrationTests
             """;
         using var stream = BuildGeometryPaintPackage(spTreeInnerXml, media: ("emf", "image/x-emf", [1, 2, 3, 4]));
         using var document = PptxDocument.Open(stream);
-        var skipped = new List<PptxUnsupportedFeatureException>();
+        var skipped = new List<PptxSkippedElement>();
 
         // Act
-        using var surface = document.Render(0, 20, 20, new PptxRenderOptions { OnUnsupportedPictureSkipped = skipped.Add });
+        using var surface = document.Render(0, 20, 20, new PptxRenderOptions { OnElementSkipped = skipped.Add });
         var strict = Assert.Throws<PptxUnsupportedFeatureException>(
-            () => document.Render(0, 20, 20, new PptxRenderOptions { StrictUnsupportedPictures = true }));
+            () => document.Render(0, 20, 20, new PptxRenderOptions { StrictUnsupportedElements = true }));
 
         // Assert
         Assert.Equal(new Rgba32(0, 0, 255, 255), surface[15, 10]);
         Assert.Equal("pptx-image-metafile", Assert.Single(skipped).Feature);
         Assert.Equal("pptx-image-metafile", strict.Feature);
+    }
+
+    /// <summary>
+    ///     Opens a full presentation package end-to-end whose one slide holds a red shape, a shape with an
+    ///     unsupported preset geometry, and a blue shape, proving through the public render entry point that
+    ///     the unsupported shape is skipped (nothing of it is drawn) and reported with its identity, that the
+    ///     other shapes still render, and that strict mode throws instead.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPptx_SystemIntegration_ElementContainment_UnsupportedShapeIsSkippedReportedAndStrictThrows()
+    {
+        // Arrange
+        const string spTreeInnerXml =
+            """
+            <p:sp>
+              <p:nvSpPr><p:cNvPr id="1" name="Left"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+              <p:spPr>
+                <a:xfrm><a:off x="0" y="0"/><a:ext cx="3048000" cy="6858000"/></a:xfrm>
+                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+                <a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>
+                <a:ln><a:noFill/></a:ln>
+              </p:spPr>
+            </p:sp>
+            <p:sp>
+              <p:nvSpPr><p:cNvPr id="2" name="Sunny"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+              <p:spPr>
+                <a:xfrm><a:off x="3048000" y="0"/><a:ext cx="3048000" cy="6858000"/></a:xfrm>
+                <a:prstGeom prst="sun"><a:avLst/></a:prstGeom>
+                <a:solidFill><a:srgbClr val="00FF00"/></a:solidFill>
+                <a:ln><a:noFill/></a:ln>
+              </p:spPr>
+            </p:sp>
+            <p:sp>
+              <p:nvSpPr><p:cNvPr id="3" name="Right"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+              <p:spPr>
+                <a:xfrm><a:off x="6096000" y="0"/><a:ext cx="3048000" cy="6858000"/></a:xfrm>
+                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+                <a:solidFill><a:srgbClr val="0000FF"/></a:solidFill>
+                <a:ln><a:noFill/></a:ln>
+              </p:spPr>
+            </p:sp>
+            """;
+        using var stream = BuildGeometryPaintPackage(spTreeInnerXml);
+        using var document = PptxDocument.Open(stream);
+        var skipped = new List<PptxSkippedElement>();
+
+        // Act
+        using var surface = document.Render(0, 90, 60, new PptxRenderOptions { OnElementSkipped = skipped.Add });
+        var strict = Assert.Throws<PptxUnsupportedFeatureException>(
+            () => document.Render(0, 90, 60, new PptxRenderOptions { StrictUnsupportedElements = true }));
+
+        // Assert
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[10, 30]);
+        Assert.Equal(new Rgba32(0, 0, 255, 255), surface[80, 30]);
+        Assert.Equal(new Rgba32(255, 255, 255, 255), surface[45, 30]);
+        var report = Assert.Single(skipped);
+        Assert.Equal(("Sunny", 2, PptxElementKind.Shape, "pptx-preset-geometry"), (report.Name, report.ShapeId, report.Kind, report.Feature));
+        Assert.Equal("pptx-preset-geometry", strict.Feature);
     }
 
     /// <summary>

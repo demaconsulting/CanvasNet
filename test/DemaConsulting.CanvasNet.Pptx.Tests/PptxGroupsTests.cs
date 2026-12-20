@@ -1,7 +1,9 @@
 using System.Numerics;
 using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.CanvasNet.ImageSources;
 
 namespace DemaConsulting.CanvasNet.Pptx.Tests;
 
@@ -250,9 +252,9 @@ public class PptxGroupsTests
         Assert.Equal(PptxDocument.ResolveGroupChildTransform(innerXfrm), inner.ChildTransform);
     }
 
-    /// <summary>Proves a <c>&lt;p:grpSp&gt;</c> with no <c>&lt;p:grpSpPr&gt;/&lt;a:xfrm&gt;</c> element throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves a <c>&lt;p:grpSp&gt;</c> with no <c>&lt;p:grpSpPr&gt;/&lt;a:xfrm&gt;</c> element becomes a skipped group node (its children cannot be placed), not a parse failure.</summary>
     [Fact]
-    public void ParseShapeTree_GroupMissingXfrm_ThrowsInvalidDataException()
+    public void ParseShapeTree_GroupMissingXfrm_ProducesSkippedGroupNodeKeepingSiblings()
     {
         var grpSp = new XElement(P + "grpSp",
             new XElement(P + "nvGrpSpPr",
@@ -260,9 +262,15 @@ public class PptxGroupsTests
                 new XElement(P + "cNvGrpSpPr"),
                 new XElement(P + "nvPr")),
             new XElement(P + "grpSpPr"));
-        var spTree = new XElement(P + "spTree", grpSp);
+        var spTree = new XElement(P + "spTree", grpSp, BuildFreeformSp());
 
-        Assert.Throws<InvalidDataException>(() => PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme())));
+        var nodes = PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme()));
+
+        Assert.Equal(2, nodes.Count);
+        var skipped = Assert.IsType<PptxSkippedShapeNode>(nodes[0]);
+        Assert.Equal(PptxElementKind.Group, skipped.Kind);
+        Assert.IsType<InvalidDataException>(skipped.Exception);
+        Assert.IsType<PptxSpShapeNode>(nodes[1]);
     }
 
     /// <summary>Proves a <c>&lt;p:graphicFrame&gt;</c> inside a group still resolves its table via the propagated theme resolver.</summary>
@@ -328,59 +336,95 @@ public class PptxGroupsTests
         Assert.IsType<PptxSpShapeNode>(Assert.Single(group.Children));
     }
 
-    // --- ParseShapeTree: containUnsupportedGraphicFrames (companion planning report's fix) -----
+    // --- ParseShapeTree: element containment (issue #305) ---------------------------------------
 
     /// <summary>
-    ///     Regression test (see the companion planning report's bug-fix rationale): with
-    ///     <c>containUnsupportedGraphicFrames: true</c> (as passed by <c>GetLayout</c>/
-    ///     <c>GetMaster</c>), an unsupported-kind <c>&lt;p:graphicFrame&gt;</c> (a chart, here)
-    ///     is silently skipped - its own <see cref="PptxUnsupportedFeatureException"/> must not
-    ///     abort the rest of the shape tree - while a sibling freeform shape still parses.
+    ///     An unsupported-kind <c>&lt;p:graphicFrame&gt;</c> (a chart, here, with no chart
+    ///     resolver) becomes a <see cref="PptxSkippedShapeNode"/> that keeps its exception, and a
+    ///     sibling freeform shape still parses - for slides, layouts, and masters alike.
     /// </summary>
     [Fact]
-    public void ParseShapeTree_GraphicFrameUnsupportedKindWithContainmentEnabled_SkipsNodeKeepsSiblings()
+    public void ParseShapeTree_GraphicFrameUnsupportedKind_ProducesSkippedNodeKeepsSiblings()
     {
         var spTree = new XElement(P + "spTree", BuildGraphicFrame("/chart"), BuildFreeformSp());
 
-        var nodes = PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme()), containUnsupportedGraphicFrames: true);
+        var nodes = PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme()));
 
-        var node = Assert.IsType<PptxSpShapeNode>(Assert.Single(nodes));
+        Assert.Equal(2, nodes.Count);
+        var skipped = Assert.IsType<PptxSkippedShapeNode>(nodes[0]);
+        Assert.Equal(PptxElementKind.GraphicFrame, skipped.Kind);
+        Assert.Equal("pptx-graphic-frame-kind", Assert.IsType<PptxUnsupportedFeatureException>(skipped.Exception).Feature);
+        var node = Assert.IsType<PptxSpShapeNode>(nodes[1]);
         Assert.Null(node.Placeholder);
     }
 
     /// <summary>
-    ///     Regression test: with the default <c>containUnsupportedGraphicFrames: false</c> (as
-    ///     used by <c>GetSlide</c>), an unsupported-kind <c>&lt;p:graphicFrame&gt;</c> still
-    ///     throws <see cref="PptxUnsupportedFeatureException"/>, locking in the slide-level
-    ///     hard-fail behavior proven by <c>PptxFixturesCorpusTests.cs</c>'s own slide-level-throw
-    ///     tests as a guard against this containment ever being widened by accident.
+    ///     A failing child of a group becomes a skipped node inside that group; the group and its
+    ///     other children are intact.
     /// </summary>
     [Fact]
-    public void ParseShapeTree_GraphicFrameUnsupportedKindWithContainmentDisabled_StillThrows()
-    {
-        var spTree = new XElement(P + "spTree", BuildGraphicFrame("/chart"), BuildFreeformSp());
-
-        Assert.Throws<PptxUnsupportedFeatureException>(() => PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme())));
-    }
-
-    /// <summary>
-    ///     Proves <c>containUnsupportedGraphicFrames</c> propagates through the recursive
-    ///     <c>&lt;p:grpSp&gt;</c> self-call, mirroring how <c>themeResolver</c>/
-    ///     <c>tableStyleResolver</c>/<c>colorMapResolver</c> are already propagated (see
-    ///     <see cref="ParseShapeTree_GraphicFrameInsideGroup_ParsesTableUsingPropagatedThemeResolver"/>).
-    /// </summary>
-    [Fact]
-    public void ParseShapeTree_GraphicFrameInsideGroupUnsupportedKindWithContainmentEnabled_SkipsNodeKeepsSiblings()
+    public void ParseShapeTree_GraphicFrameInsideGroupUnsupportedKind_SkipsOnlyThatChild()
     {
         var xfrm = BuildXfrm(0, 0, 100, 100);
         var grpSp = BuildGrpSp(xfrm, BuildGraphicFrame("/chart"), BuildFreeformSp());
         var spTree = new XElement(P + "spTree", grpSp);
 
-        var nodes = PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme()), containUnsupportedGraphicFrames: true);
+        var nodes = PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme()));
 
         var group = Assert.IsType<PptxGroupShapeNode>(Assert.Single(nodes));
-        var child = Assert.IsType<PptxSpShapeNode>(Assert.Single(group.Children));
+        Assert.Equal(2, group.Children.Count);
+        Assert.IsType<PptxSkippedShapeNode>(group.Children[0]);
+        var child = Assert.IsType<PptxSpShapeNode>(group.Children[1]);
         Assert.Null(child.Placeholder);
+    }
+
+    /// <summary>A placeholder shape with a malformed <c>idx</c> is a skipped node, not a parse failure.</summary>
+    [Fact]
+    public void ParseShapeTree_PlaceholderWithMalformedIdx_ProducesSkippedShapeNode()
+    {
+        var sp = BuildPlaceholderSp("body");
+        sp.Descendants(P + "ph").Single().SetAttributeValue("idx", "abc");
+        var spTree = new XElement(P + "spTree", sp, BuildFreeformSp());
+
+        var nodes = PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme()));
+
+        Assert.Equal(PptxElementKind.Shape, Assert.IsType<PptxSkippedShapeNode>(nodes[0]).Kind);
+        Assert.IsType<PptxSpShapeNode>(nodes[1]);
+    }
+
+    /// <summary>
+    ///     The filter lets every per-element failure through and nothing else: cancellation, resource
+    ///     limits (a marked <see cref="InvalidDataException"/>, an image-source budget),
+    ///     out-of-memory, and programming errors must propagate.
+    /// </summary>
+    [Fact]
+    public void IsContainable_ElementFailuresAndOtherExceptions_OnlyElementFailuresAreContained()
+    {
+        Assert.True(PptxDocument.IsContainable(new PptxUnsupportedFeatureException("f", "m")));
+        Assert.True(PptxDocument.IsContainable(new InvalidDataException("m")));
+        Assert.True(PptxDocument.IsContainable(new UnsupportedImageFeatureException("f", "m")));
+        Assert.True(PptxDocument.IsContainable(new EndOfStreamException()));
+
+        Assert.False(PptxDocument.IsContainable(new OperationCanceledException()));
+        Assert.False(PptxDocument.IsContainable(new TaskCanceledException()));
+        Assert.False(PptxDocument.IsContainable(new ImageSourceBudgetException(1, 0)));
+        Assert.False(PptxDocument.IsContainable(new OutOfMemoryException()));
+        Assert.False(PptxDocument.IsContainable(new ArgumentException("m")));
+        Assert.False(PptxDocument.IsContainable(new NullReferenceException()));
+        Assert.False(PptxDocument.IsContainable(new InvalidOperationException()));
+    }
+
+    /// <summary>
+    ///     A group nested beyond the depth limit is a resource-limit failure: it propagates even
+    ///     though it is an <see cref="InvalidDataException"/>, instead of becoming a skipped node.
+    /// </summary>
+    [Fact]
+    public void ParseShapeTree_GroupNestingLimit_IsNotContainedByElementContainment()
+    {
+        var spTree = new XElement(P + "spTree", BuildFreeformSp(), BuildNestedGroupChain(101, BuildFreeformSp()));
+
+        var exception = Assert.Throws<InvalidDataException>(() => PptxDocument.ParseShapeTree(spTree, ThemeResolver(BuildTestTheme())));
+        Assert.False(PptxDocument.IsContainable(exception));
     }
 
     // --- PptxPlaceholderParser.TryParsePlaceholder ----------------------------------------------

@@ -32,12 +32,10 @@ public sealed partial class PptxDocument
     ///     when any part along that chain is malformed.
     /// </exception>
     /// <exception cref="PptxUnsupportedFeatureException">
-    ///     Thrown (via <see cref="ParseShapeTree"/>) when this <strong>slide's own</strong>
-    ///     <c>&lt;p:graphicFrame&gt;</c>'s <c>&lt;a:graphicData&gt;</c> declares a
-    ///     recognized-but-unsupported (non-table) kind - <see cref="ParseShapeTree"/> is called
-    ///     here with its default <c>containUnsupportedGraphicFrames: false</c>, so (unlike
-    ///     <see cref="GetLayout"/>/<see cref="GetMaster"/>, which pass <see langword="true"/>)
-    ///     this always propagates rather than being silently skipped.
+    ///     Never thrown for an element: an unsupported <c>&lt;p:graphicFrame&gt;</c> kind of this slide
+    ///     is kept in the cached tree as a <see cref="PptxSkippedShapeNode"/> (see
+    ///     <see cref="ParseShapeTree"/>), which <see cref="Render(int, int, int, PptxRenderOptions?)"/>
+    ///     reports or, in strict mode, throws.
     /// </exception>
     internal PptxSlide GetSlide(int slideIndex)
     {
@@ -92,7 +90,8 @@ public sealed partial class PptxDocument
             var master = GetMaster(layout.MasterPartPath);
             return ResolveEffectiveColorMap(clrMapOvr, layout.ClrMapOvr, master.ColorMap);
         }, resolveBlipImage: blip => ResolveAndOwnPictureSurface(slidePartPath, blip),
-        resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(slidePartPath, id)));
+        resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(slidePartPath, id)),
+        resolveDiagramDrawing: graphicData => ResolveDiagramDrawingPart(slidePartPath, graphicData));
 
         var slide = new PptxSlide(slidePartPath, layoutPartPath, placeholders, shapeTree, background, clrMapOvr);
         _slideCache[slideIndex] = slide;

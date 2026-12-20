@@ -159,9 +159,9 @@ public class PptxChartsTests
 
     // --- Deferred feature: radar -----------------------------------------------------------------
 
-    /// <summary>Proves a <c>&lt;p:graphicFrame&gt;</c> declaring a recognized-but-unsupported chart kind (a radar chart) is wrapped by <see cref="PptxDocument.ParseChart"/> into a <see cref="PptxUnsupportedFeatureException"/> with feature token <c>"pptx-chart-" + ex.Feature</c> (here <c>"pptx-chart-charts-openxml-radar-chart"</c>), rather than the underlying <see cref="ChartUnsupportedFeatureException"/> escaping unwrapped.</summary>
+    /// <summary>Proves a <c>&lt;p:graphicFrame&gt;</c> declaring a recognized-but-unsupported chart kind (a radar chart) is wrapped by <see cref="PptxDocument.ParseChart"/> into a <see cref="PptxUnsupportedFeatureException"/> with feature token <c>"pptx-chart-" + ex.Feature</c> (here <c>"pptx-chart-charts-openxml-radar-chart"</c>), rather than the underlying <see cref="ChartUnsupportedFeatureException"/> escaping unwrapped; the shape-tree walker keeps it in a skipped node.</summary>
     [Fact]
-    public void ParseShapeTree_GraphicFrameWithRadarChart_ThrowsPptxUnsupportedFeatureExceptionWithWrappedFeatureToken()
+    public void ParseShapeTree_GraphicFrameWithRadarChart_ProducesSkippedNodeWithWrappedFeatureToken()
     {
         // Arrange
         var radarChart = new XElement(C + "radarChart", Ser("Series 1", [1.0, 2.0, 3.0], ["A", "B", "C"]));
@@ -170,12 +170,14 @@ public class PptxChartsTests
         var spTree = new XElement(P + "spTree", graphicFrame);
 
         // Act
-        var exception = Assert.Throws<PptxUnsupportedFeatureException>(() => PptxDocument.ParseShapeTree(
+        var nodes = PptxDocument.ParseShapeTree(
             spTree,
             themeResolver: () => throw new InvalidOperationException("A chart graphic frame must never resolve a theme."),
-            resolveChartPart: _ => chartSpace));
+            resolveChartPart: _ => chartSpace);
 
         // Assert
+        var skipped = Assert.IsType<PptxSkippedShapeNode>(Assert.Single(nodes));
+        var exception = Assert.IsType<PptxUnsupportedFeatureException>(skipped.Exception);
         Assert.Equal("pptx-chart-charts-openxml-radar-chart", exception.Feature);
         Assert.IsType<ChartUnsupportedFeatureException>(exception.InnerException);
     }

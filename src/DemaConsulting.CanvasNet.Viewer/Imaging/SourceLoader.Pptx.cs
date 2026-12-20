@@ -7,10 +7,11 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 ///     PPTX sources of <see cref="SourceLoader"/>: the slides of a PowerPoint presentation.
 /// </summary>
 /// <remarks>
-///     A picture the library cannot draw (an EMF or WMF metafile) is skipped and reported as a diagnostic, and with
-///     <see cref="SourceOptions.Strict"/> it is an <c>unsupported-feature</c> error instead. A slide that uses a
-///     construct the library does not implement (for example an unsupported preset shape) fails with
-///     <c>unsupported-feature</c> either way.
+///     An element the library cannot draw (a picture such as an EMF or WMF metafile, an unsupported preset shape, a
+///     fill it does not implement, an object such as OLE or SmartArt) is skipped, the rest of the slide is drawn,
+///     and the skipped element is reported as a diagnostic that names the slide, the element, and the feature code;
+///     with <see cref="SourceOptions.Strict"/> the first such element is an <c>unsupported-feature</c> error instead.
+///     A slide whose own part cannot be read fails with an error either way.
 /// </remarks>
 public static partial class SourceLoader
 {
@@ -102,11 +103,24 @@ public static partial class SourceLoader
             var renderOptions = new PptxRenderOptions
             {
                 BackgroundColor = Background,
-                StrictUnsupportedPictures = Options.Strict,
-                OnUnsupportedPictureSkipped = skipped => diagnostics.Add(
-                    new ImageDiagnostic("pptx", "unsupported", skipped.Feature, OneLine(skipped.Message)))
+                StrictUnsupportedElements = Options.Strict,
+                OnElementSkipped = skipped => diagnostics.Add(
+                    new ImageDiagnostic("pptx", "unsupported", skipped.Feature, DescribeSkipped(skipped)))
             };
             return _document.Render(index, width, height, renderOptions);
+        }
+
+        /// <summary>
+        ///     Describes an element the renderer did not draw, on one line: the slide, which element it is, and why.
+        /// </summary>
+        /// <param name="skipped">The skipped element.</param>
+        /// <returns>The note.</returns>
+        private static string DescribeSkipped(PptxSkippedElement skipped)
+        {
+            var who = string.IsNullOrWhiteSpace(skipped.Name)
+                ? skipped.Kind.ToString()
+                : $"{skipped.Kind} '{skipped.Name}'";
+            return OneLine($"slide {skipped.SlideIndex + 1}, {who}: {skipped.Exception.Message}");
         }
 
         /// <inheritdoc />

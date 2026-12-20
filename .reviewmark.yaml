@@ -1798,6 +1798,12 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pptx/PptxArrowheadGeometry.cs"  # phase 2 follow-up (arrowhead geometry)
       - "src/DemaConsulting.CanvasNet.Pptx/PptxDocument.Connectors.cs"  # phase 2 follow-up (connector resolution)
       - "src/DemaConsulting.CanvasNet.Pptx/PptxDocument.Charts.cs"  # phase 4 unit source (chart frame integration)
+      - "src/DemaConsulting.CanvasNet.Pptx/PptxDocument.Containment.cs"  # element containment (filter, report)
+      - "src/DemaConsulting.CanvasNet.Pptx/PptxDocument.GraphicFrames.cs"  # graphic frame fallbacks (OLE, SmartArt)
+      - "src/DemaConsulting.CanvasNet.Pptx/PptxElementKind.cs"  # element containment (public element kind)
+      - "src/DemaConsulting.CanvasNet.Pptx/PptxSourcePart.cs"  # element containment (public source part)
+      - "src/DemaConsulting.CanvasNet.Pptx/PptxFrameEmu.cs"  # element containment (public frame)
+      - "src/DemaConsulting.CanvasNet.Pptx/PptxSkippedElement.cs"  # element containment (public skip report)
       - "src/DemaConsulting.CanvasNet.Pptx/DemaConsulting.CanvasNet.Pptx.csproj"  # project file (phase 4: Charts ref)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/DemaConsulting.CanvasNet.Pptx.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxDocumentTests.cs"  # unit tests
@@ -1812,6 +1818,8 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxGroupsTests.cs"  # phase 1e unit tests (shape tree/groups)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxSystemIntegrationTests.cs"  # integration tests
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxRenderTests.cs"  # phase 1f unit tests (render API)
+      - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxRenderTests.Containment.cs"  # element containment tests
+      - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxRenderTests.GraphicFrameFallbacks.cs"  # OLE/SmartArt tests
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxBackgroundTests.cs"  # phase 2 follow-up (background resolver)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxBulletTests.cs"  # phase 2 follow-up (bullet/numbering tests)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxColorMapTests.cs"  # phase 2 follow-up (color map tests)

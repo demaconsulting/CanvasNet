@@ -525,14 +525,11 @@ public class SourceLoaderVectorTests
     }
 
     /// <summary>
-    ///     Test that a shape the presentation renderer does not implement fails the slide with unsupported-feature, with
-    ///     or without strict mode.
+    ///     Test that a shape the presentation renderer does not implement is skipped and reported by default: the rest
+    ///     of the slide is drawn, and the note names the slide, the shape, and the feature code.
     /// </summary>
-    /// <param name="strict">The strict setting.</param>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void SourceLoader_Load_PptxUnsupportedShape_ThrowsUnsupportedFeature(bool strict)
+    [Fact]
+    public void SourceLoader_Load_PptxUnsupportedShape_IsSkippedAndReported()
     {
         // Arrange: a presentation with a preset shape that does not exist
         using var directory = new TempDirectory();
@@ -540,7 +537,30 @@ public class SourceLoaderVectorTests
         File.WriteAllBytes(path, FixtureFactory.CreatePptx(withUnsupportedShape: true));
 
         // Act
-        var exception = Assert.Throws<ViewerException>(() => SourceLoader.Load(path, new SourceOptions { Strict = strict }));
+        using var loaded = SourceLoader.Load(path, new SourceOptions());
+
+        // Assert: the note says what was skipped, on which slide, and why, on one line
+        var note = Assert.Single(loaded.Diagnostics);
+        Assert.Equal(("pptx", "unsupported", "pptx-preset-geometry", 1), (note.Source, note.Severity, note.Code, note.Page));
+        Assert.Contains("slide 1", note.Message);
+        Assert.Contains("not supported", note.Message);
+        Assert.DoesNotContain('\n', note.Message);
+    }
+
+    /// <summary>
+    ///     Test that strict mode turns a shape the presentation renderer does not implement into an unsupported-feature
+    ///     error.
+    /// </summary>
+    [Fact]
+    public void SourceLoader_Load_PptxUnsupportedShapeStrict_ThrowsUnsupportedFeature()
+    {
+        // Arrange: a presentation with a preset shape that does not exist
+        using var directory = new TempDirectory();
+        var path = directory.Combine("deck.pptx");
+        File.WriteAllBytes(path, FixtureFactory.CreatePptx(withUnsupportedShape: true));
+
+        // Act
+        var exception = Assert.Throws<ViewerException>(() => SourceLoader.Load(path, new SourceOptions { Strict = true }));
 
         // Assert: reported as an expected error, not a library exception
         Assert.Equal(ErrorCodes.UnsupportedFeature, exception.Code);

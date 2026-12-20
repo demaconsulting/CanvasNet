@@ -1362,14 +1362,14 @@ mapping independently of the `firstRow`/`bandRow` *styling* flags exercised by t
 
 **Tests**: `ParseShapeTree_GraphicFrameWithSupportedChart_DispatchesToChartNode`,
 `ParseShapeTree_GraphicFrameWithTable_StillDispatchesToTableNode`,
-`ParseShapeTree_GraphicFrameWithRadarChart_ThrowsPptxUnsupportedFeatureExceptionWithWrappedFeatureToken`,
+`ParseShapeTree_GraphicFrameWithRadarChart_ProducesSkippedNodeWithWrappedFeatureToken`,
 `ParseChart_ChartElementWithNoRelationshipId_ThrowsInvalidDataException`,
 `ParseChart_GraphicDataWithNoChartChild_ThrowsInvalidDataException`,
 `Render_ChartOnlySlide_PaintsVisibleContent`,
 `PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0AndSlide1PaintContent`,
 `PptxDocument_Render_SamplelibSamplePresentationFixture_EverySlidePaintsContent`,
 `PptxDocument_Render_PythonPptxChartLineFixture_RendersSuccessfully`,
-`PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_ThrowsPptxUnsupportedFeatureException`,
+`PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_SkippedByDefaultStrictThrows`,
 `PptxDocument_Render_ShpShapesFixture_Chart2NodeHasNonNullChart`
 
 Proves `ParseShapeTree` dispatches a `<p:graphicFrame>` declaring a supported chart kind (bar,
@@ -1428,7 +1428,7 @@ colliding with the new chart dispatch.
 `ParseShapeTree_Connector_ProducesConnectorShapeNode`,
 `ParseShapeTree_Group_ProducesGroupShapeNodeWithDirectSiblingChildren`,
 `ParseShapeTree_NestedGroups_EachResolveOwnChildTransformAndChildren`,
-`ParseShapeTree_GroupMissingXfrm_ThrowsInvalidDataException`,
+`ParseShapeTree_GroupMissingXfrm_ProducesSkippedGroupNodeKeepingSiblings`,
 `ParseShapeTree_GraphicFrameInsideGroup_ParsesTableUsingPropagatedThemeResolver`,
 `TryParsePlaceholder_FreeformShape_ReturnsNull`,
 `TryParsePlaceholder_NoTypeOrIdxAttributes_DefaultsToObjAndZero`,
@@ -1481,65 +1481,57 @@ non-numeric `idx` attribute with `InvalidDataException`.
 `PptxDocument_Render_TblCellFixture_RendersEverySlideWithVisibleContent`,
 `PptxDocument_Render_TxtFontPropsFixture_RendersEverySlideWithVisibleContent`,
 `PptxDocument_Render_TxtTextFrameFixture_RendersEverySlideWithVisibleContent`,
-`PptxDocument_Render_ShpShapesFixture_Slide0ThrowsUnsupportedFeatureSlide1PaintsContent`,
-`PptxDocument_Render_SamplelibSamplePresentationFixture_Slide4ThrowsUnsupportedFeatureOthersPaintContent`,
+`PptxDocument_Render_ShpShapesFixture_Slide0DrawsDiagramFromCachedDrawingSlide1PaintsContent`,
 `PptxDocument_Render_SldBackgroundFixture_RendersWithoutErrorBackgroundNotPainted`,
 `PptxDocument_Render_PhInheritPropsFixture_Slide0PaintsSlide1RendersWithoutError`,
 `PptxDocument_Render_PhUnpopulatedPlaceholdersFixture_RendersEverySlideWithoutError`,
 `PptxDocument_Render_TxtFitTextFixture_PaintsVisibleContent`,
 `PptxDocument_Render_ShpConnectorPropsFixture_ConnectorsPaintVisibleLines`,
-`PptxDocument_Render_DmlFillFixture_Slide0PictureFillNoLongerBlocksRenderingOnlyPatternFillThrows`,
-`PptxDocument_Render_DmlFillFixture_Slide1PatternFillThrowsUnsupportedFillFeature`,
+`PptxDocument_Render_DmlFillFixture_Slide0RendersPictureAndPatternFillShapesWithoutThrowing`,
+`PptxDocument_Render_DmlFillFixture_Slide1PatternFillShapesRenderAndBareFillIsTransparent`,
 `PptxDocument_Render_DmlLineFixture_RendersEverySlideWithVisibleContent`,
-`PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0PaintsSlide1ThrowsUnsupportedFeature`,
+`PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0AndSlide1PaintContent`,
 `PptxDocument_Render_Aiden0zImageCropCssResetFixture_PaintsVisibleContentBackgroundNotPainted`,
 `PptxDocument_Render_Aiden0zTableStaleFrameFixture_PaintsVisibleContentDespiteFrameSizeMismatch`
 
-Proves a single full-slide shape's resolved fill paints across the destination surface, proves a
-slide with no shapes at all renders only the cleared background, proves rendering at a pixel size
-far smaller than the slide's own EMU magnitude does not truncate the EMU-to-pixel transform to a
-zero scale factor via integer division, proves two overlapping shapes composite in document order
-(the later shape paints on top of the earlier one), proves a shape with no resolvable `<a:xfrm>`
-is skipped silently rather than throwing, proves a shape nested inside a `<p:grpSp>` is painted at
-the expected surface location after composing the group's own child transform with the base
-transform, proves doubly nested groups each compose their own child transform independently
-through two full levels of
-recursion, proves a `<p:pic>` paints its embedded image at the expected surface location, proves
-a `<p:pic>` missing its own `<p:blipFill>` is skipped silently, proves a `<p:graphicFrame>`'s
-table paints a cell's own resolved fill across its cell rectangle, proves a `<p:graphicFrame>`
-missing its own direct `<p:xfrm>` child is skipped silently, proves a non-placeholder shape's own
-text body paints glyph ink somewhere inside the shape's own rectangle, proves a placeholder
-shape's text is read from the slide-level shape element's own `<p:txBody>` rather than from its
-matched layout placeholder (which supplies styling only), and proves a placeholder shape whose
-own `<p:spPr/>` is empty still inherits its `<a:xfrm>`/geometry from its matched layout placeholder
-rather than being silently skipped.
+Proves a single full-slide shape's resolved fill paints across the destination surface, proves a slide with no shapes at
+all renders only the cleared background, proves rendering at a pixel size far smaller than the slide's own EMU magnitude
+does not truncate the EMU-to-pixel transform to a zero scale factor via integer division, proves two overlapping shapes
+composite in document order (the later shape paints on top of the earlier one), proves a shape with no resolvable
+`<a:xfrm>` is skipped silently rather than throwing, proves a shape nested inside a `<p:grpSp>` is painted at the
+expected surface location after composing the group's own child transform with the base transform, proves doubly nested
+groups each compose their own child transform independently through two full levels of recursion, proves a `<p:pic>`
+paints its embedded image at the expected surface location, proves a `<p:pic>` that is positioned but has no
+`<p:blipFill>` is malformed data: it is skipped and reported (strict mode throws) - a `<p:pic>` with no `<a:xfrm>` at
+all is skipped silently, proves a `<p:graphicFrame>`'s table paints a cell's own resolved fill across its cell
+rectangle, proves a `<p:graphicFrame>` missing its own direct `<p:xfrm>` child is skipped silently, proves a
+non-placeholder shape's own text body paints glyph ink somewhere inside the shape's own rectangle, proves a placeholder
+shape's text is read from the slide-level shape element's own `<p:txBody>` rather than from its matched layout
+placeholder (which supplies styling only), and proves a placeholder shape whose own `<p:spPr/>` is empty still inherits
+its `<a:xfrm>`/geometry from its matched layout placeholder rather than being silently skipped.
 
-The remaining twenty `PptxDocument_Render_*Fixture_*` tests are the real-world corpus-conformance
-tier added in the Phase 2 hardening pass (see `pptx-document.md`'s own Phase 2 design section and
-`PptxFixtures/README.md` for full provenance): each opens one of twenty genuine, independently-sourced
-`.pptx` files across three independent sources and renders every one of its slides,
-proving real-file conformance - not merely synthetic-package conformance - for the shape-tree walk
-and per-node-kind dispatch this requirement specifies. These tests additionally prove, against
-real files rather than merely hand-authored packages, that a chart/SmartArt-bearing
-`<p:graphicFrame>` slide throws `PptxUnsupportedFeatureException` cleanly
-(`pythonpptx-shp-shapes.pptx` slide 0, `samplelib-sample-presentation.pptx` slide 4,
-`aiden0z-1-chart-and-complex.pptx` slide 1), that a group shape whose every child shape
-relies solely on an unresolved `<p:style>` shape-style-matrix reference for its fill (an
-out-of-scope construct, see `pptx-document.md`'s Phase 1c deferred-items list) renders without
-error despite painting no visible ink (`pythonpptx-shp-groupshape.pptx`), and that
-`pythonpptx-dml-fill.pptx`'s slide 0 and slide 1 - which between them place a real, embedded
-`<a:blipFill>`/`<a:tile>` picture-filled shape, a non-conformant attribute-less `<a:pattFill/>`,
-and three named-preset `<a:pattFill prst="...">` pattern-filled shapes (`divot` x2, `wave`) -
-all now render completely, end-to-end, without throwing at all: picture fill is fully supported
-(see `CanvasNetPptx-PptxDocument-PictureFillResolution` above) and pattern fill is supported for
-a documented covered-preset subset, including every preset this fixture itself declares (see
-`CanvasNetPptx-PptxDocument-PatternFillResolution` above) - this fixture no longer exercises the
-`"pptx-pattern-fill"` exception token at all; that token is still proven directly, against an
-uncovered preset, by `ResolveFill_PatternFillUnsupportedPreset_ThrowsPptxUnsupportedFeatureException`
-above instead. A slide's own
-`<p:bg>` background fill is covered by
-`CanvasNetPptx-PptxDocument-SlideBackgroundFill` below instead, including both of these same real
-fixtures' own now-painted backgrounds.
+The remaining twenty `PptxDocument_Render_*Fixture_*` tests are the real-world corpus-conformance tier added in the
+Phase 2 hardening pass (see `pptx-document.md`'s own Phase 2 design section and `PptxFixtures/README.md` for full
+provenance): each opens one of twenty genuine, independently-sourced `.pptx` files across three independent sources and
+renders every one of its slides, proving real-file conformance - not merely synthetic-package conformance - for the
+shape-tree walk and per-node-kind dispatch this requirement specifies. These tests additionally prove, against real
+files rather than merely hand-authored packages, that a slide with a chart or SmartArt-bearing `<p:graphicFrame>`
+renders (the chart through `ChartRenderer`, the SmartArt from its cached drawing) and that an unsupported one (a radar
+chart) is skipped and reported instead of throwing (`pythonpptx-shp-shapes.pptx` slide 0,
+`samplelib-sample-presentation.pptx` slide 4, `aiden0z-1-chart-and-complex.pptx` slide 1; see
+`CanvasNetPptx-PptxDocument-ElementContainment`), that a group shape whose every child shape relies solely on an
+unresolved `<p:style>` shape-style-matrix reference for its fill (an out-of-scope construct, see `pptx-document.md`'s
+Phase 1c deferred-items list) renders without error despite painting no visible ink (`pythonpptx-shp-groupshape.pptx`),
+and that `pythonpptx-dml-fill.pptx`'s slide 0 and slide 1 - which between them place a real, embedded
+`<a:blipFill>`/`<a:tile>` picture-filled shape, a non-conformant attribute-less `<a:pattFill/>`, and three named-preset
+`<a:pattFill prst="...">` pattern-filled shapes (`divot` x2, `wave`) - all now render completely, end-to-end, without
+throwing at all: picture fill is fully supported (see `CanvasNetPptx-PptxDocument-PictureFillResolution` above) and
+pattern fill is supported for a documented covered-preset subset, including every preset this fixture itself declares
+(see `CanvasNetPptx-PptxDocument-PatternFillResolution` above) - this fixture no longer exercises the
+`"pptx-pattern-fill"` exception token at all; that token is still proven directly, against an uncovered preset, by
+`ResolveFill_PatternFillUnsupportedPreset_ThrowsPptxUnsupportedFeatureException` above instead. A slide's own `<p:bg>`
+background fill is covered by `CanvasNetPptx-PptxDocument-SlideBackgroundFill` below instead, including both of these
+same real fixtures' own now-painted backgrounds.
 
 #### CanvasNetPptx-PptxDocument-RenderPublicApi: Public API Argument Validation and DPI Convenience Overload
 
@@ -1648,9 +1640,9 @@ pipeline verbatim rather than introducing a background-specific gradient path.
 `Render_MasterPlaceholderShape_DoesNotRenderItsOwnPromptContent`,
 `Render_LayoutPlaceholderShape_DoesNotRenderItsOwnPromptContent`,
 `Render_MasterNonPlaceholderPictureWithUnsupportedFormat_SkipsThatShapeAndStillRendersSlideContent`,
-`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StillThrowsPptxUnsupportedFeatureException`,
+`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StrictThrowsPptxUnsupportedFeatureException`,
 `Render_MasterSvgOnlyLogoPicture_PaintsVisiblePixelsInsteadOfBeingSkipped`,
-`PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0PaintsSlide1ThrowsUnsupportedFeature`
+`PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0AndSlide1PaintContent`
 
 Proves, at the pixel level with deliberately contrasting colors so a wrong z-order or a missed
 shape fails visibly rather than silently, that a slide master's own non-placeholder picture paints
@@ -1673,8 +1665,9 @@ the slide's own content still paints normally over the full slide footprint - ra
 aborting the whole render; and, as the matching counter-proof that this containment is scoped
 only to master/layout-owned shapes (and, separately, to EMF/WMF pictures - see
 `CanvasNetPptx-PptxDocument-MetafilePictureTolerance`), that a **slide's own** picture shape
-referencing a non-metafile unsupported format still hard-fails `Render` with
-`PptxUnsupportedFeatureException`, exactly as before this containment was added. Proves, as a
+referencing a non-metafile unsupported format is now contained the same way in tolerant mode, and still
+throws `PptxUnsupportedFeatureException` in strict mode (see
+`CanvasNetPptx-PptxDocument-ElementContainment`). Proves, as a
 regression guard for the Phase 2
 Follow-Up "SVG-Only Picture Blip Rendering" fix (mirroring a real-world deck's
 master-logo scenario), that a master-owned "SVG-only" `<p:pic>` (no raster
@@ -1700,19 +1693,121 @@ the synthetic tests above carry the primary, deliberately-contrasting-color proo
 `Render_SlideOwnMetafilePicture_SkipsPictureReportsItAndRendersRestOfSlide`,
 `Render_MetafilePictureInsideGroup_DefaultOptions_SkipsPictureAndRendersRestOfSlide`,
 `Render_SlideOwnMetafilePicture_StrictMode_ThrowsPptxUnsupportedFeatureException`,
-`Render_MasterMetafilePicture_SkippedSilentlyWithoutCallbackInBothModes`,
-`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StillThrowsPptxUnsupportedFeatureException`
+`Render_MasterMetafilePicture_TolerantReportsMasterSourceStrictThrows`,
+`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_TolerantSkipsWithImageFormatFeature`,
+`Render_SlideOwnPictureWithUnsupportedNonMetafileFormat_StrictThrowsPptxUnsupportedFeatureException`
 
 Proves, with synthetic minimal packages (placeholder media bytes - the metafile is never parsed),
 that all four EMF/WMF content types raise the distinct `"pptx-image-metafile"` feature token; that
 by default a slide's own metafile picture is skipped while the slide's other shape still paints
 (sampled under and beside the skipped picture's footprint) and exactly one report reaches
-`OnUnsupportedPictureSkipped`; that the same holds for a picture nested in a group; that
-`StrictUnsupportedPictures = true` makes `Render` throw `PptxUnsupportedFeatureException` with the
-metafile token and never invokes the callback; that a master's own metafile picture is skipped
-silently in both modes (no callback, no throw); and that a non-metafile unsupported content type
-still throws with the `"pptx-image-format"` token, proving the tolerance is scoped to EMF/WMF.
+`OnElementSkipped`; that the same holds for a picture nested in a group; that
+`StrictUnsupportedElements = true` makes `Render` throw `PptxUnsupportedFeatureException` with the
+metafile token and never invokes the callback; that a master's own metafile picture is reported with
+`PptxSourcePart.Master` in tolerant mode and throws in strict mode; and that a non-metafile unsupported
+content type carries the `"pptx-image-format"` token, proving the metafile token is specific to EMF/WMF.
 No EMF/WMF rendering is verified because none exists (known gap).
+
+#### CanvasNetPptx-PptxDocument-ElementContainment: Element Containment, Atomicity, Reporting and Strict Mode
+
+(Also verifies `CanvasNetPptx-PptxDocument-ElementContainmentAtomicity`, `-ElementContainmentReporting` and
+`-ElementContainmentStrictMode`.)
+
+**Tests**: `Render_UnsupportedPresetBetweenOtherShapes_SkipsOnlyThatShapeAndReportsIt`,
+`Render_ShapeWhoseOutlineFailsAfterItsFillResolved_DrawsNothingOfThatShape`,
+`Render_RadialGradientFill_IsContainedAndReported`,
+`Render_GradientFillWithoutStops_IsContainedAsInvalidData`,
+`Render_UnsupportedPresetInStrictMode_Throws`,
+`PptxRenderOptions_StrictUnsupportedElements_DefaultsToFalse`,
+`Render_PictureWithUndecodableImage_IsContainedAndReported`,
+`Render_PictureWithLinkedBlip_IsContainedAndReported`,
+`Render_PictureWithoutBlip_IsContainedAndReported`,
+`PptxDocument_Render_PositionedPictureWithoutBlipFill_IsReportedAndStrictThrows`,
+`Render_GroupChildFails_SkipsOnlyThatChildAndReportsItsSlideFrame`,
+`Render_MasterGraphicFrameAndPlaceholder_ReportsOnlyTheDrawnElementWithMasterSource`,
+`Render_ConnectorWithUnsupportedPreset_TolerantReportsStrictThrows`,
+`Render_ShapeWithMalformedXfrm_IsContainedWithNullFrame`,
+`ParseShapeTree_GraphicFrameUnsupportedKind_ProducesSkippedNodeKeepsSiblings`,
+`ParseShapeTree_GraphicFrameInsideGroupUnsupportedKind_SkipsOnlyThatChild`,
+`ParseShapeTree_PlaceholderWithMalformedIdx_ProducesSkippedShapeNode`,
+`PptxDocument_Render_PythonPptxChartUnsupportedRadarFixture_SkippedByDefaultStrictThrows`
+
+Proves, on in-memory decks drawn at 90 x 60 pixels (one pixel is 101,600 EMU) with a red, a failing, and a
+blue column, that an element that cannot be drawn is skipped while its siblings paint, and that every
+pixel of the skipped element's column is still the background: for an unsupported preset, for a radial
+gradient fill, and - the atomicity proof - for a shape whose fill resolves but whose outline fails (the
+old paint order drew the fill first). Each skip carries the shape ID, name, kind, source part, feature
+code, exception, and a frame in slide EMU (within a few EMU of the declared one, and carried through a
+group's offset and 2x scale for a failing group child). Malformed data (a `gradFill` with no `gsLst`, an
+undecodable PNG, a `blipFill` without `blip`, a malformed `xfrm`) is contained with `pptx-invalid-data` (the
+last with a `null` frame), and a linked blip with `pptx-image-link`. A master's unsupported graphic frame is
+reported on each of two renders with `PptxSourcePart.Master`, while a failing master placeholder is never
+drawn and never reported. A connector with an unsupported preset is skipped in tolerant mode, where it was
+previously invisible and unreported in both. Strict mode throws the first element's exception without
+invoking the callback, and the default is tolerant. The parse-level tests prove the cached tree holds a
+`PptxSkippedShapeNode` for an unsupported graphic frame, a failing group child, and a malformed
+placeholder, with the siblings intact; the corpus fixture proves it on a real file (an unsupported radar
+chart).
+
+#### CanvasNetPptx-PptxDocument-OleObjectPreview: OLE Preview Pictures and SmartArt Cached Drawings
+
+(Also verifies `CanvasNetPptx-PptxDocument-SmartArtCachedDrawing` and
+`CanvasNetPptx-PptxDocument-GraphicFrameFallbackFailures`.)
+
+**Tests**: `PptxDocument_Render_OleFrameWithPreviewPicture_DrawsThePreviewInTheFrameRectangle`,
+`PptxDocument_Render_OleFrameWithoutPreviewPicture_IsSkippedAndReported`,
+`PptxDocument_Render_OleFrameWithUndecodablePreview_IsSkippedAndReported`,
+`PptxDocument_Render_AlternateContentThatIsNotAnOleFrame_IsStillIgnored`,
+`PptxDocument_Render_SmartArtWithCachedDrawing_DrawsTheDrawingInsideTheFrame`,
+`PptxDocument_Render_SmartArtWithRootGroupTransform_MapsChildSpaceOntoTheFrame`,
+`PptxDocument_Render_SmartArtWithMalformedRootGroupTransform_IsSkippedAsInvalidData`,
+`PptxDocument_Render_SmartArtShapeWithPictureFill_ResolvesTheImageAgainstTheDrawingPart`,
+`PptxDocument_Render_SmartArtDrawingShapeFails_SkipsOnlyThatShape`,
+`PptxDocument_Render_SmartArtWithoutDrawingPart_IsSkippedAndReported`,
+`PptxDocument_Render_SmartArtWithDanglingDrawingRelationship_IsSkippedAndReported`,
+`PptxDocument_Render_SmartArtWithMalformedDrawingPart_IsSkippedAsInvalidData`,
+`PptxDocument_Render_ShpShapesFixture_Slide0DrawsDiagramFromCachedDrawingSlide1PaintsContent`
+
+Proves, on in-memory decks drawn at 90 x 60 pixels with strict mode on (so a skip would throw) and a callback
+that must stay empty, that an OLE frame is drawn as its preview picture in the frame's rectangle - the nested
+picture's own, deliberately wrong, transform is ignored - in the three layouts files use (`oleObj` under
+`graphicData`, `mc:AlternateContent` inside `graphicData`, and `mc:AlternateContent` around the whole frame in
+the shape tree). Alternate content that is not an OLE frame stays ignored as before. An OLE frame with no
+preview picture is skipped and reported with `pptx-graphic-frame-kind`, and one whose preview cannot be decoded
+is skipped and reported as `pptx-invalid-data`. A SmartArt frame is drawn from its cached drawing: a red and a
+blue `dsp:sp` land in the quarters of the frame's rectangle given by the frame's offset, with the rest of the
+slide untouched; a shape with a picture fill resolves its image through the drawing part's own `.rels` (where
+`rId1` is the image) instead of the slide's (where `rId1` is the layout); a failing `dsp:sp` is reported as a
+shape, with its name and a slide-coordinate frame, and the other shape still draws. A diagram whose data part
+names no drawing, whose `relIds` has no data relationship, or whose drawing relationship dangles is skipped and
+reported with `pptx-graphic-frame-kind` (throwing in strict mode), and a drawing part that is not a
+`dsp:drawing` is `pptx-invalid-data`. The real-file test renders `pythonpptx-shp-shapes.pptx` slide 0, whose
+"Diagram 7" is drawn from `ppt/diagrams/drawing1.xml` (reached through the slide's `diagramDrawing`
+relationship), in strict mode with nothing skipped, and checks the parsed drawing holds shapes. A root
+`grpSpPr/a:xfrm` with a 2x scale and a child origin offset maps the shapes onto the same quarters as the
+identity case, and a root transform without an extent skips the diagram as `pptx-invalid-data`.
+
+#### CanvasNetPptx-PptxDocument-ElementContainmentLimits: Failures Element Containment Must Not Absorb
+
+(Also verifies `CanvasNetPptx-PptxDocument-SlideLevelFailures`.)
+
+**Tests**: `IsContainable_ElementFailuresAndOtherExceptions_OnlyElementFailuresAreContained`,
+`ParseShapeTree_GroupNestingLimit_IsNotContainedByElementContainment`,
+`Render_UncontainableExceptionWhileResolvingElement_Propagates`,
+`Render_CallbackThrowsOperationCanceled_Propagates`,
+`Render_GroupNestedBeyondTheDepthLimit_ThrowsEvenInTolerantMode`,
+`Render_SvgOnlyPictureOverRenderWideBudget_ThrowsInvalidDataException`,
+`Render_SlideWithoutLayoutRelationship_ThrowsInvalidDataExceptionInTolerantMode`
+
+Proves the filter directly (cancellation, `TaskCanceledException`, an image-source budget exception,
+out-of-memory, `ArgumentException`, `NullReferenceException`, and `InvalidOperationException` are not
+containable, while the per-element failures are), and proves it end to end without any clock: the
+exception is injected through the internal SVG-picture work-charge seam while a picture is being
+resolved, with a pre-canceled token for cancellation, and `Render` throws that exact type in the default
+tolerant mode with nothing reported. A callback that throws `OperationCanceledException` also propagates.
+The two limits reported as `InvalidDataException` - the group nesting depth (at parse and at render time)
+and the render-wide SVG picture budget - still throw, because they are marked as limits. A slide whose
+layout relationship is missing throws `InvalidDataException`: a slide-level failure, not an element.
 
 #### CanvasNetPptx-PptxDocument-BulletProperties: Bullet/Numbering Property Parsing and Choice-Group Inheritance
 
@@ -1783,7 +1878,7 @@ and does not disturb the paragraph's own markup.
 `BuildLines_ParagraphWithBulletPropertiesAndNoRuns_PaintsNoBulletGlyph`,
 `BuildLines_OtherwiseIdenticalParagraphWithOneRun_StillPaintsBulletGlyph`,
 `BuildLines_RunlessAutoNumberParagraph_CounterStillAdvancesForSubsequentParagraph`,
-`PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0PaintsSlide1ThrowsUnsupportedFeature`,
+`PptxDocument_Render_Aiden0zChartAndComplexFixture_Slide0AndSlide1PaintContent`,
 `ResolveTextLayout_BulletedParagraphWithZeroIndent_TextClearsBulletWidth`,
 `PaintTextLayout_BulletedParagraphWithZeroIndent_BulletAndTextInkDoNotOverlap`,
 `ResolveTextLayout_MasterBuCharDefault_OwnBuAutoNumOverride_PaintsOnlyAutoNumberMarker`,

@@ -893,7 +893,7 @@ public sealed partial class PptxDocument
     ///     establishes for <c>&lt;p:bgRef&gt;</c>.
     /// </summary>
     /// <param name="styleElement">
-    ///     The shape's own sibling <c>&lt;p:style&gt;</c> element (see <see cref="RenderShape"/>),
+    ///     The shape's own sibling <c>&lt;p:style&gt;</c> element (see <see cref="PrepareShape"/>),
     ///     or <see langword="null"/> when the shape declares no <c>&lt;p:style&gt;</c> at all.
     /// </param>
     /// <param name="theme">The resolved theme, used to resolve <see cref="PptxTheme.FillStyleList"/> and any <c>&lt;a:schemeClr&gt;</c>.</param>
@@ -971,7 +971,7 @@ public sealed partial class PptxDocument
     ///     <c>phClr</c> override (same pattern as <see cref="ResolveShapeStyleFill"/>).
     /// </summary>
     /// <param name="styleElement">
-    ///     The shape's own sibling <c>&lt;p:style&gt;</c> element (see <see cref="RenderShape"/>),
+    ///     The shape's own sibling <c>&lt;p:style&gt;</c> element (see <see cref="PrepareShape"/>),
     ///     or <see langword="null"/> when the shape declares no <c>&lt;p:style&gt;</c> at all.
     /// </param>
     /// <param name="theme">The resolved theme, used to resolve <see cref="PptxTheme.LnStyleList"/> and any <c>&lt;a:schemeClr&gt;</c>.</param>
@@ -1030,9 +1030,9 @@ public sealed partial class PptxDocument
 
     /// <summary>
     ///     Resolves a shape's effective line style by combining its own <c>&lt;a:ln&gt;</c>
-    ///     (<see cref="RenderShape"/>'s own <c>&lt;p:spPr&gt;/&lt;a:ln&gt;</c> element) with its
+    ///     (<see cref="PrepareShape"/>'s own <c>&lt;p:spPr&gt;/&lt;a:ln&gt;</c> element) with its
     ///     <c>&lt;p:style&gt;/&lt;a:lnRef&gt;</c> fallback (Phase 2 Follow-Up: Shape Style
-    ///     References), per the corrected 4-case precedence documented on <see cref="RenderShape"/>:
+    ///     References), per the corrected 4-case precedence documented on <see cref="PrepareShape"/>:
     ///     an explicit fill-definition child (including <c>&lt;a:noFill/&gt;</c>) on the shape's
     ///     own <c>&lt;a:ln&gt;</c> wins outright over the style; a present <c>&lt;a:ln&gt;</c>
     ///     with no recognized fill-definition child of its own keeps its own width/dash but
@@ -1060,7 +1060,7 @@ public sealed partial class PptxDocument
     ///     when the shape declares no <c>&lt;a:ln&gt;</c> at all.
     /// </param>
     /// <param name="styleElement">
-    ///     The shape's own sibling <c>&lt;p:style&gt;</c> element (see <see cref="RenderShape"/>),
+    ///     The shape's own sibling <c>&lt;p:style&gt;</c> element (see <see cref="PrepareShape"/>),
     ///     or <see langword="null"/> when the shape declares no <c>&lt;p:style&gt;</c> at all.
     /// </param>
     /// <param name="theme">The resolved theme, used to resolve <see cref="PptxTheme.LnStyleList"/> and any <c>&lt;a:schemeClr&gt;</c>.</param>

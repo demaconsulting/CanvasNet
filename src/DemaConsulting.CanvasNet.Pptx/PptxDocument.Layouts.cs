@@ -23,12 +23,11 @@ public sealed partial class PptxDocument
     ///     <c>idx</c> attribute is invalid, or when it has no <c>/slideMaster</c> relationship.
     /// </exception>
     /// <remarks>
-    ///     This layout's own shape tree is parsed with <see cref="ParseShapeTree"/>'s
-    ///     <c>containUnsupportedGraphicFrames</c> parameter set to <see langword="true"/>: a
-    ///     <c>&lt;p:graphicFrame&gt;</c> of a recognized-but-unsupported (non-table) kind placed
-    ///     directly on this layout's own shape tree is skipped rather than aborting this entire
-    ///     cached parse - which would otherwise fail every slide using this layout. A slide's own
-    ///     such graphic frame is unaffected and still hard-fails <see cref="GetSlide"/>.
+    ///     This layout's own shape tree is parsed once and cached for every slide using it, so an
+    ///     element of it that cannot be parsed is kept as a <see cref="PptxSkippedShapeNode"/> (see
+    ///     <see cref="ParseShapeTree"/>) rather than aborting the whole cached parse - which would
+    ///     otherwise fail every slide using this layout. Each render then reports it or, in strict
+    ///     mode, throws it.
     /// </remarks>
     internal PptxLayout GetLayout(string layoutPartPath)
     {
@@ -66,8 +65,9 @@ public sealed partial class PptxDocument
         // full rationale and GetSlide's own colorMapResolver for the case where this is safe.
         var shapeTree = ParseShapeTree(
             spTree, () => GetTheme(GetMaster(masterPartPath).ThemePartPath), tableStyleResolver: TryResolveTableStyle,
-            containUnsupportedGraphicFrames: true, resolveBlipImage: blip => ResolveAndOwnPictureSurface(layoutPartPath, blip),
-            resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(layoutPartPath, id)));
+            resolveBlipImage: blip => ResolveAndOwnPictureSurface(layoutPartPath, blip),
+            resolveChartPart: id => LoadPartXmlRoot(ResolveRelationship(layoutPartPath, id)),
+            resolveDiagramDrawing: graphicData => ResolveDiagramDrawingPart(layoutPartPath, graphicData));
 
         var layout = new PptxLayout(layoutPartPath, masterPartPath, placeholders, background, shapeTree, clrMapOvr);
         _layoutCache[layoutPartPath] = layout;
