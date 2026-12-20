@@ -178,12 +178,14 @@ The following OTS items are also covered (see *OTS Verification Evidence* (`ots.
 - OTS tools, parts of the Toolchain (never shipped):
   - **BuildMark** — build-notes documentation tool
   - **FileAssert** — document assertion tool
+  - **LibFuzzer** — fuzzing driver (`libfuzzer-dotnet`)
   - **LintMark** — Markdown lint and auto-fix tool
   - **Pandoc** — Markdown-to-HTML conversion tool
   - **ReqStream** — requirements traceability tool
   - **ReviewMark** — file review enforcement tool
   - **SarifMark** — SARIF report conversion tool
   - **SbomMark** — package SBOM generation and checking tool
+  - **SharpFuzz** — assembly instrumentation and fuzz-target library for fuzz testing
   - **SonarMark** — SonarCloud quality report tool
   - **SonarScanner** — SonarCloud static analysis scanner
   - **SysML2Tools** — architecture model lint and diagram rendering tool

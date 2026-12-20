@@ -364,6 +364,8 @@ input-files:
   - docs/verification/ots/tools/textlint.md
   - docs/verification/ots/tools/lintmark.md
   - docs/verification/ots/tools/sonarscanner.md
+  - docs/verification/ots/tools/sharpfuzz.md
+  - docs/verification/ots/tools/libfuzzer.md
   - docs/verification/shared.md
   - docs/verification/shared/pdf-kit.md
 template: template.html

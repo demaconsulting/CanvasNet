@@ -117,4 +117,17 @@
     </None>
   </ItemGroup>
 
+  <!-- Fuzz Corpus Replay: the codecs and fonts targets of the fuzz harness (fuzz/DemaConsulting.CanvasNet.Fuzz) are
+       compiled into this assembly from their source files, so their seed corpora are replayed on every test run
+       through the same code the fuzzer drives, without a dependency on the fuzzing libraries. The seeds are copied
+       next to the tests. -->
+  <ItemGroup>
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\FuzzTargetAction.cs" Link="Fuzz\Targets\FuzzTargetAction.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\CorpusReplay.cs" Link="Fuzz\Targets\CorpusReplay.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\CodecsTarget.cs" Link="Fuzz\Targets\CodecsTarget.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\FontsTarget.cs" Link="Fuzz\Targets\FontsTarget.cs" />
+    <None Include="..\..\fuzz\corpus\codecs\**\*.seed" Link="Fuzz\Corpus\codecs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\fuzz\corpus\fonts\**\*.seed" Link="Fuzz\Corpus\fonts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

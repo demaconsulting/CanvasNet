@@ -509,12 +509,14 @@ The following OTS items are also covered (see *OTS Integration Design* (`ots.md`
 - OTS tools, parts of the Toolchain (never shipped):
   - **BuildMark** — build-notes documentation tool
   - **FileAssert** — document assertion tool
+  - **LibFuzzer** — fuzzing driver (`libfuzzer-dotnet`)
   - **LintMark** — Markdown lint and auto-fix tool
   - **Pandoc** — Markdown-to-HTML conversion tool
   - **ReqStream** — requirements traceability tool
   - **ReviewMark** — file review enforcement tool
   - **SarifMark** — SARIF report conversion tool
   - **SbomMark** — package SBOM generation and checking tool
+  - **SharpFuzz** — assembly instrumentation and fuzz-target library for fuzz testing
   - **SonarMark** — SonarCloud quality report tool
   - **SonarScanner** — SonarCloud static analysis scanner
   - **SysML2Tools** — architecture model lint and diagram rendering tool
@@ -2153,6 +2155,15 @@ tools/
 └── visual-diff/                 — Fidelity: visual diff against Vega, Vega-Lite, and mermaid-cli; PlantUML and MathML goldens
     └── mermaid/                 — Generators of the Mermaid test goldens and upstream vectors
 ```
+
+The top-level `fuzz/` folder is the fuzz testing of CanvasNet and is likewise not a software item. Its harness
+(`fuzz/DemaConsulting.CanvasNet.Fuzz`, five targets: `codecs`, `svg`, `office`, `fonts`, and `pdf`) is outside
+`CanvasNet.slnx` and outside the project roots of `build.ps1`, so the build never compiles it; `fuzz/run.ps1` builds,
+instruments, and runs one target at a time under strict local guardrails, and the weekly `.github/workflows/fuzz.yaml`
+runs longer campaigns (never on a pull request). Its targets and committed seed corpora (`fuzz/corpus/{target}`) are the
+test evidence of the SharpFuzz and LibFuzzer OTS tools: the test projects compile the targets and replay every seed in
+`Fuzz/FuzzCorpusReplayTests.cs`, and the fixed findings stay as `regression-*.seed` files. Its source files are reviewed
+in the `CanvasNet-FuzzHarness` review-set (see `fuzz/README.md`).
 
 ## Public API Baselines
 

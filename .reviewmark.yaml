@@ -38,6 +38,7 @@ needs-review:
   - "test/**/*.LICENSE"           # License texts of third-party test fixtures
   - "docs/filters/*.ps1"          # End-to-end test script of the Pandoc filter
   - "tools/**/*.ps1"              # Developer scripts (golden generators, visual-diff harness)
+  - "fuzz/**/*.ps1"               # Fuzz harness runner script
   - "test/**/Fixtures/**/*.mmd"   # Original Mermaid test fixtures (not the generated reference/ goldens)
   - "test/**/Fixtures/**/*.mermaid"   # Original Mermaid test fixtures (alternate extension)
   - "test/**/Fixtures/**/*.puml"  # Original PlantUML test fixtures (not the generated reference/ goldens)
@@ -7506,3 +7507,32 @@ reviews:
       - "docs/reqstream/ots/tools/sonarscanner.yaml"                                   # OTS requirements
       - "docs/design/ots/tools/sonarscanner.md"                                        # OTS integration design
       - "docs/verification/ots/tools/sonarscanner.md"                                 # OTS verification
+
+  # OTS-SharpFuzz Review (one per OTS item)
+  - id: OTS-SharpFuzz
+    title: Review that SharpFuzz Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/sharpfuzz.yaml"                    # OTS requirements
+      - "docs/design/ots/tools/sharpfuzz.md"                         # OTS integration design
+      - "docs/verification/ots/tools/sharpfuzz.md"                   # OTS verification
+      - "test/**/Fuzz/FuzzCorpusReplayTests.cs"                      # OTS verification tests (corpus replay)
+
+  # OTS-LibFuzzer Review (one per OTS item)
+  - id: OTS-LibFuzzer
+    title: Review that LibFuzzer Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/libfuzzer.yaml"                    # OTS requirements
+      - "docs/design/ots/tools/libfuzzer.md"                         # OTS integration design
+      - "docs/verification/ots/tools/libfuzzer.md"                   # OTS verification
+
+  # CanvasNet-FuzzHarness Review (the fuzz harness is test code outside the solution, so it has its own review-set)
+  - id: CanvasNet-FuzzHarness
+    title: Review that the Fuzz Harness Drives the Real Code Paths and Treats Undocumented Exceptions as Crashes
+    paths:
+      - "fuzz/README.md"                                             # fuzz testing guide and guardrails
+      - "fuzz/run.ps1"                                               # builds, instruments, and runs one target
+      - "fuzz/**/*.cs"                                               # fuzz harness: targets, seeds, entry point
+      - "fuzz/**/*.csproj"                                           # fuzz harness project
+      - "test/**/Fuzz/FuzzCorpusReplayTests.cs"                      # corpus replay tests
+      - "docs/design/ots/tools/sharpfuzz.md"                         # integration design
+      - "docs/verification/ots/tools/sharpfuzz.md"                   # verification

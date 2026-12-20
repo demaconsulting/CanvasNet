@@ -140,3 +140,19 @@ sections:
           - CanvasNet-OTS-LintMark-Lint
           - CanvasNet-OTS-LintMark-Fix
           - CanvasNet-OTS-TextLint-SpellCheck
+
+      - id: Quality-FuzzTesting
+        title: >-
+          The decoders and parsers of untrusted input shall be exercised by fuzz testing, and every defect found shall
+          be kept as a regression test.
+        tags: [quality]
+        justification: |
+          The image decoders, the SVG, Office, and PDF readers, and the font loader read files that CanvasNet does not
+          control. Hand-written tests only cover the inputs that someone thought of; fuzzing generates inputs that
+          nobody thought of, and the first run of the harness already found defects that no test had. The evidence in
+          the build is the replay of every committed seed through the same targets that the fuzzer drives (SharpFuzz
+          and LibFuzzer, run by fuzz/run.ps1 and by the scheduled fuzz workflow). This grouping requirement links the
+          fuzzing tools' OTS requirements to the quality root so they participate in orphan detection.
+        children:
+          - CanvasNet-OTS-SharpFuzz-Instrumentation
+          - CanvasNet-OTS-LibFuzzer-CrashDetection

@@ -317,6 +317,16 @@ if ($run.format) {
 }
 
 # [PROJECT-SPECIFIC] Add additional language-specific auto-formatters here.
+# The fuzz harness is outside the solution, so the dotnet format above never sees it; format it here as a whole
+# (see lint.ps1 for why the TargetFrameworks property is passed).
+if ($run.format) {
+    Write-Host "Fixing: dotnet format (fuzz harness)..."
+    $fuzzProject = 'fuzz/DemaConsulting.CanvasNet.Fuzz/DemaConsulting.CanvasNet.Fuzz.csproj'
+    dotnet restore $fuzzProject -p:TargetFrameworks=net10.0 > $null 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        dotnet format $fuzzProject --no-restore 2>$null
+    }
+}
 # Example (C/C++ with clang-format):
 #   Get-ChildItem -Recurse -Include "*.cpp","*.hpp","*.h" |
 #       ForEach-Object { clang-format -i $_.FullName } 2>$null
