@@ -62,6 +62,37 @@ public class OpcPackageTests
         return stream;
     }
 
+    /// <summary>
+    ///     Sets the "encrypted" and "strong encryption" flags (bits 0 and 6 of the general purpose flags) of the named
+    ///     entry in its local header and in the central directory. The runtime that runs the tests decides what opening
+    ///     such an entry does: .NET 11 refuses it with a <see cref="NotSupportedException"/> (found by fuzzing), and
+    ///     .NET 10 opens it and reads garbage.
+    /// </summary>
+    private static MemoryStream MarkEntryEncrypted(MemoryStream zip, string entryName)
+    {
+        var bytes = zip.ToArray();
+        var name = Encoding.UTF8.GetBytes(entryName);
+        for (var i = 0; i + 46 < bytes.Length; i++)
+        {
+            // A local header (PK 03 04) has its name at offset 30 and its flags at 6; a central directory header
+            // (PK 01 02) has its name at offset 46 and its flags at 8
+            var isLocal = bytes[i] == 0x50 && bytes[i + 1] == 0x4B && bytes[i + 2] == 3 && bytes[i + 3] == 4;
+            var isCentral = bytes[i] == 0x50 && bytes[i + 1] == 0x4B && bytes[i + 2] == 1 && bytes[i + 3] == 2;
+            if (!isLocal && !isCentral)
+            {
+                continue;
+            }
+
+            var nameOffset = i + (isLocal ? 30 : 46);
+            var flagsOffset = i + (isLocal ? 6 : 8);
+            if (nameOffset + name.Length <= bytes.Length && bytes.AsSpan(nameOffset, name.Length).SequenceEqual(name))
+            {
+                bytes[flagsOffset] |= 0x41;
+            }
+        }
+
+        return new MemoryStream(bytes);
+    }
     /// <summary>Builds a minimal valid package with the given extra entries.</summary>
     private static MemoryStream BuildValidPackage(params (string Name, string Content)[] extra) =>
         BuildZip(
@@ -953,5 +984,48 @@ public class OpcPackageTests
         Assert.Equal("message", withMessage.Message);
         Assert.Equal("message", withInner.Message);
         Assert.Same(inner, withInner.InnerException);
+    }
+
+    /// <summary>
+    ///     Proves that a part with an unsupported encryption method never leaks the <see cref="NotSupportedException"/> of
+    ///     the ZIP layer when it is read as XML: it is refused with <see cref="OpcFormatException"/> (found by fuzzing on
+    ///     .NET 11; .NET 10 ignores the flags, so there the part is read and there is no exception).
+    /// </summary>
+    [Fact]
+    public void OpcPackage_LoadPartXmlRoot_EncryptedPart_DoesNotLeakNotSupportedException()
+    {
+        // Arrange - the package is valid, but the main part is flagged as encrypted
+        using var stream = MarkEntryEncrypted(BuildValidPackage(), "doc/main.xml");
+        using var package = OpcPackage.Open(stream);
+
+        // Act
+        var exception = Record.Exception(() => package.LoadPartXmlRoot("doc/main.xml"));
+
+        // Assert
+        Assert.IsNotType<NotSupportedException>(exception);
+        Assert.True(exception is null or OpcFormatException or InvalidDataException, $"Unexpected {exception}");
+        if (exception is OpcFormatException { InnerException: not null } opc)
+        {
+            Assert.Contains("doc/main.xml", opc.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a part with an unsupported encryption method never leaks the <see cref="NotSupportedException"/> of
+    ///     the ZIP layer when it is read as bytes.
+    /// </summary>
+    [Fact]
+    public void OpcPackage_GetPartBytes_EncryptedPart_DoesNotLeakNotSupportedException()
+    {
+        // Arrange
+        using var stream = MarkEntryEncrypted(BuildValidPackage(("media/image1.png", "not really an image")), "media/image1.png");
+        using var package = OpcPackage.Open(stream);
+
+        // Act
+        var exception = Record.Exception(() => package.GetPartBytes("media/image1.png"));
+
+        // Assert - on .NET 10 the entry is read, so there may be no exception at all
+        Assert.IsNotType<NotSupportedException>(exception);
+        Assert.True(exception is null or OpcFormatException or InvalidDataException, $"Unexpected {exception}");
     }
 }

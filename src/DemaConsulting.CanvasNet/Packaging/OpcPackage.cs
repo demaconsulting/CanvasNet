@@ -482,7 +482,7 @@ public sealed class OpcPackage : IDisposable
             throw new OpcFormatException($"The package does not contain a part named '{partPath}'.");
         }
 
-        using var entryStream = entry.Open();
+        using var entryStream = OpenEntry(entry);
 
         // The declared length is untrusted: it only pre-sizes the array, and only up to MaxPartPreSizeBytes, so an honest
         // part of that size or less is read into one exactly sized array with no copy while a lying header cannot force a
@@ -727,6 +727,29 @@ public sealed class OpcPackage : IDisposable
         return relationships;
     }
 
+    /// <summary>
+    ///     Opens <paramref name="entry"/> for reading, mapping the failure for an unsupported entry to
+    ///     <see cref="OpcFormatException"/>.
+    /// </summary>
+    /// <param name="entry">The entry to open.</param>
+    /// <returns>The stream of the decompressed content.</returns>
+    /// <exception cref="OpcFormatException">
+    ///     The entry is encrypted, or it uses a compression method that <see cref="ZipArchive"/> does not support (a
+    ///     <see cref="NotSupportedException"/> that no other layer documents). A corrupt entry keeps raising the
+    ///     <see cref="InvalidDataException"/> of the ZIP layer, as the class remarks document.
+    /// </exception>
+    private static Stream OpenEntry(ZipArchiveEntry entry)
+    {
+        try
+        {
+            return entry.Open();
+        }
+        catch (NotSupportedException ex)
+        {
+            throw new OpcFormatException($"'{entry.FullName}' cannot be read: {ex.Message}", ex);
+        }
+    }
+
     /// <summary>Loads <paramref name="entry"/> as bounded, hardened XML and returns its root element.</summary>
     /// <param name="entry">The entry to load.</param>
     /// <returns>The root element.</returns>
@@ -735,7 +758,7 @@ public sealed class OpcPackage : IDisposable
     {
         try
         {
-            using var stream = entry.Open();
+            using var stream = OpenEntry(entry);
             var document = SafeXml.Load(stream, MaxXmlPartCharacters);
             return document.Root ?? throw new OpcFormatException(
                 $"'{entry.FullName}' does not contain a root XML element.");
