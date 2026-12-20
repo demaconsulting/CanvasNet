@@ -73,7 +73,9 @@ read.
   opened and checked. When a contained scope refuses the path, the entry is asked about by name through a trusted scope
   (`TryGetInfo`, which reads nothing) before the refusal is reported: an entry that cannot be reached (a dangling link)
   is `Missing` and one that is not a file (a directory, a device) is `NotRegularFile`, under every policy; an existing
-  regular file stays `Refused`.
+  regular file stays `Refused`. A scope that cannot be created (a root that does not exist, or one on a file system
+  FileScope does not know to be local, which on macOS is everything but APFS, such as `/dev`) is classified the same way
+  before the file is refused.
 - `TryGetFolderLocation(fullPath)` - the real location of an existing folder in the letter case stored on disk (a linked
   folder reports its target): `Scope.TryGetRealPath` on a trusted scope, accepted only when the result is a directory.
   A missing folder, a file, a path the scope refuses, and a folder the process may search but not read (execute-only on

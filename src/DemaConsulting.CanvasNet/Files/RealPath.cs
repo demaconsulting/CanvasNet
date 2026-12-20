@@ -118,8 +118,10 @@ internal static partial class RealPath
         catch (Exception ex) when (ex is PathException or PathAccessException)
         {
             // The scope could not be created: a root that does not exist, or one the scope cannot confine (a network
-            // share or a file system it does not know to be local). The policy cannot be applied, so the file is refused
-            return OpenAttempt.Failed(
+            // share or a file system it does not know to be local: on macOS only APFS volumes are, so a root such as
+            // /dev cannot be). The policy cannot be applied, so a file is refused; what the entry is (missing, not a file)
+            // is still told, as for every refusal
+            return Classify(fullPath) ?? OpenAttempt.Failed(
                 OpenFailure.Refused,
                 ex,
                 "the allowed folder cannot be confined: it does not exist or is not on a known local file system",
@@ -127,7 +129,7 @@ internal static partial class RealPath
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return OpenAttempt.Failed(
+            return Classify(fullPath) ?? OpenAttempt.Failed(
                 OpenFailure.Refused,
                 ex,
                 "the allowed folder cannot be opened to confine the file",

@@ -52,10 +52,11 @@
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
   </ItemGroup>
 
-  <!-- The layout uses only the .NET base class library, not even the core library, so the System.Numerics.Tensors
-       conclusion of ..\Directory.Build.props has nothing to apply to (SBM3047). -->
+  <!-- The layout uses only the .NET base class library, not even the core library, so the System.Numerics.Tensors and
+       DemaConsulting.FileScope conclusions of ..\Directory.Build.props have nothing to apply to (SBM3047). -->
   <ItemGroup>
     <SbomMarkConclude Remove="System.Numerics.Tensors" />
+    <SbomMarkConclude Remove="DemaConsulting.FileScope" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

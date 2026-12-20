@@ -255,6 +255,31 @@ public class RealPathTests
     }
 
     /// <summary>
+    ///     Validates that a plan whose root cannot be confined (here a root that does not exist; on macOS also a root on a
+    ///     file system FileScope does not know to be local, such as <c>/dev</c>) still tells a directory from a file and a
+    ///     missing entry from an existing one, while an existing file stays refused.
+    /// </summary>
+    [Fact]
+    public void RealPath_Open_RootThatCannotBeConfined_StillClassifiesDirectoriesAndMissingEntries()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        directory.Write("a.txt", "a");
+        Directory.CreateDirectory(directory.Combine("folder"));
+        var plan = new ContainmentPlan([Path.GetFullPath(directory.Combine("missing-root"))], LinkMode.Within);
+
+        // Act
+        var folder = RealPath.Open(Path.GetFullPath(directory.Combine("folder")), plan);
+        var missing = RealPath.Open(Path.GetFullPath(directory.Combine("missing.txt")), plan);
+        var file = RealPath.Open(Path.GetFullPath(directory.Combine("a.txt")), plan);
+
+        // Assert
+        Assert.Equal(OpenFailure.NotRegularFile, folder.Failure);
+        Assert.Equal(OpenFailure.Missing, missing.Failure);
+        Assert.Equal(OpenFailure.Refused, file.Failure);
+    }
+
+    /// <summary>
     ///     Validates that the real location of a linked folder is its target, and that a missing folder and a file have
     ///     none.
     /// </summary>
@@ -344,7 +369,7 @@ public class RealPathTests
         // Assert
         Assert.Equal(stored, spelling);
         Assert.NotNull(location);
-        Assert.True(RealPath.PathsEqual(Path.GetDirectoryName(stored)!, location), location);
+        Assert.True(RealPath.PathsEqual(FileTestSupport.Canonical(Path.GetDirectoryName(stored)!), location), location);
     }
 
     /// <summary>

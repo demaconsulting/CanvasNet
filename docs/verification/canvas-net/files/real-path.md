@@ -91,6 +91,7 @@ and skips when permissions are not enforced (a process running as root).
 ##### CanvasNet-Files-RealPath-RegularFile: Only a Regular File Is Delivered
 
 **Tests**: `RealPath_Open_MissingAndNonRegularEntries_AreToldApart`,
+`RealPath_Open_RootThatCannotBeConfined_StillClassifiesDirectoriesAndMissingEntries`,
 `RealPath_Open_FifoAndDevice_AreNotRegularFilesAndNeverBlock` (Linux, macOS),
 `RealPath_Open_ContainedRefusals_KeepTheMissingAndNotAFileClassification` (Linux, macOS)
 
