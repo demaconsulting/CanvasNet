@@ -63,15 +63,20 @@ file, and a write that fails (a full disk, say) leaves no temporary file and no 
 error. When another build writes the same file at the same time, one replaces the other with the same text. The
 no-clobber rename of a picture is not available in FileScope, so `Commit` below stays CanvasNet code.
 
-**Commit(partial, target, failure)**: renames the temporary file to the cache name with `File.Move` without
-overwriting (the commit of a picture, `*.partial.png` or `*.partial.svg`, written by a drawing job). When the rename
-fails (another build wrote the same file first, or the rename itself failed), the
-temporary file is deleted, and the file is kept when it is there (the lost-race rule: the other copy is identical); when
-it is not there, the commit fails.
+**Commit(partial, target, failure)**: renames the temporary file to the cache name with `File.Move` without overwriting
+(the commit of a picture, `*.partial.png` or `*.partial.svg`, written by a drawing job). When the rename fails (another
+build wrote the same file first, or the rename itself failed), the temporary file is removed (`RemovePartial`), and the
+file is kept when it is there (the lost-race rule: the other copy is identical); when it is not there, the commit fails.
+A temporary file that cannot be removed fails the commit with `pandoc-filter-error` and
+`could not remove the temporary file <path>` (after the caller's message when no target is there), never a success that
+leaves a `.partial.*` file behind.
 
 **ReadText(path)**: the UTF-8 text of a marker or another cache file, or `null` when it cannot be read.
-**Delete(path)**: deletes a file with `Scope.TryDelete`, ignoring a failure (`os.remove`); a temporary file left behind
-is harmless, as no cache name ends in `.partial.*`.
+**Delete(path)**: removes a temporary file with `Scope.TryDelete` (`os.remove`) and throws `ToolException` with
+`could not remove the temporary file <path>` when the file is still there. **RemovePartial(path)**: the same removal for
+a caller that already has a failure to report (the drawing and flattening jobs, the denial, the commit in order): it
+returns `null` when the file is gone and otherwise that sentence, which the caller adds to the message of its own
+failure so that the original failure is never masked.
 
 #### Error Handling
 
@@ -80,7 +85,7 @@ message `could not write <path>` when the file cannot be written (`IOException`,
 `ArgumentException`, `NotSupportedException`, or a FileScope `PathException` or `PathAccessException`; nothing is left
 behind), and `Commit` throws it with the caller's message
 when the rename failed and the target is not there (for a text file, `could not write <path>`). `ReadText` returns
-`null` and `Delete` ignores the failure.
+`null`; `Delete` throws when the file cannot be removed.
 
 #### Dependencies
 

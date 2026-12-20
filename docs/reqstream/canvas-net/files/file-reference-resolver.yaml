@@ -211,22 +211,39 @@ sections:
 
               - id: CanvasNet-Files-FileReferenceResolver-NetworkShares
                 title: >-
-                  The FileReferenceResolver class shall read a file under a roots policy whose root FileScope refuses
-                  as a network share or a file system not known to be local by creating the confined scope again with
-                  the guarantees accepted (the strict scope is tried first, so local roots keep every guarantee),
-                  keep the containment under the allowed roots, report the file as read with reduced guarantees, and
-                  refuse such a folder under the no-symlinks policy alone with AccessDenied and a hint that names an
-                  allowed root and the default policy.
+                  The FileReferenceResolver class shall read a file in a folder on a network share or on a file system
+                  not known to be local when a roots policy names that folder as an allowed root, shall report each such
+                  file as read with reduced guarantees, and shall report no reduced guarantees for a file in a local
+                  folder or under the default policy.
                 justification: |
-                  Documents on a share are a normal use; the host's naming of the root is the consent, the reported
-                  flag lets the caller warn, and the policy that names no root must not be weakened.
+                  Documents on a share are a normal use; the host's naming of the root is its consent, and the
+                  reported flag lets the caller warn. A local folder keeps every guarantee. How the confined open is
+                  created for such a root is a design matter (see the design of the Files subsystem).
                 tests:
                   - FileReferenceResolver_Resolve_NetworkRootUnderRoots_IsReadWithReducedGuarantees
-                  - FileReferenceResolver_Resolve_NetworkRootUnderRoots_StillDeniesAFileOutsideTheRoots
                   - FileReferenceResolver_Resolve_NetworkRootUnderRootsAndNoSymlinks_IsReadWithReducedGuarantees
                   - FileReferenceResolver_Resolve_LocalRootUnderRoots_StaysStrict
-                  - FileReferenceResolver_Resolve_NetworkFolderUnderNoSymlinks_IsDeniedWithAHint
                   - FileReferenceResolver_Resolve_AllowAll_NeverCreatesAConfinedScope
+
+              - id: CanvasNet-Files-FileReferenceResolver-NetworkSharesContainment
+                title: >-
+                  The FileReferenceResolver class shall keep denying a file outside the allowed roots when a root is
+                  on a network share or on a file system not known to be local.
+                justification: |
+                  Accepting reduced guarantees for a named root must not widen what is allowed.
+                tests:
+                  - FileReferenceResolver_Resolve_NetworkRootUnderRoots_StillDeniesAFileOutsideTheRoots
+
+              - id: CanvasNet-Files-FileReferenceResolver-NetworkSharesNoSymlinks
+                title: >-
+                  The FileReferenceResolver class shall refuse with AccessDenied a file whose starting folder is on a
+                  network share or on a file system not known to be local under the no-symlinks policy alone, with a
+                  hint that names an allowed root and the default policy.
+                justification: |
+                  The no-symlinks policy names no root, so nothing the host chose consents to the share; the hint tells
+                  the author the two ways out.
+                tests:
+                  - FileReferenceResolver_Resolve_NetworkFolderUnderNoSymlinks_IsDeniedWithAHint
 
               - id: CanvasNet-Files-FileReferenceResolver-ExactCase
                 title: >-

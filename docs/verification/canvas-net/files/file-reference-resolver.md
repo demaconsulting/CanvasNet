@@ -249,20 +249,28 @@ same hard link. A directory link that stays inside the roots is allowed and one 
 ##### CanvasNet-Files-FileReferenceResolver-NetworkShares: A Named Share Is Read With Reduced Guarantees
 
 **Tests**: `FileReferenceResolver_Resolve_NetworkRootUnderRoots_IsReadWithReducedGuarantees`,
-`FileReferenceResolver_Resolve_NetworkRootUnderRoots_StillDeniesAFileOutsideTheRoots`,
 `FileReferenceResolver_Resolve_NetworkRootUnderRootsAndNoSymlinks_IsReadWithReducedGuarantees`,
 `FileReferenceResolver_Resolve_LocalRootUnderRoots_StaysStrict`,
-`FileReferenceResolver_Resolve_NetworkFolderUnderNoSymlinks_IsDeniedWithAHint`,
 `FileReferenceResolver_Resolve_AllowAll_NeverCreatesAConfinedScope`
 
 CI has no network share, so the internal scope factory of the open refuses the strict scope with the fault FileScope
 reports for a share (`NetworkRefused`) and the reported guarantees are set by a seam; the scope with the guarantees
-accepted is the real one. Under `UnderRoots`, alone or combined with `NoSymlinks`, the strict scope is tried first and
-refused, the scope is created again with the guarantees accepted, the file inside the root is read and reports reduced
-guarantees, and a file outside the roots is denied before any scope is created. A local root is created once, strict,
-and reports no reduced guarantees. Under `NoSymlinks` alone the strict scope is never replaced: the file is
-`AccessDenied` with a reason about the folder the reference starts from, a hint that names `--allow-root` and
-`--file-access any`, and no host directory. `AllowAll` never creates a confined scope.
+accepted is the real one (the mechanics are in the design). Under `UnderRoots`, alone or combined with `NoSymlinks`, the
+file inside the share root is read and reports reduced guarantees. A local root is created once, strict, and reports no
+reduced guarantees, and `AllowAll` never creates a confined scope.
+
+##### CanvasNet-Files-FileReferenceResolver-NetworkSharesContainment: The Roots Still Confine a Share
+
+**Tests**: `FileReferenceResolver_Resolve_NetworkRootUnderRoots_StillDeniesAFileOutsideTheRoots`
+
+With the simulated share, a file outside the allowed roots is `AccessDenied` by `roots` before any scope is created.
+
+##### CanvasNet-Files-FileReferenceResolver-NetworkSharesNoSymlinks: No-Symlinks Alone Refuses a Share
+
+**Tests**: `FileReferenceResolver_Resolve_NetworkFolderUnderNoSymlinks_IsDeniedWithAHint`
+
+Under `NoSymlinks` alone the strict scope is never replaced: the file is `AccessDenied` with a reason about the folder
+the reference starts from, a hint that names `--allow-root` and `--file-access any`, and no host directory.
 
 ##### CanvasNet-Files-FileReferenceResolver-ExactCase: The Real Path in Its On-Disk Letter Case
 

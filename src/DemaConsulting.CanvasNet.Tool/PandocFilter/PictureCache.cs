@@ -256,7 +256,10 @@ internal static class PictureCache
     /// <param name="partial">The temporary file.</param>
     /// <param name="target">The cache file.</param>
     /// <param name="failure">The message when neither the rename worked nor the file is there.</param>
-    /// <exception cref="ToolException">Thrown with <see cref="ErrorCodes.PandocFilterError"/> and <paramref name="failure"/>.</exception>
+    /// <exception cref="ToolException">
+    ///     Thrown with <see cref="ErrorCodes.PandocFilterError"/> and <paramref name="failure"/> when neither the rename
+    ///     worked nor the file is there, and when the temporary file cannot be removed.
+    /// </exception>
     internal static void Commit(string partial, string target, string failure)
     {
         try
@@ -266,8 +269,16 @@ internal static class PictureCache
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Another build wrote the same file first, or the rename failed: either way the partial file goes
-            Delete(partial);
+            // Another build wrote the same file first, or the rename failed: either way the partial file goes, and one that
+            // cannot be removed is an error, never a success that leaves it behind
+            if (RemovePartial(partial) is { } left)
+            {
+                throw new ToolException(
+                    ErrorCodes.PandocFilterError,
+                    FilterPaths.FileExists(target) ? left : $"{failure}; {left}",
+                    null,
+                    ex);
+            }
         }
 
         if (!FilterPaths.FileExists(target))
@@ -287,10 +298,26 @@ internal static class PictureCache
     }
 
     /// <summary>
-    ///     Deletes a file when it exists, ignoring a failure (<c>os.remove</c>).
+    ///     Removes a temporary file when it exists (<c>os.remove</c>) and throws when it cannot be removed, so a
+    ///     <c>.partial.*</c> file is never left behind silently.
     /// </summary>
     /// <param name="path">The file.</param>
+    /// <exception cref="ToolException">Thrown with <see cref="ErrorCodes.PandocFilterError"/> when the file is still there.</exception>
     internal static void Delete(string path)
+    {
+        if (RemovePartial(path) is { } left)
+        {
+            throw new ToolException(ErrorCodes.PandocFilterError, left);
+        }
+    }
+
+    /// <summary>
+    ///     Removes a temporary file when it exists and tells why it could not be removed, for a caller that already has a
+    ///     failure to report and must not mask it.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns><see langword="null"/> when the file is gone, otherwise the sentence that says it could not be removed.</returns>
+    internal static string? RemovePartial(string path)
     {
         try
         {
@@ -299,8 +326,10 @@ internal static class PictureCache
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
         {
-            // Nothing to do: a partial file left behind is harmless, as no name of the cache ends in .partial.*
+            // Whether the file is still there is what the caller needs; the exception adds nothing to it
         }
+
+        return File.Exists(path) ? $"could not remove the temporary file {path}" : null;
     }
 
     /// <summary>

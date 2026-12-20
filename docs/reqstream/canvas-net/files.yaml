@@ -83,6 +83,8 @@ sections:
               - CanvasNet-Files-FileAccessPolicy-Combine
               - CanvasNet-Files-FileAccessPolicy-NetworkShares
               - CanvasNet-Files-FileReferenceResolver-NetworkShares
+              - CanvasNet-Files-FileReferenceResolver-NetworkSharesContainment
+              - CanvasNet-Files-FileReferenceResolver-NetworkSharesNoSymlinks
               - CanvasNet-Files-FileAccessPolicy-FromDelegate
               - CanvasNet-Files-FileAccessPolicy-Decision
             tests:

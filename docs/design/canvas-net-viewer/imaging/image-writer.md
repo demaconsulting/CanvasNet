@@ -78,7 +78,7 @@ surface over `FlattenBackground` when the format is JPEG and any pixel is not op
 GUID, so a long target name cannot make the temporary name too long; created with FileScope's `Scope.CreateNew`, which
 also creates the target directory when needed). It returns a `StagedOutput` that holds the temporary file and the
 `WriteResult` (with the size of the encoded file). A failure while staging deletes the temporary file and is reported as
-`output-write-failed`.
+`output-write-failed`, whose message also names the temporary file when it cannot be removed.
 
 **ImageWriter.PublishAll(outputs)**: publishes staged outputs all or nothing. For each target in order, an existing
 target is renamed to a unique backup in the same directory (`.canvasnet-{guid}.bak`, a short fixed name like the
@@ -89,16 +89,20 @@ FileScope. When any step fails, every target that was touched is rolled back, in
 backup is restored over whatever now holds the name, a target that did not exist stays absent, and a failed backup
 rename leaves nothing to restore): each published new file is deleted and its backup restored, every restore is
 attempted even if another fails, the remaining temporary files are deleted (with `Scope.TryDelete`, as are the backups),
-and the original error is reported (`output-write-failed` or `output-exists`); on success the backups are deleted, and
-failing to delete one is ignored. The residual case is a failure to restore a backup: the error then also names the
-backup that still holds the previous content. **StagedOutput.Commit()** publishes one output through `PublishAll` and
-returns the `WriteResult`. **StagedOutput.Dispose()**: deletes the temporary file unless it was committed, so a staged
-output that is abandoned (because a later output failed) leaves nothing behind. A command that writes several outputs
-stages all of them first and publishes them with `PublishAll` only when every one was staged, so a failure while
-rendering or encoding leaves no new or partial output and every existing output untouched, and a failure while
-publishing is rolled back. The encoders are PNG (RGBA), JPEG (at the quality), BMP (32 bits per pixel, with alpha), and
-TIFF (uncompressed, with alpha); all are deterministic, so the same pixels and options give the same bytes. The surface
-passed in is never modified or disposed.
+and the original error is reported (`output-write-failed` or `output-exists`); on success the backups are deleted. A
+cleanup is never silent: a removal tells whether the file is gone (`TryDelete` checks that the file no longer exists),
+and a temporary file that cannot be removed after a failure is named in the same error, after the original message (the
+original failure stays the cause); a backup that cannot be removed after every output was published fails the call with
+`output-write-failed`, whose message says that the outputs were written and names the backup (it still holds the
+previous content). The internal seam fails these removals too (`PublishStep.RemoveBackup`,
+`PublishStep.RemoveTemporary`). A failure to restore a backup also names the backup that still holds the previous
+content. **StagedOutput.Commit()** publishes one output through `PublishAll` and returns the `WriteResult`.
+**StagedOutput.Dispose()**: deletes the temporary file unless it was committed, so a staged output that is abandoned
+(because a later output failed) leaves nothing behind. A command that writes several outputs stages all of them first
+and publishes them with `PublishAll` only when every one was staged, so a failure while rendering or encoding leaves no
+new or partial output and every existing output untouched, and a failure while publishing is rolled back. The encoders
+are PNG (RGBA), JPEG (at the quality), BMP (32 bits per pixel, with alpha), and TIFF (uncompressed, with alpha); all are
+deterministic, so the same pixels and options give the same bytes. The surface passed in is never modified or disposed.
 
 #### Error Handling
 

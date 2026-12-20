@@ -65,6 +65,14 @@ _Not verified, by design:_ a failure to restore a backup itself (the error then 
 (the backup rename, the move without overwrite, the rollback) is CanvasNet code, because FileScope has no atomic
 no-clobber publish and no commit of several files; these tests are its evidence.
 
+**ImageWriter_PublishAll_BackupCannotBeRemoved_IsReportedAndTheOutputsStayPublished** and
+**ImageWriter_PublishAll_FailureAndTemporaryCannotBeRemoved_NamesTheFileWithoutMaskingTheCause**: the internal seam
+fails the removal of the backup (after every output was published) and of the temporary file (after a failed move). In
+the first, the call fails with `output-write-failed`, its message says the outputs were written and names the one
+backup, the new image is in place and the backup holds the previous content; in the second, the error keeps the move
+failure as its cause and message, adds that the temporary file could not be removed and names it, the file is still
+there, and the old output is intact.
+
 **ImageWriter_Write_NoClobberAndExistingOutput_ThrowsOutputExistsAndKeepsFile** and
 **ImageWriter_Write_NoClobberAndNewOutput_WritesFile**: no-clobber refuses an existing file, leaves it untouched and
 leaves no temporary file, and still writes a new one.

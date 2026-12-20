@@ -78,18 +78,21 @@ sections:
           place, and when any step fails every touched target, including the one whose step failed,
           is rolled back (a published new file is removed and every backup is restored),
           the temporary files are deleted, and the original error is reported; on success the backups
-          are deleted.
+          are deleted. A backup or a temporary file that cannot be removed is reported in the error
+          (after the original one, which stays its cause) and is never left behind silently.
         justification: |
           A command that writes several outputs (every page, every comparison picture) must not leave
-          a mix of new and old files when one move fails. Only a failure to restore a backup itself can
-          leave a previous file under its backup name, which is reported. FileScope has no commit of
-          several files, so the backup, move, and rollback steps are the unit's own code.
+          a mix of new and old files when one move fails. A previous file under its backup name or a
+          temporary file that stays is reported, so nothing is left behind unannounced. FileScope has no
+          commit of several files, so the backup, move, and rollback steps are the unit's own code.
         tests:
           - ImageWriter_PublishAll_FailureOnStep_RestoresEverything
           - ImageWriter_PublishAll_FailureOnMove_KeepsTheOldContentAndLeavesNoTemporaryFiles
           - ImageWriter_PublishAll_FailureAfterNameIsOccupied_ReplacesOccupantWithBackup
           - ImageWriter_PublishAll_SameTargetTwiceAndFailure_RestoresOriginal
           - ImageWriter_PublishAll_Success_ReplacesAllAndLeavesNoBackups
+          - ImageWriter_PublishAll_BackupCannotBeRemoved_IsReportedAndTheOutputsStayPublished
+          - ImageWriter_PublishAll_FailureAndTemporaryCannotBeRemoved_NamesTheFileWithoutMaskingTheCause
 
       - id: CanvasNetViewer-Imaging-ImageWriter-Overwrite
         title: >-
@@ -117,6 +120,8 @@ sections:
           never be written should be an expected error reported before any pixels are decoded.
           Comparing file identity finds every name of the input, so a hard-linked output is refused as
           well; earlier releases compared path names only and accepted it.
+        children:
+          - CanvasNet-OTS-FileScope-SameFile
         tests:
           - ImageWriter_Write_OutputIsInput_ThrowsSameInputOutput
           - ImageWriter_CheckTarget_Problems_AreReported

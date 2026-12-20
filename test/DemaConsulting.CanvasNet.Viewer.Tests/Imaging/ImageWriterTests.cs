@@ -719,6 +719,84 @@ public class ImageWriterTests
     }
 
     /// <summary>
+    ///     Test that a backup which cannot be removed after every output was published is reported, not ignored: the call
+    ///     fails with <c>output-write-failed</c>, the message says the outputs were written and names the backup, the new
+    ///     content is in place, and the backup still holds the previous content.
+    /// </summary>
+    [Fact]
+    public void ImageWriter_PublishAll_BackupCannotBeRemoved_IsReportedAndTheOutputsStayPublished()
+    {
+        // Arrange: an existing output replaced by a staged one, with a removal of the backup that fails
+        using var directory = new TempDirectory();
+        var target = directory.Combine("out.png");
+        File.WriteAllText(target, "old content");
+        using var surface = FixtureFactory.CreateGradient();
+        var staged = new List<ImageWriter.StagedOutput> { ImageWriter.Stage(surface, target, "in.png", WriteOptions.Default) };
+
+        // Act
+        var exception = Assert.Throws<ViewerException>(() => ImageWriter.PublishAll(
+            staged,
+            (step, _) =>
+            {
+                if (step == ImageWriter.PublishStep.RemoveBackup)
+                {
+                    throw new IOException("the backup is in use");
+                }
+            }));
+
+        // Assert: the new image is published, and the one backup (previous content) is named, not silently left
+        Assert.Equal(ErrorCodes.OutputWriteFailed, exception.Code);
+        Assert.Contains("The outputs were written, but the backup of the previous content could not be removed", exception.Message, StringComparison.Ordinal);
+        using var decoded = PngCodec.Load(target);
+        SurfaceAssert.Equal(surface, decoded);
+        var backup = Assert.Single(Directory.GetFiles(directory.Path, ".canvasnet-*.bak"));
+        Assert.Contains(backup, exception.Message, StringComparison.Ordinal);
+        Assert.Equal("old content", File.ReadAllText(backup));
+        Assert.Equal(2, Directory.GetFileSystemEntries(directory.Path).Length);
+    }
+
+    /// <summary>
+    ///     Test that when a publish fails and the temporary file cannot be removed either, the error still has the original
+    ///     failure as its cause and its message, and also names the temporary file, while the previous content is kept.
+    /// </summary>
+    [Fact]
+    public void ImageWriter_PublishAll_FailureAndTemporaryCannotBeRemoved_NamesTheFileWithoutMaskingTheCause()
+    {
+        // Arrange: an existing output, a move that fails, and a removal of the temporary file that fails
+        using var directory = new TempDirectory();
+        var target = directory.Combine("out.png");
+        File.WriteAllText(target, "old content");
+        using var surface = new Surface(2, 2);
+        var staged = new List<ImageWriter.StagedOutput> { ImageWriter.Stage(surface, target, "in.png", WriteOptions.Default) };
+        var temporary = staged[0].Temporary;
+
+        // Act
+        var exception = Assert.Throws<ViewerException>(() => ImageWriter.PublishAll(
+            staged,
+            (step, _) =>
+            {
+                if (step == ImageWriter.PublishStep.Move)
+                {
+                    throw new IOException("move failed");
+                }
+
+                if (step == ImageWriter.PublishStep.RemoveTemporary)
+                {
+                    throw new IOException("the temporary file is in use");
+                }
+            }));
+
+        // Assert: the cause is the move failure, the temporary file is named and still there, the old output is intact
+        Assert.Equal(ErrorCodes.OutputWriteFailed, exception.Code);
+        Assert.Contains("move failed", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("The temporary file could not be removed", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(temporary, exception.Message, StringComparison.Ordinal);
+        Assert.Contains("move failed", Assert.IsType<ViewerException>(exception.InnerException).Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(temporary));
+        Assert.Equal("old content", File.ReadAllText(target));
+    }
+
+    /// <summary>
     ///     Test that an output path that is not valid, or that has a file where a folder should be, is an expected
     ///     error reported before any work is done.
     /// </summary>

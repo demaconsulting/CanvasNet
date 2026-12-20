@@ -479,10 +479,11 @@ public static class ImageWriter
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or PathException
             or PathAccessException)
         {
-            staged.Dispose();
+            // The temporary file is removed here, and one that cannot be removed is named in the error
+            var left = TryDelete(staged.Temporary) ? string.Empty : $" The temporary file '{staged.Temporary}' could not be removed.";
             throw new ViewerException(
                 ErrorCodes.OutputWriteFailed,
-                $"The output '{outputPath}' cannot be written: {ex.Message}",
+                $"The output '{outputPath}' cannot be written: {ex.Message}{left}",
                 null,
                 ex);
         }
@@ -516,12 +517,14 @@ public static class ImageWriter
     ///         new file is deleted and a backup is restored over whatever now holds the name (a target that did not
     ///         exist is left absent, and one whose backup rename failed has nothing to restore). Every restore is
     ///         attempted even when another fails. The remaining temporary files are deleted and the original error
-    ///         is reported, so the set is published completely or not at all. On success the backups are deleted;
-    ///         failing to delete one is ignored.
+    ///         is reported, so the set is published completely or not at all. On success the backups are deleted.
     ///     </para>
     ///     <para>
-    ///         The one residual case is a failure to restore a backup: the error then also names the backup file, which
-    ///         still holds the previous content of that target.
+    ///         A cleanup that fails is never silent. A failure to restore a backup names the backup file, which still holds
+    ///         the previous content of that target; a temporary file that cannot be removed after a failure is named in the
+    ///         same error, after the original one (which stays the cause); and a backup that cannot be removed after every
+    ///         output was published fails the call with <c>output-write-failed</c>, whose message says the outputs were
+    ///         written and names the backup.
     ///     </para>
     /// </remarks>
     internal static void PublishAll(IReadOnlyList<StagedOutput> outputs, Action<PublishStep, int>? beforeStep = null)
@@ -590,9 +593,23 @@ public static class ImageWriter
                 output.MarkCommitted();
             }
 
-            foreach (var backup in backups.OfType<string>())
+            // Every output is published; a backup that cannot be removed still holds the previous content of its target
+            // and is reported, so no file is left behind unannounced
+            var leftBackups = new List<string>();
+            for (var index = 0; index < backups.Length; index++)
             {
-                TryDelete(backup);
+                if (backups[index] is { } backup && !Remove(backup, PublishStep.RemoveBackup, index, beforeStep))
+                {
+                    leftBackups.Add($"'{backup}'");
+                }
+            }
+
+            if (leftBackups.Count > 0)
+            {
+                throw new ViewerException(
+                    ErrorCodes.OutputWriteFailed,
+                    $"The outputs were written, but the backup of the previous content could not be removed: {string.Join(", ", leftBackups)}.",
+                    "Remove the backup file yourself, or restore it over the output to get the previous content back.");
             }
 
             return;
@@ -625,21 +642,33 @@ public static class ImageWriter
             }
         }
 
-        foreach (var output in outputs)
+        // A temporary file that is already moved into place is gone; one that cannot be removed is reported
+        var leftTemporaries = new List<string>();
+        for (var index = 0; index < outputs.Count; index++)
         {
-            output.Dispose();
+            if (!Remove(outputs[index].Temporary, PublishStep.RemoveTemporary, index, beforeStep))
+            {
+                leftTemporaries.Add($"'{outputs[index].Temporary}'");
+            }
         }
 
-        if (notRestored.Count == 0)
+        if (notRestored.Count == 0 && leftTemporaries.Count == 0)
         {
             throw failure;
         }
 
-        throw new ViewerException(
-            failure.Code,
-            $"{failure.Message} Rolling back also failed for {string.Join(", ", notRestored)}.",
-            failure.Hint,
-            failure);
+        var detail = new List<string>();
+        if (notRestored.Count > 0)
+        {
+            detail.Add($"Rolling back also failed for {string.Join(", ", notRestored)}.");
+        }
+
+        if (leftTemporaries.Count > 0)
+        {
+            detail.Add($"The temporary file could not be removed: {string.Join(", ", leftTemporaries)}.");
+        }
+
+        throw new ViewerException(failure.Code, $"{failure.Message} {string.Join(' ', detail)}", failure.Hint, failure);
     }
 
     /// <summary>
@@ -652,13 +681,41 @@ public static class ImageWriter
 
         /// <summary>Moving the temporary file into place.</summary>
         Move,
+
+        /// <summary>Deleting the backup of a target after every output was published.</summary>
+        RemoveBackup,
+
+        /// <summary>Deleting what is left of a temporary file after a failure.</summary>
+        RemoveTemporary,
     }
 
     /// <summary>
-    ///     Deletes a file through FileScope, ignoring failure.
+    ///     Removes a file through FileScope and tells whether it is gone.
     /// </summary>
     /// <param name="path">The file.</param>
-    private static void TryDelete(string path)
+    /// <param name="step">The step, for the test seam.</param>
+    /// <param name="index">The index of the output, for the test seam.</param>
+    /// <param name="beforeStep">The test seam of <see cref="PublishAll"/>; a failure it throws is a failed removal.</param>
+    /// <returns><see langword="true"/> when the file no longer exists; <see langword="false"/> when it could not be removed.</returns>
+    private static bool Remove(string path, PublishStep step, int index, Action<PublishStep, int>? beforeStep)
+    {
+        try
+        {
+            beforeStep?.Invoke(step, index);
+            return TryDelete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Deletes a file through FileScope and tells whether it is gone.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns><see langword="true"/> when the file no longer exists after the attempt.</returns>
+    private static bool TryDelete(string path)
     {
         try
         {
@@ -667,8 +724,10 @@ public static class ImageWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
         {
-            // A leftover backup must not fail a command whose outputs were all published
+            // Whether the file is still there is what the caller needs; the exception adds nothing to it
         }
+
+        return !File.Exists(path);
     }
 
     /// <summary>

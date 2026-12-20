@@ -67,3 +67,10 @@ no write seam, so a failure is provoked with the file system, as for `ImageWrite
 build, the commit keeps its content and removes the partial file; when the partial file does not exist and neither does
 the target, the commit throws `ToolException` with the code `pandoc-filter-error` and the given message
 `could not write x`.
+
+**PictureCache_Commit_LostRaceAndPartialCannotBeRemoved_ThrowsAndNamesThePartial** and
+**PictureCache_Delete_FileCannotBeRemoved_ThrowsAndRemovePartialSaysSo**: a partial file that cannot be removed (an
+exclusive open handle on Windows, a read-only folder elsewhere; skipped where permissions are not enforced) fails the
+commit with `pandoc-filter-error` and `could not remove the temporary file <path>` although the other copy is kept,
+`Delete` throws the same error, `RemovePartial` returns the sentence (and `null` for an absent file), and the partial
+file is still there for the test to find.

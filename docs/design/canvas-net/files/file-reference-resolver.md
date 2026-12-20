@@ -48,7 +48,10 @@ referrer), `SearchPaths` (search locations, not roots; copied when the resolver 
 logical path in callback mode), `RealPath` (the final path of the open file as FileScope reports it, in the letter case
 stored on disk, or `null` in callback mode and where it is unavailable; the identity for cycle checks), `Directory`
 (the directory as written, where nested references
-start), `Content` (`ReadOnlyMemory<byte>`), the internal `IsLogical` flag, and the internal `Origin` (the full path of
+start), `Content` (`ReadOnlyMemory<byte>`), `ReducedGuarantees` (public: `true` when the file was read with reduced
+guarantees, that is, it or a root of the policy is on a network share or a file system FileScope does not know to be
+local and the host accepted that by naming the root; a consumer that reports to a user warns about it), the internal
+`IsLogical` flag, and the internal `Origin` (the full path of
 the host-chosen base directory or search path where the chain of references that reached the file started; `null` in
 callback mode). A file reached again through another chain is the same instance and keeps the origin of the chain that
 first read it; every origin is host-chosen, so either is trusted.

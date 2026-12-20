@@ -25,6 +25,8 @@ sections:
                   A race-free decision needs the real path of the open file, which .NET does not provide; it comes
                   from the open handle of FileScope on every supported operating system, never from the name, and the
                   built-in policies compare it exactly, so it must be in the spelling stored on disk.
+                children:
+                  - CanvasNet-OTS-FileScope-RealPath
                 tests:
                   - "windows@RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream"
                   - "ubuntu@RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream"
@@ -91,7 +93,8 @@ sections:
                   never opened. A hard link inside a folder can name a file outside every folder, and a folder the
                   scope cannot confine gives no guarantee, so both are refused rather than read.
                 children:
-                  - CanvasNet-OTS-FileScope
+                  - CanvasNet-OTS-FileScope-ConfinedOpen
+                  - CanvasNet-OTS-FileScope-HardLinks
                 tests:
                   - "windows@RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest"
                   - "ubuntu@RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest"

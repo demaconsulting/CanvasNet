@@ -64,6 +64,8 @@ sections:
           A build running at the same time never reads a half-written marker, and a file already there holds the same
           text because its name is a hash of it. A failed write must not leave temporary files to pile up in the
           cache.
+        children:
+          - CanvasNet-OTS-FileScope-AtomicWrite
         tests:
           - PictureCache_WriteTextAtomically_NewAndExisting_WritesOnce
           - PictureCache_WriteTextAtomically_NewFile_LeavesOnlyTheFile
@@ -73,9 +75,15 @@ sections:
         title: >-
           The PictureCache unit shall rename a temporary file to its cache name without overwriting, and, when the
           rename fails, remove the temporary file and keep the file another build wrote, or fail with the error code
-          pandoc-filter-error and the given message when no file is there.
+          pandoc-filter-error and the given message when no file is there, and shall fail with that error code and a
+          message that names the temporary file when it cannot be removed, so that a .partial.* file is never left
+          behind silently; the same holds for every other removal of a temporary file of a drawing, whose failure is
+          added to the message of the failure being reported.
         justification: |
           Two builds may draw the same picture at once; the copy written first is identical and is kept, while a
-          rename that leaves no picture must stop the build instead of producing a broken document.
+          rename that leaves no picture must stop the build instead of producing a broken document. A temporary file
+          that stays in the cache would pile up unnoticed.
         tests:
           - PictureCache_Commit_LostRaceKeepsTheOtherCopy_NothingThereThrows
+          - PictureCache_Commit_LostRaceAndPartialCannotBeRemoved_ThrowsAndNamesThePartial
+          - PictureCache_Delete_FileCannotBeRemoved_ThrowsAndRemovePartialSaysSo

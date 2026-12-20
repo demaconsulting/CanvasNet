@@ -2182,6 +2182,7 @@ public sealed class FileReference
     public string? RealPath { get; }    // the real path of the opened file
     public string Directory { get; }
     public ReadOnlyMemory<byte> Content { get; }
+    public bool ReducedGuarantees { get; }  // read from a network share or a file system not known to be local, accepted by naming the root
 }
 
 public abstract class FileAccessPolicy

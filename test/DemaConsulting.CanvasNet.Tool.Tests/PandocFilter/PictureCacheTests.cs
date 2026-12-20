@@ -213,6 +213,99 @@ public class PictureCacheTests
     }
 
     /// <summary>
+    ///     Test that a partial file which cannot be removed after a lost race is an error that names it, not a success that
+    ///     leaves it behind, and that the other copy is kept. Skips where permissions are not enforced.
+    /// </summary>
+    [Fact]
+    public void PictureCache_Commit_LostRaceAndPartialCannotBeRemoved_ThrowsAndNamesThePartial()
+    {
+        // Arrange: a picture another build wrote, and a partial file that cannot be removed
+        using var directory = new TempDirectory();
+        var target = directory.Combine("flow-k.png");
+        var partial = directory.Combine("k.123456789.partial.png");
+        File.WriteAllText(target, "first");
+        File.WriteAllText(partial, "second");
+        using var protection = PreventRemoval(directory.Path, partial);
+
+        // Act
+        var error = Assert.Throws<ToolException>(() => PictureCache.Commit(partial, target, "unused"));
+
+        // Assert
+        Assert.Equal(ErrorCodes.PandocFilterError, error.Code);
+        Assert.Equal($"could not remove the temporary file {partial}", error.Message);
+        Assert.True(File.Exists(partial));
+        Assert.Equal("first", File.ReadAllText(target));
+    }
+
+    /// <summary>
+    ///     Test that deleting a temporary file that cannot be removed throws, that the non-throwing form gives the sentence
+    ///     for a caller that already has a failure, and that an absent file is fine. Skips where permissions are not
+    ///     enforced.
+    /// </summary>
+    [Fact]
+    public void PictureCache_Delete_FileCannotBeRemoved_ThrowsAndRemovePartialSaysSo()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var partial = directory.Combine("k.123456789.partial.svg");
+        File.WriteAllText(partial, "x");
+        using var protection = PreventRemoval(directory.Path, partial);
+
+        // Act
+        var note = PictureCache.RemovePartial(partial);
+        var error = Assert.Throws<ToolException>(() => PictureCache.Delete(partial));
+        var absent = PictureCache.RemovePartial(directory.Combine("absent.partial.svg"));
+
+        // Assert
+        Assert.Equal($"could not remove the temporary file {partial}", note);
+        Assert.Equal(note, error.Message);
+        Assert.Equal(ErrorCodes.PandocFilterError, error.Code);
+        Assert.Null(absent);
+    }
+
+    /// <summary>
+    ///     Makes the removal of a file fail without a clock or a second process: an exclusive open handle on Windows, a
+    ///     read-only folder elsewhere.
+    /// </summary>
+    /// <param name="folder">The folder of the file.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>What to dispose to undo it.</returns>
+    private static IDisposable PreventRemoval(string folder, string file)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+        }
+
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        var restore = new Unprotect(folder);
+        var probe = Path.Join(folder, "probe");
+        try
+        {
+            File.WriteAllText(probe, "x");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return restore;
+        }
+
+        File.Delete(probe);
+        restore.Dispose();
+        Assert.Skip("The permissions of a folder are not enforced for this user.");
+        return restore;
+    }
+
+    /// <summary>Restores the permissions of a folder when disposed.</summary>
+    /// <param name="folder">The folder.</param>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private sealed class Unprotect(string folder) : IDisposable
+    {
+        /// <inheritdoc/>
+        public void Dispose() =>
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    /// <summary>
     ///     Encodes a text as UTF-8.
     /// </summary>
     /// <param name="text">The text.</param>

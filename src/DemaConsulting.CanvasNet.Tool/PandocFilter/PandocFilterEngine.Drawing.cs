@@ -189,7 +189,15 @@ internal sealed partial class PandocFilterEngine
             {
                 if (pending.Partial != null)
                 {
-                    PictureCache.Delete(pending.Partial);
+                    try
+                    {
+                        PictureCache.Delete(pending.Partial);
+                    }
+                    catch (ToolException ex)
+                    {
+                        // The build already fails at an earlier picture; a partial file that stays is reported too
+                        failures.Add(new Failure(job.Index, ExceptionDispatchInfo.Capture(ex)));
+                    }
                 }
 
                 continue;
@@ -215,12 +223,14 @@ internal sealed partial class PandocFilterEngine
             }
             catch (ToolException ex)
             {
-                if (pending.Partial != null)
+                // The failure stays the one reported; a partial file that cannot be removed is added to its message
+                var failure = ex;
+                if (pending.Partial != null && PictureCache.RemovePartial(pending.Partial) is { } left)
                 {
-                    PictureCache.Delete(pending.Partial);
+                    failure = new ToolException(ex.Code, $"{ex.Message}; {left}", ex.Hint, ex);
                 }
 
-                failures.Add(new Failure(job.Index, ExceptionDispatchInfo.Capture(ex)));
+                failures.Add(new Failure(job.Index, ExceptionDispatchInfo.Capture(failure)));
                 first = job.Index;
             }
         }
@@ -245,8 +255,7 @@ internal sealed partial class PandocFilterEngine
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            PictureCache.Delete(partial);
-            throw ToolFailure($"drawing '{job.Name}' failed: ", ex, job.BlockClasses);
+            throw ToolFailure($"drawing '{job.Name}' failed: ", ex, job.BlockClasses, PictureCache.RemovePartial(partial));
         }
 
         FailOnDenial(job, drawing, partial);
@@ -294,8 +303,7 @@ internal sealed partial class PandocFilterEngine
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            PictureCache.Delete(partial);
-            throw ToolFailure($"flattening '{job.Name}' failed: ", ex, null);
+            throw ToolFailure($"flattening '{job.Name}' failed: ", ex, null, PictureCache.RemovePartial(partial));
         }
 
         // A denial stops the build before a marker or a copy is written
@@ -338,10 +346,11 @@ internal sealed partial class PandocFilterEngine
         var denied = drawing.Diagnostics.FirstOrDefault(d => d.Code == FolderImageResolver.AccessDeniedCode || d.Code == ErrorCodes.FileAccessDenied);
         if (denied != null)
         {
-            PictureCache.Delete(partial);
+            var left = PictureCache.RemovePartial(partial);
             throw new ToolException(
                 ErrorCodes.FileAccessDenied,
-                $"drawing '{job.Name}' failed: {denied.Message} (denied by {FilterSettings.FileAccessVariable}/{FilterSettings.RootsVariable})");
+                $"drawing '{job.Name}' failed: {denied.Message} (denied by {FilterSettings.FileAccessVariable}/{FilterSettings.RootsVariable})"
+                + (left == null ? string.Empty : $"; {left}"));
         }
     }
 
@@ -355,13 +364,14 @@ internal sealed partial class PandocFilterEngine
     ///     The classes of the code block the hint's example names (<c>.mermaid</c>, <c>.openscad .draw</c>, ...), or
     ///     <see langword="null"/> for an image, whose hint names the picture's attributes.
     /// </param>
+    /// <param name="leftover">The sentence that says a temporary file could not be removed, or <see langword="null"/>; it ends the message.</param>
     /// <returns>The exception to throw.</returns>
     /// <remarks>
     ///     A picture larger than the maximum image size whose size follows its natural size carries the scale that fits
     ///     (<c>SourceLoader.FitScaleDataKey</c>); its hint is replaced by one that names the <c>scale</c>
     ///     attribute.
     /// </remarks>
-    private static ToolException ToolFailure(string prefix, Exception ex, string? blockClasses)
+    private static ToolException ToolFailure(string prefix, Exception ex, string? blockClasses, string? leftover = null)
     {
         var owner = blockClasses == null ? PictureOwner : BlockOwner;
         var (code, hint) = ex switch
@@ -373,7 +383,7 @@ internal sealed partial class PandocFilterEngine
             _ => (ErrorCodes.OperationFailed, (string?)null)
         };
         var message = hint == null ? ex.Message : $"{ex.Message} ({hint})";
-        return new ToolException(code, prefix + message, null, ex);
+        return new ToolException(code, prefix + message + (leftover == null ? string.Empty : $"; {leftover}"), null, ex);
     }
 
     /// <summary>

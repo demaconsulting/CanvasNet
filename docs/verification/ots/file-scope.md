@@ -29,7 +29,7 @@ privilege or a capability of one system are skipped, with the reason, on the oth
 **Expected**: the file is opened, its final path is its full path in the letter case stored on disk, and its stream
 reads the content.
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-RealPath`.
 
 #### RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget
 
@@ -37,7 +37,7 @@ reads the content.
 
 **Expected**: the file is opened and its final path is the real path of the target.
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-RealPath`.
 
 #### RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest
 
@@ -46,7 +46,7 @@ leaves it, outside the roots, and with a dot-dot escape.
 
 **Expected**: the first is opened; the other three are refused with the outside-roots reason, which names no host path.
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-ConfinedOpen`.
 
 #### RealPath_Open_BlockMode_RefusesEveryLinkBelowTheRootButTrustsTheRoot
 
@@ -56,7 +56,7 @@ under a root that is itself a link.
 **Expected**: the plain file and the file under the linked root are opened; the file through the link below the root is
 refused with the link reason.
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-ConfinedOpen`.
 
 #### RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted
 
@@ -64,7 +64,7 @@ refused with the link reason.
 
 **Expected**: the contained open refuses it with the hard-link reason; the trusted open reads it.
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-HardLinks`.
 
 #### RealPath_Open_MissingRoot_IsRefusedAndNeverOpenedUnconfined
 
@@ -72,7 +72,7 @@ refused with the link reason.
 
 **Expected**: the file is refused and never opened without the confinement (fail closed).
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-ConfinedOpen`.
 
 #### FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused
 
@@ -82,7 +82,7 @@ before the open, under the roots and the no-symlinks policies.
 **Expected**: the scope meets the link while it walks the path from the root and the file is refused; the outside file
 is never opened.
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-ConfinedOpen`.
 
 #### ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile
 
@@ -91,7 +91,7 @@ is never opened.
 **Expected**: FileScope's same-file decision, made on the opened files, finds one file, so the output is refused;
 another file in the same folder is not.
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-SameFile`.
 
 #### PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind
 
@@ -99,16 +99,17 @@ another file in the same folder is not.
 
 **Expected**: a located error is raised and no temporary file and no new file is left behind.
 
-**Requirement coverage**: `CanvasNet-OTS-FileScope`.
+**Requirement coverage**: `CanvasNet-OTS-FileScope-AtomicWrite`.
 
 ### Requirements Coverage
 
-- **`CanvasNet-OTS-FileScope`**: RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream,
-  RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget,
-  RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest,
+- **`CanvasNet-OTS-FileScope-ConfinedOpen`**: RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest,
   RealPath_Open_BlockMode_RefusesEveryLinkBelowTheRootButTrustsTheRoot,
-  RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted,
   RealPath_Open_MissingRoot_IsRefusedAndNeverOpenedUnconfined,
-  FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused,
-  ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile,
+  FileReferenceResolver_Resolve_FolderSwappedForOutsideLinkBeforeTheOpen_IsRefused
+- **`CanvasNet-OTS-FileScope-HardLinks`**: RealPath_Open_HardLinkedFile_IsRefusedWhenContainedAndReadWhenTrusted
+- **`CanvasNet-OTS-FileScope-RealPath`**: RealPath_Open_PlainFile_ReportsItsFinalPathAndAnOpenStream,
+  RealPath_Open_FileThroughADirectoryLink_ReportsTheTarget
+- **`CanvasNet-OTS-FileScope-SameFile`**: ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile
+- **`CanvasNet-OTS-FileScope-AtomicWrite`**:
   PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind
