@@ -1,1 +1,173 @@
 #nullable enable
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.Code.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.Code.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.Hint.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.Hint.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.Location.get -> DemaConsulting.CanvasNet.Mermaid.MermaidLocation
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.Location.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.MermaidDiagnostic(string! Code, string! Message, DemaConsulting.CanvasNet.Mermaid.MermaidLocation Location) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.Message.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.Message.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.AccTitle.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.DiagramType.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.Direction.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.EdgeCount.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.IsSupported.get -> bool
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.Measure(DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Mermaid.MermaidSize
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.NodeCount.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.Render(DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.Render(int width, int height, DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.SourceName.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.SubgraphCount.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidDocument.Title.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidImageSource
+DemaConsulting.CanvasNet.Mermaid.MermaidImageSource.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Mermaid.MermaidImageSource.FragmentParameters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Mermaid.MermaidImageSource.MermaidImageSource() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidImageSource.Name.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidImageSource.Render(DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest! request) -> DemaConsulting.CanvasNet.ImageSources.ImageSourceResult!
+DemaConsulting.CanvasNet.Mermaid.MermaidImageSource.Schemes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxDiagnostics.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxDiagnostics.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxEdges.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxEdges.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxImages.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxImages.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxLabelLength.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxLabelLength.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxLayoutWork.get -> long
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxLayoutWork.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxNestingDepth.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxNestingDepth.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxNodes.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxNodes.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxPaintedPixels.get -> long
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxPaintedPixels.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxTextSize.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxTextSize.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxYamlDepth.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MaxYamlDepth.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLimits.MermaidLimits() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.Column.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.Column.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.File.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.File.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.IsKnown.get -> bool
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.Line.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.Line.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.MermaidLocation() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidLocation.MermaidLocation(string? File, int Line, int Column) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions
+DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions.Limits.get -> DemaConsulting.CanvasNet.Mermaid.MermaidLimits?
+DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions.Limits.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions.MermaidOpenOptions() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions.SourceName.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions.SourceName.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderException
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderException.Code.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderException.Hint.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderException.Location.get -> DemaConsulting.CanvasNet.Mermaid.MermaidLocation
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderException.MermaidRenderException() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderException.MermaidRenderException(string! code, string! description, DemaConsulting.CanvasNet.Mermaid.MermaidLocation location, string? hint = null) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderException.MermaidRenderException(string! message) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderException.MermaidRenderException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Background.get -> DemaConsulting.CanvasNet.Canvas.Rgba32?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Background.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Config.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Config.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.ImageResolver.get -> DemaConsulting.CanvasNet.ImageSources.IImageResolver?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.ImageResolver.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Limits.get -> DemaConsulting.CanvasNet.Mermaid.MermaidLimits!
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Limits.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.MermaidRenderOptions() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Now.get -> System.DateTimeOffset?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Now.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.PositionHandler.get -> System.Action<DemaConsulting.CanvasNet.Positions.ImagePosition!>?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.PositionHandler.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.PositionKindFilter.get -> System.Func<string!, bool>?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.PositionKindFilter.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Scale.get -> double
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Scale.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Theme.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.Theme.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.ThrowOnUnsupportedFeature.get -> bool
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.ThrowOnUnsupportedFeature.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.UnsupportedFeatureHandler.get -> System.Action<DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature!>?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.UnsupportedFeatureHandler.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.WarningHandler.get -> System.Action<DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic!>?
+DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.WarningHandler.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidSize
+DemaConsulting.CanvasNet.Mermaid.MermaidSize.Height.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidSize.Height.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidSize.MermaidSize() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidSize.MermaidSize(int Width, int Height) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidSize.Width.get -> int
+DemaConsulting.CanvasNet.Mermaid.MermaidSize.Width.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException.Code.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException.Expected.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException.Hint.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException.Location.get -> DemaConsulting.CanvasNet.Mermaid.MermaidLocation
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException.MermaidSyntaxException() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException.MermaidSyntaxException(string! code, string! description, DemaConsulting.CanvasNet.Mermaid.MermaidLocation location, string? hint = null, System.Collections.Generic.IReadOnlyList<string!>? expected = null) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException.MermaidSyntaxException(string! message) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidSyntaxException.MermaidSyntaxException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.Feature.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.Feature.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.Hint.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.Hint.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.Location.get -> DemaConsulting.CanvasNet.Mermaid.MermaidLocation
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.Location.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.MermaidUnsupportedFeature(string! Feature, string! Message, DemaConsulting.CanvasNet.Mermaid.MermaidLocation Location) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.Message.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.Message.init -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeatureException
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeatureException.Feature.get -> string!
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeatureException.Hint.get -> string?
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeatureException.Location.get -> DemaConsulting.CanvasNet.Mermaid.MermaidLocation
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeatureException.MermaidUnsupportedFeatureException() -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeatureException.MermaidUnsupportedFeatureException(string! feature, string! description, DemaConsulting.CanvasNet.Mermaid.MermaidLocation location, string? hint = null) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeatureException.MermaidUnsupportedFeatureException(string! message) -> void
+DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeatureException.MermaidUnsupportedFeatureException(string! message, System.Exception! innerException) -> void
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.ConfigInvalid = "mermaid-config-invalid" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.ConfigSecureKey = "mermaid-config-secure-key" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.ConfigUnknownKey = "mermaid-config-unknown-key" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.DiagnosticsSuppressed = "mermaid-diagnostics-suppressed" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.DiagramUnsupported = "mermaid-diagram-unsupported" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.GanttExcludesSkipped = "mermaid-gantt-excludes-skipped" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.GanttTicksSkipped = "mermaid-gantt-ticks-skipped" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.GanttTodayUnavailable = "mermaid-gantt-today-unavailable" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.HtmlTagIgnored = "mermaid-html-tag-ignored" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.IconUnsupported = "mermaid-icon-unsupported" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.ImageUnresolved = "mermaid-image-unresolved" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.LayoutUnsupported = "mermaid-layout-unsupported" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.LimitExceeded = "mermaid-limit-exceeded" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.LookUnsupported = "mermaid-look-unsupported" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.MathUnsupported = "mermaid-math-unsupported" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.ParticipantTypeUnknown = "mermaid-participant-type-unknown" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.RenderFailed = "mermaid-render-failed" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.ShapeUnknown = "mermaid-shape-unknown" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.StyleIgnored = "mermaid-style-ignored" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.SyntaxError = "mermaid-syntax-error" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.TextMissingGlyph = "mermaid-text-missing-glyph" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.ThemeCssUnsupported = "mermaid-theme-css-unsupported" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.UnknownDiagram = "mermaid-unknown-diagram" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.YamlInvalid = "mermaid-yaml-invalid" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidDiagnosticCodes.YamlUnsupported = "mermaid-yaml-unsupported" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidImageSource.ThemeParameter = "theme" -> string!
+const DemaConsulting.CanvasNet.Mermaid.MermaidImageSource.WarningCode = "mermaid-warning" -> string!
+override DemaConsulting.CanvasNet.Mermaid.MermaidDiagnostic.ToString() -> string!
+override DemaConsulting.CanvasNet.Mermaid.MermaidLocation.ToString() -> string!
+override DemaConsulting.CanvasNet.Mermaid.MermaidUnsupportedFeature.ToString() -> string!
+static DemaConsulting.CanvasNet.Mermaid.MermaidDocument.Open(System.IO.Stream! stream, DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions? options = null) -> DemaConsulting.CanvasNet.Mermaid.MermaidDocument!
+static DemaConsulting.CanvasNet.Mermaid.MermaidDocument.Open(string! path, DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions? options = null) -> DemaConsulting.CanvasNet.Mermaid.MermaidDocument!
+static DemaConsulting.CanvasNet.Mermaid.MermaidDocument.Parse(string! text, DemaConsulting.CanvasNet.Mermaid.MermaidOpenOptions? options = null) -> DemaConsulting.CanvasNet.Mermaid.MermaidDocument!
+static DemaConsulting.CanvasNet.Mermaid.MermaidLimits.Default.get -> DemaConsulting.CanvasNet.Mermaid.MermaidLimits!
+static DemaConsulting.CanvasNet.Mermaid.MermaidRenderOptions.ThemeNames.get -> System.Collections.Generic.IReadOnlyList<string!>!

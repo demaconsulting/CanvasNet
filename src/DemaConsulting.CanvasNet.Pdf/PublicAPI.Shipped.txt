@@ -1,1 +1,68 @@
 #nullable enable
+DemaConsulting.CanvasNet.Pdf.PdfDocument
+DemaConsulting.CanvasNet.Pdf.PdfDocument.Dispose() -> void
+DemaConsulting.CanvasNet.Pdf.PdfDocument.GetPageInfo(int pageIndex) -> DemaConsulting.CanvasNet.Pdf.PdfPageInfo
+DemaConsulting.CanvasNet.Pdf.PdfDocument.PageCount.get -> int
+DemaConsulting.CanvasNet.Pdf.PdfDocument.Render(int pageIndex, float dpi, DemaConsulting.CanvasNet.Pdf.PdfRenderOptions? options = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Pdf.PdfDocument.Render(int pageIndex, int width, int height, DemaConsulting.CanvasNet.Pdf.PdfRenderOptions? options = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.Pdf.PdfImageConversion
+DemaConsulting.CanvasNet.Pdf.PdfImageConversion.Code.get -> string!
+DemaConsulting.CanvasNet.Pdf.PdfImageConversion.Code.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfImageConversion.PdfImageConversion(string! Code, string! Text) -> void
+DemaConsulting.CanvasNet.Pdf.PdfImageConversion.Text.get -> string!
+DemaConsulting.CanvasNet.Pdf.PdfImageConversion.Text.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions.AllowJpegPassthrough.get -> bool
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions.AllowJpegPassthrough.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions.ApplyMasks.get -> bool
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions.ApplyMasks.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions.MaxPixels.get -> long?
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions.MaxPixels.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions.PdfImageDecodeOptions() -> void
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult.Conversions.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Pdf.PdfImageConversion!>!
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult.Data.get -> byte[]?
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult.Height.get -> int
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult.MediaType.get -> string?
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult.Reason.get -> string?
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult.ReasonCode.get -> string?
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult.Status.get -> DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult.Width.get -> int
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus.Decoded = 0 -> DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus.Invalid = 3 -> DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus.Passthrough = 1 -> DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus.TooLarge = 4 -> DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus
+DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus.Unsupported = 2 -> DemaConsulting.CanvasNet.Pdf.PdfImageDecodeStatus
+DemaConsulting.CanvasNet.Pdf.PdfImageDecoder
+DemaConsulting.CanvasNet.Pdf.PdfImageSource
+DemaConsulting.CanvasNet.Pdf.PdfImageSource.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Pdf.PdfImageSource.FragmentParameters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Pdf.PdfImageSource.Name.get -> string!
+DemaConsulting.CanvasNet.Pdf.PdfImageSource.PdfImageSource() -> void
+DemaConsulting.CanvasNet.Pdf.PdfImageSource.Render(DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest! request) -> DemaConsulting.CanvasNet.ImageSources.ImageSourceResult!
+DemaConsulting.CanvasNet.Pdf.PdfImageSource.Schemes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo.Height.get -> int
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo.Height.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo.PdfPageInfo() -> void
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo.PdfPageInfo(int Width, int Height, int Rotation) -> void
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo.Rotation.get -> int
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo.Rotation.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo.Width.get -> int
+DemaConsulting.CanvasNet.Pdf.PdfPageInfo.Width.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfRenderLimitException
+DemaConsulting.CanvasNet.Pdf.PdfRenderLimitException.Code.get -> string!
+DemaConsulting.CanvasNet.Pdf.PdfRenderLimitException.PdfRenderLimitException() -> void
+DemaConsulting.CanvasNet.Pdf.PdfRenderLimitException.PdfRenderLimitException(string! message) -> void
+DemaConsulting.CanvasNet.Pdf.PdfRenderLimitException.PdfRenderLimitException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Pdf.PdfRenderOptions
+DemaConsulting.CanvasNet.Pdf.PdfRenderOptions.BackgroundColor.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Pdf.PdfRenderOptions.BackgroundColor.init -> void
+DemaConsulting.CanvasNet.Pdf.PdfRenderOptions.PdfRenderOptions() -> void
+const DemaConsulting.CanvasNet.Pdf.PdfRenderLimitException.LimitCode = "pdf-render-limit-exceeded" -> string!
+static DemaConsulting.CanvasNet.Pdf.PdfDocument.Open(DemaConsulting.PdfKit.PdfDocument! document) -> DemaConsulting.CanvasNet.Pdf.PdfDocument!
+static DemaConsulting.CanvasNet.Pdf.PdfDocument.Open(System.IO.Stream! stream, string? password = null) -> DemaConsulting.CanvasNet.Pdf.PdfDocument!
+static DemaConsulting.CanvasNet.Pdf.PdfDocument.Open(string! path, string? password = null) -> DemaConsulting.CanvasNet.Pdf.PdfDocument!
+static DemaConsulting.CanvasNet.Pdf.PdfImageDecoder.Decode(DemaConsulting.PdfKit.PdfDocument! document, DemaConsulting.PdfKit.PdfPageImage! image, DemaConsulting.CanvasNet.Pdf.PdfImageDecodeOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Pdf.PdfImageDecodeResult!
+static readonly DemaConsulting.CanvasNet.Pdf.PdfRenderOptions.Default -> DemaConsulting.CanvasNet.Pdf.PdfRenderOptions!

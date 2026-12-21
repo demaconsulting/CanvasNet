@@ -1,1 +1,280 @@
 #nullable enable
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.BoundingBox3D() -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.BoundingBox3D(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D Min, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D Max) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Center.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Diagonal.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.IsEmpty.get -> bool
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Max.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Max.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Min.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Min.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Size.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Transform(DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D matrix) -> DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Union(DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D other) -> DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Union(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D point) -> DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.CsgNode
+DemaConsulting.CanvasNet.Render3D.SceneModel.CsgNode.Children.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode!>!
+DemaConsulting.CanvasNet.Render3D.SceneModel.CsgNode.CsgNode(DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation operation, System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode!>! children) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.CsgNode.Operation.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation
+DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation
+DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation.Difference = 1 -> DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation
+DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation.Intersection = 2 -> DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation
+DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation.Union = 0 -> DemaConsulting.CanvasNet.Render3D.SceneModel.CsgOperation
+DemaConsulting.CanvasNet.Render3D.SceneModel.GroupNode
+DemaConsulting.CanvasNet.Render3D.SceneModel.GroupNode.Children.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode!>!
+DemaConsulting.CanvasNet.Render3D.SceneModel.GroupNode.GroupNode(System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode!>! children) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.Determinant.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.Equals(DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D other) -> bool
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.IsFinite.get -> bool
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M11.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M12.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M13.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M14.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M21.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M22.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M23.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M24.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M31.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M32.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M33.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M34.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M41.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M42.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M43.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.M44.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.Matrix4x4D() -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.TransformDirection(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D direction) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.TransformPoint(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D point) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.TryInvert(out DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D inverse) -> bool
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.Bounds.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.IsClosed.get -> bool
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.Mesh(System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D>! vertices, System.Collections.Generic.IEnumerable<int>! triangleIndices) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.Reverse() -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.SignedVolume.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.SurfaceArea.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.Transform(DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D matrix) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.TriangleCount.get -> int
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.TriangleIndices.get -> System.Collections.Generic.IReadOnlyList<int>!
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.VertexCount.get -> int
+DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh.Vertices.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D>!
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshBuilder
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshBuilder.AddPolygon(System.ReadOnlySpan<int> polygon) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshBuilder.AddTriangle(int a, int b, int c) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshBuilder.AddVertex(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D position) -> int
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshBuilder.Build() -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshBuilder.MeshBuilder() -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshBuilder.TriangleCount.get -> int
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshBuilder.VertexCount.get -> int
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshNode
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshNode.Mesh.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+DemaConsulting.CanvasNet.Render3D.SceneModel.MeshNode.MeshNode(DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh! mesh) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.NodeAppearance
+DemaConsulting.CanvasNet.Render3D.SceneModel.NodeAppearance.Color.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Render3D.SceneModel.NodeAppearance.Color.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.NodeAppearance.NodeAppearance(DemaConsulting.CanvasNet.Canvas.Rgba32 Color) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.OverlayNode
+DemaConsulting.CanvasNet.Render3D.SceneModel.OverlayNode.Children.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode!>!
+DemaConsulting.CanvasNet.Render3D.SceneModel.OverlayNode.Color.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Render3D.SceneModel.OverlayNode.OverlayNode(DemaConsulting.CanvasNet.Canvas.Rgba32 color, System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode!>! children) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Scene
+DemaConsulting.CanvasNet.Render3D.SceneModel.Scene.ComputeBounds() -> DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Scene.ComputeBounds(bool includeOverlays) -> DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Scene.Root.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode!
+DemaConsulting.CanvasNet.Render3D.SceneModel.Scene.Scene(DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode! root) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode
+DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode.Appearance.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.NodeAppearance?
+DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode.Appearance.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode.Transform.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+DemaConsulting.CanvasNet.Render3D.SceneModel.SceneNode.Transform.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.IsFinite.get -> bool
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Length.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.LengthSquared.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Normalize() -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Vector2D() -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Vector2D(double X, double Y) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.X.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.X.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Y.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Y.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.IsFinite.get -> bool
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Length.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.LengthSquared.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Normalize() -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.ToVector3() -> System.Numerics.Vector3
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Vector3D() -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Vector3D(double X, double Y, double Z) -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.X.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.X.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Y.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Y.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Z.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Z.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.AmbientLight
+DemaConsulting.CanvasNet.Render3D.SceneRendering.AmbientLight.AmbientLight() -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Camera() -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Eye.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Eye.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.FarPlane.get -> double?
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.FarPlane.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.FieldOfViewDegrees.get -> double
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.FieldOfViewDegrees.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.GetViewMatrix() -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.NearPlane.get -> double?
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.NearPlane.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.OrthographicHeight.get -> double?
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.OrthographicHeight.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Projection.get -> DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Projection.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Target.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Target.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.TryProject(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D worldPoint, int width, int height, out DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D pixel) -> bool
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Up.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.Up.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection
+DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection.Orthographic = 1 -> DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection
+DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection.Perspective = 0 -> DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection
+DemaConsulting.CanvasNet.Render3D.SceneRendering.DirectionalLight
+DemaConsulting.CanvasNet.Render3D.SceneRendering.DirectionalLight.Direction.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+DemaConsulting.CanvasNet.Render3D.SceneRendering.DirectionalLight.Direction.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.DirectionalLight.DirectionalLight() -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.DirectionalLight.IsCameraRelative.get -> bool
+DemaConsulting.CanvasNet.Render3D.SceneRendering.DirectionalLight.IsCameraRelative.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Light
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Light.Color.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Light.Color.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Light.Intensity.get -> float
+DemaConsulting.CanvasNet.Render3D.SceneRendering.Light.Intensity.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.RenderBudgetExceededException
+DemaConsulting.CanvasNet.Render3D.SceneRendering.RenderBudgetExceededException.MaxFragmentsPerTile.get -> long
+DemaConsulting.CanvasNet.Render3D.SceneRendering.RenderBudgetExceededException.RenderBudgetExceededException() -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.RenderBudgetExceededException.RenderBudgetExceededException(long maxFragmentsPerTile) -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.RenderBudgetExceededException.RenderBudgetExceededException(long maxFragmentsPerTile, string! message) -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.RenderBudgetExceededException.RenderBudgetExceededException(string! message) -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.RenderBudgetExceededException.RenderBudgetExceededException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.BackFaceColor.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.BackFaceColor.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.BackgroundColor.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.BackgroundColor.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.DefaultColor.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.DefaultColor.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.Lights.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneRendering.Light!>?
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.Lights.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.MaxDegreeOfParallelism.get -> int
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.MaxDegreeOfParallelism.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.MaxFragmentsPerTile.get -> long
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.MaxFragmentsPerTile.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.SceneRenderOptions() -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.SpecularPower.get -> float
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.SpecularPower.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.SpecularStrength.get -> float
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.SpecularStrength.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.Supersampling.get -> int
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.Supersampling.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.ThrowOnUnsupportedFeature.get -> bool
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.ThrowOnUnsupportedFeature.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.UnsupportedFeatureHandler.get -> System.Action<DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature!>?
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.UnsupportedFeatureHandler.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature.Feature.get -> string!
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature.Feature.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature.Message.get -> string!
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature.Message.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature.Node.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.MeshNode?
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature.Node.init -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeature.SceneRenderUnsupportedFeature(string! Feature, string! Message, DemaConsulting.CanvasNet.Render3D.SceneModel.MeshNode? Node = null) -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeatureException
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeatureException.Feature.get -> string!
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeatureException.Node.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.MeshNode?
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeatureException.SceneRenderUnsupportedFeatureException() -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeatureException.SceneRenderUnsupportedFeatureException(string! feature, string! message, DemaConsulting.CanvasNet.Render3D.SceneModel.MeshNode? node = null) -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeatureException.SceneRenderUnsupportedFeatureException(string! message) -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderUnsupportedFeatureException.SceneRenderUnsupportedFeatureException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderer
+DemaConsulting.CanvasNet.Render3D.Tessellation.ConvexHull
+DemaConsulting.CanvasNet.Render3D.Tessellation.Extruder
+DemaConsulting.CanvasNet.Render3D.Tessellation.MinkowskiSum
+DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion
+DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion.Area.get -> double
+DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion.Contours.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D>!>!
+DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion.IsEmpty.get -> bool
+DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion.PolygonRegion(System.Collections.Generic.IEnumerable<System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D>!>! contours) -> void
+DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion.VertexCount.get -> int
+DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion.Vertices.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D>!
+DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonTriangulator
+DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator
+const DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.DefaultAzimuthDegrees = 45 -> double
+const DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.DefaultFieldOfViewDegrees = 22.5 -> double
+const DemaConsulting.CanvasNet.Render3D.Tessellation.MinkowskiSum.MaxPairwiseSums = 2097152 -> int
+override DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.Equals(object? obj) -> bool
+override DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.GetHashCode() -> int
+override DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.ToString() -> string!
+static DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D.Empty.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.CreateFromAxisAngle(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D axis, double degrees) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.CreateMirror(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D planeNormal) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.CreateRotationX(double degrees) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.CreateRotationY(double degrees) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.CreateRotationZ(double degrees) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.CreateScale(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D scale) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.CreateScale(double scale) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.CreateTranslation(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D offset) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.FromRowMajor(System.ReadOnlySpan<double> elements) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.Identity.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.operator !=(DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D right) -> bool
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.operator *(DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D right) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D.operator ==(DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Matrix4x4D right) -> bool
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Cross(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D right) -> double
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Dot(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D right) -> double
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.UnitX.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.UnitY.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.Zero.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.operator *(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D vector, double scalar) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.operator *(double scalar, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D vector) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.operator +(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D right) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.operator -(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D right) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.operator -(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D value) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D.operator /(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D vector, double scalar) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Cross(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D right) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Dot(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D right) -> double
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Max(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D right) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Min(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D right) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.One.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.UnitX.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.UnitY.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.UnitZ.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.Zero.get -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.operator *(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D vector, double scalar) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.operator *(double scalar, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D vector) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.operator +(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D right) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.operator -(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D left, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D right) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.operator -(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D value) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D.operator /(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D vector, double scalar) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D
+static DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.FitToBounds(DemaConsulting.CanvasNet.Render3D.SceneModel.BoundingBox3D bounds, double azimuthDegrees, double elevationDegrees, double aspectRatio, DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection projection = DemaConsulting.CanvasNet.Render3D.SceneRendering.CameraProjection.Perspective, double fieldOfViewDegrees = 22.5, double marginFraction = 0.05) -> DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera!
+static DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.LookAt(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D eye, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D target, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D up) -> DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera!
+static DemaConsulting.CanvasNet.Render3D.SceneRendering.Light.DefaultRig.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneRendering.Light!>!
+static DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions.Default.get -> DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions!
+static DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderer.Render(DemaConsulting.CanvasNet.Render3D.SceneModel.Scene! scene, DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera! camera, int width, int height, DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderer.RenderFitted(DemaConsulting.CanvasNet.Render3D.SceneModel.Scene! scene, int width, int height, DemaConsulting.CanvasNet.Render3D.SceneRendering.SceneRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.ConvexHull.Hull2D(System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D>! points, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D>!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.ConvexHull.Hull3D(System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D>! points, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.Extruder.Linear(DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion! region, double height, bool center = false, double twistDegrees = 0, int slices = 1, DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D? scale = null) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.Extruder.Linear(DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion! region, double height, bool center, double twistDegrees, int slices, double uniformScale) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.Extruder.Rotate(DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion! region, double angleDegrees, int segments) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.MinkowskiSum.ConvexSum(DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh! a, DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh! b, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion.Empty.get -> DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonTriangulator.Triangulate(DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion! region) -> System.Collections.Generic.IReadOnlyList<int>!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator.Box(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D size, bool center = false) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator.Circle(double radius, int segments) -> DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator.Cylinder(double height, double radius1, double radius2, int segments, bool center = false) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator.Ellipse(double radiusX, double radiusY, int segments) -> DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator.Polygon(System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D>! points, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<int>!>? paths = null) -> DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator.Polyhedron(System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Render3D.SceneModel.Vector3D>! points, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<int>!>! facesCcw) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator.Rectangle(DemaConsulting.CanvasNet.Render3D.SceneModel.Vector2D size, bool center = false) -> DemaConsulting.CanvasNet.Render3D.Tessellation.PolygonRegion!
+static DemaConsulting.CanvasNet.Render3D.Tessellation.PrimitiveTessellator.Sphere(double radius, int segments) -> DemaConsulting.CanvasNet.Render3D.SceneModel.Mesh!
+static readonly DemaConsulting.CanvasNet.Render3D.SceneRendering.Camera.DefaultElevationDegrees -> double
