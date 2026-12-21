@@ -179,15 +179,15 @@ depth, count, size, and the pixels allocated in total are bounded (a picture tha
 refused before it is decoded). A denied picture is the warning `image-access-denied` (with `ThrowOnUnsupportedFeature`
 or `--strict` the error `file-access-denied`), and a denied include or data file the error `file-access-denied`; the
 paths of a denial are only in `ImageSourceDiagnostic.Detail` and the exception properties, which a service that returns
-diagnostics to untrusted authors should redact. The file a caller names itself is never judged by the policy. The viewer
-adds no file access of its own on the render path. The `Imaging` operations read the files that a caller names and write
-the files that a caller names (the tool's own file access is the same), and the files that an SVG document, an OpenSCAD
-model, a Vega-Lite chart, or a Mermaid diagram refers to are read through the same resolver and policy, and never from
-the network. A source that a **library user** adds is trusted code of the application: a source that claims a URI scheme
-receives the link as written, with no file access, and alone owns what the link may reach (for example, a source that
-claims `http` must decide which hosts it fetches); no built-in source claims `http` or `https`, so such links stay
-unresolved. A viewer never caches a picture, so a live source is asked again on every render. The shape contains this
-risk control inherently (IEC 62304 §5.3.3).
+diagnostics to untrusted authors should redact. The file a caller names itself and the path of an output are used as
+given: the policy confines only the files a document references. The viewer adds no file access of its own on the render
+path. The `Imaging` operations read the files that a caller names and write the files that a caller names (the tool's
+own file access is the same), and the files that an SVG document, an OpenSCAD model, a Vega-Lite chart, or a Mermaid
+diagram refers to are read through the same resolver and policy, and never from the network. A source that a **library
+user** adds is trusted code of the application: a source that claims a URI scheme receives the link as written, with no
+file access, and alone owns what the link may reach (for example, a source that claims `http` must decide which hosts it
+fetches); no built-in source claims `http` or `https`, so such links stay unresolved. A viewer never caches a picture,
+so a live source is asked again on every render. The shape contains this risk control inherently (IEC 62304 §5.3.3).
 
 ## Data Flow
 

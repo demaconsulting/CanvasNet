@@ -868,9 +868,10 @@ is used.
   `FileAccessPolicy.UnderRoots(...)` and `FileAccessPolicy.NoSymlinks` (combined with
   `FileAccessPolicy.Combine`), set as the `FileAccess` option; the policy propagates to every nested
   document, judged from the host-chosen origin of the chain.
-- **Top-level file exempt**: the file a caller names itself (`FolderImageResolver.Render(path)`,
-  `CanvasNetViewer.Render(path)`, `SourceLoader.Probe` and `Load`) is never judged by the policy; only the
-  files it references are.
+- **Top-level file and outputs exempt**: the policy confines the files a document **references**; the roots, the link
+  rules, and the hard-link refusal apply to those files only. The file a caller names itself
+  (`FolderImageResolver.Render(path)`, `CanvasNetViewer.Render(path)`, `SourceLoader.Probe` and `Load`) is never judged
+  by the policy, and an output path is used as given, never confined.
 - **Network always refused**: for the files a document references, network paths (UNC, `//host`, `file://host`),
   device paths, alternate data streams, control characters, non-regular files, and network URLs are refused under
   every policy; the top-level file the caller names is opened as given (see the previous point).

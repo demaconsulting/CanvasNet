@@ -81,3 +81,4 @@ sections:
         tests:
           - PandocFilterCommand_Run_OutputInMissingFolder_CreatesFolderAndWritesTheDocument
           - PandocFilterCommand_Run_OutputFolderIsAFile_IsOutputWriteFailed
+          - PandocFilterCommand_Run_ReadOnlyOutput_IsOutputWriteFailedAndKept

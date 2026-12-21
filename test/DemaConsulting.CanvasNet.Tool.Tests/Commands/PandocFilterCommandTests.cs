@@ -166,6 +166,53 @@ public class PandocFilterCommandTests
     }
 
     /// <summary>
+    ///     Test that an existing read-only output file is refused with <c>output-write-failed</c> and left as it was, with
+    ///     no temporary file next to it. Skips where permissions are not enforced for the user (root on Linux).
+    /// </summary>
+    [Fact]
+    public void PandocFilterCommand_Run_ReadOnlyOutput_IsOutputWriteFailedAndKept()
+    {
+        // Arrange: a document without pictures and a read-only output file
+        using var directory = new TempDirectory();
+        var input = directory.Combine("doc.json");
+        var output = directory.Combine("out.json");
+        File.WriteAllBytes(input, PandocDoc.Document(PandocDoc.Para("""{"t":"Str","c":"Text"}""")));
+        File.WriteAllText(output, "old content");
+        File.SetAttributes(output, FileAttributes.ReadOnly);
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    using var probe = File.OpenHandle(output, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                    Assert.Skip("The permissions of a file are not enforced for this user.");
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Enforced, as the scenario needs
+                }
+            }
+
+            // Act
+            var (code, stdOut, stdErr) = ToolHost.Invoke(
+                "pandoc-filter", "--protocol", "1", "--filter-path", directory.Combine("filters", "canvasnet.lua"), "--format", "html5",
+                "--resource-path", directory.Path, "--jobs", "1", "--input", input, "--output", output);
+
+            // Assert: exit code 1 and the stable code, the file as it was, and nothing else new in the folder
+            Assert.Equal(1, code);
+            Assert.Equal(string.Empty, stdOut);
+            Assert.StartsWith($"Error: output-write-failed: The output file '{output}' cannot be written:", stdErr, StringComparison.Ordinal);
+            Assert.Equal("old content", File.ReadAllText(output));
+            Assert.Equal(["doc.json", "out.json"], Directory.GetFileSystemEntries(directory.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray());
+        }
+        finally
+        {
+            File.SetAttributes(output, FileAttributes.Normal);
+        }
+    }
+
+    /// <summary>
     ///     Test that a failure of the filter is the JSON failure document with the filter's code and message, and that no
     ///     output is written.
     /// </summary>

@@ -751,6 +751,7 @@ public class ImageWriterTests
         SurfaceAssert.Equal(surface, decoded);
         var backup = Assert.Single(Directory.GetFiles(directory.Path, ".canvasnet-*.bak"));
         Assert.Contains(backup, exception.Message, StringComparison.Ordinal);
+        Assert.Contains("the backup is in use", exception.Message, StringComparison.Ordinal);
         Assert.Equal("old content", File.ReadAllText(backup));
         Assert.Equal(2, Directory.GetFileSystemEntries(directory.Path).Length);
     }

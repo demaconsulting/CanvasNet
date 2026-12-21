@@ -213,6 +213,43 @@ public class PictureCacheTests
     }
 
     /// <summary>
+    ///     Test that a cache file that is read-only is never replaced: a text file that is there is kept (it is not
+    ///     written again), and a picture that is committed over it loses to it, so the read-only file keeps its content
+    ///     and no partial or temporary file is left in the folder.
+    /// </summary>
+    [Fact]
+    public void PictureCache_ReadOnlyCacheFile_IsNeverReplacedAndLeavesNothingBehind()
+    {
+        // Arrange: a read-only text file and a read-only picture in the cache, and a partial file for each
+        using var directory = new TempDirectory();
+        var text = directory.Combine("flow.mmd");
+        var picture = directory.Combine("flow-k.png");
+        var partial = directory.Combine("k.123456789.partial.png");
+        File.WriteAllText(text, "kept text");
+        File.WriteAllText(picture, "kept picture");
+        File.WriteAllText(partial, "new picture");
+        File.SetAttributes(text, FileAttributes.ReadOnly);
+        File.SetAttributes(picture, FileAttributes.ReadOnly);
+        try
+        {
+            // Act
+            PictureCache.WriteTextAtomically(text, "new text");
+            PictureCache.Commit(partial, picture, "unused");
+
+            // Assert: both files are as they were, still read-only, and the partial file is gone
+            Assert.Equal("kept text", File.ReadAllText(text));
+            Assert.Equal("kept picture", File.ReadAllText(picture));
+            Assert.True((File.GetAttributes(picture) & FileAttributes.ReadOnly) != 0);
+            Assert.Equal(["flow-k.png", "flow.mmd"], Directory.GetFiles(directory.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray());
+        }
+        finally
+        {
+            File.SetAttributes(text, FileAttributes.Normal);
+            File.SetAttributes(picture, FileAttributes.Normal);
+        }
+    }
+
+    /// <summary>
     ///     Test that a partial file which cannot be removed after a lost race is an error that names it, not a success that
     ///     leaves it behind, and that the other copy is kept. Skips where permissions are not enforced.
     /// </summary>

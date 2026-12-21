@@ -57,7 +57,8 @@ namespace DemaConsulting.CanvasNet.Viewer;
 ///         <b>Rendering.</b> The methods <see cref="Render(string, ViewerRenderOptions?)"/> and
 ///         <see cref="Render(Stream, string, ViewerRenderOptions?)"/> draw one file with the same sources, the same
 ///         file-access policy (<see cref="ViewerRenderOptions.FileAccess"/>) and the same limits as embedding does. The
-///         file passed to <c>Render</c> is the caller's choice and is never judged by the policy; every file it
+///         file passed to <c>Render</c> is the caller's choice and is used as given, never judged by the policy (the
+///         policy confines the files a document references, not the file you name or an output); every file it
 ///         references is, at every level. Every failure of the input is a <see cref="ViewerException"/> with the stable
 ///         code of the <c>canvasnet</c> tool and, for an error in the source, its location and the code of the format
 ///         library. The class is static and stateless: the shared source

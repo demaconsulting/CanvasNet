@@ -67,7 +67,8 @@ public sealed record WriteResult(string Path, OutputFormat Format, int Width, in
 ///         over the target, so a failure while
 ///         encoding never leaves a half-written output and an existing output is only replaced by a complete one. The
 ///         target is overwritten unless <see cref="WriteOptions.NoClobber"/> is set, and an output that is the same
-///         file as the input (by file identity, so also through a link or a hard link) is always refused. A missing
+///         file as the input (by file identity, so also through a link or a hard link) is always refused, and so is an
+///         existing target that is read-only (it is neither replaced nor backed up). A missing
 ///         target directory is created.
 ///     </para>
 ///     <para>
@@ -189,7 +190,7 @@ public static class ImageWriter
     /// <exception cref="ViewerException">
     ///     Thrown with code <c>same-input-output</c> when the output is the input, <c>output-exists</c> when it exists and
     ///     <paramref name="noClobber"/> is set, and <c>output-write-failed</c> when the output is an existing directory,
-    ///     is not a valid path, or has a file where one of its folders should be.
+    ///     is an existing read-only file, is not a valid path, or has a file where one of its folders should be.
     /// </exception>
     /// <remarks>
     ///     A command calls this before it loads the input, so that a mistake in the output is reported before any
@@ -223,7 +224,8 @@ public static class ImageWriter
     }
 
     /// <summary>
-    ///     Checks that an output is not a directory and, with <paramref name="noClobber"/>, does not exist.
+    ///     Checks that an output is not a directory, is not read-only, and, with <paramref name="noClobber"/>, does not
+    ///     exist.
     /// </summary>
     /// <param name="outputPath">The output path.</param>
     /// <param name="noClobber"><see langword="true"/> to refuse an existing output.</param>
@@ -241,6 +243,69 @@ public static class ImageWriter
                 ErrorCodes.OutputExists,
                 $"The output '{outputPath}' already exists.",
                 "Clear WriteOptions.NoClobber to overwrite it, or choose a different output path.");
+        }
+
+        CheckNotReadOnly(outputPath, Path.GetFullPath(outputPath));
+    }
+
+    /// <summary>
+    ///     Refuses an existing output that is read-only, before anything is touched.
+    /// </summary>
+    /// <param name="outputPath">The output path as it was given.</param>
+    /// <param name="fullPath">The full path of the output.</param>
+    /// <exception cref="ViewerException">Thrown with code <c>output-write-failed</c> when the existing output is read-only.</exception>
+    /// <remarks>
+    ///     An output is replaced by renaming a complete file over it, which a read-only attribute (or, on Linux and macOS, a
+    ///     missing write permission) does not prevent. A read-only output is the owner's statement that the file must not
+    ///     change, so it is refused instead of replaced: nothing is renamed, backed up, or written.
+    /// </remarks>
+    private static void CheckNotReadOnly(string outputPath, string fullPath)
+    {
+        if (IsReadOnly(fullPath))
+        {
+            throw new ViewerException(
+                ErrorCodes.OutputWriteFailed,
+                $"The output '{outputPath}' cannot be written: the existing file is read-only. It was not changed.",
+                "Clear the read-only attribute (or make the file writable), or choose a different output path.");
+        }
+    }
+
+    /// <summary>
+    ///     Tells whether an existing file is read-only for the current user.
+    /// </summary>
+    /// <param name="fullPath">The full path of the file.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the file exists and is read-only: it has the read-only attribute, or the operating
+    ///     system refuses to open it for writing (no write permission on Linux and macOS). A file that does not exist, or
+    ///     that cannot be told because of another failure (such as a sharing violation), is not read-only.
+    /// </returns>
+    private static bool IsReadOnly(string fullPath)
+    {
+        if (!File.Exists(fullPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            if ((File.GetAttributes(fullPath) & FileAttributes.ReadOnly) != 0)
+            {
+                return true;
+            }
+
+            // What the platform reports for this user: opening for write (without truncating or changing anything) is
+            // refused when the file has no write permission for the user
+            using var handle = File.OpenHandle(fullPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException)
+        {
+            // Not a permission failure: the publish step reports whatever is really wrong
+            return false;
         }
     }
 
@@ -480,7 +545,9 @@ public static class ImageWriter
             or PathAccessException)
         {
             // The temporary file is removed here, and one that cannot be removed is named in the error
-            var left = TryDelete(staged.Temporary) ? string.Empty : $" The temporary file '{staged.Temporary}' could not be removed.";
+            var left = TryDelete(staged.Temporary, out var why)
+                ? string.Empty
+                : $" The temporary file '{staged.Temporary}' could not be removed ({why}).";
             throw new ViewerException(
                 ErrorCodes.OutputWriteFailed,
                 $"The output '{outputPath}' cannot be written: {ex.Message}{left}",
@@ -511,6 +578,9 @@ public static class ImageWriter
     /// </exception>
     /// <remarks>
     ///     <para>
+    ///         Before any target is touched, an existing target that is read-only (the read-only attribute, or on Linux and
+    ///         macOS no write permission for the user) is refused with <c>output-write-failed</c>, so a read-only output is
+    ///         never replaced and no backup or temporary file is left; the temporary files of the set are removed.
     ///         For each target in order, an existing target is first renamed to a unique backup in the same
     ///         directory (<c>.canvasnet-{guid}.bak</c>) and then the temporary file is moved into place. When any step
     ///         fails, every target that was touched, including the one whose step failed, is rolled back: a published
@@ -524,7 +594,7 @@ public static class ImageWriter
     ///         the previous content of that target; a temporary file that cannot be removed after a failure is named in the
     ///         same error, after the original one (which stays the cause); and a backup that cannot be removed after every
     ///         output was published fails the call with <c>output-write-failed</c>, whose message says the outputs were
-    ///         written and names the backup.
+    ///         written and names the backup and the reason it could not be removed.
     ///     </para>
     /// </remarks>
     internal static void PublishAll(IReadOnlyList<StagedOutput> outputs, Action<PublishStep, int>? beforeStep = null)
@@ -538,6 +608,25 @@ public static class ImageWriter
         var published = new bool[outputs.Count];
         var touched = 0;
         ViewerException? failure = null;
+
+        // A read-only target is refused before any target is touched, so nothing is backed up, replaced, or rolled back
+        foreach (var output in outputs)
+        {
+            if (output.NoClobber || failure != null)
+            {
+                continue;
+            }
+
+            try
+            {
+                CheckNotReadOnly(output.OutputPath, output.FullPath);
+            }
+            catch (ViewerException ex)
+            {
+                failure = ex;
+            }
+        }
+
         for (var index = 0; index < outputs.Count && failure == null; index++)
         {
             touched = index + 1;
@@ -598,9 +687,9 @@ public static class ImageWriter
             var leftBackups = new List<string>();
             for (var index = 0; index < backups.Length; index++)
             {
-                if (backups[index] is { } backup && !Remove(backup, PublishStep.RemoveBackup, index, beforeStep))
+                if (backups[index] is { } backup && Remove(backup, PublishStep.RemoveBackup, index, beforeStep) is { } why)
                 {
-                    leftBackups.Add($"'{backup}'");
+                    leftBackups.Add($"'{backup}' ({why})");
                 }
             }
 
@@ -646,9 +735,9 @@ public static class ImageWriter
         var leftTemporaries = new List<string>();
         for (var index = 0; index < outputs.Count; index++)
         {
-            if (!Remove(outputs[index].Temporary, PublishStep.RemoveTemporary, index, beforeStep))
+            if (Remove(outputs[index].Temporary, PublishStep.RemoveTemporary, index, beforeStep) is { } why)
             {
-                leftTemporaries.Add($"'{outputs[index].Temporary}'");
+                leftTemporaries.Add($"'{outputs[index].Temporary}' ({why})");
             }
         }
 
@@ -690,44 +779,60 @@ public static class ImageWriter
     }
 
     /// <summary>
-    ///     Removes a file through FileScope and tells whether it is gone.
+    ///     Removes a file through FileScope and says why it is still there when it could not be removed.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="step">The step, for the test seam.</param>
     /// <param name="index">The index of the output, for the test seam.</param>
     /// <param name="beforeStep">The test seam of <see cref="PublishAll"/>; a failure it throws is a failed removal.</param>
-    /// <returns><see langword="true"/> when the file no longer exists; <see langword="false"/> when it could not be removed.</returns>
-    private static bool Remove(string path, PublishStep step, int index, Action<PublishStep, int>? beforeStep)
+    /// <returns><see langword="null"/> when the file no longer exists; otherwise the reason it could not be removed.</returns>
+    private static string? Remove(string path, PublishStep step, int index, Action<PublishStep, int>? beforeStep)
     {
         try
         {
             beforeStep?.Invoke(step, index);
-            return TryDelete(path);
+            return TryDelete(path, out var reason) ? null : reason;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            return false;
+            return ex.Message;
         }
     }
 
     /// <summary>
-    ///     Deletes a file through FileScope and tells whether it is gone.
+    ///     Deletes a file through FileScope and tells whether it is gone, and why not.
     /// </summary>
     /// <param name="path">The file.</param>
+    /// <param name="reason">Why the file is still there; <see cref="string.Empty"/> when it is gone.</param>
     /// <returns><see langword="true"/> when the file no longer exists after the attempt.</returns>
-    private static bool TryDelete(string path)
+    private static bool TryDelete(string path, out string reason)
     {
+        reason = string.Empty;
         try
         {
             using var scope = Scope.Trusted();
-            scope.TryDelete(path, out _);
+            if (!scope.TryDelete(path, out var decision) && !decision.IsAllowed)
+            {
+                reason = decision.Message;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)
         {
-            // Whether the file is still there is what the caller needs; the exception adds nothing to it
+            reason = ex.Message;
         }
 
-        return !File.Exists(path);
+        if (!File.Exists(path))
+        {
+            reason = string.Empty;
+            return true;
+        }
+
+        if (reason.Length == 0)
+        {
+            reason = "it is still there after the delete";
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -809,7 +914,7 @@ public static class ImageWriter
             }
 
             // Nothing is left behind when the encode or the move failed
-            TryDelete(Temporary);
+            _ = TryDelete(Temporary, out _);
         }
     }
 

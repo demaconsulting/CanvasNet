@@ -22,6 +22,12 @@ namespace DemaConsulting.CanvasNet.Files;
 ///         part to allow the file, and <see cref="FromDelegate"/> wraps a function.
 ///     </para>
 ///     <para>
+///         <b>What it confines.</b> A policy confines the files a document <b>references</b>. The roots, the link
+///         rules, and the hard-link refusal apply to those files only. The top-level file the caller names (the file
+///         passed to <c>Render</c>, <c>Probe</c>, or <c>Load</c>) and the path of an output are used as given: they are
+///         never judged, confined, or checked for a link or a hard link by the policy.
+///     </para>
+///     <para>
 ///         <b>Always refused.</b> Whatever the policy, the resolver refuses a referenced file given as a network path
 ///         (UNC and <c>//host</c>), a device path (on Windows also a reserved device name such as <c>NUL</c>), an
 ///         alternate data stream or a path with control characters, anything that is not a regular file and, on Windows,

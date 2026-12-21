@@ -2263,6 +2263,11 @@ directory or search path the chain of references started from - never a referrin
 above it (so a linked home or temporary folder is fine), and refuses any link below it. Use it through `Combine`, not
 inside a `FromDelegate` function, where it cannot know its starting folder in advance and denies.
 
+**What a policy confines.** A policy confines the files a document **references**: the hard-link refusal, the link
+rules, and the roots apply to those files only. The top-level file you name yourself (the path you pass to
+`FolderImageResolver.Render`, `CanvasNetViewer.Render`, `SourceLoader.Probe`, or `SourceLoader.Load`) and the path of an
+output are used as given and are never judged or confined.
+
 **Hard links, network and mounted file systems.** Under `UnderRoots` and `NoSymlinks` (alone or combined) a file with
 more than one hard link is refused (`AccessDenied`, the file has more than one hard link): a hard link inside an
 allowed folder can be another name for a file outside every allowed folder, and the name gives no way to tell. A

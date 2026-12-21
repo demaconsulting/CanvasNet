@@ -38,6 +38,7 @@ public partial class FilesTests
         ["DemaConsulting.CanvasNet.Tool/Commands/PandocFilterCommand.cs"] = "The --input document the caller names.",
         ["DemaConsulting.CanvasNet.Tool/Validation.cs"] = "The tool's own self-validation files.",
         ["DemaConsulting.CanvasNet.VegaLite/VegaLiteDocument.cs"] = "Open of the top-level document the caller names.",
+        ["DemaConsulting.CanvasNet.Viewer/Imaging/ImageWriter.cs"] = "Probes the output the caller names for write permission; reads no referenced file.",
         ["DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.Input.cs"] = "The top-level input the caller names.",
         ["DemaConsulting.CanvasNet.Viewer/Imaging/SvgFlattener.cs"] = "The top-level input and the output files the caller names.",
         ["DemaConsulting.CanvasNet.Vsdx/VsdxDocument.cs"] = "Open of the top-level document the caller names.",

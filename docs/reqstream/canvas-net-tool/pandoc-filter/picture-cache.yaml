@@ -86,4 +86,5 @@ sections:
         tests:
           - PictureCache_Commit_LostRaceKeepsTheOtherCopy_NothingThereThrows
           - PictureCache_Commit_LostRaceAndPartialCannotBeRemoved_ThrowsAndNamesThePartial
+          - PictureCache_ReadOnlyCacheFile_IsNeverReplacedAndLeavesNothingBehind
           - PictureCache_Delete_FileCannotBeRemoved_ThrowsAndRemovePartialSaysSo
