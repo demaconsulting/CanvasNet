@@ -1,1 +1,91 @@
 #nullable enable
+DemaConsulting.CanvasNet.Charts.Chart
+DemaConsulting.CanvasNet.Charts.Chart.CategoryAxis.get -> DemaConsulting.CanvasNet.Charts.ChartAxis?
+DemaConsulting.CanvasNet.Charts.Chart.Chart(DemaConsulting.CanvasNet.Charts.ChartType type, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Charts.ChartSeries!>! series, DemaConsulting.CanvasNet.Charts.ChartAxis? categoryAxis = null, DemaConsulting.CanvasNet.Charts.ChartAxis? valueAxis = null, DemaConsulting.CanvasNet.Charts.ChartLegend? legend = null, DemaConsulting.CanvasNet.Charts.ChartTitle? title = null, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Canvas.Rgba32>? colorPalette = null) -> void
+DemaConsulting.CanvasNet.Charts.Chart.ColorPalette.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Canvas.Rgba32>?
+DemaConsulting.CanvasNet.Charts.Chart.Legend.get -> DemaConsulting.CanvasNet.Charts.ChartLegend?
+DemaConsulting.CanvasNet.Charts.Chart.Series.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Charts.ChartSeries!>!
+DemaConsulting.CanvasNet.Charts.Chart.Title.get -> DemaConsulting.CanvasNet.Charts.ChartTitle?
+DemaConsulting.CanvasNet.Charts.Chart.Type.get -> DemaConsulting.CanvasNet.Charts.ChartType
+DemaConsulting.CanvasNet.Charts.Chart.ValueAxis.get -> DemaConsulting.CanvasNet.Charts.ChartAxis?
+DemaConsulting.CanvasNet.Charts.ChartAxis
+DemaConsulting.CanvasNet.Charts.ChartAxis.ChartAxis(System.Collections.Generic.IReadOnlyList<string!>? labels = null, float? minimum = null, float? maximum = null, float? tickInterval = null, string? title = null) -> void
+DemaConsulting.CanvasNet.Charts.ChartAxis.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>?
+DemaConsulting.CanvasNet.Charts.ChartAxis.Maximum.get -> float?
+DemaConsulting.CanvasNet.Charts.ChartAxis.Minimum.get -> float?
+DemaConsulting.CanvasNet.Charts.ChartAxis.TickInterval.get -> float?
+DemaConsulting.CanvasNet.Charts.ChartAxis.Title.get -> string?
+DemaConsulting.CanvasNet.Charts.ChartBuilder
+DemaConsulting.CanvasNet.Charts.ChartBuilder.AddSeries(DemaConsulting.CanvasNet.Charts.ChartSeries! series) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.AddSeries(string! name, System.Collections.Generic.IReadOnlyList<double>! values, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Canvas.Rgba32>? pointColors = null, System.Collections.Generic.IReadOnlyList<string!>? pointLabels = null, DemaConsulting.CanvasNet.Canvas.Rgba32? color = null) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.Build() -> DemaConsulting.CanvasNet.Charts.Chart!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.ChartBuilder() -> void
+DemaConsulting.CanvasNet.Charts.ChartBuilder.OfType(DemaConsulting.CanvasNet.Charts.ChartType type) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.WithCategoryAxis(DemaConsulting.CanvasNet.Charts.ChartAxis! axis) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.WithCategoryAxis(System.Collections.Generic.IReadOnlyList<string!>! labels, string? title = null) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.WithColorPalette(System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Canvas.Rgba32>! colorPalette) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.WithLegend(DemaConsulting.CanvasNet.Charts.ChartLegend! legend) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.WithLegend(DemaConsulting.CanvasNet.Charts.ChartLegendPosition position = DemaConsulting.CanvasNet.Charts.ChartLegendPosition.Right, bool isVisible = true) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.WithTitle(string! text, float? fontSize = null) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.WithValueAxis(DemaConsulting.CanvasNet.Charts.ChartAxis! axis) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartBuilder.WithValueAxis(float? minimum = null, float? maximum = null, float? tickInterval = null, string? title = null) -> DemaConsulting.CanvasNet.Charts.ChartBuilder!
+DemaConsulting.CanvasNet.Charts.ChartColorPalette
+DemaConsulting.CanvasNet.Charts.ChartLegend
+DemaConsulting.CanvasNet.Charts.ChartLegend.ChartLegend(DemaConsulting.CanvasNet.Charts.ChartLegendPosition position = DemaConsulting.CanvasNet.Charts.ChartLegendPosition.Right, bool isVisible = true) -> void
+DemaConsulting.CanvasNet.Charts.ChartLegend.IsVisible.get -> bool
+DemaConsulting.CanvasNet.Charts.ChartLegend.Position.get -> DemaConsulting.CanvasNet.Charts.ChartLegendPosition
+DemaConsulting.CanvasNet.Charts.ChartLegendPosition
+DemaConsulting.CanvasNet.Charts.ChartLegendPosition.Bottom = 1 -> DemaConsulting.CanvasNet.Charts.ChartLegendPosition
+DemaConsulting.CanvasNet.Charts.ChartLegendPosition.Left = 2 -> DemaConsulting.CanvasNet.Charts.ChartLegendPosition
+DemaConsulting.CanvasNet.Charts.ChartLegendPosition.None = 4 -> DemaConsulting.CanvasNet.Charts.ChartLegendPosition
+DemaConsulting.CanvasNet.Charts.ChartLegendPosition.Right = 3 -> DemaConsulting.CanvasNet.Charts.ChartLegendPosition
+DemaConsulting.CanvasNet.Charts.ChartLegendPosition.Top = 0 -> DemaConsulting.CanvasNet.Charts.ChartLegendPosition
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.AxisFontSize.get -> float
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.AxisFontSize.init -> void
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.BackgroundColor.get -> DemaConsulting.CanvasNet.Canvas.Rgba32
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.BackgroundColor.init -> void
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.ChartRenderOptions() -> void
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.ColorPalette.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Canvas.Rgba32>?
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.ColorPalette.init -> void
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.DataLabelFontSize.get -> float
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.DataLabelFontSize.init -> void
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.Font.get -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont?
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.Font.init -> void
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.LegendFontSize.get -> float
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.LegendFontSize.init -> void
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.TitleFontSize.get -> float
+DemaConsulting.CanvasNet.Charts.ChartRenderOptions.TitleFontSize.init -> void
+DemaConsulting.CanvasNet.Charts.ChartRenderer
+DemaConsulting.CanvasNet.Charts.ChartSeries
+DemaConsulting.CanvasNet.Charts.ChartSeries.ChartSeries(string! name, System.Collections.Generic.IReadOnlyList<double>! values, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Canvas.Rgba32>? pointColors = null, System.Collections.Generic.IReadOnlyList<string!>? pointLabels = null, DemaConsulting.CanvasNet.Canvas.Rgba32? color = null) -> void
+DemaConsulting.CanvasNet.Charts.ChartSeries.Color.get -> DemaConsulting.CanvasNet.Canvas.Rgba32?
+DemaConsulting.CanvasNet.Charts.ChartSeries.Name.get -> string!
+DemaConsulting.CanvasNet.Charts.ChartSeries.PointColors.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Canvas.Rgba32>?
+DemaConsulting.CanvasNet.Charts.ChartSeries.PointLabels.get -> System.Collections.Generic.IReadOnlyList<string!>?
+DemaConsulting.CanvasNet.Charts.ChartSeries.Values.get -> System.Collections.Generic.IReadOnlyList<double>!
+DemaConsulting.CanvasNet.Charts.ChartTitle
+DemaConsulting.CanvasNet.Charts.ChartTitle.ChartTitle(string! text, float? fontSize = null) -> void
+DemaConsulting.CanvasNet.Charts.ChartTitle.FontSize.get -> float?
+DemaConsulting.CanvasNet.Charts.ChartTitle.Text.get -> string!
+DemaConsulting.CanvasNet.Charts.ChartType
+DemaConsulting.CanvasNet.Charts.ChartType.Area = 5 -> DemaConsulting.CanvasNet.Charts.ChartType
+DemaConsulting.CanvasNet.Charts.ChartType.Bar = 0 -> DemaConsulting.CanvasNet.Charts.ChartType
+DemaConsulting.CanvasNet.Charts.ChartType.Column = 1 -> DemaConsulting.CanvasNet.Charts.ChartType
+DemaConsulting.CanvasNet.Charts.ChartType.Doughnut = 4 -> DemaConsulting.CanvasNet.Charts.ChartType
+DemaConsulting.CanvasNet.Charts.ChartType.Line = 2 -> DemaConsulting.CanvasNet.Charts.ChartType
+DemaConsulting.CanvasNet.Charts.ChartType.Pie = 3 -> DemaConsulting.CanvasNet.Charts.ChartType
+DemaConsulting.CanvasNet.Charts.OpenXml.ChartUnsupportedFeatureException
+DemaConsulting.CanvasNet.Charts.OpenXml.ChartUnsupportedFeatureException.ChartUnsupportedFeatureException() -> void
+DemaConsulting.CanvasNet.Charts.OpenXml.ChartUnsupportedFeatureException.ChartUnsupportedFeatureException(string! feature, string! message) -> void
+DemaConsulting.CanvasNet.Charts.OpenXml.ChartUnsupportedFeatureException.ChartUnsupportedFeatureException(string! feature, string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Charts.OpenXml.ChartUnsupportedFeatureException.ChartUnsupportedFeatureException(string! message) -> void
+DemaConsulting.CanvasNet.Charts.OpenXml.ChartUnsupportedFeatureException.ChartUnsupportedFeatureException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.Charts.OpenXml.ChartUnsupportedFeatureException.Feature.get -> string!
+DemaConsulting.CanvasNet.Charts.OpenXml.OpenXmlChartParser
+static DemaConsulting.CanvasNet.Charts.ChartRenderer.Render(DemaConsulting.CanvasNet.Charts.Chart! chart, float widthInches, float heightInches, float dpi, DemaConsulting.CanvasNet.Charts.ChartRenderOptions? options = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Charts.ChartRenderer.Render(DemaConsulting.CanvasNet.Charts.Chart! chart, int width, int height, DemaConsulting.CanvasNet.Charts.ChartRenderOptions? options = null) -> DemaConsulting.CanvasNet.Canvas.Surface!
+static DemaConsulting.CanvasNet.Charts.OpenXml.OpenXmlChartParser.Parse(System.Xml.Linq.XDocument! chartDocument) -> DemaConsulting.CanvasNet.Charts.Chart!
+static DemaConsulting.CanvasNet.Charts.OpenXml.OpenXmlChartParser.Parse(System.Xml.Linq.XElement! chartSpaceOrChartElement) -> DemaConsulting.CanvasNet.Charts.Chart!
+static readonly DemaConsulting.CanvasNet.Charts.ChartColorPalette.Default -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Canvas.Rgba32>!
+static readonly DemaConsulting.CanvasNet.Charts.ChartRenderOptions.Default -> DemaConsulting.CanvasNet.Charts.ChartRenderOptions!

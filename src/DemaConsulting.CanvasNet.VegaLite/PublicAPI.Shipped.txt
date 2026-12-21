@@ -1,1 +1,191 @@
 #nullable enable
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind.Inline = 0 -> DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind.Name = 2 -> DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind.Sequence = 3 -> DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind.Url = 1 -> DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.Kind.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.Kind.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.Location.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.Location.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.RowCount.get -> long?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.RowCount.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.Url.get -> string?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.Url.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference.VegaLiteDataReference(DemaConsulting.CanvasNet.VegaLite.VegaLiteDataKind Kind, string? Url, long? RowCount, DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation Location) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic.Location.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic.Location.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic.Message.get -> string!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic.Message.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic.VegaLiteDiagnostic(string! Message, DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation Location) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.DataReferences.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.VegaLite.VegaLiteDataReference!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.MarkTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.Measure(DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.VegaLite.VegaLiteSize
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.ParameterNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.Render(DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.Render(int width, int height, DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.Canvas.Surface!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.SchemaMajorVersion.get -> int?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.SchemaUrl.get -> string?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.SourceName.get -> string?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.Title.get -> string?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteFontOptions
+DemaConsulting.CanvasNet.VegaLite.VegaLiteFontOptions.AdditionalDirectories.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteFontOptions.AdditionalDirectories.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteFontOptions.UseSystemFonts.get -> bool
+DemaConsulting.CanvasNet.VegaLite.VegaLiteFontOptions.UseSystemFonts.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteFontOptions.VegaLiteFontOptions() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource
+DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.FragmentParameterPrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.FragmentParameters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.Name.get -> string!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.Render(DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest! request) -> DemaConsulting.CanvasNet.ImageSources.ImageSourceResult!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.Schemes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.VegaLiteImageSource() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxCompositionDepth.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxCompositionDepth.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxDataBytes.get -> long
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxDataBytes.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxDataFiles.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxDataFiles.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxDataRows.get -> long
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxDataRows.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxDiagnostics.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxDiagnostics.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxEvaluationSteps.get -> long
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxEvaluationSteps.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxExpressionDepth.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxExpressionDepth.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxExpressionLength.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxExpressionLength.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxFieldCount.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxFieldCount.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxImages.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxImages.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxJsonDepth.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxJsonDepth.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxPaintedPixels.get -> long
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxPaintedPixels.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxScaleDomainSize.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxScaleDomainSize.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxSceneItems.get -> long
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxSceneItems.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxSourceLength.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxSourceLength.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxStringLength.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxStringLength.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxTicks.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxTicks.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxViews.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.MaxViews.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.VegaLiteLimits() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.Column.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.Column.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.File.get -> string?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.File.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.IsKnown.get -> bool
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.Line.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.Line.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.Pointer.get -> string!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.Pointer.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.VegaLiteLocation() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.VegaLiteLocation(string? File, string! Pointer, int Line, int Column) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.BaseDirectory.get -> string?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.BaseDirectory.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.DataPaths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.DataPaths.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.FileAccess.get -> DemaConsulting.CanvasNet.Files.FileAccessPolicy!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.FileAccess.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.FileResolver.get -> System.Func<string!, System.IO.Stream?>?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.FileResolver.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.Limits.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.Limits.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.SourceName.get -> string?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.SourceName.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.VegaLiteOpenOptions() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderException
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderException.Location.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderException.VegaLiteRenderException() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderException.VegaLiteRenderException(string! description, DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation location) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderException.VegaLiteRenderException(string! message) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderException.VegaLiteRenderException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Background.get -> DemaConsulting.CanvasNet.Canvas.Rgba32?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Background.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Config.get -> string?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Config.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.ContainerHeight.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.ContainerHeight.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.ContainerWidth.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.ContainerWidth.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Datasets.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyDictionary<string!, object?>!>!>?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Datasets.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Fonts.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteFontOptions?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Fonts.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.ImageResolver.get -> DemaConsulting.CanvasNet.ImageSources.IImageResolver?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.ImageResolver.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.InfoHandler.get -> System.Action<DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic!>?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.InfoHandler.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Limits.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Limits.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Parameters.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.PositionHandler.get -> System.Action<DemaConsulting.CanvasNet.Positions.ImagePosition!>?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.PositionHandler.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.PositionKindFilter.get -> System.Func<string!, bool>?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.PositionKindFilter.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Scale.get -> double
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.Scale.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.ThrowOnUnsupportedFeature.get -> bool
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.ThrowOnUnsupportedFeature.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.TimeZone.get -> System.TimeZoneInfo?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.TimeZone.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.UnsupportedFeatureHandler.get -> System.Action<DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature!>?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.UnsupportedFeatureHandler.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.VegaLiteRenderOptions() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.WarningHandler.get -> System.Action<DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic!>?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteRenderOptions.WarningHandler.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSize
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSize.Height.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSize.Height.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSize.VegaLiteSize() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSize.VegaLiteSize(int Width, int Height) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSize.Width.get -> int
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSize.Width.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSpecException
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSpecException.Location.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSpecException.VegaLiteSpecException() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSpecException.VegaLiteSpecException(string! description, DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation location) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSpecException.VegaLiteSpecException(string! description, DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation location, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSpecException.VegaLiteSpecException(string! message) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteSpecException.VegaLiteSpecException(string! message, System.Exception! innerException) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature.Feature.get -> string!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature.Feature.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature.Location.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature.Location.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature.Message.get -> string!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature.Message.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature.VegaLiteUnsupportedFeature(string! Feature, string! Message, DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation Location) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeatureException
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeatureException.Feature.get -> string!
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeatureException.Location.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeatureException.VegaLiteUnsupportedFeatureException() -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeatureException.VegaLiteUnsupportedFeatureException(string! feature, string! description, DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation location) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeatureException.VegaLiteUnsupportedFeatureException(string! message) -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeatureException.VegaLiteUnsupportedFeatureException(string! message, System.Exception! innerException) -> void
+const DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.ParameterPrefix = "param." -> string!
+const DemaConsulting.CanvasNet.VegaLite.VegaLiteImageSource.UnknownParameterCode = "vl-param-unknown" -> string!
+override DemaConsulting.CanvasNet.VegaLite.VegaLiteDiagnostic.ToString() -> string!
+override DemaConsulting.CanvasNet.VegaLite.VegaLiteLocation.ToString() -> string!
+override DemaConsulting.CanvasNet.VegaLite.VegaLiteUnsupportedFeature.ToString() -> string!
+static DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.Open(System.IO.Stream! stream, DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions? options = null) -> DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument!
+static DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.Open(string! path, DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions? options = null) -> DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument!
+static DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument.Parse(string! json, DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions? options = null) -> DemaConsulting.CanvasNet.VegaLite.VegaLiteDocument!
+static DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits.Default.get -> DemaConsulting.CanvasNet.VegaLite.VegaLiteLimits!
