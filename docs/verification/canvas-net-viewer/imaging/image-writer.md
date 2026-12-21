@@ -71,7 +71,23 @@ fails the removal of the backup (after every output was published) and of the te
 the first, the call fails with `output-write-failed`, its message says the outputs were written and names the one
 backup, the new image is in place and the backup holds the previous content; in the second, the error keeps the move
 failure as its cause and message, adds that the temporary file could not be removed and names it, the file is still
-there, and the old output is intact.
+there, and the old output is intact. The message of each names the reason the removal failed, in parentheses after the
+file.
+
+**ImageWriter_Write_ReadOnlyOutput_IsRefusedAndNothingChanges**, **ImageWriter_CheckTarget_ReadOnlyOutput_IsRefused**,
+**ImageWriter_PublishAll_ReadOnlyTarget_TouchesNothing**,
+**ImageRenderer_Execute_ReadOnlyOutput_IsRefusedAndNothingChanges**,
+**SvgFlattener_Execute_ReadOnlyOutput_IsRefusedAndNothingChanges**, and
+**MontageBuilder_Execute_ReadOnlyOutput_IsRefusedAndNothingChanges**: an existing output that is read-only (the
+read-only attribute; on Linux and macOS the same call removes every write permission, and the scenario skips itself
+where the user can write anyway, as root) is refused with `output-write-failed` and a message that says the existing
+file is read-only; the content and the read-only state are unchanged and the folder holds only the files it held before
+(no backup, no temporary file). This is checked for PNG, JPEG, BMP, and TIFF through `Write`, for the check a command
+runs before it loads anything (`CheckTarget` and `CheckTargets`; with no-clobber the existing output is still
+`output-exists`), for a render to PNG and to SVG, for a flatten, and for a contact sheet as PNG and as SVG. With two
+staged outputs, the second over a read-only file, `PublishAll` renames and moves nothing (the test seam sees no backup
+or move step), so the first target keeps its content too. After the read-only state is cleared the same write replaces
+the output. No clock is used.
 
 **ImageWriter_Write_NoClobberAndExistingOutput_ThrowsOutputExistsAndKeepsFile** and
 **ImageWriter_Write_NoClobberAndNewOutput_WritesFile**: no-clobber refuses an existing file, leaves it untouched and

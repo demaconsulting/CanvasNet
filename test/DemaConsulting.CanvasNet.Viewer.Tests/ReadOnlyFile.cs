@@ -27,22 +27,44 @@ internal sealed class ReadOnlyFile : IDisposable
     public static ReadOnlyFile Create(string path)
     {
         var readOnly = new ReadOnlyFile(path);
-        if (!OperatingSystem.IsWindows())
+        bool enforced;
+        try
         {
-            // A process running as root may write a file without write permission: the scenario cannot be tested
-            try
-            {
-                using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
-                readOnly.Dispose();
-                Assert.Skip("The permissions of a file are not enforced for this user.");
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // Enforced, as the scenario needs
-            }
+            // Windows enforces the attribute. Elsewhere a process running as root may write a file without write
+            // permission, and then the scenario cannot be tested
+            enforced = OperatingSystem.IsWindows() || !CanWrite(path);
+        }
+        catch
+        {
+            readOnly.Dispose();
+            throw;
+        }
+
+        if (!enforced)
+        {
+            readOnly.Dispose();
+            Assert.Skip("The permissions of a file are not enforced for this user.");
         }
 
         return readOnly;
+    }
+
+    /// <summary>
+    ///     Tells whether the operating system lets the current user open a file for writing (nothing is changed).
+    /// </summary>
+    /// <param name="path">The full path of an existing file.</param>
+    /// <returns><see langword="true"/> when the file can be opened for writing.</returns>
+    private static bool CanWrite(string path)
+    {
+        try
+        {
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

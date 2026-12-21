@@ -37,7 +37,10 @@ escape.
 **ReadInput(file)**: the bytes of the file, or all of standard input read as raw bytes from
 `Console.OpenStandardInput()`, never through the console's text encoding, which would corrupt non-ASCII text.
 
-**WriteOutput(context, file, bytes)**: writes the bytes to the file with FileScope's `Scope.WriteFile` (a trusted
+**WriteOutput(context, file, bytes)**: first refuses an existing read-only file (`OutputFiles.RefuseReadOnly`: the
+read-only attribute, or an open for write that the operating system refuses on Linux and macOS, where the file's own
+permission does not stop a rename over it) with `output-write-failed`, the same check the shim gets in
+`PandocFilterShim.Write`; it then writes the bytes to the file with FileScope's `Scope.WriteFile` (a trusted
 scope: the folders of the file are created when missing, and the file is replaced atomically, so a reader sees the old
 file or the complete new one and a failure keeps the old content), or as raw bytes to `Console.OpenStandardOutput()`
 unless `--silent` is given. Nothing is written unless the run succeeded.

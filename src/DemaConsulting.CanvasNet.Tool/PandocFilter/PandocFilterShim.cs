@@ -136,9 +136,12 @@ internal static class PandocFilterShim
     /// <summary>
     ///     Writes the shim (<see cref="Bytes"/>) to a file, byte for byte.
     /// </summary>
-    /// <param name="path">The file; its folder is created, and an existing file is replaced.</param>
+    /// <param name="path">The file; its folder is created, and an existing file is replaced unless it is read-only.</param>
     /// <returns>The number of bytes written.</returns>
-    /// <exception cref="ToolException">Thrown with <see cref="ErrorCodes.OutputWriteFailed"/> when the file cannot be written.</exception>
+    /// <exception cref="ToolException">
+    ///     Thrown with <see cref="ErrorCodes.OutputWriteFailed"/> when the file cannot be written, or when it exists and is
+    ///     read-only (it is then left as it was).
+    /// </exception>
     /// <remarks>
     ///     FileScope writes the shim through a temporary file in the same folder and renames it into place in one step
     ///     (creating the folder, and replacing an existing file or link as a name), so a Pandoc run that starts meanwhile
@@ -146,6 +149,7 @@ internal static class PandocFilterShim
     /// </remarks>
     internal static int Write(string path)
     {
+        OutputFiles.RefuseReadOnly(path, ErrorCodes.OutputWriteFailed, $"Could not write the shim to '{path}': ");
         var bytes = Bytes;
         try
         {

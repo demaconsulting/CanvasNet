@@ -68,6 +68,12 @@ build, the commit keeps its content and removes the partial file; when the parti
 the target, the commit throws `ToolException` with the code `pandoc-filter-error` and the given message
 `could not write x`.
 
+**PictureCache_ReadOnlyCacheFile_IsNeverReplacedAndLeavesNothingBehind**: a text file and a picture of the cache that
+are read-only are never replaced: `WriteTextAtomically` over the text keeps it (a file that is there is not written
+again), and `Commit` of a partial picture over the read-only picture loses to it, removes the partial file and does not
+throw. Both files keep their content, the picture is still read-only, and the folder holds only the two cache files. The
+attributes are cleared by the test at the end so the temporary folder can be deleted; no clock is used.
+
 **PictureCache_Commit_LostRaceAndPartialCannotBeRemoved_ThrowsAndNamesThePartial** and
 **PictureCache_Delete_FileCannotBeRemoved_ThrowsAndRemovePartialSaysSo**: a partial file that cannot be removed (an
 exclusive open handle on Windows, a read-only folder elsewhere; skipped where permissions are not enforced) fails the

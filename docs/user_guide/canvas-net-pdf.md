@@ -281,8 +281,8 @@ reproduce the pre-`PdfRenderOptions` fully transparent background, pass
   this library's own readers cannot read (an image, color space, function, shading, pattern, embedded font program or
   soft mask) does **not** throw, and neither does malformed content that PdfKit tolerates - a bad operator or operand
   list, an undefined font or XObject name, a damaged filter stream, a malformed font dictionary, a self-referencing
-  form: the defective part is skipped and the rest of the page is rendered.: Thrown when called after `Dispose()` has
-  been called.
+  form: the defective part is skipped and the rest of the page is rendered.
+- `ObjectDisposedException`: Thrown when called after `Dispose()` has been called.
 
 ##### PdfDocument.Render(int pageIndex, float dpi, PdfRenderOptions? options = null)
 

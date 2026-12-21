@@ -811,9 +811,10 @@ public static class ImageWriter
         try
         {
             using var scope = Scope.Trusted();
-            if (!scope.TryDelete(path, out var decision) && !decision.IsAllowed)
+            // FileScope's PathDecision (not FileAccessDecision): its Message is the one-line reason of a refusal
+            if (!scope.TryDelete(path, out var refusal) && !refusal.IsAllowed)
             {
-                reason = decision.Message;
+                reason = refusal.Message;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PathException or PathAccessException)

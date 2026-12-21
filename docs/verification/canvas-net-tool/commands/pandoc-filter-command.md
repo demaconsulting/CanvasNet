@@ -60,3 +60,15 @@ levels deep is written after its folders are created.
 **PandocFilterCommand_Run_OutputFolderIsAFile_IsOutputWriteFailed**: an output file whose folder is an existing file is
 reported as `Error: output-write-failed: The output file '...' cannot be written: ...` with a single `Error:`
 prefix, exit code 1, and no output file.
+
+**PandocFilterCommand_Run_ReadOnlyOutput_IsOutputWriteFailedAndKept**: an existing output file that is read-only is
+reported as `Error: output-write-failed: The output file '...' cannot be written: the existing file is read-only. ...`,
+exit code 1, nothing on standard output; the file keeps its content and the folder holds only the input and that file
+(no temporary file). The tool checks the file itself (the read-only attribute, and an open for write that the operating
+system refuses on Linux and macOS) because the atomic replacement renames a new file over the old one, which only the
+permission of the folder prevents there. The scenario skips itself where the user can write a file without write
+permission (root).
+
+**PandocFilterCommand_Run_WriteShimOverReadOnlyFile_IsOutputWriteFailedAndKept**: `--write-shim` over a read-only file
+is refused the same way (`output-write-failed`, the existing file is read-only), the old shim is unchanged and no
+temporary file is left.

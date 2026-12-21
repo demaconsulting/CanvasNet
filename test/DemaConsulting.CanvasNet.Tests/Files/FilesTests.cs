@@ -36,6 +36,7 @@ public partial class FilesTests
         ["DemaConsulting.CanvasNet.Svg/SvgCodec.cs"] = "Load and Save of a file the caller names.",
         ["DemaConsulting.CanvasNet.Svg/Model/SvgDocument.cs"] = "Load of the SVG file the caller names; the reader never resolves a link of the document.",
         ["DemaConsulting.CanvasNet.Tool/Commands/PandocFilterCommand.cs"] = "The --input document the caller names.",
+        ["DemaConsulting.CanvasNet.Tool/OutputFiles.cs"] = "Probes the output the caller names for write permission; reads no referenced file.",
         ["DemaConsulting.CanvasNet.Tool/Validation.cs"] = "The tool's own self-validation files.",
         ["DemaConsulting.CanvasNet.VegaLite/VegaLiteDocument.cs"] = "Open of the top-level document the caller names.",
         ["DemaConsulting.CanvasNet.Viewer/Imaging/ImageWriter.cs"] = "Probes the output the caller names for write permission; reads no referenced file.",
