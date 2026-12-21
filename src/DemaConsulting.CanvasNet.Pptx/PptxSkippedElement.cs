@@ -11,7 +11,11 @@ namespace DemaConsulting.CanvasNet.Pptx;
 /// </remarks>
 /// <param name="SlideIndex">The zero-based index of the slide being rendered.</param>
 /// <param name="ShapeId">The element's <c>id</c> from its <c>&lt;p:cNvPr&gt;</c>, or <see langword="null"/> when it has none.</param>
-/// <param name="Name">The element's <c>name</c> from its <c>&lt;p:cNvPr&gt;</c>, or <see langword="null"/> when it has none.</param>
+/// <param name="Name">
+///     The element's <c>name</c> from its <c>&lt;p:cNvPr&gt;</c>, or <see langword="null"/> when it has none. This is
+///     text from the presentation file, controlled by whoever wrote the document: treat it as <b>untrusted</b> and
+///     escape or encode it before it reaches HTML, a log, a command, or a path.
+/// </param>
 /// <param name="Kind">The kind of element.</param>
 /// <param name="Frame">
 ///     The element's frame in slide coordinates (see <see cref="PptxFrameEmu"/>), or <see langword="null"/> when
@@ -26,10 +30,10 @@ namespace DemaConsulting.CanvasNet.Pptx;
 /// </param>
 /// <param name="Feature">
 ///     A short, stable, machine-matchable code for the cause: <see cref="PptxUnsupportedFeatureException.Feature"/>
-///     when <paramref name="Exception"/> carries one (for example <c>"pptx-preset-geometry"</c>); otherwise
-///     <c>"pptx-invalid-data"</c> for malformed data, <c>"pptx-image-feature"</c> for an image feature a codec
-///     does not support, <c>"pptx-chart-feature"</c> for an unsupported chart feature, or
-///     <c>"pptx-unsupported-feature"</c> for an unsupported feature with no code of its own.
+///     when <paramref name="Exception"/> carries one, otherwise a code the renderer assigns (for malformed data, an
+///     image or chart feature that is not supported, or an unsupported feature with no code of its own). The complete
+///     list of the codes that <see cref="PptxRenderOptions.OnElementSkipped"/> can report is the table in the section
+///     "PPTX Skipped Elements" of the PPTX user guide (<c>docs/user_guide/canvas-net-pptx.md</c>); it is the only list.
 /// </param>
 public sealed record PptxSkippedElement(
     int SlideIndex,

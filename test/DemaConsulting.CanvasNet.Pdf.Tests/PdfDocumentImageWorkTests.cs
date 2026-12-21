@@ -66,6 +66,11 @@ public class PdfDocumentImageWorkTests
         Assert.Equal(10_000 + 64, work);
         var exception = Assert.Throws<InvalidDataException>(() => RenderWith(pdf, d => d.MaxImageWork = 5_000));
         Assert.Contains("image work units", exception.Message);
+
+        // The spent limit is told from unreadable content by the public type of the inner exception
+        var limit = Assert.IsType<PdfRenderLimitException>(exception.InnerException);
+        Assert.Equal(PdfRenderLimitException.LimitCode, limit.Code);
+        Assert.Equal("pdf-render-limit-exceeded", limit.Code);
     }
 
     /// <summary>Proves that a stencil wholly outside the page is neither charged nor decoded.</summary>

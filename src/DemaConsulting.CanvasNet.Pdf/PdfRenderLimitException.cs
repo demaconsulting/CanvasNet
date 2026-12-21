@@ -16,13 +16,30 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         skip site untouched.
 ///     </para>
 ///     <para>
-///         The type is internal and never reaches a caller: <c>PdfDocument.Render</c> converts it to the documented
-///         <see cref="InvalidDataException"/> (keeping this exception as the inner exception) at the public
-///         boundary, so the exception contract is unchanged.
+///         <b>Where a caller sees it.</b> <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> (and so
+///         <see cref="PdfDocument.Render(int, float, PdfRenderOptions?)"/> and <see cref="PdfImageSource"/>) converts it to
+///         the documented <see cref="InvalidDataException"/> at the public boundary, so the exception contract of
+///         those methods is <c>InvalidDataException</c>; this exception is that exception's
+///         <see cref="Exception.InnerException"/>. A caller that must tell a spent resource limit from unreadable
+///         content tests <c>exception.InnerException is PdfRenderLimitException</c> (or reads
+///         <see cref="Code"/>) instead of matching a type name or the message text.
 ///     </para>
 /// </remarks>
-internal sealed class PdfRenderLimitException : InvalidOperationException
+public sealed class PdfRenderLimitException : InvalidOperationException
 {
+    /// <summary>
+    ///     The stable, machine-matchable code of this kind of failure.
+    /// </summary>
+    public const string LimitCode = "pdf-render-limit-exceeded";
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="PdfRenderLimitException"/> class with a default message.
+    /// </summary>
+    public PdfRenderLimitException()
+        : base("A resource limit of the PDF render was exhausted.")
+    {
+    }
+
     /// <summary>
     ///     Initializes a new instance of the <see cref="PdfRenderLimitException"/> class.
     /// </summary>
@@ -42,4 +59,12 @@ internal sealed class PdfRenderLimitException : InvalidOperationException
         : base(message, innerException)
     {
     }
+
+    /// <summary>
+    ///     Gets the stable machine-readable code of this kind of failure, <see cref="LimitCode"/>.
+    /// </summary>
+    /// <remarks>
+    ///     The code is constant for the type; it lets a caller branch on one identifier instead of on the message text.
+    /// </remarks>
+    public string Code { get; } = LimitCode;
 }

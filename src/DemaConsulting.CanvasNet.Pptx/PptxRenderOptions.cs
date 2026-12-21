@@ -91,9 +91,14 @@ public sealed class PptxRenderOptions
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         An element of the slide's layout or master that is skipped is reported on every render of a
-    ///         slide that uses it (see <see cref="PptxSkippedElement.Source"/>), because each render is
-    ///         independent. A placeholder of a layout or master is never drawn and so is never reported.
+    ///         An element of the slide's layout or master that is skipped is reported <b>again on every slide that uses
+    ///         it</b>, and on every render of such a slide (see <see cref="PptxSkippedElement.Source"/>), because each
+    ///         render is independent. A placeholder of a layout or master is never drawn and so is never reported.
+    ///     </para>
+    ///     <para>
+    ///         The codes of <see cref="PptxSkippedElement.Feature"/> are listed in one place, the section "PPTX Skipped
+    ///         Elements" of the PPTX user guide (<c>docs/user_guide/canvas-net-pptx.md</c>). The
+    ///         <see cref="PptxSkippedElement.Name"/> is document-controlled text: treat it as untrusted.
     ///     </para>
     ///     <para>
     ///         The callback also receives the note recorded when an SVG picture is drawn from its raster

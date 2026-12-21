@@ -329,7 +329,10 @@ public sealed partial class PdfDocument : IDisposable
     ///     Thrown when a content resource limit is exhausted (more operations, glyphs, images, shadings or path
     ///     segments than the interpreter allows across the page and its nested content, graphics states, forms or
     ///     soft masks nested too deeply, or a stream that decodes beyond the decoded-size bound), or when PdfKit
-    ///     cannot interpret the page at all. Malformed content that PdfKit tolerates, and an object this class's
+    ///     cannot interpret the page at all. For an exhausted limit the <see cref="Exception.InnerException"/> is a
+    ///     <see cref="PdfRenderLimitException"/> (with <see cref="PdfRenderLimitException.Code"/>
+    ///     <c>pdf-render-limit-exceeded</c>), which lets a caller tell a spent limit from a document that cannot be
+    ///     read. Malformed content that PdfKit tolerates, and an object this class's
     ///     own readers cannot read (an image, font, color space, function, shading, pattern or soft mask), do not
     ///     throw: that object is skipped and the rest of the page is painted (see the class remarks).
     /// </exception>
@@ -392,18 +395,24 @@ public sealed partial class PdfDocument : IDisposable
     ///     ratio.
     /// </summary>
     /// <remarks>
-    ///     A convenience wrapper over <see cref="Render(int, int, int, PdfRenderOptions?)"/> for the common case of
-    ///     wanting undistorted, uniformly-scaled output: this overload reads the page's
-    ///     rotation-adjusted <see cref="PdfPageInfo.Width"/>/<see cref="PdfPageInfo.Height"/> (in
-    ///     points, 1/72 inch) via <see cref="GetPageInfo"/>, scales both by <paramref name="dpi"/>
-    ///     / 72, and rounds to the nearest pixel before delegating to
-    ///     <see cref="Render(int, int, int, PdfRenderOptions?)"/>. When the longer side would exceed
-    ///     <see cref="Surface.MaxDimension"/> pixels, both sides are reduced by the same factor so that the longer
-    ///     side is exactly <see cref="Surface.MaxDimension"/> and the aspect ratio is kept; the dimensions of the
-    ///     returned surface therefore show the scale that was actually used. A side is never less than one pixel.
-    ///     Callers needing independent X/Y scaling (for
-    ///     example, non-square pixels, or a specific pixel size regardless of aspect ratio) should
-    ///     call <see cref="Render(int, int, int, PdfRenderOptions?)"/> directly instead.
+    ///     <para>
+    ///         A convenience wrapper over <see cref="Render(int, int, int, PdfRenderOptions?)"/> for the common case of
+    ///         wanting undistorted, uniformly-scaled output. The size of the surface is exactly this: with
+    ///         <c>W</c> and <c>H</c> the rotation-adjusted <see cref="PdfPageInfo.Width"/> and
+    ///         <see cref="PdfPageInfo.Height"/> (in points, 1/72 inch) read via <see cref="GetPageInfo"/>, and
+    ///         <c>M</c> = <see cref="Surface.MaxDimension"/>, let <c>w = W * dpi / 72</c>, <c>h = H * dpi / 72</c> and
+    ///         <c>longest = max(w, h)</c>. When <c>longest &gt; M</c>, both are multiplied by <c>M / longest</c>, so the
+    ///         longer side is exactly <c>M</c> pixels and the aspect ratio is kept. The final size is
+    ///         <c>width = clamp(round(w), 1, M)</c> and <c>height = clamp(round(h), 1, M)</c>, where <c>round</c> rounds
+    ///         to the nearest integer and a half rounds away from zero. A side is therefore never less than one pixel
+    ///         (a very thin page gets a one-pixel short side). The dimensions of the returned surface show the scale
+    ///         that was actually used; a page too large for the resolution never throws.
+    ///     </para>
+    ///     <para>
+    ///         Callers needing independent X/Y scaling (for example, non-square pixels, or a specific pixel size
+    ///         regardless of aspect ratio) should call <see cref="Render(int, int, int, PdfRenderOptions?)"/>
+    ///         directly instead.
+    ///     </para>
     /// </remarks>
     /// <param name="pageIndex">The zero-based index of the page to render.</param>
     /// <param name="dpi">The resolution to render at, in dots (pixels) per inch.</param>
@@ -426,7 +435,8 @@ public sealed partial class PdfDocument : IDisposable
     ///     for the resolution never throws: see the remarks.
     /// </exception>
     /// <exception cref="System.IO.InvalidDataException">
-    ///     See <see cref="Render(int, int, int, PdfRenderOptions?)"/>.
+    ///     See <see cref="Render(int, int, int, PdfRenderOptions?)"/>: a spent resource limit is an
+    ///     <see cref="System.IO.InvalidDataException"/> whose inner exception is a <see cref="PdfRenderLimitException"/>.
     /// </exception>
     /// <exception cref="ObjectDisposedException">Thrown when this document has been disposed.</exception>
     public Surface Render(int pageIndex, float dpi, PdfRenderOptions? options = null)

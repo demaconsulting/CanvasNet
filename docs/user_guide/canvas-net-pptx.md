@@ -73,10 +73,9 @@ the defaults):
 - `OnElementSkipped`: See *Skipped Elements* and the SVG section below.
 - `PreferSvgPictures`: See the SVG pictures section below (`true` by default).
 
-`PptxUnsupportedFeatureException` is an `IOException` whose `Feature` property carries a stable token
-such as `pptx-image-link`, `pptx-image-format`, `pptx-pattern-fill`, `pptx-preset-geometry` or
-`pptx-gradient-path`. A chart that cannot be rendered is reported as `pptx-chart-` followed by the
-chart feature token.
+`PptxUnsupportedFeatureException` is an `IOException` whose `Feature` property carries a stable token; the tokens that
+`OnElementSkipped` reports are listed once, in the table of *PPTX Skipped Elements* below. A chart that cannot be
+rendered is reported as `pptx-chart-` followed by the chart feature token.
 
 ### PPTX Skipped Elements
 
@@ -104,12 +103,34 @@ each skipped element:
 - `Source`: A `PptxSourcePart`: `Slide`, `Layout` or `Master`.
 - `Exception`: The `PptxUnsupportedFeatureException` (unsupported feature) or `InvalidDataException` (or image
   decoder exception) that describes the cause.
-- `Feature`: A stable code: the exception's `Feature` (for example `pptx-preset-geometry`,
-  `pptx-gradient-path`, `pptx-image-metafile`, `pptx-graphic-frame-kind`), or `pptx-invalid-data` for malformed
-  data, `pptx-image-feature` for an image feature a codec does not support.
+- `Feature`: A stable code for the cause; the complete list is the table below.
+- `Name` is text taken from the presentation file, so it is controlled by whoever wrote the document. Treat it as
+  **untrusted**: escape or encode it before it goes into HTML, a log line, a command, or a path, and do not rely on its
+  length or content.
 
-An element of a layout or master is reported on every render of a slide that uses it; a placeholder of a
-layout or master is never drawn and never reported.
+The `Feature` codes that `OnElementSkipped` can report are these, and this table is the only list:
+
+| `Feature` | Reported when |
+| --- | --- |
+| `pptx-preset-geometry` | A shape uses a preset geometry the library does not implement. |
+| `pptx-gradient-path` | A fill is a radial or path gradient. |
+| `pptx-pattern-fill` | A fill is a pattern fill with a preset the library does not implement. |
+| `pptx-picture-fill` | A fill is a picture fill (`<a:blipFill>` as a shape fill). |
+| `pptx-color-kind` | A color is defined in a kind the library does not implement (a preset color). |
+| `pptx-image-link` | A picture has only an external link and no embedded image. |
+| `pptx-image-format` | A picture's media part is not a raster format the library decodes. |
+| `pptx-image-metafile` | A picture is an EMF/WMF vector metafile (a known gap). |
+| `pptx-graphic-frame-kind` | A graphic frame (OLE object, SmartArt) has no fallback to draw. |
+| `pptx-chart-` + the chart feature | A chart that cannot be rendered; the suffix names the chart feature. |
+| `pptx-chart-feature` | An unsupported chart feature that carries no token of its own. |
+| `pptx-image-feature` | An image feature a codec does not support. |
+| `pptx-invalid-data` | The element's data is malformed (a bad guide reference, an undecodable image). |
+| `pptx-unsupported-feature` | An unsupported feature that carries no code of its own. |
+| `pptx-svg-picture-fallback` | Not a skip: an SVG picture was drawn from its PNG fallback (see PPTX SVG Pictures). |
+
+An element of a layout or master is reported **again on every slide that uses it**, and on every render of that slide,
+because each render is independent: a deck whose layout holds one unsupported element reports it once per slide. A
+placeholder of a layout or master is never drawn and never reported.
 
 To make `Render` fail instead, set `PptxRenderOptions.StrictUnsupportedElements = true`: the first such element
 makes it throw its exception, as before this option existed. Some failures are never contained, in either mode:

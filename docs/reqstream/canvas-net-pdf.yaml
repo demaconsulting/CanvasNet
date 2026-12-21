@@ -616,6 +616,7 @@ sections:
           - CanvasNetPdf-PdfDocument-InlineImageMalformed
           - CanvasNetPdf-PdfDocument-InlineImageWorkLimit
           - CanvasNetPdf-PdfDocument-StencilRegionBound
+          - CanvasNetPdf-PdfDocument-RenderLimitException
           - CanvasNetPdf-PdfDocument-ImageColorKeyMask
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskSoftMaskPrecedence

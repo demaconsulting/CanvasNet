@@ -62,9 +62,10 @@ caller typically renders several pages of the same document.
   distinct note once and holds at most 100, besides the first `Unsupported` note, which is kept even when the list is
   full so a strict `PdfImageSource` request still stops at it. It is read through `InternalsVisibleTo` (the test project
   and the viewer assembly, whose PDF page source reports the notes as diagnostics) and by `PdfImageSource`;
-  `PdfDocument` has no public diagnostics API. `PdfRenderLimitException` (internal) marks a limit raised inside the
-  adapter so that the skip sites, which catch only reader failures, let it through to `Render`, which reports it as a
-  plain `InvalidDataException`.
+  `PdfDocument` has no public diagnostics API. `PdfRenderLimitException` (public, sealed, with the stable `Code`
+  `pdf-render-limit-exceeded`) marks a limit raised inside the adapter so that the skip sites, which catch only reader
+  failures, let it through to `Render`, which reports it as an `InvalidDataException` whose `InnerException` is the
+  `PdfRenderLimitException`, so a caller can tell a spent limit from unreadable content by type.
 - **Render state** (`PdfDocument.Paint.cs`, `PdfDocument.GraphicsState.cs`) — the destination surface, the current
   resources, the page's initial transformation matrix (pattern matrices are anchored to it), the adapter-owned clip
   stack, the current paint state mirrored from PdfKit's graphics state (colors, opacities, blend mode, soft mask,
