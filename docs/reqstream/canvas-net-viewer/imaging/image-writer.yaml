@@ -106,6 +106,28 @@ sections:
           - ImageWriter_Write_NoClobberAndExistingOutput_ThrowsOutputExistsAndKeepsFile
           - ImageWriter_Write_NoClobberAndNewOutput_WritesFile
 
+      - id: CanvasNetViewer-Imaging-ImageWriter-ReadOnlyOutput
+        title: >-
+          The ImageWriter class shall refuse an existing output that is read-only (the read-only attribute, or on Linux
+          and macOS no write permission for the user) with the error code output-write-failed and a message that says
+          the existing file is read-only, before anything is touched: the check applies to the single write, to the
+          check a command runs before it loads anything, and to the publish of several staged outputs (render, flatten,
+          and montage), which renames no target, leaves the content of every target unchanged, and leaves no backup or
+          temporary file. When a backup or a temporary file cannot be removed, the message names the file and the
+          reason.
+        justification: |
+          A read-only file is the owner's statement that it must not change. Replacing it by renaming a complete file
+          over it (the atomic write) would silently ignore that statement and leave a read-only backup behind that
+          cannot be deleted, so the output is refused up front, as it was before outputs were written atomically.
+        tests:
+          - ImageWriter_Write_ReadOnlyOutput_IsRefusedAndNothingChanges
+          - ImageWriter_CheckTarget_ReadOnlyOutput_IsRefused
+          - ImageWriter_PublishAll_ReadOnlyTarget_TouchesNothing
+          - ImageRenderer_Execute_ReadOnlyOutput_IsRefusedAndNothingChanges
+          - SvgFlattener_Execute_ReadOnlyOutput_IsRefusedAndNothingChanges
+          - MontageBuilder_Execute_ReadOnlyOutput_IsRefusedAndNothingChanges
+          - ImageWriter_PublishAll_BackupCannotBeRemoved_IsReportedAndTheOutputsStayPublished
+
       - id: CanvasNetViewer-Imaging-ImageWriter-SamePath
         title: >-
           The ImageWriter class shall refuse an output that is the same file as the input (identical

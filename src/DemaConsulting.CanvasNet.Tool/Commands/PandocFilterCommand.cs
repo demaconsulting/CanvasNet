@@ -212,7 +212,10 @@ internal sealed class PandocFilterCommand : ICommand
     /// <param name="context">The context, for <c>--silent</c>.</param>
     /// <param name="file">The file, or <see langword="null"/> for standard output.</param>
     /// <param name="bytes">The document.</param>
-    /// <exception cref="ToolException">Thrown with <see cref="ErrorCodes.OutputWriteFailed"/> when the file cannot be written.</exception>
+    /// <exception cref="ToolException">
+    ///     Thrown with <see cref="ErrorCodes.OutputWriteFailed"/> when the file cannot be written, or when it exists and is
+    ///     read-only (it is then left as it was).
+    /// </exception>
     private static void WriteOutput(Context context, string? file, byte[] bytes)
     {
         if (file == null)
@@ -226,6 +229,10 @@ internal sealed class PandocFilterCommand : ICommand
 
             return;
         }
+
+        // A read-only output is refused before anything is written: the atomic replacement below would otherwise rename
+        // over it (a rename needs the permission of the folder, not of the file)
+        OutputFiles.RefuseReadOnly(file, ErrorCodes.OutputWriteFailed, $"The output file '{file}' cannot be written: ");
 
         try
         {

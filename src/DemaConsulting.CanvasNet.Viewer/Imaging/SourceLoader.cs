@@ -86,16 +86,22 @@ public static partial class SourceLoader
     ///     Reads the facts about a file without rendering it, reading the files it references (the data files a chart is
     ///     measured with) under a file-access policy.
     /// </summary>
-    /// <param name="path">The path of the file. The file itself is the caller's choice and is not judged by the policy.</param>
+    /// <param name="path">
+    ///     The path of the file. The file itself is the caller's choice: it is used as given and is not judged or confined by
+    ///     the policy, which applies to the files it references.
+    /// </param>
     /// <param name="fileAccess">
     ///     The policy that decides which referenced files may be read; the facts carry it
-    ///     (<see cref="SourceInfo.FileAccess"/>), and every operation given them must use this same instance.
+    ///     (<see cref="SourceInfo.FileAccess"/>). Pass the same policy instance to the later render
+    ///     (<c>RenderRequest.Source.FileAccess</c> and the same for every other operation given these facts): a render
+    ///     given facts probed under another policy fails with code <c>usage-error</c>.
     /// </param>
     /// <returns>The facts; for a document they include every page.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="ViewerException">
     ///     Thrown for the failures of <see cref="Probe(string)"/>, and with code <c>file-access-denied</c> when the
-    ///     policy denies a file the probe has to read.
+    ///     policy denies a file the probe has to read. The later render of these facts fails with code <c>usage-error</c>
+    ///     when its <c>Source.FileAccess</c> is not the same policy.
     /// </exception>
     public static SourceInfo Probe(string path, FileAccessPolicy fileAccess)
     {

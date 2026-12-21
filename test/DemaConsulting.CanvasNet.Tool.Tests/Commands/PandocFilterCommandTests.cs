@@ -166,6 +166,58 @@ public class PandocFilterCommandTests
     }
 
     /// <summary>
+    ///     Test that an existing read-only output file is refused with <c>output-write-failed</c> and left as it was, with
+    ///     no temporary file next to it. Skips where permissions are not enforced for the user (root on Linux).
+    /// </summary>
+    [Fact]
+    public void PandocFilterCommand_Run_ReadOnlyOutput_IsOutputWriteFailedAndKept()
+    {
+        // Arrange: a document without pictures and a read-only output file
+        using var directory = new TempDirectory();
+        var input = directory.Combine("doc.json");
+        var output = directory.Combine("out.json");
+        File.WriteAllBytes(input, PandocDoc.Document(PandocDoc.Para("""{"t":"Str","c":"Text"}""")));
+        File.WriteAllText(output, "old content");
+
+        // Act
+        using var readOnly = ReadOnlyFile.Create(output);
+        var (code, stdOut, stdErr) = ToolHost.Invoke(
+            "pandoc-filter", "--protocol", "1", "--filter-path", directory.Combine("filters", "canvasnet.lua"), "--format", "html5",
+            "--resource-path", directory.Path, "--jobs", "1", "--input", input, "--output", output);
+
+        // Assert: exit code 1 and the stable code, the file as it was, and nothing else new in the folder
+        Assert.Equal(1, code);
+        Assert.Equal(string.Empty, stdOut);
+        Assert.StartsWith($"Error: output-write-failed: The output file '{output}' cannot be written: the existing file is read-only.", stdErr, StringComparison.Ordinal);
+        Assert.Equal("old content", File.ReadAllText(output));
+        Assert.Equal(["doc.json", "out.json"], Directory.GetFileSystemEntries(directory.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    /// <summary>
+    ///     Test that <c>--write-shim</c> refuses an existing read-only shim file with <c>output-write-failed</c> and leaves
+    ///     it as it was, with no temporary file next to it. Skips where permissions are not enforced for the user.
+    /// </summary>
+    [Fact]
+    public void PandocFilterCommand_Run_WriteShimOverReadOnlyFile_IsOutputWriteFailedAndKept()
+    {
+        // Arrange: a read-only file where the shim goes
+        using var directory = new TempDirectory();
+        var shim = directory.Combine("canvasnet.lua");
+        File.WriteAllText(shim, "old shim");
+
+        // Act
+        using var readOnly = ReadOnlyFile.Create(shim);
+        var (code, _, stdErr) = ToolHost.Invoke("pandoc-filter", "--write-shim", shim);
+
+        // Assert
+        Assert.Equal(1, code);
+        Assert.Contains("output-write-failed", stdErr, StringComparison.Ordinal);
+        Assert.Contains("the existing file is read-only", stdErr, StringComparison.Ordinal);
+        Assert.Equal("old shim", File.ReadAllText(shim));
+        Assert.Equal(["canvasnet.lua"], Directory.GetFileSystemEntries(directory.Path).Select(Path.GetFileName).ToArray());
+    }
+
+    /// <summary>
     ///     Test that a failure of the filter is the JSON failure document with the filter's code and message, and that no
     ///     output is written.
     /// </summary>

@@ -478,7 +478,10 @@ it is a `ViewerException` with the code `file-access-denied`. A denied include o
 fails with `file-access-denied`. The `Imaging` operations carry the policy in `SourceOptions.FileAccess`,
 `FlattenRequest.FileAccess`, and `MontageRequest.FileAccess`, and `SourceLoader.Probe(path, policy)` and
 `SourceLoader.Probe(input, policy)` apply it to the files a probe reads; the overloads without a policy use
-`FileAccessPolicy.AllowAll`. Every resource limit holds whatever the policy.
+`FileAccessPolicy.AllowAll`. A probe's facts carry the policy it was made under, so pass the same policy to the render
+(`SourceOptions.FileAccess`, and the same for `FlattenRequest` and `MontageRequest`): a render given facts probed under
+another policy fails with `usage-error`. The policy confines the files a document references; the file you name and the
+outputs are used as given. Every resource limit holds whatever the policy.
 
 To render page 2 of a PDF document at 192 dpi, over light gray, in memory:
 

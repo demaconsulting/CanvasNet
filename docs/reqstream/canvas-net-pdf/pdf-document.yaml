@@ -2567,6 +2567,19 @@ sections:
               - PdfDocument_Images_StencilPaintedInBands_MatchesPaintingAtOnce
               - PdfDocument_Images_RotatedStencilPaintedInBands_DiffersOnlyByRoundingNoise
 
+          - id: CanvasNetPdf-PdfDocument-RenderLimitException
+            title: >-
+              The PdfDocument class shall report a spent render resource limit as an InvalidDataException whose inner
+              exception is the public, sealed PdfRenderLimitException, which has the standard constructors and the
+              stable code pdf-render-limit-exceeded, so that a caller can tell a spent limit from unreadable content
+              without matching a type name or a message.
+            justification: |
+              The inner exception of a public method is part of what a caller can observe; an internal type there can
+              only be matched by its name.
+            tests:
+              - PdfDocument_Images_MalformedStencilCoveringPage_ChargesRegionBeforeDecoding
+              - PdfRenderLimitException_Constructors_KeepMessageInnerExceptionAndCode
+
           - id: CanvasNetPdf-PdfDocument-JpxDecode
             title: >-
               The PdfDocument class shall decode a bare /Filter /JPXDecode image XObject as a JPEG

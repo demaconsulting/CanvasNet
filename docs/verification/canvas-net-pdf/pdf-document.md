@@ -2290,6 +2290,18 @@ pixels (a limit of 5,000 fails the render before any decode), and a stencil whol
 nor decoded. Painting with the band size forced to 100 pixels gives exactly the pixels of one band for axis-aligned
 placements, and for a rotated one differs by at most one level except on a few hard-edge pixels.
 
+#### CanvasNetPdf-PdfDocument-RenderLimitException: A Spent Limit Is a Public Inner Exception
+
+**Tests**: `PdfDocument_Images_MalformedStencilCoveringPage_ChargesRegionBeforeDecoding`,
+`PdfRenderLimitException_Constructors_KeepMessageInnerExceptionAndCode`
+
+Rendering the malformed stencil that covers the 100 x 100 page with the image work limit at 5,000 fails with
+`InvalidDataException` (as before), and the `InnerException` of that exception is a `PdfRenderLimitException`, a public
+type, whose `Code` is `pdf-render-limit-exceeded` (`PdfRenderLimitException.LimitCode`). The constructor test builds the
+exception with no argument (a default message that names a resource limit), with a message (no inner exception), and
+with a message and an inner exception (kept as given); all three carry the stable code, and the type derives from
+`InvalidOperationException`. The assertions are on types, codes, and text, never on time.
+
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
 
 **Tests**: `PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive`

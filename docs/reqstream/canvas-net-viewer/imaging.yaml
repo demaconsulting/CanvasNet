@@ -98,6 +98,7 @@ sections:
           - CanvasNetViewer-Imaging-ImageWriter-AtomicWrite
           - CanvasNetViewer-Imaging-ImageWriter-Overwrite
           - CanvasNetViewer-Imaging-ImageWriter-PublishAll
+          - CanvasNetViewer-Imaging-ImageWriter-ReadOnlyOutput
           - CanvasNetViewer-Imaging-ImageWriter-SamePath
           - CanvasNetViewer-Imaging-ImageWriter-MultipleTargets
         tests:

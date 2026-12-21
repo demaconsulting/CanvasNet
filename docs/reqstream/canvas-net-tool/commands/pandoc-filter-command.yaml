@@ -81,3 +81,17 @@ sections:
         tests:
           - PandocFilterCommand_Run_OutputInMissingFolder_CreatesFolderAndWritesTheDocument
           - PandocFilterCommand_Run_OutputFolderIsAFile_IsOutputWriteFailed
+
+      - id: CanvasNetTool-Commands-PandocFilterCommand-ReadOnlyOutput
+        title: >-
+          The pandoc-filter command shall refuse an existing output file or shim file that is read-only (the read-only
+          attribute, or on Linux and macOS no write permission for the user) with output-write-failed and a message
+          that says the existing file is read-only, before anything is written, leaving the file and its folder as they
+          were.
+        justification: |
+          The files are replaced by renaming a complete file over them, which neither the attribute nor the permission
+          of the file prevents on Linux and macOS. A read-only file is the owner's statement that it must not change,
+          as it is for the image outputs of the Viewer library.
+        tests:
+          - PandocFilterCommand_Run_ReadOnlyOutput_IsOutputWriteFailedAndKept
+          - PandocFilterCommand_Run_WriteShimOverReadOnlyFile_IsOutputWriteFailedAndKept

@@ -275,11 +275,14 @@ reproduce the pre-`PdfRenderOptions` fully transparent background, pass
   and the limit.
 - `InvalidDataException`: Thrown for an exhausted limit (an operation, glyph, image, shading or path-segment budget
   across the page and its nested content, excessive graphics-state or form nesting, or a decompression bomb) and when
-  PdfKit cannot interpret the page at all. An object this library's own readers cannot read (an image, color space,
-  function, shading, pattern, embedded font program or soft mask) does **not** throw, and neither does malformed content
-  that PdfKit tolerates - a bad operator or operand list, an undefined font or XObject name, a damaged filter stream, a
-  malformed font dictionary, a self-referencing form: the defective part is skipped and the rest of the page is
-  rendered.: Thrown when called after `Dispose()` has been called.
+  PdfKit cannot interpret the page at all. For an exhausted limit the `InnerException` is a `PdfRenderLimitException` (a
+  public, sealed type whose `Code` is `pdf-render-limit-exceeded`), so test
+  `ex.InnerException is PdfRenderLimitException` to tell a spent limit from a document that cannot be read. An object
+  this library's own readers cannot read (an image, color space, function, shading, pattern, embedded font program or
+  soft mask) does **not** throw, and neither does malformed content that PdfKit tolerates - a bad operator or operand
+  list, an undefined font or XObject name, a damaged filter stream, a malformed font dictionary, a self-referencing
+  form: the defective part is skipped and the rest of the page is rendered.
+- `ObjectDisposedException`: Thrown when called after `Dispose()` has been called.
 
 ##### PdfDocument.Render(int pageIndex, float dpi, PdfRenderOptions? options = null)
 
@@ -295,11 +298,15 @@ size - preserving the page's own aspect ratio, unlike the four-argument overload
 independent X/Y scaling (non-square pixels, or an exact pixel size regardless of aspect ratio) is
 needed.
 
-A surface is at most `Surface.MaxDimension` (8192) pixels on a side. When the page at the requested `dpi` is larger
-than that, the scale is reduced uniformly so that the longer side is exactly 8192 pixels and the aspect ratio is kept
-(for example a 4000 x 400 point page at 150 dpi is drawn as 8192 x 819 pixels instead of 8333 x 833), and a side is
-never less than one pixel. The width and height of the returned surface show the scale that was actually used, so
-compare them with `GetPageInfo` when the exact resolution matters.
+A surface is at most `Surface.MaxDimension` (8192) pixels on a side. The size is exactly this. With `W` and `H` the
+rotation-adjusted page width and height in points (`GetPageInfo`), `M` = 8192, `w = W * dpi / 72`, `h = H * dpi / 72`,
+and `longest = max(w, h)`: when `longest > M`, both `w` and `h` are multiplied by `M / longest`, so the page is scaled
+down uniformly, the longer side is exactly 8192 pixels, and the aspect ratio is kept. The final size is
+`width = clamp(round(w), 1, M)` and `height = clamp(round(h), 1, M)`, where `round` rounds to the nearest integer and a
+half rounds away from zero; the short side is therefore at least 1 pixel (a very thin page gets a one-pixel side). For
+example, a 4000 x 400 point page at 150 dpi gives `w = 8333.33` and `h = 833.33`, which are scaled by `8192 / 8333.33`
+to 8192 x 819.2 and rounded to 8192 x 819 pixels. The width and height of the returned surface show the scale that was
+actually used, so compare them with `GetPageInfo` when the exact resolution matters.
 
 **Exceptions:**
 

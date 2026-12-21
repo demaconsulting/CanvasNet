@@ -315,6 +315,7 @@ sections:
           - CanvasNetTool-Commands-PandocFilterCommand-Transform
           - CanvasNetTool-Commands-PandocFilterCommand-Errors
           - CanvasNetTool-Commands-PandocFilterCommand-OutputFolder
+          - CanvasNetTool-Commands-PandocFilterCommand-ReadOnlyOutput
         tests:
           - CommandsSubsystem_PandocFilter_DefaultRegistry_RunsPandocFilterAndListsItInHelp
 

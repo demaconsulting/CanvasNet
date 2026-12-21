@@ -2287,8 +2287,9 @@ This list is also the `canvasnet help files` card, bullet by bullet; a test keep
   operation refuses the facts of a probe made under another one). The default is `AllowAll`.
 - **`FromDelegate`**: A host can add its own rule with `FileAccessPolicy.FromDelegate(name, check)`, alone or combined
   with the built-in policies.
-- **`inputs`**: The file that is rendered is never judged by the policy, only the files it references: images, pictures,
-  data files, includes, and linked pages, at every level.
+- **`inputs`**: The policy confines the files a document references (images, pictures, data files, includes, linked
+  pages), at every level, with the hard-link refusal, link rules, and roots. The file named on the command line and the
+  output path are used as given.
 - **`equations`**: A MathML equation reads no other file: its links (href) are reported and never followed, in every
   mode.
 - **`never read`**: A network URL (http:, https:, and other schemes), a UNC or network path, a file: URI with a host, a
