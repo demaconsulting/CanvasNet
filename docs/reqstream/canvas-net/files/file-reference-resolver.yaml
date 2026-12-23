@@ -383,3 +383,48 @@ sections:
                   - FileReferenceResolver_Resolve_AbsoluteReferenceDenied_MessageEchoesItButNotTheRealPathOrBase
                   - FileReferenceResolver_Resolve_InvalidBaseDirectory_IsInvalidBaseDirectory
                   - FileReferenceResolver_Constructor_InvalidArguments_Throw
+
+              - id: CanvasNet-Files-FileReferenceResolver-Resources
+                title: >-
+                  The FileReferenceResolver class shall, when FileReferenceOptions.Resources is set, hand every
+                  reference to that FileScope IResourceResolver together with the logical location of the referring
+                  file (the Referrer option for the top-level document, the Location of the file that was found for
+                  its own references) and touch the file system and the policy in no other way; shall deliver a file
+                  with its Location, Identity and Directory, treat a resolver miss as a missing file, answer a file
+                  that is reached again from the cache as one instance, enforce the size limit by the reported length
+                  and by a bounded read and the file limit before the open where the location is known, dispose every
+                  opened resource, report an exception of the resolver as CannotRead, and reject the combination of
+                  Resources with a base directory, search paths, a resolver callback or a file-access policy with
+                  ArgumentException.
+                justification: |
+                  A host that renders from memory, or that confines reads with a FileScope Scope, needs every
+                  reference of every format to go through one resolver so that nothing is read except through it; the
+                  limits and the one exception type of the engine must hold in that mode too.
+                tests:
+                  - FileReferenceResolver_Resolve_ResourcesMode_FoundAndMissing
+                  - FileReferenceResolver_Resolve_ResourcesMode_NestedReferenceIsRelativeToTheFoundFile
+                  - FileReferenceResolver_Resolve_ResourcesMode_SearchFolderAndCache
+                  - FileReferenceResolver_Resolve_ResourcesMode_ThrowingResolverIsCannotRead
+                  - FileReferenceResolver_Resolve_ResourcesMode_MaxFileBytesWithKnownAndUnknownLength
+                  - FileReferenceResolver_Resolve_ResourcesMode_MaxFilesRefusesBeforeTheOpen
+                  - FileReferenceResolver_Resolve_ResourcesMode_DisposesEveryOpenedResource
+                  - FileReferenceResolver_Constructor_ResourcesWithAnotherMode_Throws
+                  - FileReferenceResolver_Resolve_ResourcesMode_RelativeToFromAnotherModeThrows
+
+              - id: CanvasNet-Files-FileReferenceResolver-ResourceRefusals
+                title: >-
+                  The FileReferenceResolver class shall, in resolver mode, refuse an empty reference and a reference
+                  with a control character (the C1 range included) with CanvasNet's own wording before the resolver is
+                  asked, and shall report every other refusal of the resolver as a FileReferenceException that keeps the
+                  FileScope fault and maps it to a failure kind: a remote or network reference to NetworkPath, a device,
+                  stream or invalid name to InvalidPath, and a reference outside the roots, through a refused link or
+                  denied by a filter to AccessDenied, so that a file outside the allowed roots is never opened under
+                  either link mode.
+                justification: |
+                  Hosts and the format libraries translate a refusal into their own diagnostics by kind and must not
+                  depend on FileScope's text; a confined scope is only as good as its refusals reaching the author.
+                tests:
+                  - FileReferenceResolver_Resolve_ResourcesMode_RefusalIsMapped
+                  - FileReferenceResolver_Resolve_ResourcesMode_TextRulesApplyBeforeTheResolver
+                  - FileReferenceResolver_Resolve_ResourcesMode_ConfinedScopeKeepsOutsideFilesUnread
+                  - FileReferenceResolver_Resolve_ResourcesMode_LinkOutOfTheRootsIsRefused

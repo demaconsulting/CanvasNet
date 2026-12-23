@@ -1,3 +1,5 @@
+using DemaConsulting.FileScope;
+
 namespace DemaConsulting.CanvasNet.Files;
 
 /// <summary>
@@ -8,12 +10,16 @@ namespace DemaConsulting.CanvasNet.Files;
 ///     The same instance is returned every time the same file is resolved again by one resolver, so reference
 ///     equality (or <see cref="Key"/> equality under <see cref="FileReferenceResolver.KeyComparer"/>) identifies a file
 ///     reached through different spellings of one path. Two different paths that reach one file through a link have
-///     different keys but the same <see cref="RealPath"/>, which is the identity to use for cycle detection. The type
+///     different keys but the same <see cref="RealPath"/>, which is the identity to use for cycle detection; in every
+///     mode <see cref="Identity"/> is that identity. The type
 ///     is immutable; <see cref="Content"/> is shared and must not be modified by unsafe means. It is safe to use from
 ///     any thread.
 /// </remarks>
 public sealed class FileReference
 {
+    /// <summary>The identity set by resolver mode, or <see langword="null"/>.</summary>
+    private readonly string? _identity;
+
     /// <summary>
     ///     Initializes a new instance of the <see cref="FileReference"/> class.
     /// </summary>
@@ -24,6 +30,9 @@ public sealed class FileReference
     /// <param name="isLogical">Whether the file came from a resolver callback.</param>
     /// <param name="origin">The host-chosen directory the chain of references started from, or <see langword="null"/> in resolver-callback mode.</param>
     /// <param name="reducedGuarantees">Whether the file was opened with reduced guarantees (a network share or a file system not known to be local).</param>
+    /// <param name="location">The logical location in resolver mode.</param>
+    /// <param name="identity">The identity of the file in resolver mode, or <see langword="null"/>.</param>
+    /// <param name="isResource">Whether the file came from a <see cref="IResourceResolver"/>.</param>
     internal FileReference(
         string key,
         string? realPath,
@@ -31,7 +40,10 @@ public sealed class FileReference
         ReadOnlyMemory<byte> content,
         bool isLogical,
         string? origin,
-        bool reducedGuarantees = false)
+        bool reducedGuarantees = false,
+        ContentLocation location = default,
+        string? identity = null,
+        bool isResource = false)
     {
         Key = key;
         RealPath = realPath;
@@ -40,7 +52,29 @@ public sealed class FileReference
         IsLogical = isLogical;
         Origin = origin;
         ReducedGuarantees = reducedGuarantees;
+        Location = location;
+        _identity = identity;
+        IsResource = isResource;
     }
+
+    /// <summary>
+    ///     Gets the logical location the file was found at in resolver mode (<see cref="IResourceResolver"/>): the
+    ///     location of the referring document for its own references. In the other modes it is the root, because a file
+    ///     has no logical location there.
+    /// </summary>
+    public ContentLocation Location { get; }
+
+    /// <summary>
+    ///     Gets the identity of the file for cycle detection and include-once lists: in resolver mode the identity the
+    ///     resolver gave the opened resource (two spellings that reach one file share it), otherwise the
+    ///     <see cref="RealPath"/> when known and the <see cref="Key"/> when not.
+    /// </summary>
+    public string Identity => _identity ?? RealPath ?? Key;
+
+    /// <summary>
+    ///     Gets a value indicating whether the file came from a <see cref="IResourceResolver"/>.
+    /// </summary>
+    internal bool IsResource { get; }
 
     /// <summary>
     ///     Gets the identity of the file: its full path as written (<c>.</c> and <c>..</c> collapsed, links not

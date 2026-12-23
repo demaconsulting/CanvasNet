@@ -1,3 +1,5 @@
+using DemaConsulting.FileScope;
+
 namespace DemaConsulting.CanvasNet.Files;
 
 /// <summary>
@@ -6,12 +8,20 @@ namespace DemaConsulting.CanvasNet.Files;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         There are two mutually exclusive ways to find files. Without <see cref="FileResolver"/> the file system is
-///         used: a relative reference is looked up in the referring file's directory (or <see cref="BaseDirectory"/>)
-///         and then in each entry of <see cref="SearchPaths"/>; an absolute reference names exactly one file. Every
-///         file that is found is checked by <see cref="FileAccess"/> after it was opened. With a
-///         <see cref="FileResolver"/> the file system is never touched and the policy is not consulted: the callback
-///         is asked for normalized logical paths and is the policy.
+///         There are three mutually exclusive ways to find files. Without <see cref="FileResolver"/> and
+///         <see cref="Resources"/> the file system is used: a relative reference is looked up in the referring file's
+///         directory (or <see cref="BaseDirectory"/>) and then in each entry of <see cref="SearchPaths"/>; an absolute
+///         reference names exactly one file. Every file that is found is checked by <see cref="FileAccess"/> after it was
+///         opened. With a <see cref="FileResolver"/> the file system is never touched and the policy is not consulted:
+///         the callback is asked for normalized logical paths and is the policy. With <see cref="Resources"/> every
+///         reference is handed to a FileScope <see cref="IResourceResolver"/> together with the logical location of the
+///         referring file: the resolver is the source and the policy, whatever it is made of (memory, a confined
+///         <see cref="Scope"/>, or a layering of both).
+///     </para>
+///     <para>
+///         <see cref="BaseDirectory"/>, <see cref="SearchPaths"/>, <see cref="FileResolver"/> and <see cref="FileAccess"/>
+///         are the earlier modes and stay supported; prefer <see cref="Resources"/> for new code. Combining
+///         <see cref="Resources"/> with any of them is an error.
 ///     </para>
 ///     <para>The record is immutable once built and may be shared by any number of resolvers and threads.</para>
 /// </remarks>
@@ -74,4 +84,22 @@ public sealed record FileReferenceOptions
     ///     that does not exist does not count. Must not be negative.
     /// </summary>
     public int? MaxFiles { get; init; }
+
+    /// <summary>
+    ///     Gets the FileScope resolver that supplies every file (resolver mode), or <see langword="null"/> (the default)
+    ///     for the file system or <see cref="FileResolver"/>. It decides what may be read: roots, links, remote
+    ///     references and the like are its refusals, which this resolver reports as <see cref="FileReferenceException"/>
+    ///     with the underlying <see cref="FileReferenceException.Fault"/>. The resolver is never disposed by this one.
+    ///     Mutually exclusive with <see cref="BaseDirectory"/>, <see cref="SearchPaths"/>, <see cref="FileResolver"/> and a
+    ///     <see cref="FileAccess"/> other than the default (<see cref="FileReferenceResolver"/> throws
+    ///     <see cref="ArgumentException"/>).
+    /// </summary>
+    public IResourceResolver? Resources { get; init; }
+
+    /// <summary>
+    ///     Gets the logical location of the top-level referring document in resolver mode: its folder is where a
+    ///     relative reference of that document is looked up. The default is the root. Ignored without
+    ///     <see cref="Resources"/>.
+    /// </summary>
+    public ContentLocation Referrer { get; init; }
 }

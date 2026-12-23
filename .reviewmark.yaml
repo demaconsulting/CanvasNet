@@ -912,6 +912,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverLinkTests.cs"  # unit tests (real links)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverRaceTests.cs"  # unit tests (race-free check)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverNetworkTests.cs"  # unit tests (network shares)
+      - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverResourcesTests.cs"  # unit tests (resolver mode)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceExceptionTests.cs"     # unit tests (exception)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileTestSupport.cs"                 # shared test support
       - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxTestSupport.cs"              # shared test support

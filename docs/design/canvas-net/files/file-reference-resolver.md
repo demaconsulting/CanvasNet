@@ -2,7 +2,7 @@
 
 ![Files Structure](FilesView.svg)
 
-The `FileReferenceResolver` unit is the engine that reads the files documents reference. It comprises six source files
+The `FileReferenceResolver` unit is the engine that reads the files documents reference. It comprises seven source files
 in the `DemaConsulting.CanvasNet.Files` namespace, all `public`:
 
 - `FileReferenceResolver.cs` - `FileReferenceResolver` (sealed partial class): the entry point, the per-candidate
@@ -54,7 +54,10 @@ local and the host accepted that by naming the root; a consumer that reports to 
 `IsLogical` flag, and the internal `Origin` (the full path of
 the host-chosen base directory or search path where the chain of references that reached the file started; `null` in
 callback mode). A file reached again through another chain is the same instance and keeps the origin of the chain that
-first read it; every origin is host-chosen, so either is trusted.
+first read it; every origin is host-chosen, so either is trusted. In resolver mode Location is the ContentLocation the
+resource was found at (the root otherwise), Key its path, Directory the path of its folder, and Identity (public in
+every mode) the identity the resolver gave the opened resource; otherwise it is RealPath ?? Key, the value to use for
+cycle and include-once checks.
 
 **`FileReferenceException`** (immutable): `Kind`, `Reference` (as written, control characters replaced by `?`),
 `Reason` (the broken text rule or the policy's reason), `RequestedPath`, `RealPath`, `PolicyName`, `Hint`, and the
@@ -169,6 +172,26 @@ file; with `MaxFiles` set, no more than that many distinct keys are opened or re
 policy allowed (or the policy needs no real path), its bytes are within the limit, or `null` was returned because no
 candidate exists, or an exception was thrown and nothing was read.
 
+- `ResolveResource` (resolver mode, `FileReferenceResolver.Resources.cs`) - the whole pipeline of a reference when
+  `Resources` is set; no candidates are generated and the policy is never asked. The referrer is the `Location` of
+  `relativeTo` (the file that was found) or the `Referrer` option. The text rules are reduced to the empty and
+  control-character checks (`char.IsControl`: C0, DEL and C1), with CanvasNet's wording, before anything is asked; every
+  other form (remote, network, device, stream, rooted) is classified by the resolver. The file limit is checked before
+  the open when the location of a relative reference can be worked out lexically (`referrer.TryResolve`) and after the
+  open for a rooted reference, whose resource is then disposed unread. `IResourceResolver.TryOpen` answers: a refusal
+  with `NotFound` or `Hidden` (`IsMissing`) is a miss (`null`); any other refusal is a `FileReferenceException` mapped
+  by `Refused`; an exception thrown by the resolver is `CannotRead` (a cancellation passes through). The opened
+  `Resource` is always disposed. The cache is keyed by the path of the location (ordinal), so a file reached by two
+  references is read once and delivered as one instance; a refusal is not cached. A reported `Resource.Length` above
+  `MaxFileBytes` is `TooLarge` without reading, and the bounded read applies to a stream without a length.
+- `Refused` (resolver mode) - maps `PathFault` to the failure kind and keeps the fault: `OutsideRoots`, `Escapes`,
+  `Rooted`, `RootRelative`, `LinkRefused`, `HardLinkRefused`, `MountCrossing`, `Denied`, `Changed` and `Ambiguous` are
+  `AccessDenied` (reason and hint of the decision, policy name `Resources`); `NetworkRefused` and `RemoteRefused` are
+  `NetworkPath` ("network paths are not permitted", "remote locations are not permitted"); `DeviceNamespace`,
+  `ReservedName`, `AlternateStream`, `DriveRelative`, `InvalidName`, `ShortName`, `TooLong` and `Unsupported` are
+  `InvalidPath` with the wording of the file mode where one exists; `NotRegularFile`, `TooLarge` and `TooMany` map to
+  `NotARegularFile`, `TooLarge` and `TooManyFiles`; anything else is `CannotRead`.
+
 #### Error Handling
 
 Every refusal and read failure is a `FileReferenceException`; a missing file is `null`. Text failures are thrown before
@@ -183,6 +206,11 @@ when the policy or the callback raises it). Invalid options are `ArgumentNullExc
 
 #### Design Decisions
 
+- **Resolver mode adds a mode, it does not replace the file mode.** The file mode and the callback mode (the
+  `FileAccessPolicy` pipeline) stay as they are, because their rules are not provably identical to FileScope's (the
+  classifier refuses the C0 controls and DEL, CanvasNet also the C1 range, and the wording differs), and the format
+  libraries' tests pin that behavior. A host that wants a resolver passes `Resources` (or
+  `FileAccessPolicy.ToResolver`); re-implementing the file mode on `Scope` is a possible later simplification.
 - **The chain origin, not the referrer's folder, is the policy's base directory.** A referring document's folder can be
   swapped for a link to another folder after the document was read; anchoring `NoSymlinks` there would trust that link
   (its real location would become the expected one), so a nested reference could reach any file. The origin is always

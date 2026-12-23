@@ -83,3 +83,11 @@
 *REMOVED*static DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.Load(DemaConsulting.CanvasNet.Fonts.SystemFontInfo info) -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont?
 *REMOVED*static DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.LoadBundledFallback(bool serif, bool fixedPitch, bool bold, bool italic) -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont!
 static DemaConsulting.CanvasNet.Fonts.TrueTypeFont.Load(DemaConsulting.Fonts.FontFace! face) -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont!
+DemaConsulting.CanvasNet.Files.FileReference.Identity.get -> string!
+DemaConsulting.CanvasNet.Files.FileReference.Location.get -> DemaConsulting.FileScope.ContentLocation
+DemaConsulting.CanvasNet.Files.FileReferenceException.Fault.get -> DemaConsulting.FileScope.PathFault?
+DemaConsulting.CanvasNet.Files.FileReferenceException.Fault.init -> void
+DemaConsulting.CanvasNet.Files.FileReferenceOptions.Referrer.get -> DemaConsulting.FileScope.ContentLocation
+DemaConsulting.CanvasNet.Files.FileReferenceOptions.Referrer.init -> void
+DemaConsulting.CanvasNet.Files.FileReferenceOptions.Resources.get -> DemaConsulting.FileScope.IResourceResolver?
+DemaConsulting.CanvasNet.Files.FileReferenceOptions.Resources.init -> void
