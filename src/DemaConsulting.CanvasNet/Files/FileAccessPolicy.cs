@@ -1,3 +1,5 @@
+using DemaConsulting.FileScope;
+
 namespace DemaConsulting.CanvasNet.Files;
 
 /// <summary>
@@ -44,6 +46,13 @@ namespace DemaConsulting.CanvasNet.Files;
 ///         <see cref="OperationCanceledException"/>, or a <see langword="null"/> decision, is treated as a denial.
 ///         Instances must be immutable and thread-safe, because one policy is typically shared by every render of a
 ///         host. Every built-in policy is.
+///     </para>
+///     <para>
+///         <b>Resolvers.</b> A FileScope <see cref="IResourceResolver"/> (a <see cref="Scope"/>, in-memory resources, or a
+///         layering of both, passed as <see cref="FileReferenceOptions.Resources"/>) is the way to decide what may be
+///         read and where it comes from; this policy model is superseded by it for new code and stays supported
+///         unchanged. <see cref="ToResolver(string)"/> turns a policy into such a resolver for a base directory, so a
+///         host that has a policy can pass it where a resolver is expected.
 ///     </para>
 /// </remarks>
 public abstract partial class FileAccessPolicy

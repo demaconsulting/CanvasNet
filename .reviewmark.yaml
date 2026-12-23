@@ -931,9 +931,11 @@ reviews:
       - "docs/verification/canvas-net/files/file-access-policy.md"  # unit verification
       - "docs/sysml2/model/canvas-net/files/file-access-policy.sysml"  # unit model
       - "src/DemaConsulting.CanvasNet/Files/FileAccessPolicy*.cs"  # unit source (hook and built-in policies)
+      - "src/DemaConsulting.CanvasNet/Files/PolicyResourceResolver.cs"  # unit source (resolver adapter)
       - "src/DemaConsulting.CanvasNet/Files/FileAccessRequest.cs"  # unit source (request)
       - "src/DemaConsulting.CanvasNet/Files/FileAccessDecision.cs"  # unit source (decision)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileAccessPolicyTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Tests/Files/FileAccessPolicyResolverTests.cs"  # unit tests (resolver adapter)
 
   # CanvasNet-Files-RealPath Review (one per unit)
   - id: CanvasNet-Files-RealPath
