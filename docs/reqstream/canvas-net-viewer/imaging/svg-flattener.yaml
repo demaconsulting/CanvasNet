@@ -382,3 +382,21 @@ sections:
           - SvgFlattener_Execute_SelfContainedTooManyFiles_LeavesTheRestWithWarning
           - SvgFlattener_Execute_SelfContainedOverPixelBudget_WarnsTooLarge
           - SvgFlattener_Execute_SelfContainedGifOverPixelBudget_WarnsTooLargeWithoutDecoding
+
+      - id: CanvasNetViewer-Imaging-SvgFlattener-InMemory
+        title: >-
+          The SvgFlattener class shall flatten an SVG drawing that is given as bytes and a logical location with a
+          FileScope resolver in place of the file system, as a self-contained copy that is returned as text and never
+          written: the drawing, every file it links (relative to the location of the file that holds the link) and every
+          nested drawing shall be read through the resolver, a link shall be rebased never, the identity of a resolved
+          file shall be the cycle key, and the notes, the limits (64 pictures, 4 levels, the pixel budget, the output
+          limit) and the strict policy shall be those of the flatten of a file; the flatten of a file shall be unchanged.
+        justification: |
+          A host that holds its documents in memory needs the composition of a drawing without a folder, and the one
+          implementation of the flatten must serve both so that their output cannot drift apart.
+        tests:
+          - CanvasNetViewer_RenderPicture_SvgCompositionOfEveryKind_IsVectorWithMixedPictures
+          - CanvasNetViewer_RenderPicture_NestedSvg_ResolvesLinksRelativeToItself
+          - CanvasNetViewer_RenderPicture_SvgCompositionOverScope_RefusesLinksOutsideTheRoots
+          - SvgFlattener_Execute_SelfContainedNestedSvgLinkingPng_SplicedWithPngEmbedded
+          - SvgFlattener_Execute_SelfContainedSvgCycle_StopsWithWarning

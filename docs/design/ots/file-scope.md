@@ -31,13 +31,23 @@ instead of in about 1,700 lines of CanvasNet P/Invoke code.
 - `ScratchDirectory` - the unique temporary folder of the tool's self-validation, deleted without following links
 - `PathFault`, `PathException`, `PathAccessException` - the stable reasons a scope refuses a path, which CanvasNet maps
   to its own `FileReferenceFailureKind` values and to reason phrases that name no host path
+- `IResourceResolver`, `Resource`, `ContentLocation`, `PathDecision`, `MemoryResources`, `Scope.TryOpen` and the
+  combinators `Overlay`, `Filter`, `WithLimits`, `WithSearchFolders` and `Recording` (0.2.1) - the resolver of logical
+  locations that `FileReferenceOptions.Resources` reads through: a reference is opened relative to the location of the
+  file that holds it, a miss is a decision that `IsMissing`, every other refusal names its `PathFault` (mapped like the
+  scope's own, with `RemoteRefused`, `TooLarge`, `TooMany` and `Hidden` added), and a resource reports its identity (the
+  real path of a file on disk), which is the key of a cycle or an include-once check
 
 ### Integration Pattern
 
 `DemaConsulting.FileScope` is referenced as a standard `PackageReference` (not `PrivateAssets="All"`) in
 `src/DemaConsulting.CanvasNet/DemaConsulting.CanvasNet.csproj`, and is therefore **shipped as a transitive dependency of
-the compiled NuGet package** (bundled in the tool). It is stable (0.2.0, API frozen), dependency-free, and covers
-`net10.0` and `net11.0`. The `Files` subsystem opens every referenced file through it (`RealPath.Open`), the `Viewer`
+the compiled NuGet package** (bundled in the tool). It is dependency-free and covers
+`net10.0` and `net11.0`. This branch references the prerelease `0.2.1-dev.2` (the resolver types above), restored from
+a local feed named in `nuget.config`; the version is the single `FileScopeVersion` property of `src/Directory.Build.props`
+and is swapped for the released 0.2.1 before the release (a stable package cannot depend on a prerelease, which `dotnet
+pack` refuses). The `Files` subsystem opens every referenced file through it (`RealPath.Open`, or `Resources.TryOpen` in
+resolver mode), the `Viewer`
 creates its staged outputs and decides the same-file rule with it, and the `Tool` writes its log, shim, cache texts, and
 Pandoc filter outputs with it. No CanvasNet unit calls the operating system for file facts any longer; where FileScope
 has no equivalent the repository keeps its own managed code (the path text rules and exact comparison of real paths, the

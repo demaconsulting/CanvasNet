@@ -345,6 +345,12 @@ host (`file:///data/rows.csv`) are read as that local file. Which files may be r
   and an absolute path or `..` above the root is refused in this mode.
 - A document parsed from a string or opened from a stream has **no folder**: a local `url` then needs
   `BaseDirectory`, `DataPaths`, or a `FileResolver`, or the render fails.
+- With **`Resources`** (0.4.1), a FileScope `IResourceResolver`, every local `url` is read through the resolver, relative
+  to the folder of `Referrer` (the logical location of the chart, the root by default): the resolver decides what may be
+  read (`Scope.Contained` confines the chart to folders, `MemoryResources` serves the data the host holds), and a refusal
+  is reported as for a policy. `Resources` cannot be combined with `BaseDirectory`, `DataPaths`, `FileResolver` or a
+  `FileAccess` other than the default (`ArgumentException`); those options keep working and are superseded by the
+  resolver.
 - A file is read as UTF-8 (a byte-order mark is removed); text that is not valid UTF-8, including UTF-16, is an error
   and
   is never repaired. Each file is read **once per call**, however often the chart names it, and again by the next call.

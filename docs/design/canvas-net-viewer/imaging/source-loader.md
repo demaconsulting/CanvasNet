@@ -983,3 +983,9 @@ of a caller (`ViewerRenderOptions`) onto typed options and the text of a fragmen
 Mermaid, PlantUML, Vega-Lite or MathML source to SVG: open the source (`OpenInput`), read the fragment against its facts,
 re-probe an equation in the display mode the fragment names, check the page, and call `LoadSvgOutput` with the scoped
 resolver. `ReprobeMathMl` takes the input and the limits so that it also serves a source in memory.
+
+`RenderCompositionFromMemory` is the same for an SVG drawing: it probes the drawing and reads its fragment against the
+facts, then calls `SvgFlattener.FlattenInMemory` (see the design of `SvgFlattener`) and returns the text, the natural size
+and the notes. The extension `.vsdm`, the macro-enabled Visio package, is an alias of `.vsdx` in `ExtensionKinds` (the
+content of a package is told apart by its entries, which are the same, so a file is detected whatever its name); the
+claims of `VsdxImageSource` and the `formats` command list it with `.vsdx`.

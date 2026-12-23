@@ -482,7 +482,8 @@ established pattern.
 
 ### Image Source
 
-`VsdxImageSource` (`VsdxImageSource.cs`) is the `IImageSource` of the package for `.vsdx` files, so that a document can
+`VsdxImageSource` (`VsdxImageSource.cs`) is the `IImageSource` of the package for `.vsdx` files and their macro-enabled
+alias `.vsdm` (the same package format; the macros are never read), so that a document can
 link to a Visio drawing through the shared `FolderImageResolver`; it draws the **first page, or the page the fragment of
 the link names** (`drawing.vsdx#page=2`). The source implements `IFragmentImageSource` (`["page"]`) and reads
 `request.Fragment.GetPositiveInt32("page")` before it reads the file; a page beyond `PageCount` is an
@@ -499,7 +500,8 @@ transparent, whose `ThrowOnUnsupportedFeature` is the request's and whose `Unsup
 draws, so the cancellation token is checked before the drawing is opened and before it is drawn. The class is stateless,
 thread-safe, claims no URI scheme, and references only the core package.
 
-The behavior of the class is specified by the `CanvasNetVsdx-VsdxDocument-ImageSource` requirement and verified by
+The behavior of the class is specified by the `CanvasNetVsdx-VsdxDocument-ImageSource` and
+`CanvasNetVsdx-VsdxDocument-ImageSourceVsdm` requirements and verified by
 `VsdxImageSourceTests.cs`. Its **callers** are the shared `FolderImageResolver` of the core package (through
 `IImageSource`), the `CanvasNetViewer` system, which lists it with the other built-in sources, and applications. The
 unit depends on the core package only through the `ImageSources` contract types.

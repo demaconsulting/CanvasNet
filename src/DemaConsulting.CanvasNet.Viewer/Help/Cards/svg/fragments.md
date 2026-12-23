@@ -81,3 +81,6 @@ examples:
   an XML attribute a second parameter is written with &amp;, for example
   report.pdf#page=2&amp;page=3. See a whole diagram in
   [[svg#embed-pages]].
+- **attribute form**: A host rendering from memory ([[memory]]) can give
+  {page=2 define-width=20} as the fragment, or attribute pairs, with
+  define-NAME as def.NAME and param-NAME as param.NAME; a hash fragment wins.

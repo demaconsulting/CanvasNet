@@ -79,7 +79,7 @@ the minimum DemaConsulting.CanvasNet.Tool release, and `Protocol` lies between `
 **PandocFilterShim_Bytes_ListWhatTheEngineDraws**: the shim holds
 `local CLASSES = { "mermaid", "plantuml", "mathml", "vega-lite", "vegalite" }`,
 `local DRAW_CLASSES = { "openscad" }`, the check `if class == "draw" then opted = true end`, and
-`local SUFFIXES = { ".svg", ".vl.json", ".vl", ".scad", ".vsdx", ".pptx", ".pdf", ".mmd", ".mermaid", ".puml",
+`local SUFFIXES = { ".svg", ".vl.json", ".vl", ".scad", ".vsdx", ".vsdm", ".pptx", ".pdf", ".mmd", ".mermaid", ".puml",
 ".plantuml", ".pu", ".mml" }`, and no placeholder.
 
 **PandocFilterShim_Generate_PlaceholdersExactlyOnce_FillsOrRefuses**: a template with the three placeholders is filled

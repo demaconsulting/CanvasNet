@@ -54,7 +54,7 @@ math was drawn.
 `{ "mermaid", "plantuml", "mathml", "vega-lite", "vegalite" }`); `DRAW_CLASSES`, the classes it draws only when the
 block also has the class `draw` (generated: `{ "openscad" }`); and `SUFFIXES`, the lowercase picture name ends the
 engine may change (generated:
-`{ ".svg", ".vl.json", ".vl", ".scad", ".vsdx", ".pptx", ".pdf", ".mmd", ".mermaid", ".puml", ".plantuml", ".pu", ".mml" }`,
+`SUFFIXES = { ".svg", ".vl.json", ".vl", ".scad", ".vsdx", ".vsdm", ".pptx", ".pdf", ".mmd", ".mermaid", ".puml", ".plantuml", ".pu", ".mml" }`,
 that is `.svg`, which the engine flattens when it links a picture only the tool draws, then the inputs it draws). The
 header comment names the oldest tool release that has the `pandoc-filter` command, says it is written by
 `dotnet canvasnet pandoc-filter --write-shim <path>`, must not be edited, and that `CANVASNET_TOOL` replaces

@@ -34,6 +34,7 @@ CanvasNet provides:
 - 🧮 **MathML Equations**: MathML Core laid out as a browser does, with the Noto Sans Math font
 - 🧩 **Composition**: Any format can be a picture in an SVG, a Mermaid node, or a Vega-Lite chart
 - 🔭 **Viewer**: One library call renders any supported file, page, slide, or view
+- 🧠 **Render from Memory**: Bytes and a logical location in; vector SVG or pixels out, with every linked file read through a FileScope resolver you control
 - 🖥️ **Command-Line Tool**: `canvasnet` renders, converts, compares, montages, inspects, and flattens
 - 🤖 **AI Agent Friendly**: Help cards with worked examples, JSON results, and stable error codes
 - 📝 **Pandoc Filter**: Draws diagrams, models, charts, and equations while a document builds
@@ -81,6 +82,23 @@ PngCodec.Save(image.Surface, "overview.png");
 // A chosen page of a document, at 150 dpi
 using var page2 = CanvasNetViewer.Render("reports/q3.pdf", new ViewerRenderOptions { Page = 2, Dpi = 150 });
 PngCodec.Save(page2.Surface, "q3-page2.png");
+```
+
+Or render from memory, with no file system: the bytes of a source, the location it has in your document, and a resolver for
+the files it links (here the folder `docs` of a site, with links followed only inside it):
+
+```csharp
+using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
+
+using var scope = Scope.Contained("/site", ["/site/docs"], LinkMode.Within);
+using var figure = CanvasNetViewer.RenderPicture(
+    File.OpenRead("figure.svg"),
+    ContentLocation.Parse("docs/figure.svg"),
+    new ViewerRenderOptions { Resources = scope });
+
+// Vector SVG text for a diagram, chart, equation, or drawing (linked files flattened in); pixels for a PDF page or a model
+Console.WriteLine(figure.Kind == ViewerPictureKind.Vector ? figure.Svg : $"{figure.Surface!.Width} px wide");
 ```
 
 ## API Reference

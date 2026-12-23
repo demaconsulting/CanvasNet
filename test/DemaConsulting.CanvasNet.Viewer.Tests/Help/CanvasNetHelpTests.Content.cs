@@ -132,6 +132,9 @@ public partial class CanvasNetHelpTests
             ["jp2"] = "raster",
             ["file-access"] = "files",
             ["links"] = "files",
+            ["in-memory"] = "memory",
+            ["resolver"] = "memory",
+            ["render-picture"] = "memory",
             ["position"] = "positions"
         };
         var catalog = CanvasNetHelp.Catalog;

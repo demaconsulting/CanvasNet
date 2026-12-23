@@ -486,7 +486,9 @@ page 1 is drawn. A parameter the linked file does not use is the warning
 ignored silently), a value that is not allowed or a page that does not exist is `image-fragment-invalid` or
 `image-page-out-of-range` (nothing is drawn), and the same parameter with two values is
 `image-fragment-duplicate-parameter` (the last wins). Inside an XML attribute write `&amp;` between parameters. The
-Viewer user guide has the grammar and the table of parameters. The core package has a raster source; the `Svg` package
+Viewer user guide has the grammar and the table of parameters. A host that renders from memory can read all of these
+links through a FileScope resolver, and gets an SVG drawing flattened into one vector picture
+(`CanvasNetViewer.RenderPicture`; see the Viewer user guide, *Rendering from memory*). The core package has a raster source; the `Svg` package
 has
 `SvgImageSource` for `.svg` files; and the `Scad`, `VegaLite`, `Mermaid`, `PlantUml`, `MathMl`, `Pdf`, `Pptx` and
 `Vsdx` packages have one each. The `DemaConsulting.CanvasNet.Viewer` package lists them all.

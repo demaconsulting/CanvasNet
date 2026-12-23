@@ -97,7 +97,7 @@ canvasnet montage "assembly.scad#def.explode=0" "assembly.scad#def.explode=0.5" 
 
 | Parameter | Applies to | Meaning |
 | --- | --- | --- |
-| `page=N` (`slide=N` for `.pptx`) | `.pdf`, `.pptx`, `.vsdx` | The page or slide, counted from 1; replaces `--page` |
+| `page=N` (`slide=N` for `.pptx`) | `.pdf`, `.pptx`, `.vsdx`, `.vsdm` | The page or slide, counted from 1; replaces `--page` |
 | `view=NAME` | `.scad` | `iso`, `front`, `back`, `left`, `right`, `top`, or `bottom`; replaces `--view` |
 | `azimuth=DEGREES` | `.scad` | Turns the view about the Z axis, like `--azimuth`; replaces `--azimuth` |
 | `elevation=DEGREES` | `.scad` | -90 to 90, like `--elevation`; replaces `--elevation` |
@@ -255,7 +255,7 @@ are available to all of these commands too, and `inspect` accepts them as well.
 | SVG | `.svg` | A common subset of SVG; the size is the intrinsic size of the drawing; `image` can embed files |
 | PDF | `.pdf` | Multi-page; text uses the embedded font or a substituted font |
 | PowerPoint | `.pptx` | Multi-page (slides) |
-| Visio | `.vsdx` | Multi-page (drawing pages) |
+| Visio | `.vsdx`, `.vsdm` | Multi-page (drawing pages); `.vsdm`, the macro-enabled package, is read like `.vsdx` and its macros are never read |
 | OpenSCAD | `.scad` | A model, drawn from one viewpoint |
 | Vega-Lite | `.vl.json`, `.vl` | A chart, drawn at its laid-out size (also a `.json` file with a Vega-Lite `$schema`) |
 | Mermaid | `.mmd`, `.mermaid` | A flowchart, sequence, class, state, ER, pie, gantt, mindmap, packet, or git graph |
@@ -1274,7 +1274,7 @@ accepts):
 | Mermaid diagram (`#theme=NAME` chooses the theme) | `.mmd`, `.mermaid` |
 | PlantUML diagram (no fragment parameters) | `.puml`, `.plantuml`, `.pu` |
 | MathML equation (`#display=inline` or `block` chooses the display mode) | `.mml` |
-| A document page (page 1, or `#page=N`; PDF, PowerPoint, Visio) | `.pdf`, `.pptx`, `.vsdx` |
+| A document page (page 1, or `#page=N`; PDF, PowerPoint, Visio) | `.pdf`, `.pptx`, `.vsdx`, `.vsdm` |
 
 The format is decided by the **file name** (its extension), not by the content: a Vega-Lite chart must be named
 `.vl.json`
@@ -2879,7 +2879,8 @@ For each Pandoc run, the shim sends the whole document to `dotnet canvasnet pand
 Pandoc continues with the document the tool writes back, so a document of many pictures starts the tool once. The tool
 is not started at all for a document without a code block of class `mermaid`, `plantuml`, `mathml`, `vega-lite`, or
 `vegalite`, without a code block of class `openscad` that also has the class `draw`, and without a local picture whose
-name ends in `.svg`, `.vl.json`, `.vl`, `.scad`, `.vsdx`, `.pptx`, `.pdf`, `.mmd`, `.mermaid`, `.puml`, `.plantuml`,
+name ends in `.svg`, `.vl.json`, `.vl`, `.scad`, `.vsdx`, `.vsdm`, `.pptx`, `.pdf`, `.mmd`, `.mermaid`, `.puml`,
+`.plantuml`,
 `.pu`, or `.mml` (in any letter case; a name followed by a `#` fragment or a `?` query does not count, as the filter
 leaves such a picture alone). Code blocks of other languages (`bash`, `yaml`, `csharp`, `json`, `openscad` without
 `draw`, and so on), raster pictures (PNG, JPEG, BMP, TIFF, ICO, AVIF, and so on), and remote pictures therefore never
@@ -2904,7 +2905,7 @@ Pictures in Markdown* for the formulas that work. The shim reads the flag itself
 after updating the tool to get this feature.
 
 A picture whose file name ends in `.scad`, `.vl.json`, `.vl`, `.mmd`, `.mermaid`, `.puml`, `.plantuml`, `.pu`, `.mml`,
-`.vsdx`, `.pptx`, or `.pdf` is then
+`.vsdx`, `.vsdm`, `.pptx`, or `.pdf` is then
 drawn as a PNG, and the attributes written after it choose how. An SVG picture whose `<image>` elements link a local
 file (one of those files, a photo, or another `.svg` file) is shown through a self-contained copy, see below. Any other
 picture (a PNG, a JPEG, an SVG that links no local file, an address on the internet) is left alone.

@@ -143,6 +143,12 @@ The `PlantUmlOpenOptions` properties:
   `FileAccessPolicy.NoSymlinks` confine it (see the core user guide, *Migrating from the Folder Sandbox*). A denied
   file is a `PlantUmlSyntaxException` with the code `plantuml-include-failed` at the directive, whose `InnerException`
   is the `FileReferenceException` of the denial.
+- `Resources` and `Referrer` (0.4.1; default `null` and the root): a FileScope `IResourceResolver` that reads every
+  `!include` instead of the file system, relative to the file that names it, starting at the folder of `Referrer` (the
+  logical location of the diagram). The resolver decides what may be read (`Scope.Contained` confines the diagram to
+  folders, `MemoryResources` serves the files the host holds) and a refusal is a `plantuml-include-failed` error as for a
+  policy. `Resources` cannot be combined with `BaseDirectory` or a `FileAccess` other than the default
+  (`ArgumentException`); those two keep working and are superseded by the resolver.
 - `Limits` (default `null`, `PlantUmlLimits.Default`): the limits checked while the text is read.
 
 The `PlantUmlRenderOptions` properties:

@@ -281,7 +281,16 @@ the same `LoaderImageSource` and `SourceLoader` code as a file:
 - The vector route is `RenderVectorPicture` (Mermaid, PlantUML, Vega-Lite, MathML): the same selection, then
   `SourceLoader.LoadSvgOutput` with the scoped resolver, giving deterministic SVG text, its size and the notes (those of the
   attributes, of the fragment, of the source and of the links). A vector picture is transparent unless a background is
-  given. An SVG drawing is drawn as pixels in this version, with its links resolved through the resolver.
+  given. An SVG drawing takes the composition route below.
+- The composition route (`RenderComposition`, an `.svg` location) is `SourceLoader.RenderCompositionFromMemory`: the
+  drawing is probed from its bytes (the fragment is read against its facts as for any source, so an unknown parameter is
+  reported), then `SvgFlattener.FlattenInMemory` flattens it as a self-contained copy that is encoded to text instead of
+  being written to a file. The resolver of the flatten is a resolver-mode `FolderImageResolver` over the options'
+  `Resources`, built from the built-in sources with the vector sink and the resource limits of the options
+  (`CanvasNetViewer.CreateImageResolver(resources, referrer, options, sink, limits)`, internal). The text keeps the natural
+  size of the drawing; `Scale`, `Width`, `Height` and `Background` apply to the pixels of a render and not to the SVG text
+  of a drawing, and `RasterScale` is the factor the pictures that stay pixels are drawn at relative to their placement.
+  A `.svg` location is therefore `Vector` in `RenderPicture` and accepted by `RenderSvg`; `Render` of it is still pixels.
 
 `ViewerPicture` carries `Kind`, `Format`, `Width`, `Height`, `Svg` or `Surface` (it owns the `ViewerImage` of a pixel
 picture), `Diagnostics`, `Echo`, `Page` and `PageCount`; `ViewerSvg` is the vector result of `RenderSvg`, which refuses a

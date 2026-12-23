@@ -423,7 +423,7 @@ compared exactly, so `Mermaid` is not drawn either.
 | OpenSCAD model | `.scad` | `openscad` with `draw` | `view`, `azimuth`, `elevation`, `projection`, `define-NAME` |
 | PDF page | `.pdf` | - | `page`, `dpi` |
 | PowerPoint slide | `.pptx` | - | `page`, `dpi` |
-| Visio page | `.vsdx` | - | `page`, `dpi` (whole number) |
+| Visio page | `.vsdx` or `.vsdm` | - | `page`, `dpi` (whole number) |
 | MathML equation | `.mml` | `mathml` | `size`, `scale`, `background` (text size unless sized) |
 
 Every code block also takes `caption`, and every picture keeps the attributes the filter does not read, such as

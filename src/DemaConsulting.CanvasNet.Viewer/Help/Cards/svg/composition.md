@@ -81,3 +81,6 @@ and [[vega-lite/style#styled]] (`styled-chart.vl.json`).
 - For a browser, WeasyPrint, or any other SVG reader, write a flattened copy
   whose links are replaced by the pictures, diagrams, charts, and equations as
   vector graphics (see [[svg/flatten]]).
+- A host that holds the drawing in memory gets the flattened copy as text from
+  `CanvasNetViewer.RenderPicture`, reading the links through a resolver (see
+  [[memory]]).

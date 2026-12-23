@@ -1238,20 +1238,36 @@ sections:
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_OtherSources_AreUnsupportedFormat
 
-              - id: CanvasNetViewer-Imaging-SourceLoader-ResourceInput
-                title: >-
-                  The SourceLoader class shall read a source from bytes together with a FileScope resolver and the logical
-                  location of the source (SourceInput.FromResources), so that the include and use files of a model, the
-                  data of a chart and the includes of a PlantUML diagram are read through that resolver relative to the
-                  folder of the location with no directory and no file-access policy, shall read the fragment of such a
-                  render with the grammar and the per-kind readers of an input (InputSelection.Create from a fragment text),
-                  and shall map the attributes and the fragment of a caller onto typed options and one fragment text
-                  (ResolvePictureSettings) so that a link, an input and a caller's attributes share one grammar.
-                justification: |
-                  Rendering from memory must reuse the loader of the tool, with the resolver as the only source of files and
-                  one set of rules for the choices of the author.
-                tests:
-                  - CanvasNetViewer_RenderPicture_Links_AreReadOnlyThroughTheResolver
-                  - CanvasNetViewer_RenderPicture_FragmentOnEveryFormat_UnknownParameterIsReported
-                  - SourceLoader_ResolvePictureSettings_MapsAttributesToOneFragmentAndTypedOptions
-                  - SourceLoader_ResolvePictureSettings_HashFragmentWinsAndIsNotReinterpreted
+      - id: CanvasNetViewer-Imaging-SourceLoader-ResourceInput
+        title: >-
+          The SourceLoader class shall read a source from bytes together with a FileScope resolver and the logical
+          location of the source (SourceInput.FromResources), so that the include and use files of a model, the
+          data of a chart and the includes of a PlantUML diagram are read through that resolver relative to the
+          folder of the location with no directory and no file-access policy, shall read the fragment of such a
+          render with the grammar and the per-kind readers of an input (InputSelection.Create from a fragment text),
+          and shall map the attributes and the fragment of a caller onto typed options and one fragment text
+          (ResolvePictureSettings) so that a link, an input and a caller's attributes share one grammar.
+        justification: |
+          Rendering from memory must reuse the loader of the tool, with the resolver as the only source of files and
+          one set of rules for the choices of the author.
+        tests:
+          - CanvasNetViewer_RenderPicture_Links_AreReadOnlyThroughTheResolver
+          - CanvasNetViewer_RenderPicture_FragmentOnEveryFormat_UnknownParameterIsReported
+          - SourceLoader_ResolvePictureSettings_MapsAttributesToOneFragmentAndTypedOptions
+          - SourceLoader_ResolvePictureSettings_HashFragmentWinsAndIsNotReinterpreted
+
+      - id: CanvasNetViewer-Imaging-SourceLoader-VsdmAlias
+        title: >-
+          The SourceLoader class shall treat the extension .vsdm (the macro-enabled Visio package, which has the same
+          parts as .vsdx and whose macros are never read) as an alias of .vsdx: it shall be listed among the extensions
+          of the loader and of the viewer, a file named .vsdm shall be detected and rendered as a Visio drawing, bytes
+          named .vsdm shall render from memory as pixels of the format vsdx with the size of the same bytes named .vsdx,
+          and an SVG drawing that links a .vsdm file shall embed its page.
+        justification: |
+          A Visio drawing that a team keeps as a macro-enabled file must be usable as a figure without a copy under
+          another name; the format is the same and nothing of the macros is executed or read.
+        tests:
+          - CanvasNetViewer_Extensions_ListVsdmBesideVsdx
+          - CanvasNetViewer_Render_VsdmFile_IsRenderedAsVisio
+          - CanvasNetViewer_RenderPicture_VsdmName_IsPixelsOfVisio
+          - CanvasNetViewer_RenderPicture_SvgLinkingVsdm_EmbedsThePage

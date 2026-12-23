@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="140" viewBox="0 0 400 140">
+  <!-- flow.mmd and chart.vl.json sit beside this file; RenderPicture reads them through the resolver and splices them in as vector graphics -->
+  <rect width="400" height="140" fill="#f4f4f4"/>
+  <image href="flow.mmd#theme=dark" x="10" y="10" width="180" height="120"/>
+  <image href="chart.vl.json" x="210" y="10" width="180" height="120"/>
+</svg>

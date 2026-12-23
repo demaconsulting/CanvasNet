@@ -2014,6 +2014,9 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureTests.cs"  # unit tests (rendering from memory)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureFragmentTests.cs"  # unit tests (fragments and attributes)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureScopeTests.cs"  # unit tests (confinement)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureCompositionTests.cs"  # unit tests (SVG compositions in memory)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureLinkTests.cs"  # unit tests (directory links under a scope)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerVsdmTests.cs"  # unit tests (the .vsdm alias)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/ViewerFixtures.cs"  # unit test fixtures
 
   # CanvasNetViewer-ViewerException Review (one per direct unit)

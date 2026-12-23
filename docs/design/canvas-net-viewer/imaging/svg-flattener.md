@@ -413,7 +413,8 @@ through `SourceLoader.Read`, with the message `'holder' embeds 'href': ...`). `A
   `LoadSvgOutput` (the SVG of a picture, through `LoaderImageSource` and the `VectorSink`), and `SvgModelNotes`.
 - **ImageWriter** - `CheckTarget`, `StagedOutput`, and `PublishAll`.
 - **DemaConsulting.FileScope** (OTS) - `Scope.CreateNew`, which creates the staged copy; a `PathException` or
-  `PathAccessException` of it is reported as `output-write-failed` like an `IOException`.
+  `PathAccessException` of it is reported as `output-write-failed` like an `IOException`. In memory, `IResourceResolver`,
+  `ContentLocation` and `Resource` (`TryOpen`, the stream, the identity), through which every file is read.
 - **CanvasNetSvg** - the public document model (`SvgDocument` and its nodes, `SvgStyle`) and, through friend access,
   the side table (`SvgNotes`), `SvgLimits`, `SvgReader` and `SvgWriter` (the only reading and writing of a drawing),
   and `SvgModelRenderer` with `SvgLoadOptions.ImageResolver` and
@@ -431,3 +432,28 @@ through `SourceLoader.Read`, with the message `'holder' embeds 'href': ...`). `A
   readers, and, with `SelfContained`, a copy that needs no other file.
 - **PandocFilterEngine** (of the tool, through `FlattenCommand`) - the self-contained copy of every SVG picture that
   links a local file.
+- **SourceLoader.RenderCompositionFromMemory** (through `CanvasNetViewer.RenderPicture` and `RenderSvg`) - the flatten of
+  a drawing in memory.
+
+#### Flatten In Memory
+
+`SvgFlattener.FlattenInMemory(bytes, name, location, resources, rasterScale, strict, maxDecodedPixels, limits, token)`
+(`SvgFlattener.Memory.cs`, internal) is the self-contained flatten of a drawing that has no folder. It is not a second
+implementation: `Run` takes an optional `MemoryRun` (the resolver, the logical location, the bytes, the token and the
+limits of the options) and uses it at the only places the flatten of a file touches the file system, so the output of a
+file does not change and the tests of the flatten of a file are the regression check:
+
+- the bytes of the drawing come from the `MemoryRun` and its facts from `ProbeInput` of a resolver-mode `SourceInput`;
+- the resolver of the pictures (`SvgImages`) is a resolver-mode `FolderImageResolver`, which names a linked file by its
+  logical location, so the recorder passes that location to the flatten of a nested drawing as it passes a full path for a
+  file;
+- the embedded files are read by a `FileReferenceResolver` in resolver mode (`Resources` and the location as referrer),
+  which resolves each link relative to the file that holds it, keys a file by its location and identifies it by the
+  identity of the resource (`FileReference.Identity`, the real path of a file), so a cycle is found by identity;
+- a nested drawing is read again through the resolver (`ReadLinkedBytes`, bounded to the size of a file of the engine) both
+  to be spliced and to find the links it never shows;
+- nothing is rebased (`Compose` receives no input path), because the copy has no folder: a link that could not be
+  embedded stays as written.
+
+`FlattenInMemory` always asks for a self-contained copy, so every picture is replaced or embedded, encodes the model with
+the size and readability checks of a written copy and returns the text with the notes of the flatten.

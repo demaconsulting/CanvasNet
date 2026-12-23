@@ -38,7 +38,7 @@ object, and the `topics` subject). Its content is embedded in the tool assembly.
 
 **TopicNames**: the root card identifiers in the order they are listed: the library roots of `CanvasNetHelp.RootIds`
 (`scad`, `vega-lite`, `mermaid`, `plantuml`, `mathml`, `svg`, `pdf`, `pptx`, `vsdx`, `raster`, `style`, `composition`,
-`positions`, `errors`, `limits`, `files`, and `shares`), then the tool's `json` and `pandoc`. HelpCards orders the roots
+`positions`, `errors`, `limits`, `files`, `shares`, and `memory`), then the tool's `json` and `pandoc`. HelpCards orders the roots
 of each source separately, so the tool's roots follow the library's. **FormatTopicNames** is the first ten, the topics
 that describe one format.
 

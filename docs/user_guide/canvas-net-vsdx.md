@@ -174,7 +174,8 @@ more than once. Every other public member throws `ObjectDisposedException` once 
 
 ### Using As An Embedded Image
 
-`VsdxImageSource` is the image source of this package for `.vsdx` files. With it a document that links to a Visio
+`VsdxImageSource` is the image source of this package for `.vsdx` files and for `.vsdm` files, the macro-enabled package of
+the same format (the macros are never read). With it a document that links to a Visio
 drawing draws **page 1, or the page the fragment of the link names** (`drawing.vsdx#page=2`, counted from 1), through a
 `FolderImageResolver` of the core package (or
 `CanvasNetViewer.CreateImageResolver` of the Viewer package). The page is fitted, without distortion, inside the size of

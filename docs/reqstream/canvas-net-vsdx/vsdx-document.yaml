@@ -1040,3 +1040,14 @@ sections:
               - VsdxImageSource_Render_PageFragment_DrawsTheChosenPage
               - VsdxImageSource_Render_PageBeyondTheLastOrInvalid_IsRefused
               - PackageImageSources_FragmentParameters_AreDeclared
+
+          - id: CanvasNetVsdx-VsdxDocument-ImageSourceVsdm
+            title: >-
+              The image source for .vsdx files shall also claim the extension .vsdm (the macro-enabled package of the same
+              format, whose macros are never read), so that a file named .vsdm is drawn exactly like a .vsdx file, in any
+              case of the extension.
+            justification: |
+              A drawing kept as a macro-enabled file must be linkable as a picture without a copy under another name.
+            tests:
+              - VsdxImageSource_Vsdm_IsClaimedAndDrawnLikeVsdx
+              - VsdxImageSource_Properties_NameExtensionAndNoSchemes

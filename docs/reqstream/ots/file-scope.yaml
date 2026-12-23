@@ -71,3 +71,26 @@ sections:
             tags: [ots]
             tests:
               - PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind
+
+          - id: CanvasNet-OTS-FileScope-ResourceResolver
+            title: >-
+              DemaConsulting.FileScope shall provide a resolver of logical locations (IResourceResolver) that opens a
+              reference relative to the location of the file that holds it and answers a refusal with a decision that
+              names the fault, in memory (MemoryResources), over a confined scope (Scope.Contained with the link modes
+              Within and Block, refusing a reference outside the roots and a link that leaves them without opening the
+              file) and layered (Overlay, Filter, WithLimits, Recording), and shall report the identity of every resource
+              it opens.
+            justification: |
+              Rendering from memory reads every referenced file through a resolver the host chooses; the confinement, the
+              miss and the refusal have to come from the resolver, not from a path of the file system, so that a host can
+              hold its files in memory or confine them to folders. The tests of the units that use it assert the observable
+              results for each fault.
+            tags: [ots]
+            tests:
+              - FileReferenceResolver_Resolve_ResourcesMode_FoundAndMissing
+              - FileReferenceResolver_Resolve_ResourcesMode_NestedReferenceIsRelativeToTheFoundFile
+              - FileReferenceResolver_Resolve_ResourcesMode_RefusalIsMapped
+              - FileReferenceResolver_Resolve_ResourcesMode_ConfinedScopeKeepsOutsideFilesUnread
+              - FileReferenceResolver_Resolve_ResourcesMode_LinkOutOfTheRootsIsRefused
+              - CanvasNetViewer_RenderPicture_ConfinedScope_ReadsInsideAndRefusesOutside
+              - CanvasNetViewer_RenderPicture_DirectoryLinks_FollowedWithinAndRefusedWhenBlocked
