@@ -1028,6 +1028,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverNaturalSizeTests.cs"  # unit tests (kind)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverPositionTests.cs"  # unit tests (positions)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverFileAccessTests.cs"  # unit tests (policy)
+      - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverResourcesTests.cs"  # unit tests (resolver mode)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverReducedGuaranteesTests.cs"
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/ImageFragmentPrefixTests.cs"  # unit tests (prefixes)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/PngHeaderFixtures.cs"  # test support (header-only PNG)

@@ -95,3 +95,8 @@ DemaConsulting.CanvasNet.Files.FileAccessPolicy.ToResolver(string! baseDirectory
 DemaConsulting.CanvasNet.Files.PolicyResourceResolver
 DemaConsulting.CanvasNet.Files.PolicyResourceResolver.Dispose() -> void
 DemaConsulting.CanvasNet.Files.PolicyResourceResolver.TryOpen(string! reference, DemaConsulting.FileScope.ContentLocation referrer, out DemaConsulting.FileScope.Resource? resource, out DemaConsulting.FileScope.PathDecision decision) -> bool
+DemaConsulting.CanvasNet.ImageSources.FolderImageResolver.FolderImageResolver(DemaConsulting.FileScope.IResourceResolver! resources, DemaConsulting.FileScope.ContentLocation referrer, System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.ImageSources.IImageSource!>! sources, DemaConsulting.CanvasNet.ImageSources.FolderImageResolverOptions? options = null) -> void
+DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest.Referrer.get -> DemaConsulting.FileScope.ContentLocation
+DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest.Referrer.init -> void
+DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest.Resources.get -> DemaConsulting.FileScope.IResourceResolver?
+DemaConsulting.CanvasNet.ImageSources.ImageSourceRequest.Resources.init -> void

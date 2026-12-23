@@ -500,3 +500,21 @@ selection gives null positions; a file outside the only allowed root gives null 
 `MaxImages` 0 the link gives null with `svg-image-unresolved`; the resolver an embedded file receives is an
 `IImagePositionResolver` that returns the positions of its own link, while the embedded file itself was asked for none;
 and a null selection is refused with `ArgumentNullException`.
+
+##### CanvasNet-ImageSources-FolderImageResolver-ResourceMode: Resolver Mode
+
+**Tests**: `FolderImageResolver_Resolve_FromMemory_DrawsAndHandsTheSourceTheResolver`,
+`FolderImageResolver_Resolve_FromMemory_NestedLinksAreRelativeAndCyclesStop`,
+`FolderImageResolver_Resolve_FromMemory_MaxImagesIsEnforced`,
+`FolderImageResolver_Resolve_FromScope_NotesKeepTheirCodesAndRemoteNeverReachesTheResolver`,
+`FolderImageResolver_Render_FromMemory_ByLocationAndByStream`,
+`FolderImageResolver_Constructor_ResourcesNull_ThrowsAndFolderModeHasNoResources`
+(`FolderImageResolverResourcesTests.cs`)
+
+Stub sources run over FileScope's `MemoryResources` (and a confined `Scope` with `Recording`). A link is read relative to
+the referrer, drawn and listed under its logical name; the request carries the resolver and the location of its file, no
+directory and the default policy; a nested link is resolved relative to the file that contains it and a file that embeds
+itself is an unresolved note naming the cycle; `MaxImages` is enforced; a missing file, a refusal of the scope (a `..`
+above the root) and a remote link keep `svg-image-unresolved` and `image-access-denied`, no sentinel outside the roots is
+opened and the remote link is never passed to the resolver; a top-level file renders by location and by stream with its
+links resolved from its own folder; a null resolver is refused and the folder mode gives its sources no resolver.

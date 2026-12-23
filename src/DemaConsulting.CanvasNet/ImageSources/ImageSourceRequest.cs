@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.ImageSources;
 
@@ -223,6 +224,29 @@ public sealed class ImageSourceRequest
         get => _fileAccess;
         init => _fileAccess = value ?? throw new ArgumentNullException(nameof(FileAccess));
     }
+
+    /// <summary>
+    ///     Gets the FileScope resolver a source must use for every further file it reads itself (an <c>include</c>, a
+    ///     data file), or <see langword="null"/> (the default) when the resolver of the request reads from the file
+    ///     system.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Set by a <see cref="FolderImageResolver"/> that was created over a resolver; then <see cref="Directory"/>
+    ///         is <see langword="null"/> and <see cref="FileAccess"/> is the default, because the resolver is the source
+    ///         and the policy. A source that reads further files routes them through a
+    ///         <see cref="FileReferenceResolver"/> whose <see cref="FileReferenceOptions.Resources"/> is this resolver and
+    ///         whose <see cref="FileReferenceOptions.Referrer"/> is <see cref="Referrer"/>.
+    ///     </para>
+    /// </remarks>
+    public IResourceResolver? Resources { get; init; }
+
+    /// <summary>
+    ///     Gets the logical location of the file this request draws (the file whose own references are resolved), or the
+    ///     root when it has none; meaningful with <see cref="Resources"/>. A relative reference of the file is resolved
+    ///     against the folder of this location.
+    /// </summary>
+    public ContentLocation Referrer { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether the request carries the bytes of a file (<see langword="true"/>: a

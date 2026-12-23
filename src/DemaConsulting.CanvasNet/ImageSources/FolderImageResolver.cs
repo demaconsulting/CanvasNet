@@ -2,6 +2,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.Positions;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.ImageSources;
 
@@ -163,6 +164,18 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     private readonly string? _rootDirectory;
 
     /// <summary>
+    ///     The FileScope resolver of resolver mode, or <see langword="null"/> when the resolver reads from a folder (or has
+    ///     none).
+    /// </summary>
+    private readonly IResourceResolver? _resources;
+
+    /// <summary>
+    ///     The logical location of the top-level document in resolver mode: its folder is where a relative link of the
+    ///     document is looked up.
+    /// </summary>
+    private readonly ContentLocation _referrer;
+
+    /// <summary>
     ///     The engine that finds and reads the files of the render; created at first use (see <see cref="GetFiles(bool)"/>),
     ///     and never created when there is no folder.
     /// </summary>
@@ -270,6 +283,44 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     }
 
     /// <summary>
+    ///     Initializes a new instance of the <see cref="FolderImageResolver"/> class that reads every linked file through
+    ///     a FileScope resolver instead of the file system (resolver mode).
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A link is resolved relative to the folder of the file that contains it, the top-level document being at
+    ///         <paramref name="referrer"/>, and handed to <paramref name="resources"/>, which finds the file and decides
+    ///         whether it may be read (roots, links, remote references): a refusal is a warning, never a read, with the
+    ///         same codes as in folder mode (<see cref="UnresolvedCode"/>, <see cref="AccessDeniedCode"/>). The resolver
+    ///         never touches the file system itself. The limits of <see cref="FolderImageResolverOptions"/> apply;
+    ///         <see cref="FolderImageResolverOptions.FileAccess"/> is ignored (the resolver is the policy).
+    ///     </para>
+    ///     <para>
+    ///         Every source gets <see cref="ImageSourceRequest.Resources"/> and <see cref="ImageSourceRequest.Referrer"/>
+    ///         (the location of the file it draws) and no <see cref="ImageSourceRequest.Directory"/>. The names in
+    ///         <see cref="Embedded"/>, <see cref="Requested"/> and the messages are logical locations.
+    ///     </para>
+    /// </remarks>
+    /// <param name="resources">The resolver that supplies the linked files. It is not disposed. Must not be null.</param>
+    /// <param name="referrer">
+    ///     The logical location of the document being rendered (a file, not its folder); the root for a document without
+    ///     a location.
+    /// </param>
+    /// <param name="sources">The sources; see <see cref="FolderImageResolver(string?, IEnumerable{IImageSource}, FolderImageResolverOptions?)"/>.</param>
+    /// <param name="options">The limits and switches, or <see langword="null"/> for the defaults.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="resources"/> or <paramref name="sources"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when a source makes an invalid claim (see <see cref="ImageSourceSet"/>).</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when a limit in <paramref name="options"/> is negative.</exception>
+    public FolderImageResolver(
+        IResourceResolver resources, ContentLocation referrer, IEnumerable<IImageSource> sources, FolderImageResolverOptions? options = null)
+        : this(null, sources, options)
+    {
+        ArgumentNullException.ThrowIfNull(resources);
+        _resources = resources;
+        _referrer = referrer;
+    }
+
+    /// <summary>
     ///     Gets the file engine, creating it on first use, or <see langword="null"/> when the resolver has no folder.
     /// </summary>
     /// <param name="topLevelFile">
@@ -286,6 +337,15 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     /// </remarks>
     private FileReferenceResolver? GetFiles(bool topLevelFile = false)
     {
+        // The limit on the files is the same in every mode; only where the files come from differs
+        var maxFiles = (int)Math.Min((long)_options.MaxImages + (topLevelFile ? 1 : 0), int.MaxValue);
+        if (_resources is not null)
+        {
+            return _files ??= new FileReferenceResolver(
+                new FileReferenceOptions { Resources = _resources, Referrer = _referrer, MaxFiles = maxFiles },
+                _options.CancellationToken);
+        }
+
         if (_rootDirectory is null)
         {
             return null;
@@ -296,7 +356,7 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             {
                 BaseDirectory = _rootDirectory,
                 FileAccess = _options.FileAccess,
-                MaxFiles = (int)Math.Min((long)_options.MaxImages + (topLevelFile ? 1 : 0), int.MaxValue)
+                MaxFiles = maxFiles
             },
             _options.CancellationToken);
     }
@@ -455,7 +515,7 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     public ImageSourceResult Render(string path, int? pixelWidth, int? pixelHeight, IImageSourceOptions? options)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (_rootDirectory is null)
+        if (_rootDirectory is null && _resources is null)
         {
             throw new InvalidOperationException("The resolver was created without a folder, so it cannot render a file by path; use Render(Stream, string).");
         }
@@ -480,7 +540,7 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             Href = path,
             Content = file.Content,
             FileName = name,
-            Directory = file.Directory,
+            Directory = DirectoryOf(file),
             PixelWidth = width,
             PixelHeight = height,
             Budget = _budget,
@@ -488,7 +548,9 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             Options = options,
             ThrowOnUnsupportedFeature = _options.ThrowOnUnsupportedFeature,
             CancellationToken = _options.CancellationToken,
-            FileAccess = _options.FileAccess.AnchoredAt(file.Origin!)
+            FileAccess = AccessOf(file),
+            Resources = _resources,
+            Referrer = file.Location
         };
         return RenderDirect(source, request);
     }
@@ -579,7 +641,9 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             Options = options,
             ThrowOnUnsupportedFeature = _options.ThrowOnUnsupportedFeature,
             CancellationToken = _options.CancellationToken,
-            FileAccess = _rootDirectory is null ? _options.FileAccess : _options.FileAccess.AnchoredAt(_rootDirectory)
+            FileAccess = _rootDirectory is null ? _options.FileAccess : _options.FileAccess.AnchoredAt(_rootDirectory),
+            Resources = _resources,
+            Referrer = _referrer
         };
         return RenderDirect(source, request);
     }
@@ -719,7 +783,9 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             Positions = positions,
             ThrowOnUnsupportedFeature = _options.ThrowOnUnsupportedFeature,
             CancellationToken = _options.CancellationToken,
-            FileAccess = _options.FileAccess
+            FileAccess = _options.FileAccess,
+            Resources = _resources,
+            Referrer = scope.Current?.Location ?? _referrer
         };
         return Draw(scope, source, request);
     }
@@ -824,18 +890,37 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             Fragment = fragment,
             Content = file.Content,
             FileName = name,
-            Directory = file.Directory,
+            Directory = DirectoryOf(file),
             PixelWidth = width,
             PixelHeight = height,
             Budget = _budget,
             Resolver = new Scope(this, file, [.. scope.Chain, identity], scope.Depth + 1, name, [.. scope.Origin, name]),
             Positions = positions,
-            FileAccess = _options.FileAccess.AnchoredAt(file.Origin!),
+            FileAccess = AccessOf(file),
             ThrowOnUnsupportedFeature = _options.ThrowOnUnsupportedFeature,
-            CancellationToken = _options.CancellationToken
+            CancellationToken = _options.CancellationToken,
+            Resources = _resources,
+            Referrer = file.Location
         };
         return Draw(scope, source, request);
     }
+
+    /// <summary>
+    ///     Gets the directory a source is given for the references of a file: the folder of the file in folder mode, and
+    ///     none in resolver mode, where a folder is a logical location and not a path of the file system.
+    /// </summary>
+    /// <param name="file">The file that is drawn.</param>
+    /// <returns>The directory, or <see langword="null"/> in resolver mode.</returns>
+    private string? DirectoryOf(FileReference file) => _resources is null ? file.Directory : null;
+
+    /// <summary>
+    ///     Gets the policy a source is given for the references of a file: the policy anchored at the origin of the chain
+    ///     in folder mode, and the default in resolver mode, where the resolver is the policy.
+    /// </summary>
+    /// <param name="file">The file that is drawn.</param>
+    /// <returns>The policy.</returns>
+    private FileAccessPolicy AccessOf(FileReference file) =>
+        _resources is null ? _options.FileAccess.AnchoredAt(file.Origin!) : FileAccessPolicy.AllowAll;
 
     /// <summary>
     ///     Applies the depth and image-count limits to an image about to be loaded; they need no file, so they are
@@ -876,12 +961,12 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     }
 
     /// <summary>
-    ///     Gets the identity of a file for the cycle check: its real path, or its full path as written when the real
-    ///     path is unknown.
+    ///     Gets the identity of a file for the cycle check: in folder mode its real path (its full path as written when the
+    ///     real path is unknown), in resolver mode the identity the resolver gave the opened resource.
     /// </summary>
     /// <param name="file">The file.</param>
     /// <returns>The identity.</returns>
-    private static string Identity(FileReference file) => file.RealPath ?? file.Key;
+    private static string Identity(FileReference file) => file.Identity;
 
     /// <summary>
     ///     Clamps the placement size of a link and checks that a picture of that size fits in the pixel budget.
@@ -1285,7 +1370,10 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     /// <returns>The relative path.</returns>
     private string RelativeName(FileReference file)
     {
-        return Path.GetRelativePath(_rootDirectory!, file.Key).Replace('\\', '/');
+        // A resolver names its files by location already, relative to its own root
+        return _resources is not null
+            ? file.Location.Path
+            : Path.GetRelativePath(_rootDirectory!, file.Key).Replace('\\', '/');
     }
 
     /// <summary>

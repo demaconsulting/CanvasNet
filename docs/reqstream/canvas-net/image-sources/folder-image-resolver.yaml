@@ -526,3 +526,23 @@ sections:
                   - FolderImageResolver_ResolveWithPositions_OverTheImageCount_GivesNullWithUnresolved
                   - FolderImageResolver_ScopedResolver_ResolvesWithPositions
                   - FolderImageResolver_ResolveWithPositions_NullSelection_Throws
+
+              - id: CanvasNet-ImageSources-FolderImageResolver-ResourceMode
+                title: >-
+                  The FolderImageResolver class shall, when created over a FileScope resolver and the location of the
+                  document, read every linked file only through that resolver, relative to the folder of the file that
+                  contains the link; shall give each source the resolver and the location of the file it draws (and no
+                  directory and no file-access policy); shall keep the codes of the notes for a missing file, a
+                  refusal of the resolver and a link that embeds itself (compared by the identity of the resource), the
+                  depth and image-count limits and the pixel budget; shall never ask the resolver for a remote link; and
+                  shall render a top-level file by location and by stream, with its links relative to it.
+                justification: |
+                  A host that renders from memory, or that confines reads with a FileScope scope, needs the same
+                  resolution rules, limits and notes as for a folder, without a path of the file system in between.
+                tests:
+                  - FolderImageResolver_Resolve_FromMemory_DrawsAndHandsTheSourceTheResolver
+                  - FolderImageResolver_Resolve_FromMemory_NestedLinksAreRelativeAndCyclesStop
+                  - FolderImageResolver_Resolve_FromMemory_MaxImagesIsEnforced
+                  - FolderImageResolver_Resolve_FromScope_NotesKeepTheirCodesAndRemoteNeverReachesTheResolver
+                  - FolderImageResolver_Render_FromMemory_ByLocationAndByStream
+                  - FolderImageResolver_Constructor_ResourcesNull_ThrowsAndFolderModeHasNoResources
