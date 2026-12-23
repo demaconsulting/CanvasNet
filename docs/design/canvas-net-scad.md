@@ -6,36 +6,33 @@ This document provides the system-level design for CanvasNetScad.
 
 ## Architecture
 
-CanvasNetScad is a clean-room front end for the OpenSCAD language, delivered incrementally as its own
-NuGet package (`DemaConsulting.CanvasNet.Scad`, root namespace `DemaConsulting.CanvasNet.Scad`),
-independent of the other document systems in this repository. It reads OpenSCAD-language source text
-and, in the current phase (Phase 6), can **parse** it — validating the source against a documented
-grammar and reporting what the source declares at file scope, or the first syntax error with its file,
-line, and column — **evaluate** it: `ScadDocument.Evaluate` runs the program (values, scoping,
-functions, modules and their children, control flow, comprehensions, built-in functions, `include` and
-`use` resolution under the caller's file-access policy, variable overrides, resource limits, and cancellation) and
-returns the
-`echo` output, the warnings, the unsupported-feature reports, and the number of module instances produced —
-**build its geometry**: `ScadDocument.BuildScene` converts the instantiation tree into a
-`CanvasNetRender3D` `Scene` (primitives, 2D shapes, transforms, color, booleans, extrusions, modifiers, and
-the special variables that control curve resolution) — and **render** it: `ScadDocument.Render` draws the scene
-onto a `Surface` (the core `CanvasNet` pixel buffer) with a camera fitted to the model or supplied by the
-caller. Everything that cannot be built is reported, never silently skipped. The package is packable and is
-the first release in which the roadmap's user-visible rendering capability exists; the 2D Minkowski sum
-and a few other constructs remain deferred and are reported as unsupported features (see *Supported And
-Deferred Features*). Phase 7 added `hull` and `minkowski`; Phase 8 added transparency (the alpha of a color)
-and the `#` and `%` modifiers as translucent overlays; the text delivery added `text()`, which lays a string
-out with a TrueType font (the bundled Liberation Sans unless a font is named) into flat 2D shapes. The text
-dialect is deliberately simple and is CanvasNetScad's own: no shaping or ligatures, `language` and `script`
-accepted and ignored, simple vertical directions, `size` as the ink height of `H`, and alignment by the measured
-ink extents; unusable mapped glyph outlines are reported rather than silently dropped, and the scan of explicit font
-directories is bounded and cancelable; `textmetrics()` and `fontmetrics()` stay unsupported (see *ScadTextGeometry
-Unit Design*). A later delivery added `projection()` (the exact shadow or cross-section of solids as a 2D shape, so
-that a drawing sheet can be assembled from views of a model), the viewport variables `$vpt`, `$vpr`, `$vpd`, and
-`$vpf` (the document can read the camera and steer it), and a flat top-down default view for a model that is
-entirely 2D (see *Supported And Deferred Features* and *Design Constraints*). The anchor delivery added
-`echo("anchor", "name", [x, y, z])` declarations whose world point and rendered pixel position a render reports to
-`ScadRenderOptions.AnchorHandler`, so that callouts and leader lines can be placed on the picture.
+CanvasNetScad is a clean-room front end for the OpenSCAD language, delivered incrementally as its own NuGet package
+(`DemaConsulting.CanvasNet.Scad`, root namespace `DemaConsulting.CanvasNet.Scad`), independent of the other document
+systems in this repository. It reads OpenSCAD-language source text and, in the current phase (Phase 6), can **parse** it
+— validating the source against a documented grammar and reporting what the source declares at file scope, or the first
+syntax error with its file, line, and column — **evaluate** it: `ScadDocument.Evaluate` runs the program (values,
+scoping, functions, modules and their children, control flow, comprehensions, built-in functions, `include` and `use`
+resolution under the caller's file-access policy, variable overrides, resource limits, and cancellation) and returns the
+`echo` output, the warnings, the unsupported-feature reports, and the number of module instances produced — **build its
+geometry**: `ScadDocument.BuildScene` converts the instantiation tree into a `CanvasNetRender3D` `Scene` (primitives, 2D
+shapes, transforms, color, booleans, extrusions, modifiers, and the special variables that control curve resolution) —
+and **render** it: `ScadDocument.Render` draws the scene onto a `Surface` (the core `CanvasNet` pixel buffer) with a
+camera fitted to the model or supplied by the caller. Everything that cannot be built is reported, never silently
+skipped. The package is packable and is the first release in which the roadmap's user-visible rendering capability
+exists; the 2D Minkowski sum and a few other constructs remain deferred and are reported as unsupported features (see
+*Supported And Deferred Features*). Phase 7 added `hull` and `minkowski`; Phase 8 added transparency (the alpha of a
+color) and the `#` and `%` modifiers as translucent overlays; the text delivery added `text()`, which lays a string out
+with a TrueType font (the Liberation Sans of DemaConsulting.Fonts unless a font is named) into flat 2D shapes. The text
+dialect is deliberately simple and is CanvasNetScad's own: no shaping or ligatures, `language` and `script` accepted and
+ignored, simple vertical directions, `size` as the ink height of `H`, and alignment by the measured ink extents;
+unusable mapped glyph outlines are reported rather than silently dropped, and the scan of explicit font directories is
+bounded and cancelable; `textmetrics()` and `fontmetrics()` stay unsupported (see *ScadTextGeometry Unit Design*). A
+later delivery added `projection()` (the exact shadow or cross-section of solids as a 2D shape, so that a drawing sheet
+can be assembled from views of a model), the viewport variables `$vpt`, `$vpr`, `$vpd`, and `$vpf` (the document can
+read the camera and steer it), and a flat top-down default view for a model that is entirely 2D (see *Supported And
+Deferred Features* and *Design Constraints*). The anchor delivery added `echo("anchor", "name", [x, y, z])` declarations
+whose world point and rendered pixel position a render reports to `ScadRenderOptions.AnchorHandler`, so that callouts
+and leader lines can be placed on the picture.
 
 `CanvasNetScad` consists of one direct unit and three subsystems:
 
@@ -225,10 +222,12 @@ project references in
 
 - `CanvasNet` (its own package, `DemaConsulting.CanvasNet`), for the `Surface` that `Render` returns, the
   `Rgba32` colors of the scene and the renderer options, and, for `text`, two of its subsystems: the **`Fonts`**
-  subsystem (`TrueTypeFont` and `SystemFontCatalog`, including the bundled Liberation fonts) for the font files,
+  subsystem (`TrueTypeFont` and the internal `FontChain` over the standard chain of DemaConsulting.Fonts, which
+  supplies the Liberation and Noto fonts and the font lookup) for the font files,
   glyph lookup, outlines, advances, and kerning, and the **`Geometry`** subsystem (`Path`) for the glyph outlines
   that a font returns. Only the `ScadTextGeometry` unit of the `ScadGeometry` subsystem uses `Fonts` and
-  `Geometry`; no core API and no `InternalsVisibleTo` entry was added for it. The `ScadEvaluation` subsystem's
+  `Geometry`; it reaches the internal `FontChain` through the `InternalsVisibleTo` entry that the core grants to
+  this package. The `ScadEvaluation` subsystem's
   `ScadFileResolver` unit uses the **`Files`** subsystem (`FileReferenceResolver`, `FileReferenceOptions`,
   `FileReference`, `FileReferenceException`, `FileAccessPolicy`) for all file access of `include` and `use`; it is
   public core API, so no `InternalsVisibleTo`
@@ -669,8 +668,8 @@ Each feature, its status, and notes:
 - **`text` (`text`, `size`, `font`, `halign`, `valign`, `spacing`, `direction`; `language` and `script` accepted and
   ignored)** (Supported (text delivery)): See *ScadTextGeometry Unit Design*; flat 2D glyph shapes (holes kept) laid out
   left to right, right to left, top to bottom, or bottom to top without shaping; `size` is the ink height of `H`;
-  alignment by the measured ink extents; the default font is the bundled Liberation Sans; an unusable outline is
-  `scad-text-invalid-outline` or `scad-text-overlapping-contours`.
+  alignment by the measured ink extents; the default font is the Liberation Sans of DemaConsulting.Fonts; an unusable
+  outline is `scad-text-invalid-outline` or `scad-text-overlapping-contours`.
 - **`import`, `offset`, `surface`, `roof`** (Not supported): Reported as `scad-module-<name>`; omitted.
 - **`projection` (`cut = false`: the shadow on the XY plane; `cut = true`: the cross-section at `z = 0`)** (Supported
   (projection delivery)): See *ScadGeometryBuilder Unit Design* (*Projection*); exact for solids with booleans below it,
@@ -835,14 +834,14 @@ requirements, design, verification, and tests for its own scope.
    `scad-color-alpha` identifier was removed, and `scad-modifier-highlight` and `scad-modifier-background` remain
    for 2D shapes that are not extruded only. A new original fixture, `render-transparency.scad`, and analytic
    system tests, and the complete companion documentation.
-6. **Text (delivered).** The `text` module in the new `ScadTextGeometry` unit: layout with a TrueType font from the
-   core `Fonts` subsystem (deterministic bundled Liberation Sans by default, explicit `font` resolution through
-   additional directories, installed fonts, and the bundled families), flattening of the glyph outlines into
-   flat 2D regions with holes, and integration with every consumer of 2D shapes; the additive public
+6. **Text (delivered).** The `text` module in the new `ScadTextGeometry` unit: layout with a TrueType font from the core
+   `Fonts` subsystem (deterministic Liberation Sans of DemaConsulting.Fonts by default, explicit `font` resolution
+   through additional directories, installed fonts, and the families of the standard chain), flattening of the glyph
+   outlines into flat 2D regions with holes, and integration with every consumer of 2D shapes; the additive public
    `ScadFontResolutionOptions` and `ScadRenderOptions.FontResolution`; the `scad-text-invalid-outline` and
-   `scad-text-overlapping-contours` identifiers; a new original fixture, `render-text.scad`, and analytic system
-   tests; and the complete companion documentation. No core API was added: the text unit uses the public `Fonts`
-   and `Geometry` API of the core package only. `textmetrics()` and `fontmetrics()` remain unsupported.
+   `scad-text-overlapping-contours` identifiers; a new original fixture, `render-text.scad`, and analytic system tests;
+   and the complete companion documentation. No core API was added: the text unit uses the public `Fonts` and `Geometry`
+   API of the core package only. `textmetrics()` and `fontmetrics()` remain unsupported.
 7. **Projection and viewport (delivered).** `projection` in `ScadGeometryBuilder` (the internal `ScadProjections`,
    not a new unit), the `scad-projection-too-complex` and `scad-projection-open-mesh` identifiers (and the retirement
    of `scad-module-projection`), the viewport variables `$vpt`, `$vpr`, `$vpd`, and `$vpf` (the internal

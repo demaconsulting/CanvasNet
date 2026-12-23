@@ -34,8 +34,9 @@ outputs are one scene drawn twice. The unit's behavior is specified by the
   a matching `viewBox` and an optional `title`; its children are a `defs` with the shadow filters (when there are any),
   the background `rect` of the call (when the background is not fully transparent), and one `g` that holds the nodes of
   the items in the units of the scene, with the placement as its `transform` (omitted when it is the identity).
-- `SansFamilies`, `SerifFamilies`, and `MonospaceFamilies` - the font-family chains: the bundled Liberation family
-  first, its installed equivalents (Arial and Helvetica, Times New Roman and Times, Courier New and Courier), and the
+- `SansFamilies`, `SerifFamilies`, `MonospaceFamilies`, and `NotoSansFamilies` - the font-family chains: the Liberation
+  family (or Noto Sans) first, its installed equivalents (Arial and Helvetica, Times New Roman and Times, Courier New
+  and Courier), and the
   CSS generic family last. `Families(family)` chooses the chain from the family of the face the font resolver of the
   call resolved the run to, so the face that was measured is the first family named, whatever the CSS family list of the
   run (Mermaid's `"trebuchet ms", verdana, arial` resolves to Liberation Sans).
@@ -114,13 +115,13 @@ so a failure leaves nothing behind. The painted-pixel limit counts only the embe
 
 The `SceneModel` unit (the items and `Scene.ToPath`), the `ScenePainter` unit (the placement, the bounds check, the
 stroke width, the dash rule, the underline bar, the turned box, and the shadow blur limit, shared so that the two
-outputs draw the same things), the font resolver and `TextRenderer.MeasureText` of the core `Fonts` and `Rendering`
-subsystems (the advances of the runs), `PngCodec` of the core `Codecs` subsystem (the pictures), the report sink and the
-codes of the package, and, of the Svg package, the `SvgDocumentModel` unit (the document, `SvgRoot`, `SvgGroup`,
-`SvgDefs`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgImage`, `SvgViewBox`, and `SvgLength`), the `SvgFilterModel`
-unit (`SvgFilter` and `SvgFeDropShadow`), and the `SvgStyleModel` unit (`SvgStyle`, shared through `SvgFactory.Share`),
-plus the core `Canvas` (`Rgba32`, `Surface`) and `Geometry` (`Path`) subsystems, all through the public API of the Svg
-package. `MermaidSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
+outputs draw the same things), the font resolver of DemaConsulting.Fonts, `FontChain`, and `TextRenderer.MeasureText` of
+the core `Fonts` and `Rendering` subsystems (the advances of the runs), `PngCodec` of the core `Codecs` subsystem (the
+pictures), the report sink and the codes of the package, and, of the Svg package, the `SvgDocumentModel` unit (the
+document, `SvgRoot`, `SvgGroup`, `SvgDefs`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgImage`, `SvgViewBox`, and
+`SvgLength`), the `SvgFilterModel` unit (`SvgFilter` and `SvgFeDropShadow`), and the `SvgStyleModel` unit (`SvgStyle`,
+shared through `SvgFactory.Share`), plus the core `Canvas` (`Rgba32`, `Surface`) and `Geometry` (`Path`) subsystems, all
+through the public API of the Svg package. `MermaidSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
 
 #### Callers
 

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.VegaLite.Tests.Data;
+using DemaConsulting.Fonts.NotoSans;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Tests;
 
@@ -521,21 +522,16 @@ public class VegaLiteSystemIntegrationTests
                 Assert.Equal(mono, RenderWith(name, system));
             }
 
-            // Assert: a named family that is not generic is ignored unless allowed: the bundled sans-serif is drawn, even
-            // when that family is available (here: copied into a directory that is not searched)
-            using (var resource = typeof(Surface).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoSans-Regular.ttf"))
-            {
-                Assert.NotNull(resource);
-                using var file = File.Create(Path.Join(folder, "NotoSans-Regular.ttf"));
-                resource.CopyTo(file);
-            }
+            // Assert: the family of a font of the standard chain that is not generic (Noto Sans) is the real Noto Sans, not the
+            // sans-serif font, with or without system fonts: the chain is part of every resolution
+            File.WriteAllBytes(Path.Join(folder, "NotoSans-Regular.ttf"), NotoSansFonts.Regular.ReadAllBytes());
+            var noto = RenderWith("Noto Sans");
+            Assert.NotEqual(sans, noto);
+            Assert.Equal(noto, RenderWith("Noto Sans", new VegaLiteRenderOptions { Fonts = new VegaLiteFontOptions { UseSystemFonts = false } }));
 
-            Assert.Equal(sans, RenderWith("Noto Sans"));
-            Assert.Equal(sans, RenderWith("Noto Sans", new VegaLiteRenderOptions { Fonts = new VegaLiteFontOptions { UseSystemFonts = false } }));
-
-            // Assert: the same family is used once its directory is allowed, and then the text differs from the bundled one
+            // Assert: the directory that holds the same file is searched first and gives the same text, deterministically
             var allowed = new VegaLiteRenderOptions { Fonts = new VegaLiteFontOptions { AdditionalDirectories = [folder] } };
-            Assert.NotEqual(sans, RenderWith("Noto Sans", allowed));
+            Assert.Equal(noto, RenderWith("Noto Sans", allowed));
             Assert.Equal(RenderWith("Noto Sans", allowed), RenderWith("Noto Sans", allowed));
 
             // Assert: a family list falls through unknown names to the next family

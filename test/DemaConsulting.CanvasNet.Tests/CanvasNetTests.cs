@@ -12,6 +12,9 @@ using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.Tests.Files;
 using DemaConsulting.CanvasNet.Tests.ImageSources;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.NotoMath;
 
 namespace DemaConsulting.CanvasNet.Tests;
 
@@ -1267,61 +1270,56 @@ public partial class CanvasNetTests
         var faceOne = TrueTypeFont.Load(ttcPath, 1);
         var defaultFace = TrueTypeFont.Load(ttcPath);
 
-        // Assert: the container reports 2 faces, face 0 is "Open Sans", face 1 is "Source Sans
-        // 3", and loading with no explicit face index behaves exactly like requesting face 0
+        // Assert: the container reports 2 faces, face 0 is the glyf-flavored "Open Sans" font and
+        // face 1 the CFF-flavored "Source Sans 3" font (different glyph counts), and loading with
+        // no explicit face index behaves exactly like requesting face 0
         Assert.Equal(2, faceCount);
-        Assert.Equal("Open Sans", faceZero.GetNameInfo().FamilyName);
-        Assert.Equal("Source Sans 3", faceOne.GetNameInfo().FamilyName);
-        Assert.Equal("Open Sans", defaultFace.GetNameInfo().FamilyName);
+        Assert.NotEqual(faceZero.GlyphCount, faceOne.GlyphCount);
+        Assert.Equal(faceZero.GlyphCount, defaultFace.GlyphCount);
+        Assert.Equal(faceZero.GetGlyphIndex('A'), defaultFace.GetGlyphIndex('A'));
     }
 
     /// <summary>
-    ///     Proves that the system exposes a real, loaded production font's name-table strings and
-    ///     derived style metadata through <see cref="TrueTypeFont.GetNameInfo"/>/
-    ///     <see cref="TrueTypeFont.IsBold"/>/<see cref="TrueTypeFont.IsItalic"/>/
+    ///     Proves that the system exposes a real, loaded production font's derived style metadata
+    ///     through <see cref="TrueTypeFont.IsBold"/>/<see cref="TrueTypeFont.IsItalic"/>/
     ///     <see cref="TrueTypeFont.IsFixedPitch"/>, confirming the system integrates
-    ///     <c>name</c>/<c>OS/2</c>/<c>post</c> table parsing end to end against real font data
+    ///     <c>OS/2</c>/<c>post</c> table parsing end to end against real font data
     ///     (values independently confirmed against this fixture via <c>fonttools</c> - see
     ///     <see cref="Fonts.TrueTypeFontRealFontIntegrationTests"/>'s remarks).
     /// </summary>
     [Fact]
-    public void CanvasNet_SystemIntegration_LoadFontAndQueryNameAndStyleMetadata_ReturnsExpectedValues()
+    public void CanvasNet_SystemIntegration_LoadFontAndQueryStyleMetadata_ReturnsExpectedValues()
     {
-        // Arrange/Act: load the real "Open Sans" production font and resolve its name/style
+        // Arrange/Act: load the real "Open Sans" production font and read its style
         // metadata through the public API
         var fontPath = System.IO.Path.Join(AppContext.BaseDirectory, "FontFixtures", "OpenSans-Regular.ttf");
         var font = TrueTypeFont.Load(fontPath);
-        var info = font.GetNameInfo();
 
-        // Assert: the exact name-table values and derived style metadata for this fixture
-        Assert.Equal("Open Sans", info.FamilyName);
-        Assert.Equal("Regular", info.SubfamilyName);
-        Assert.Equal("Open Sans Regular", info.FullName);
-        Assert.Equal("OpenSans-Regular", info.PostScriptName);
+        // Assert: the derived style metadata for this fixture
         Assert.False(font.IsBold);
         Assert.False(font.IsItalic);
         Assert.False(font.IsFixedPitch);
     }
 
     /// <summary>
-    ///     Proves that the system's bundled, always-available Liberation Sans last-resort
-    ///     fallback font loads successfully and exposes a real, usable font through the public
-    ///     <see cref="SystemFontCatalog.LoadBundledFallback"/> API, deterministically regardless
-    ///     of what (if anything) is actually installed on the machine running the test -
-    ///     confirming the system-font-discovery boundary's fallback path integrates end to end
-    ///     even in a CI environment with zero discoverable OS fonts.
+    ///     Proves that a font face of DemaConsulting.Fonts (the always-available Liberation Sans)
+    ///     loads successfully into a real, usable font through the public
+    ///     <see cref="TrueTypeFont.Load(DemaConsulting.Fonts.FontFace)"/> API, deterministically
+    ///     regardless of what (if anything) is installed on the machine running the test, and that
+    ///     equal faces share one parsed font - confirming the font-face boundary integrates end
+    ///     to end even in a CI environment with zero discoverable OS fonts.
     /// </summary>
     [Fact]
-    public void CanvasNet_SystemIntegration_ResolveSystemFontFallback_ReturnsBundledFallbackFont()
+    public void CanvasNet_SystemIntegration_LoadFontFace_ReturnsSharedUsableFont()
     {
-        // Act: request the bundled Liberation Sans Regular fallback through the public API -
-        // this never consults the host operating system's installed fonts at all
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-        var info = font.GetNameInfo();
+        // Act: load the Liberation Sans Regular face through the public API - this never
+        // consults the host operating system's installed fonts at all
+        var font = TrueTypeFont.Load(LiberationFonts.SansRegular);
+        var again = TrueTypeFont.Load(LiberationFonts.SansRegular);
         var glyphIndex = font.GetGlyphIndex('A');
 
         // Assert: a genuine, well-formed, usable font was loaded - real glyph data, not a stub
-        Assert.StartsWith("Liberation Sans", info.FamilyName, StringComparison.Ordinal);
+        Assert.Same(font, again);
         Assert.False(font.IsBold);
         Assert.False(font.IsItalic);
         Assert.False(font.IsFixedPitch);
@@ -1330,50 +1328,52 @@ public partial class CanvasNetTests
     }
 
     /// <summary>
-    ///     Proves that the public <see cref="FontResolver"/> resolves a CSS font-family list to a usable font
-    ///     deterministically with its default options (bundled fonts only): a generic keyword gives the bundled
-    ///     font of its design, an unknown family falls through to the next family of the list, and a list with
-    ///     no family that can be met gives the bundled Liberation Sans together with the reason.
+    ///     Proves that a <see cref="FontResolver"/> over the standard chain resolves a CSS font-family
+    ///     list to a usable font deterministically with its default options (the chain only): a
+    ///     generic keyword gives the Liberation font of its design, an unknown family falls through
+    ///     to the next family of the list, and a list with no family that can be met gives the
+    ///     Liberation Sans together with the reason.
     /// </summary>
     [Fact]
-    public void CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsBundledFontsAndFailureReason()
+    public void CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsChainFontsAndFailureReason()
     {
         // Arrange: a resolver with the default options, which never consults the host's installed fonts
-        var resolver = new FontResolver();
+        var resolver = FontChain.CreateResolver(cancellationToken: TestContext.Current.CancellationToken);
 
         // Act
         var serif = resolver.Resolve("'No Such Family', serif", bold: true, italic: false, out var serifFailure);
         var missing = resolver.Resolve("No Such Family", bold: false, italic: false, out var missingFailure);
+        var serifFont = FontChain.LoadResolved(serif);
 
         // Assert: the generic keyword is met after the unknown family, with no failure
         Assert.Equal((FontSource.Bundled, "Liberation Serif", true), (serif.Source, serif.Family, serif.Bold));
         Assert.Null(serifFailure);
-        Assert.True(serif.Font.IsBold);
-        Assert.NotEqual(0, serif.Font.GetGlyphIndex('A'));
+        Assert.True(serifFont.IsBold);
+        Assert.NotEqual(0, serifFont.GetGlyphIndex('A'));
 
-        // Assert: nothing could be met, so the bundled sans answers and the reason is reported
+        // Assert: nothing could be met, so the Liberation sans answers and the reason is reported
         Assert.Equal((FontSource.Bundled, "Liberation Sans"), (missing.Source, missing.Family));
         Assert.Equal("no such font family was found", missingFailure);
     }
 
     /// <summary>
     ///     Proves that the public text API gives a character that the chosen Liberation font lacks (the
-    ///     proportional-to sign) a real glyph from the bundled fallback fonts, with the same measured width
+    ///     proportional-to sign) a real glyph from the fallback chain, with the same measured width
     ///     from <see cref="TextRenderer.MeasureText"/> as the text path, and that a character nothing covers is
-    ///     listed by <see cref="GlyphFallback.FindMissing"/>.
+    ///     listed by <see cref="FontChain.FindMissing"/>.
     /// </summary>
     [Fact]
-    public void CanvasNet_SystemIntegration_TextWithMathSigns_UsesBundledFallbackGlyphsAndReportsUncovered()
+    public void CanvasNet_SystemIntegration_TextWithMathSigns_UsesChainFallbackGlyphsAndReportsUncovered()
     {
         // Arrange
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         const string text = "a \u221D b \u226B c";
 
         // Act
         var width = TextRenderer.MeasureText(text, font, 20f).Width;
         var path = TextRenderer.CreateTextPath(text, font, 20f, 0f, 20f);
-        var missingCovered = GlyphFallback.FindMissing(font, text);
-        var missingUncovered = GlyphFallback.FindMissing(font, text + "\uE000");
+        var missingCovered = FontChain.FindMissing(font, text);
+        var missingUncovered = FontChain.FindMissing(font, text + "\uE000");
 
         // Assert: the sign has a glyph, the path ends inside the measured width, and only the private-use character is missing
         Assert.Equal(0, font.GetGlyphIndex(0x221D));
@@ -1385,7 +1385,8 @@ public partial class CanvasNetTests
     }
 
     /// <summary>
-    ///     Proves that the bundled math font, obtained through the public glyph-fallback chain,
+    ///     Proves that the math font of DemaConsulting.Fonts, obtained through the public
+    ///     <see cref="TrueTypeFont.Load(DemaConsulting.Fonts.FontFace)"/> API,
     ///     carries an OpenType <c>MATH</c> table that the library reads for math layout - its
     ///     constants, a glyph's italic correction, and a stretchy delimiter's size variants and
     ///     assembly - while a text font without one reports none.
@@ -1393,9 +1394,9 @@ public partial class CanvasNetTests
     [Fact]
     public void CanvasNet_SystemIntegration_LoadMathFontAndReadMathTable_ReturnsMathLayoutData()
     {
-        // Arrange: the bundled Noto Sans Math and the bundled Liberation Sans
-        var mathFont = GlyphFallback.BundledFonts.Single(f => f.GetNameInfo().FamilyName == "Noto Sans Math");
-        var textFont = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        // Arrange: Noto Sans Math and Liberation Sans
+        var mathFont = TrueTypeFont.Load(NotoMathFonts.Math);
+        var textFont = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
 
         // Act
         var hasMath = mathFont.TryGetMathTable(out var table);
@@ -1424,15 +1425,8 @@ public partial class CanvasNetTests
     [Fact]
     public void CanvasNet_SystemIntegration_LoadFontWithDamagedMathTable_LoadsAndRejectsTheTable()
     {
-        // Arrange: the bytes of the bundled Noto Sans Math, and a copy whose MATH table claims major version 2
-        byte[] bytes;
-        using (var source = typeof(SystemFontCatalog).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoSansMath-Regular.ttf")!)
-        using (var buffer = new MemoryStream())
-        {
-            source.CopyTo(buffer);
-            bytes = buffer.ToArray();
-        }
-
+        // Arrange: the bytes of Noto Sans Math, and a copy whose MATH table claims major version 2
+        var bytes = NotoMathFonts.Math.ReadAllBytes();
         var damaged = (byte[])bytes.Clone();
         var numTables = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(damaged.AsSpan(4));
         var entry = Enumerable.Range(0, numTables).Select(i => 12 + (i * 16)).Single(e => System.Text.Encoding.ASCII.GetString(damaged, e, 4) == "MATH");
@@ -1459,8 +1453,8 @@ public partial class CanvasNetTests
     [Fact]
     public void CanvasNet_SystemIntegration_WordWrapMeasuredText_LinesFitWithoutSplittingWords()
     {
-        // Arrange: split a sentence into word and whitespace tokens measured with the bundled font
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        // Arrange: split a sentence into word and whitespace tokens measured with the default font
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         const string sentence = "The quick brown fox jumps over the lazy dog";
         const float size = 16f;
         var tokens = WhitespaceTokenSplitter().Split(sentence)

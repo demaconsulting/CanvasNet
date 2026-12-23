@@ -31,7 +31,7 @@ The expectations are stated in the tests as values worked out from Mermaid's doc
 against the pinned Mermaid release: the numbers of bars, texts, and rows of every fixture, the metadata and the drawn
 texts of a known text, the location and code of an invalid text and of a date Mermaid cannot read, and the today line
 and the warnings with and without a clock. The scenarios use no mocking or stubbing: the preprocessor, the detector,
-the configuration resolver, the gantt style sheet, the text metrics, and the bundled fonts are real. The subsystem is
+the configuration resolver, the gantt style sheet, the text metrics, and the standard fonts are real. The subsystem is
 internal, so its tests reach the model and the scene through the test assembly's `InternalsVisibleTo` access (the
 helper `SceneQuery`).
 
@@ -42,7 +42,7 @@ helper `SceneQuery`).
 - **Mocking**: None required
 - **Fixtures**: The original charts in `test/DemaConsulting.CanvasNet.Mermaid.Tests/Fixtures/gantt/*.mmd`
 - **Clock**: `MermaidRenderOptions.Now` set to 2024-06-12T10:30:00Z where a scenario draws with a clock
-- **Fonts**: The bundled fonts for the scenarios that lay out
+- **Fonts**: The standard fonts for the scenarios that lay out
 - **Isolation**: Each test opens its own document; the fixtures are only read
 
 ### Acceptance Criteria

@@ -80,7 +80,7 @@ public static class MermaidDiagnosticCodes
     /// <summary>A picture could not be loaded through the image resolver and is not drawn (a warning).</summary>
     public const string ImageUnresolved = "mermaid-image-unresolved";
 
-    /// <summary>A character has no glyph in the bundled fonts and is drawn as a missing-glyph box (a warning).</summary>
+    /// <summary>A character has no glyph in the standard fonts and is drawn as a missing-glyph box (a warning).</summary>
     public const string TextMissingGlyph = "mermaid-text-missing-glyph";
 
     /// <summary>A <c>look</c> other than <c>classic</c> is drawn classic (an unsupported feature).</summary>

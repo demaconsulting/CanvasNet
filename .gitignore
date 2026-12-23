@@ -78,6 +78,8 @@ artifacts/
 
 # Node.js (only for the developer scripts in tools/visual-diff; see its README)
 node_modules/
+# The fonts that the visual-diff scripts read; extracted from the DemaConsulting.Fonts packages (see its README)
+tools/visual-diff/fonts/
 package-lock.json
 npm-debug.log
 

@@ -83,9 +83,9 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <c>Type1</c>, <c>MMType1</c>), composite (<c>Type0</c> with any predefined or embedded CMap and a
 ///         <c>CIDFontType0</c> or <c>CIDFontType2</c> descendant) font, with PdfKit's encodings, glyph names and
 ///         widths; procedure-painted <c>Type3</c> glyphs are interpreted as nested content, in every text-rendering
-///         mode. A font with no embedded program is substituted automatically with a matching system or bundled font
-///         (<see cref="Fonts.SystemFontCatalog"/> is searched by family name and style, then bundled Liberation
-///         Sans/Serif/Mono, with bundled Noto for <c>Symbol</c> and <c>ZapfDingbats</c>); this is fully automatic and
+///         mode. A font with no embedded program is substituted automatically with a matching system font or a font of
+///         the standard DemaConsulting.Fonts chain (the installed fonts are searched by family name and style, then Liberation
+///         Sans/Serif/Mono, with Noto Sans, Noto Sans Math and Noto Sans Symbols for <c>Symbol</c> and <c>ZapfDingbats</c>); this is fully automatic and
 ///         reports no diagnostics.
 ///     </para>
 ///     <para>

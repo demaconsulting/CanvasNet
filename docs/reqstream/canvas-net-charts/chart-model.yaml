@@ -256,11 +256,10 @@ sections:
 
           - id: CanvasNetCharts-ChartModel-ChartRenderingDefaults
             title: >-
-              The ChartModel subsystem shall apply documented default rendering styling (an opaque
-              white background, the bundled fallback font, and a documented 10-entry default color
-              palette) whenever a caller omits the corresponding render option, series/point
-              color, or chart-level color palette, resolving colors in a fixed, documented
-              precedence order.
+              The ChartModel subsystem shall apply documented default rendering styling (an opaque white background, the
+              Liberation Sans font of the standard DemaConsulting.Fonts chain, and a documented 10-entry default color
+              palette) whenever a caller omits the corresponding render option, series/point color, or chart-level color
+              palette, resolving colors in a fixed, documented precedence order.
             justification: |
               A caller who supplies only the minimal Chart data (no colors, no render options)
               must still receive a legible, fully deterministic, well-styled rendering rather than

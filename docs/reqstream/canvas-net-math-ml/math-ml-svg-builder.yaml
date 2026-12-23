@@ -15,8 +15,9 @@ sections:
           - id: CanvasNetMathMl-MathMlSvgBuilder-Text
             title: >-
               The MathMlSvgBuilder unit shall write the glyph of a character as a text element holding the character at
-              the pen position of the glyph, with the bundled math font family first, the font size, weight, style, and
-              fill of the token, a character outside the Basic Multilingual Plane as one surrogate pair.
+              the pen position of the glyph, with the family of the math font of DemaConsulting.Fonts first, the font
+              size, weight, style, and fill of the token, a character outside the Basic Multilingual Plane as one
+              surrogate pair.
             justification: |
               Text keeps the equation searchable and selectable, and an exact position per glyph keeps the layout of the
               equation whatever the shaping of the consumer.
@@ -78,10 +79,10 @@ sections:
 
           - id: CanvasNetMathMl-MathMlSvgBuilder-Parity
             title: >-
-              The MathMlSvgBuilder unit shall draw, when its SVG is rendered by the SVG renderer with the bundled math
-              font, every equation of the test corpus (the reference fixtures, the Firefox fixtures, and both
-              galleries) with the same pixels as the raster render, within two levels of a color channel on at most one
-              pixel in a thousand, at the natural scale, at a larger scale over a background, and fitted into a box.
+              The MathMlSvgBuilder unit shall draw, when its SVG is rendered by the SVG renderer with the math font of
+              DemaConsulting.Fonts, every equation of the test corpus (the reference fixtures, the Firefox fixtures, and
+              both galleries) with the same pixels as the raster render, within two levels of a color channel on at most
+              one pixel in a thousand, at the natural scale, at a larger scale over a background, and fitted into a box.
             justification: |
               Parity of the pixels is the proof that the SVG is the equation that the layout drew, not an approximation
               of it; a tolerance that a misplaced glyph could not hide is part of the proof.

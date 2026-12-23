@@ -49,7 +49,7 @@ PlantUML draws it. The unit's behavior is specified by the `CanvasNetPlantUml-Cl
 
 #### Error Handling
 
-Null arguments throw `ArgumentNullException`. A text that cannot be measured with the bundled fonts is reported through
+Null arguments throw `ArgumentNullException`. A text that cannot be measured with the standard fonts is reported through
 the sink as the text layout reports it.
 
 #### Dependencies

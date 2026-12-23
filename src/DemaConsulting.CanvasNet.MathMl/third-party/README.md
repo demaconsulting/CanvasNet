@@ -25,5 +25,5 @@ Unicode, Inc. The names are used only to describe the language that is implement
 
 No source text, prose, example, or test of the W3C specifications or of the Unicode Standard is copied. The layout
 algorithms of MathML Core are implemented from the specification text in original C#; the specification is cited in
-the design documentation. The bundled Noto Sans Math font and its SIL Open Font License notice belong to the core
-`DemaConsulting.CanvasNet` package, not to this one.
+the design documentation. The Noto Sans Math font and its SIL Open Font License notice belong to the
+`DemaConsulting.Fonts.NotoMath` package (a dependency of the core `DemaConsulting.CanvasNet` package), not to this one.

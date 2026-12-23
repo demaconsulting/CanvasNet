@@ -40,7 +40,8 @@ concatenation, a repeat or a facet from its cells), the options `VegaLiteOpenOpt
 The unit's behavior is specified by the `CanvasNetVegaLite-VegaLiteDocument-*` requirements in
 `docs/reqstream/canvas-net-vega-lite/vega-lite-document.yaml` and, at system level, by the `CanvasNetVegaLite-*`
 requirements in `docs/reqstream/canvas-net-vega-lite.yaml` (opening, schema versions, immutable options, measuring and
-rendering, diagnostics, unsupported features, limits and cancellation, determinism, and bundled fonts).
+rendering, diagnostics, unsupported features, limits and cancellation, determinism, and the fonts of the standard
+chain).
 
 ### Data Model
 
@@ -234,69 +235,58 @@ rendering, diagnostics, unsupported features, limits and cancellation, determini
   runs the finish step, and delivers the sink. On a failure the reports recorded so far are delivered with handler
   exceptions ignored; on success a handler exception propagates after the result is disposed.
 - `PrepareChart(options, token)` - the layout described in the system design (parameters, the fold of the expression
-  references, configuration, measurer, the layer tree,
-  data, scales, view request, title, and either the empty layout or `BuildChart`). Since phase 12 it first evaluates the
-  **parameters** and **folds** the static expression references: it creates the **calendar** of the call once
-  (`TimeCalendar.Create(options.TimeZone)`, null gives the UTC singleton), the one dictionary of parameter values, and
-  the
-  one `ExpressionEvaluator` of the call (the limits, the token, the dictionary, and the **same calendar**, which reaches
-  every expression function through `ExpressionFunctionContext.Calendar`), builds the **selection model** when the
-  specification declares a selection (`SelectionModel.Declares`; a pre-pass that resolves the configuration and expands
-  the
-  views of the unfolded tree, because a parameter expression or an expression reference may read a selection; the
-  model's
-  stores go to `ExpressionFunctionContext.SelectionStores` and its resolved values to `Populate`, its warnings to the
-  warnings
-  of the view tree), calls `ParameterEnvironment.Populate` (the
-  static parameters of the top-level view, with the caller's `Parameters`, which can be arrays and objects), and calls
-  `ExpressionReferenceFolder.Fold` with the same evaluator, so that the evaluation of every reference is charged to the
-  step budget of the call; the tree that it returns (the parsed tree itself when nothing is folded) is the one that
-  `ConfigResolver.Resolve`, `SpecNormalizer.Expand`, the data stage, the scales, the guides, the marks, the title, and
-  the
-  layout read, and the warnings that it returns (`vl-expr-ref` for a value that no property can hold) come first among
-  the
-  warnings of the view tree. After the views of the folded tree are expanded, the selection model is **bound** to the
-  units of that tree (`SelectionModel.BindUnits`: the model was built from the tree as written, which has the same
-  units in
-  the same order). The calendar, the dictionary, and the evaluator reach the data stage as one `EvaluationState`, the
-  bound selections reach the data stage (`TransformContext.Selections`), `ScaleResolver.ResolveLayers` (the extent that
-  a selection gives a scale, together with the dictionary that a raw domain reads), and every `LayerChart` (the brushes,
-  which `BuildMarkGroups` draws around the marks of the cell), so the order of
-  a call is parameters, fold, configuration, normalization, data, scales. It then expands the views
-  (`SpecNormalizer.Expand`: the layers of a layered view, the composite marks replaced by their layers, `MaxViews` and
-  `MaxCompositionDepth` enforced, so a limit failure is delivered with the reports like any other), and forwards the
-  warnings of that one tree (`LayerTree.Warnings`: `vl-concat-axis-shared`, `vl-composition-columns-ignored`,
-  `vl-repeat-ref-unresolved`) with the findings of the data stage, so each is delivered once; the chart is drawn: a tree
-  whose root is a unit or a layered view goes through `BuildChart` (the single view that iterates its guides with the
-  layout),
-  a tree whose root is a concatenation or a facet through
+  references, configuration, measurer, the layer tree, data, scales, view request, title, and either the empty layout or
+  `BuildChart`). Since phase 12 it first evaluates the **parameters** and **folds** the static expression references: it
+  creates the **calendar** of the call once (`TimeCalendar.Create(options.TimeZone)`, null gives the UTC singleton), the
+  one dictionary of parameter values, and the one `ExpressionEvaluator` of the call (the limits, the token, the
+  dictionary, and the **same calendar**, which reaches every expression function through
+  `ExpressionFunctionContext.Calendar`), builds the **selection model** when the specification declares a selection
+  (`SelectionModel.Declares`; a pre-pass that resolves the configuration and expands the views of the unfolded tree,
+  because a parameter expression or an expression reference may read a selection; the model's stores go to
+  `ExpressionFunctionContext.SelectionStores` and its resolved values to `Populate`, its warnings to the warnings of the
+  view tree), calls `ParameterEnvironment.Populate` (the static parameters of the top-level view, with the caller's
+  `Parameters`, which can be arrays and objects), and calls `ExpressionReferenceFolder.Fold` with the same evaluator, so
+  that the evaluation of every reference is charged to the step budget of the call; the tree that it returns (the parsed
+  tree itself when nothing is folded) is the one that `ConfigResolver.Resolve`, `SpecNormalizer.Expand`, the data stage,
+  the scales, the guides, the marks, the title, and the layout read, and the warnings that it returns (`vl-expr-ref` for
+  a value that no property can hold) come first among the warnings of the view tree. After the views of the folded tree
+  are expanded, the selection model is **bound** to the units of that tree (`SelectionModel.BindUnits`: the model was
+  built from the tree as written, which has the same units in the same order). The calendar, the dictionary, and the
+  evaluator reach the data stage as one `EvaluationState`, the bound selections reach the data stage
+  (`TransformContext.Selections`), `ScaleResolver.ResolveLayers` (the extent that a selection gives a scale, together
+  with the dictionary that a raw domain reads), and every `LayerChart` (the brushes, which `BuildMarkGroups` draws
+  around the marks of the cell), so the order of a call is parameters, fold, configuration, normalization, data, scales.
+  It then expands the views (`SpecNormalizer.Expand`: the layers of a layered view, the composite marks replaced by
+  their layers, `MaxViews` and `MaxCompositionDepth` enforced, so a limit failure is delivered with the reports like any
+  other), and forwards the warnings of that one tree (`LayerTree.Warnings`: `vl-concat-axis-shared`,
+  `vl-composition-columns-ignored`, `vl-repeat-ref-unresolved`) with the findings of the data stage, so each is
+  delivered once; the chart is drawn: a tree whose root is a unit or a layered view goes through `BuildChart` (the
+  single view that iterates its guides with the layout), a tree whose root is a concatenation or a facet through
   `BuildComposition`, and the layers that are drawn are those with a supported mark (a facet is instantiated by the data
   stage first, so the layers of its cells are drawn). For a view that is drawn (a single view is one layer, the root
-  itself; see the next bullet) it
-  creates one `DataLoader` for the call
-  (passing the effective open options, the top-level `datasets` node, the caller's `Datasets`, the limits, the token,
-  and the calendar), loads the data **before** the scene budget is created and before the scales are resolved, passing
-  `TemporalFields.Collect(root)` (for a layered view `TemporalFields.CollectAll` over the views that the table serves;
-  the canonical names of the fields that the encoding, the `timeUnit` transforms, and the filter and condition
-  predicates use as dates) so that the loader date-parses them implicitly in the calendar unless `format.parse` names
-  them (or is null), and then, on the same loader and the evaluation state of the call, calls `RowTransforms.Apply`
-  over the loaded table with a `TransformContext` (which also runs the
-  aggregating transforms, the `timeUnit` transform, and the time-aware predicates); it then creates the `EncodingPlan`
-  of the view (`EncodingPlan.Create`, a pure function of the specification and the configuration) and runs
-  `EncodingTransforms.Apply` on the same context, which performs the implicit bin, **time unit**, aggregate, and stack
-  of the encoding in Vega-Lite's order and returns the `EncodingData` (the **Raw** and **Main** tables, the bins, and
-  the resolved time units). The scales are resolved from the plan and the data (a sort by an aggregate and an
-  `unaggregated` domain read Raw, everything else Main; the resolver reads the calendar from the evaluation facts of the
-  `EncodingData`, so its signature did not change), and the marks draw Main, so the field names, the titles, and the
-  tables agree by construction; the axes and legends read the calendar and the time unit from each `ResolvedScale`
-  (`BuildChart` also gives the `AxisBuilder` the calendar of the chart, `EncodingData.Evaluation.Calendar`, for the
-  labels of a field that is not temporal but has `formatType: "time"`), and the legend builder passes the calendar of
-  its canonical scale to its own `ExpressionFunctionContext`; the `RowExpressions` (the compiled expressions and the
-  evaluator) go to `MarkBuilder`. `ApplyStandalone` (the entry the tests use for the implicit pipeline alone) passes
-  `TimeCalendar.Utc` explicitly. The `RowExpressions` also go to the `AxisBuilder` and `LegendBuilder` (and to the facet
-  headers of the composition), so the `labelExpr` of axes, legends, and headers runs on the same evaluator, step
-  budget, and parameters as every other expression of the call (see *LabelExpressions Unit Design*). The findings of
-  the data stage are kept in the plan in this order: the loader's
+  itself; see the next bullet) it creates one `DataLoader` for the call (passing the effective open options, the
+  top-level `datasets` node, the caller's `Datasets`, the limits, the token, and the calendar), loads the data
+  **before** the scene budget is created and before the scales are resolved, passing `TemporalFields.Collect(root)` (for
+  a layered view `TemporalFields.CollectAll` over the views that the table serves; the canonical names of the fields
+  that the encoding, the `timeUnit` transforms, and the filter and condition predicates use as dates) so that the loader
+  date-parses them implicitly in the calendar unless `format.parse` names them (or is null), and then, on the same
+  loader and the evaluation state of the call, calls `RowTransforms.Apply` over the loaded table with a
+  `TransformContext` (which also runs the aggregating transforms, the `timeUnit` transform, and the time-aware
+  predicates); it then creates the `EncodingPlan` of the view (`EncodingPlan.Create`, a pure function of the
+  specification and the configuration) and runs `EncodingTransforms.Apply` on the same context, which performs the
+  implicit bin, **time unit**, aggregate, and stack of the encoding in Vega-Lite's order and returns the `EncodingData`
+  (the **Raw** and **Main** tables, the bins, and the resolved time units). The scales are resolved from the plan and
+  the data (a sort by an aggregate and an `unaggregated` domain read Raw, everything else Main; the resolver reads the
+  calendar from the evaluation facts of the `EncodingData`, so its signature did not change), and the marks draw Main,
+  so the field names, the titles, and the tables agree by construction; the axes and legends read the calendar and the
+  time unit from each `ResolvedScale` (`BuildChart` also gives the `AxisBuilder` the calendar of the chart,
+  `EncodingData.Evaluation.Calendar`, for the labels of a field that is not temporal but has `formatType: "time"`), and
+  the legend builder passes the calendar of its canonical scale to its own `ExpressionFunctionContext`; the
+  `RowExpressions` (the compiled expressions and the evaluator) go to `MarkBuilder`. `ApplyStandalone` (the entry the
+  tests use for the implicit pipeline alone) passes `TimeCalendar.Utc` explicitly. The `RowExpressions` also go to the
+  `AxisBuilder` and `LegendBuilder` (and to the facet headers of the composition), so the `labelExpr` of axes, legends,
+  and headers runs on the same evaluator, step budget, and parameters as every other expression of the call (see
+  *LabelExpressions Unit Design*). The findings of the data stage are kept in the plan in this order: the loader's
   warnings (`vl-data-parse-failed`), the warnings of a lookup source (the loader's warnings that arose while the
   transforms ran), and then the transform warnings (`vl-expr-runtime`, `vl-transform-runtime`); they are recorded in the
   report sink as soon as they exist (a `finally` block around the parameters and transforms), so a later failure still
@@ -305,43 +295,36 @@ rendering, diagnostics, unsupported features, limits and cancellation, determini
   `SceneText` that the painter draws (`ScenePainter.IsDrawable`, the painter's own rule at the placement scale of the
   call: `Scale` of the options for `Measure` and `Render`, the fit scale for the size overload, which `Run` receives as
   the placement and passes through `BuildPlan` as `ScenePlacement.PaintScale`; it is a visible fill, a positive font
-  size that is still a positive single at that scale, and
-  a bounded position, offset, angle, and line height), `TextMeasurer.FindMissingGlyphs` lists the code points that
-  neither the face nor the core `GlyphFallback` covers, and one `vl-text-missing-glyph` warning goes to the sink at
-  `SceneText.Source` (the text
-  mark), listing the first eight; the sink de-duplicates identical message, location, and key, and the key is the
-  complete set of code points, so two different sets that share the listed eight are both reported, and a set is
-  reported once per mark location; text that the chart builds itself, such as axis labels, legends, and titles, has
-  no source and
-  is reported at the unknown location; a warning is never an unsupported feature, so strict mode does not throw).
-  **Pictures** (phase 13): `Run` hands the sink to the `finish` step, and `Render`'s `Paint` creates one
-  `SceneImageSource` (the resolver of the options, `Limits.MaxImages`, and a callback that records
-  `vl-mark-image-unresolved`
-  in the sink) for the painting, disposed when the painting ends or fails, so the warning of a picture that the resolver
-  did not
-  give is delivered with the others after the render; `Measure` passes a `finish` that paints nothing and so never
-  asks. `ReportsFor(options)` re-visits the catalog when the options have a configuration or a resolver
-  (`hasImageResolver`),
-  so a chart with a resolver does not report `vl-mark-image`.
-  The only I/O of the
-  pipeline happens here, on the calling thread (the resolver of the host is called from the painter, on the calling
-  thread). `BuildChart` iterates the guides of the **cell** (`BuildCellGuides`: the
-  axes, then the legends) and the layout at most three passes (each pass builds the axes and the legends again for the
-  data rectangle, the legends are placed by `LegendLayout` against the axes and their reach joins the extents of the
-  axes before the title is laid out; when the third pass still changed the data rectangle the guides are built once
-  more for the final one, so they never belong to an earlier rectangle), then builds the content of the cell once
-  (`BuildCell`, passing the guides of the
-  pass it kept: grids, back axes, marks, front axes, then the legends) and assembles the scene (the content, then the
-  title). `PrepareChartOrReport` wraps it so that a `VegaLiteSpecException` or `VegaLiteRenderException` still delivers
-  the document's reports before it is rethrown (in strict mode the first unsupported feature wins). **Fit and container
-  sizes** (Phase 11): the loop above is the one that a `"container"` size always needed, and it also serves
-  `autosize` `fit`, `fit-x`, and `fit-y` (the data rectangle depends on the reach of the axes, the legends, and the
-  title, which depend on the data rectangle): `LegendLayout.Combine` is called with the request's `IsFit`, so for a
-  fit only the extent of a legend across its side counts, and `ViewLayout.Measure` makes the canvas the fitted size.
-  After `ViewLayout.Resolve`, `FitDroppedWarning` turns the `DroppedFit` of the request (a step size that dropped the
-  fit of a dimension) into the warning `vl-layout-fit-step`, added to the data warnings after those of the scales
-  (and to the sink for a failing call in the same order). A composition takes none of this: `BuildComposition` always
-  pads, and the catalog warns (`vl-composition-property-ignored`).
+  size that is still a positive single at that scale, and a bounded position, offset, angle, and line height),
+  `TextMeasurer.FindMissingGlyphs` lists the code points that neither the face nor the standard chain's `FontChain`
+  covers, and one `vl-text-missing-glyph` warning goes to the sink at `SceneText.Source` (the text mark), listing the
+  first eight; the sink de-duplicates identical message, location, and key, and the key is the complete set of code
+  points, so two different sets that share the listed eight are both reported, and a set is reported once per mark
+  location; text that the chart builds itself, such as axis labels, legends, and titles, has no source and is reported
+  at the unknown location; a warning is never an unsupported feature, so strict mode does not throw). **Pictures**
+  (phase 13): `Run` hands the sink to the `finish` step, and `Render`'s `Paint` creates one `SceneImageSource` (the
+  resolver of the options, `Limits.MaxImages`, and a callback that records `vl-mark-image-unresolved` in the sink) for
+  the painting, disposed when the painting ends or fails, so the warning of a picture that the resolver did not give is
+  delivered with the others after the render; `Measure` passes a `finish` that paints nothing and so never asks.
+  `ReportsFor(options)` re-visits the catalog when the options have a configuration or a resolver (`hasImageResolver`),
+  so a chart with a resolver does not report `vl-mark-image`. The only I/O of the pipeline happens here, on the calling
+  thread (the resolver of the host is called from the painter, on the calling thread). `BuildChart` iterates the guides
+  of the **cell** (`BuildCellGuides`: the axes, then the legends) and the layout at most three passes (each pass builds
+  the axes and the legends again for the data rectangle, the legends are placed by `LegendLayout` against the axes and
+  their reach joins the extents of the axes before the title is laid out; when the third pass still changed the data
+  rectangle the guides are built once more for the final one, so they never belong to an earlier rectangle), then builds
+  the content of the cell once (`BuildCell`, passing the guides of the pass it kept: grids, back axes, marks, front
+  axes, then the legends) and assembles the scene (the content, then the title). `PrepareChartOrReport` wraps it so that
+  a `VegaLiteSpecException` or `VegaLiteRenderException` still delivers the document's reports before it is rethrown (in
+  strict mode the first unsupported feature wins). **Fit and container sizes** (Phase 11): the loop above is the one
+  that a `"container"` size always needed, and it also serves `autosize` `fit`, `fit-x`, and `fit-y` (the data rectangle
+  depends on the reach of the axes, the legends, and the title, which depend on the data rectangle):
+  `LegendLayout.Combine` is called with the request's `IsFit`, so for a fit only the extent of a legend across its side
+  counts, and `ViewLayout.Measure` makes the canvas the fitted size. After `ViewLayout.Resolve`, `FitDroppedWarning`
+  turns the `DroppedFit` of the request (a step size that dropped the fit of a dimension) into the warning
+  `vl-layout-fit-step`, added to the data warnings after those of the scales (and to the sink for a failing call in the
+  same order). A composition takes none of this: `BuildComposition` always pads, and the catalog warns
+  (`vl-composition-property-ignored`).
 - **Layers** (phase 10, `VegaLiteDocument.Layers.cs`). A view without `layer` is one layer, the view itself, and takes
   exactly the steps above. For a layered view, `RunDataStage` walks the layer tree depth first in document order (an
   explicit stack), visiting only the nodes on the way to a layer that is drawn: the **table of a node** is the table of
@@ -557,7 +540,7 @@ handlers, so a note is reported once) for the natural size; lays it out afresh w
 the size `request.SizeFor` gives (checked first with `request.EnsureWithinBudget(width, height)`: a size that does not
 fit in the budget of the request is refused with `ImageSourceBudgetException` before the chart is drawn), with
 `TimeZone = UTC` and
-only the bundled fonts so the result is deterministic, and
+only the fonts of the standard chain so the result is deterministic, and
 with **no** background override, because a chart carries its own paper; and passes the cancellation token to both calls.
 The pictures of the chart's `image` marks are loaded through `request.Resolver` (`ImageResolver = request.Resolver`):
 the

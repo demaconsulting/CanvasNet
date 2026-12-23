@@ -2,8 +2,8 @@ using System.Numerics;
 using System.Xml;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
-using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 
@@ -35,7 +35,7 @@ namespace DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 ///         (<c>xml:space="preserve"</c>); a line of one run keeps the anchor of the scene as <c>text-anchor</c>, and a line
 ///         of several runs has one <c>tspan</c> per run with an explicit <c>x</c>, the start that the measured advances of
 ///         the runs give, so the layout of the line does not depend on the advances, kerning, or shaping of the consumer.
-///         Each run names the font family of its bundled face first, then the usual installed equivalents and the CSS
+///         Each run names the font family of its face first, then the usual installed equivalents and the CSS
 ///         generic family (<see cref="Families"/>), the size, the weight (700 for bold, else 400), the style, and the fill;
 ///         the stroke of a line is the stroke of its runs. A rotated line is a <c>g</c> with the rotation about the
 ///         pivot of the scene. An underline is a bar path of the geometry the painter draws, not a
@@ -69,23 +69,29 @@ internal sealed partial class SceneSvgBuilder
     private const char Replacement = '\uFFFD';
 
     /// <summary>
-    ///     The font families of the sans-serif face (Mermaid's default stack resolves to it): the bundled Liberation Sans,
+    ///     The font families of the sans-serif face (Mermaid's default stack resolves to it): Liberation Sans,
     ///     then the fonts with its metrics that ship with the common systems (Arial, Helvetica), then the CSS generic
     ///     family.
     /// </summary>
     internal static readonly IReadOnlyList<string> SansFamilies = ["Liberation Sans", "Arial", "Helvetica", "sans-serif"];
 
     /// <summary>
-    ///     The font families of the serif face: the bundled Liberation Serif, Times New Roman, Times, and the CSS generic
+    ///     The font families of the serif face: Liberation Serif, Times New Roman, Times, and the CSS generic
     ///     family.
     /// </summary>
     internal static readonly IReadOnlyList<string> SerifFamilies = ["Liberation Serif", "Times New Roman", "Times", "serif"];
 
     /// <summary>
-    ///     The font families of the monospace face: the bundled Liberation Mono, Courier New, Courier, and the CSS generic
+    ///     The font families of the monospace face: Liberation Mono, Courier New, Courier, and the CSS generic
     ///     family.
     /// </summary>
     internal static readonly IReadOnlyList<string> MonospaceFamilies = ["Liberation Mono", "Courier New", "Courier", "monospace"];
+
+    /// <summary>
+    ///     The font families of the Noto Sans face (a family list that names Noto Sans resolves to it): Noto Sans, then
+    ///     the sans-serif families.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> NotoSansFamilies = ["Noto Sans", .. SansFamilies];
 
     /// <summary>The filters of the drop shadows by what makes them equal.</summary>
     private readonly Dictionary<ShadowKey, SvgFilter> _filters = [];
@@ -129,7 +135,8 @@ internal sealed partial class SceneSvgBuilder
     }
 
     /// <summary>
-    ///     Gets the font families written for a resolved face: those of the bundled face and its installed equivalents.
+    ///     Gets the font families written for a resolved face: those of the face (a Liberation face or Noto Sans) and its
+    ///     installed equivalents.
     /// </summary>
     /// <param name="family">The family of the resolved face (<see cref="ResolvedFont.Family"/>).</param>
     /// <returns>The families in order of preference, ending with a CSS generic family.</returns>
@@ -138,6 +145,7 @@ internal sealed partial class SceneSvgBuilder
         {
             "Liberation Mono" => MonospaceFamilies,
             "Liberation Serif" => SerifFamilies,
+            "Noto Sans" => NotoSansFamilies,
             _ => SansFamilies,
         };
 

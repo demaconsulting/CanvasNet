@@ -3,6 +3,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.Fonts;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Vsdx;
@@ -10,7 +11,7 @@ namespace DemaConsulting.CanvasNet.Vsdx;
 /// <summary>
 ///     Implements the <see cref="VsdxDocument"/> text-painting primitive: paints a resolved
 ///     <see cref="VsdxTextLayout"/>'s glyph ink onto a <see cref="Surface"/>, and the
-///     system/bundled font-resolution helper <see cref="ResolveTextFont"/> this milestone's
+///     system/standard-chain font-resolution helper <see cref="ResolveTextFont"/> this milestone's
 ///     <c>fontResolver</c> delegate is driven with. A direct structural trim of
 ///     <c>PptxDocument.TextRender.cs</c>'s own glyph-painting pattern. No run-level outline stroke exists in the resolved <see cref="VsdxTextLayout"/>
 ///     model, so none is painted (out of scope - see the originating plan report's Scope
@@ -84,91 +85,139 @@ public sealed partial class VsdxDocument
         "Noto Sans Symbols2", "Noto Sans", "Symbola", "Apple Symbols", "Segoe UI", "Arial", "Liberation Sans",
     ];
 
-    /// <summary>Per-(code point, bold, italic) fallback results (null = nothing covers it), shared by all documents.</summary>
+    /// <summary>
+    ///     The most per-(code point, bold, italic) results <see cref="FallbackResults"/> retains. The cache is a pure
+    ///     memoization, so exceeding the limit (untrusted text can name any number of code points) only means later
+    ///     code points are looked up on every call instead of once.
+    /// </summary>
+    private const int MaxCachedFallbackResults = 4096;
+
+    /// <summary>Per-(code point, bold, italic) fallback results (null = nothing covers it), shared by all documents; bounded by <see cref="MaxCachedFallbackResults"/>. A <see cref="System.Collections.Concurrent.ConcurrentDictionary{TKey, TValue}"/> rejects a null key only; a null value (a negative result) is stored as it is.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int CodePoint, bool Bold, bool Italic), TrueTypeFont?> FallbackResults = new();
 
     /// <summary>
-    ///     Default per-glyph fallback: finds an installed font (preferred symbol/Unicode families
-    ///     first, then every other catalog face, then the bundled Liberation faces, then the bundled Noto
-    ///     chain of <see cref="GlyphFallback"/>) that has a
-    ///     glyph for <paramref name="codePoint"/>, preferring the requested bold/italic style.
-    ///     Results are cached; <see langword="null"/> means no font covers the code point.
+    ///     Tells whether the result for a code point and style is cached (a test seam: a negative result is cached too).
     /// </summary>
-    internal static TrueTypeFont? ResolveGlyphFallbackFont(int codePoint, bool bold, bool italic) =>
-        FallbackResults.GetOrAdd((codePoint, bold, italic), static key => FindGlyphFallbackFont(key.CodePoint, key.Bold, key.Italic));
+    /// <param name="codePoint">The code point.</param>
+    /// <param name="bold">Whether bold is requested.</param>
+    /// <param name="italic">Whether italic is requested.</param>
+    /// <returns><see langword="true"/> when the result is in the cache.</returns>
+    internal static bool IsFallbackResultCached(int codePoint, bool bold, bool italic) =>
+        FallbackResults.ContainsKey((codePoint, bold, italic));
 
     /// <summary>
-    ///     Loads a catalog face transiently: unlike <see cref="SystemFontCatalog.Load"/> nothing is
-    ///     retained, so the catalog-wide sweep cannot pin every font it examines in memory.
+    ///     Default per-glyph fallback: finds an installed font (preferred symbol/Unicode families
+    ///     first, then every other installed face, then the Liberation faces, then the rest of the standard chain of
+    ///     DemaConsulting.Fonts) that has a
+    ///     glyph for <paramref name="codePoint"/>, preferring the requested bold/italic style.
+    ///     Results are cached (bounded); <see langword="null"/> means no font covers the code point.
     /// </summary>
-    private static TrueTypeFont? LoadFallbackFontTransient(SystemFontInfo info)
+    internal static TrueTypeFont? ResolveGlyphFallbackFont(int codePoint, bool bold, bool italic)
+    {
+        var key = (codePoint, bold, italic);
+        if (FallbackResults.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        var found = FindGlyphFallbackFont(codePoint, bold, italic);
+        if (FallbackResults.Count < MaxCachedFallbackResults)
+        {
+            FallbackResults.TryAdd(key, found);
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    ///     Loads an installed face transiently: unlike <see cref="FontChain.Load(FontFace)"/> nothing is
+    ///     retained, so the sweep of every installed face cannot pin every font it examines in memory (or push the
+    ///     faces of the standard chain out of the bounded face cache).
+    /// </summary>
+    private static TrueTypeFont? LoadFallbackFontTransient(FontFace face)
     {
         try
         {
-            return TrueTypeFont.Load(info.FilePath, info.FaceIndex);
+            using var stream = face.Open();
+            return TrueTypeFont.Load(stream, face.FaceIndex);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
             or ArgumentException or NotSupportedException or OverflowException or System.Security.SecurityException)
         {
-            // The same tolerance as SystemFontCatalog.Load: a vanished, unreadable or damaged file is not a failure
+            // A vanished, unreadable or damaged file is not a failure
             return null;
         }
     }
 
-    // Preferred families are few, so their fonts stay cached (SystemFontCatalog.Load); the catalog-wide sweep
-    // loads each face transiently so an uncovered code point cannot pin every font in memory.
-    private static TrueTypeFont? LoadFallbackFont(SystemFontInfo info, bool cache) =>
-        cache ? SystemFontCatalog.Load(info) : LoadFallbackFontTransient(info);
-
-    private static IEnumerable<(SystemFontInfo Info, bool Cache)> EnumerateFallbackCandidates(bool bold, bool italic)
+    // Preferred families are few, so their fonts stay cached (the bounded face cache); the sweep of every other
+    // installed face loads each face transiently so an uncovered code point cannot pin every font in memory.
+    private static TrueTypeFont? LoadFallbackFont(FontFace face, bool cache)
     {
-        var fonts = SystemFontCatalog.Fonts;
+        if (!cache)
+        {
+            return LoadFallbackFontTransient(face);
+        }
+
+        try
+        {
+            return FontChain.Load(face);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException or OverflowException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
+    private static IEnumerable<(FontFace Face, bool Cache)> EnumerateFallbackCandidates(bool bold, bool italic)
+    {
+        var faces = SystemFontCatalog.Faces;
         foreach (var family in FallbackFamilies)
         {
-            foreach (var info in fonts.Where(f => string.Equals(f.FamilyName, family, StringComparison.OrdinalIgnoreCase))
-                         .OrderBy(f => (f.Bold == bold ? 0 : 1) + (f.Italic == italic ? 0 : 1)))
+            foreach (var face in faces.Where(f => string.Equals(f.Family, family, StringComparison.OrdinalIgnoreCase))
+                         .OrderBy(f => (f.IsBold == bold ? 0 : 1) + (f.IsItalic == italic ? 0 : 1)))
             {
-                yield return (info, true);
+                yield return (face, true);
             }
         }
 
-        foreach (var info in fonts.OrderBy(f => (f.Bold == bold ? 0 : 1) + (f.Italic == italic ? 0 : 1)))
+        foreach (var face in faces.OrderBy(f => (f.IsBold == bold ? 0 : 1) + (f.IsItalic == italic ? 0 : 1)))
         {
-            yield return (info, false);
+            yield return (face, false);
         }
     }
 
     private static TrueTypeFont? FindGlyphFallbackFont(int codePoint, bool bold, bool italic)
     {
-        foreach (var (info, cache) in EnumerateFallbackCandidates(bold, italic))
+        foreach (var (face, cache) in EnumerateFallbackCandidates(bold, italic))
         {
-            if (LoadFallbackFont(info, cache) is { } font && font.GetGlyphIndex(codePoint) != 0)
+            if (LoadFallbackFont(face, cache) is { } font && font.GetGlyphIndex(codePoint) != 0)
             {
-                // A sweep hit is promoted into the shared cache (the face is loaded again, retained) so all
+                // A sweep hit is promoted into the shared face cache (the face is loaded again, retained) so all
                 // results for the same file/face share one font rather than each holding a private copy.
-                return cache ? font : SystemFontCatalog.Load(info) ?? font;
+                return cache ? font : LoadFallbackFont(face, cache: true) ?? font;
             }
         }
 
-        var bundled = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold, italic);
-        if (bundled.GetGlyphIndex(codePoint) != 0)
+        var standard = FontChain.LoadDefault(serif: false, fixedPitch: false, bold, italic);
+        if (standard.GetGlyphIndex(codePoint) != 0)
         {
-            return bundled;
+            return standard;
         }
 
-        // Last step: the bundled Noto chain (math operators, arrows, symbols); null only when it misses too.
-        var (chainFont, chainGlyph) = GlyphFallback.Resolve(bundled, codePoint);
+        // Last step: the rest of the standard chain (math operators, arrows, symbols); null only when it misses too.
+        var (chainFont, chainGlyph) = FontChain.Resolve(standard, codePoint);
         return chainGlyph != 0 ? chainFont : null;
     }
 
     /// <summary>
     ///     Resolves a VisioML <c>Font</c> cell's family-name hint to a run's <see cref="TrueTypeFont"/>:
-    ///     searches the host operating system's installed fonts via
-    ///     <see cref="SystemFontCatalog.FindBestMatch"/> (VisioML never signals serif/fixed-pitch
-    ///     classification, so both are always passed as <see langword="false"/>, mirroring
-    ///     <c>PptxDocument.ResolveTextFont</c>'s own convention), falling back to a bundled
-    ///     Liberation Sans/Serif font (<see cref="SystemFontCatalog.LoadBundledFallback"/>) when no
-    ///     system font matches. This is the default <c>fontResolver</c> delegate production
+    ///     searches the host operating system's installed fonts via <c>DemaConsulting.Fonts</c>'
+    ///     <c>SystemFontCatalog.FindBestMatch</c> (through <see cref="FontChain.TryLoadInstalled"/>; VisioML never signals
+    ///     serif/fixed-pitch classification, so both are always passed as <see langword="false"/>, mirroring
+    ///     <c>PptxDocument.ResolveTextFont</c>'s own convention), falling back to a
+    ///     Liberation Sans face (<see cref="FontChain.LoadDefault"/>) when no
+    ///     installed font matches. This is the default <c>fontResolver</c> delegate production
     ///     callers drive <see cref="ResolveTextLayout"/> with; a test may inject its own delegate
     ///     instead for deterministic, machine-independent assertions.
     /// </summary>
@@ -176,10 +225,6 @@ public sealed partial class VsdxDocument
     /// <param name="bold">Whether a bold variant is preferred.</param>
     /// <param name="italic">Whether an italic variant is preferred.</param>
     /// <returns>The resolved <see cref="TrueTypeFont"/>.</returns>
-    internal static TrueTypeFont ResolveTextFont(string familyNameHint, bool bold, bool italic)
-    {
-        var match = SystemFontCatalog.FindBestMatch(familyNameHint, bold, italic, serif: false, fixedPitch: false);
-        return (match is { } found ? SystemFontCatalog.Load(found) : null)
-            ?? SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold, italic);
-    }
+    internal static TrueTypeFont ResolveTextFont(string familyNameHint, bool bold, bool italic) =>
+        FontChain.LoadInstalledOrDefault(familyNameHint, bold, italic, serif: false, fixedPitch: false);
 }

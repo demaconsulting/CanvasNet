@@ -67,11 +67,12 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
   `src/DemaConsulting.CanvasNet/Fonts/`, flat — no further nesting): TrueType (`glyf`-based) and
   CFF/OpenType font loading through the `TrueTypeFont` unit, which fronts the internal
   `SfntContainer`/`CmapTable`/`GlyfLocaReader`/`CffTable`/`CffCharstringInterpreter`/
-  `HmtxHheaReader`/`KernTable` helpers documented inline, and host system font discovery through
-  the `SystemFontCatalog` unit, which best-effort matches a requested family/style against the
-  host operating system's installed fonts and provides a bundled Liberation Sans/Serif/Mono
-  last-resort fallback `TrueTypeFont`. `Fonts`
-  depends only on the `Geometry` subsystem (`Path`, `PathBuilder`, and path-command semantics)
+  `HmtxHheaReader`/`KernTable` helpers documented inline, the `FontFaceCache` unit (a bounded,
+  thread-safe cache of parsed fonts behind `TrueTypeFont.Load(FontFace)`), and the `FontChain` unit
+  (the standard fallback chain of the `DemaConsulting.Fonts` packages, the default Liberation fonts,
+  the font-family resolver, and the per-character glyph fallback). The library embeds no font; the
+  font data and the selection policy come from the `DemaConsulting.Fonts` Shared Package. `Fonts`
+  depends on the `Geometry` subsystem (`Path`, `PathBuilder`, and path-command semantics)
   because it produces vector outlines and scalar metrics, not pixels. It does not depend on
   `Canvas`, `Drawing`, or `Codecs`; callers combine its output with `Drawing` and `Canvas` when
   they want rendered text. See *Fonts Subsystem Design* (`fonts.md`).
@@ -197,7 +198,7 @@ Design* (`drawing/path-filler.md`), *PathStroker Unit Design* (`drawing/path-str
 (`drawing/tile-paint.md`) for
 full detail.
 
-The `Fonts` subsystem's two public units collaborate with their own internal helpers as follows.
+The `Fonts` subsystem's public unit and its two internal units collaborate with their own internal helpers as follows.
 `TrueTypeFont.Load` delegates to `SfntContainer` for SFNT offset-table and table-directory
 parsing, validates the required `head`/`maxp`/`hhea`/`hmtx`/`loca`/`glyf` tables (or, for a
 CFF/OpenType font, delegates to `CffTable`/`CffCharstringInterpreter` for charstring-based outline
@@ -209,10 +210,11 @@ so callers who want pixels scale and flip that path before rendering it through 
 `TrueTypeFont.Load` only captures the range of an optional `MATH` table; the internal
 `TryGetMathTable` delegates to `MathTable` (with `OpenTypeCoverage` for its per-glyph lookups) on
 first access, for the MathML package.
-`SystemFontCatalog` has no dependency on `TrueTypeFont`'s internal parsing helpers, but
-`LoadBundledFallback` constructs a `TrueTypeFont` from one of the library's bundled Liberation
-font embedded resources via `TrueTypeFont.Load`, making `TrueTypeFont` the sole unit
-`SystemFontCatalog` depends on within this subsystem. See
+`TrueTypeFont.Load(FontFace)` delegates to `FontFaceCache`, which opens the face and parses it with
+`TrueTypeFont.Load(Stream, int)` once, keeping at most 48 parsed fonts. `FontChain` (internal) has no
+dependency on `TrueTypeFont`'s parsing helpers: it holds the standard `DemaConsulting.Fonts` fallback chain,
+loads faces through `FontFaceCache`, and resolves the font and glyph for a code point that the chosen
+font lacks. See
 *Fonts Subsystem Design* (`fonts.md`) and *TrueTypeFont Unit Design*
 (`fonts/true-type-font.md`) for full detail.
 
@@ -410,36 +412,13 @@ The system exposes the following public API to external consumers:
   The table is parsed on first access, so it never affects `Load`; a malformed table throws
   `InvalidDataException` on access. Granted only to the `DemaConsulting.CanvasNet.MathMl` package
   through `InternalsVisibleTo`.
-- **SystemFontCatalog.Fonts**: Read-only property lazily enumerating the host operating system's
-  installed fonts on first access (caching the result for the process lifetime) as a list of
-  `SystemFontInfo` records. Never throws.
-- **SystemFontCatalog.FindBestMatch(string familyNameHint, bool bold, bool italic, bool serif, bool fixedPitch)**:
-  Returns the closest-matching `SystemFontInfo?` for the requested family-name hint and style, or
-  `null` if neither an exact family match nor a well-known generic-family fallback is found.
-  Never throws.
-- **SystemFontCatalog.FindInFamily(IReadOnlyList<SystemFontInfo> faces, string family, bool bold, bool italic)**:
-  Returns the face of `faces` whose family name exactly (case-insensitively) equals `family` in the
-  closest style, or `null`; never substitutes a generic family.
-- **SystemFontCatalog.Load(SystemFontInfo info)**: Loads the described font once per process (cached,
-  including failures) and returns `null` for a vanished or damaged file.
-- **FontDirectoryScanner.Scan(IEnumerable<string> directories, FontScanLimits? limits,
-  bool trustLinkedFiles, CancellationToken cancellationToken)**:
-  Deterministic, bounded, link-safe, header-only scan of directory trees returning a
-  `SystemFontInfo` per well-formed face.
-- **GenericFontFamilies.TryClassify(string? familyName, bool includeCommonAliases, out bool serif,
-  out bool fixedPitch)** and **GenericFontFamilies.SplitFamilyList(string? cssFontFamily)**:
-  Classify a family name as a CSS generic keyword (optionally a well-known alias) of the sans,
-  serif or monospace design, and split a CSS `font-family` list honoring quotes. Never throw.
-- **FontResolver(FontResolverOptions? options, CancellationToken cancellationToken)** and
-  **FontResolver.Resolve(string? cssFamilyList, bool bold, bool italic, out string? failure)**:
-  Resolve a CSS family list to a `ResolvedFont` (font, family, `FontSource`, style) - generic
-  keywords to the bundled Liberation fonts, other families by exact name in the additional
-  directories, then optionally the installed fonts, then the bundled family names - never failing
-  (the bundled Liberation Sans is the last resort) and reporting through `failure` why a fallback
-  was used. Thread-safe.
-- **SystemFontCatalog.LoadBundledFallback(bool serif, bool fixedPitch, bool bold, bool italic)**:
-  Returns a ready-to-query `TrueTypeFont` loaded from one of the library's twelve embedded
-  Liberation Sans/Serif/Mono resources, selected by the requested style combination.
+- **TrueTypeFont.Load(DemaConsulting.Fonts.FontFace face)**: Returns the parsed font of a face of the
+  `DemaConsulting.Fonts` packages (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto
+  Emoji, or a face a font resolver found) from a bounded (48 faces, least recently used first),
+  thread-safe, process-wide cache; equal faces share one instance. Throws `ArgumentNullException`
+  for a `null` face and `InvalidDataException`/`IOException` for data that cannot be read.
+  The library embeds no font and consults no installed font unless the caller opts in through the
+  options of a package.
 - **OpcPackage.Open(Stream stream)**: Opens an Open Packaging Conventions ZIP package from a
   stream within a fixed size bound. The instance resolves content types (`ResolvePart`) and
   relationships (`ResolveRelationship`, `GetRelationshipType`, `ResolveRelationshipByType`,
@@ -509,21 +488,14 @@ The system exposes the following public API to external consumers:
 | `PathFiller.Fill(...)` | Inbound | Method call | Non-null; fillRule ok; tol>0 |
 | `StrokeStyle(...)` | Inbound | Constructor call | Width > 0; valid style data |
 | `PathStroker.Stroke(...)` | Inbound/Outbound | Method call / `Path` return | Non-null; tol > 0 |
-| `TrueTypeFont.Load(...)` | Inbound/Outbound | Method / `TrueTypeFont` | Valid TrueType stream or path |
+| `TrueTypeFont.Load(...)` | Inbound/Outbound | Method / `TrueTypeFont` | Valid font stream or path, or a `FontFace` |
 | `TrueTypeFont.GetGlyphIndex(int)` | Outbound | Method / `int` | Any Unicode codepoint |
 | `TrueTypeFont.GetGlyphOutline(int)` | Outbound | Method / `Path` | `glyphIndex` within range |
 | `TrueTypeFont.GetAdvanceWidth(int)` | Outbound | Method / `int` | `glyphIndex` within range |
 | `TrueTypeFont.GetKerning(int,int)` | Outbound | Method / `int` | Any glyph indices |
 | `TrueTypeFont.TryGetMathTable(out MathTable)` (internal) | Outbound | Friend method / `MathTable` | MathMl only |
-| `SystemFontCatalog.Fonts` | Outbound | Property / list return | None |
-| `SystemFontCatalog.FindBestMatch(...)` | Outbound | Method / `SystemFontInfo?` | None |
-| `SystemFontCatalog.FindInFamily(...)` | Outbound | Method / `SystemFontInfo?` | Non-null faces and family |
-| `SystemFontCatalog.Load(...)` | Outbound | Method / `TrueTypeFont?` | None |
-| `FontDirectoryScanner.Scan(...)` | Outbound | Method / list return | Non-null directory list |
-| `GenericFontFamilies.TryClassify(...)` | Outbound | Method / `bool`, out flags | None |
-| `GenericFontFamilies.SplitFamilyList(...)` | Outbound | Method / list return | None |
-| `FontResolver.Resolve(...)` | Outbound | Method / `ResolvedFont` | None |
-| `SystemFontCatalog.LoadBundledFallback(...)` | Outbound | Method / `TrueTypeFont` | None |
+| `FontChain.Resolve(...)` (internal) | Outbound | Friend method / font and glyph index | Non-null font |
+| `FontChain.LoadDefault(...)`, `.LoadResolved(...)` (internal) | Outbound | Friend methods / `TrueTypeFont` | None |
 | `OpcPackage.Open(...)` | Inbound/Outbound | Method / `OpcPackage` | Readable stream; <= 256 MiB |
 | `OpcPackage` part and relationship members | Outbound | Methods / paths, XML, bytes | Non-null arguments |
 | `SafeXml.Load(...)` | Inbound/Outbound | Method / `XDocument` | Positive character bound |
@@ -558,15 +530,16 @@ point/vector wrapper types were introduced; this includes `CornerRoundEffect`, w
 `StrokePathFlattener`, `DashSplitter`, `StrokeOutliner`, `GradientPaint`'s types, and `TilePaint` are implemented
 entirely against `System.Numerics.Vector2`, in-box `List<T>`/ array types, and the existing `Geometry` and `Canvas`
 subsystem APIs (`Path`, `PathBuilder`, `BezierFlattening`, `SvgArcConverter`, `Surface.CompositeOverSpan`) — no new
-package reference was added to the project file. The `Fonts` subsystem likewise introduces zero new runtime NuGet
-dependencies: `TrueTypeFont`, `SfntContainer`, `CmapTable`, `GlyfLocaReader`, `CffTable`, `CffCharstringInterpreter`,
-`HmtxHheaReader`, `KernTable`, and `SystemFontCatalog` are implemented entirely against `System.IO`, in-box array/list
-types, and the existing `Geometry` subsystem's `Path`/`PathBuilder` abstractions, with no dependency on `Canvas`,
-`Drawing`, or `Codecs` (`SystemFontCatalog`'s host-font-directory enumeration uses only `System.IO`/`System.Environment`
-BCL APIs, with no platform-specific NuGet package). The `Positions` subsystem likewise introduces zero new runtime NuGet
-dependencies: it uses only in-box BCL types (`System.Text.Json.Utf8JsonReader` to read a quoted selector string,
-`System.Globalization`, and LINQ). The OTS tools that build and verify the repository are not runtime dependencies: they
-are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
+package reference was added to the project file. The `Fonts` subsystem introduces one set of runtime NuGet dependencies,
+the `DemaConsulting.Fonts` Shared Package and its data packages (see *DemaConsulting.Fonts Shared Package Design*),
+which only `FontFaceCache` and `FontChain` (and the `FontFace` overload of `TrueTypeFont.Load`) use: `TrueTypeFont`,
+`SfntContainer`, `CmapTable`, `GlyfLocaReader`, `CffTable`, `CffCharstringInterpreter`, `HmtxHheaReader`, and
+`KernTable` are implemented entirely against `System.IO`, in-box array/list types, and the existing `Geometry`
+subsystem's `Path`/`PathBuilder` abstractions, with no dependency on `Canvas`, `Drawing`, or `Codecs`. The `Positions`
+subsystem likewise introduces zero new runtime NuGet dependencies: it uses only in-box BCL types
+(`System.Text.Json.Utf8JsonReader` to read a quoted selector string, `System.Globalization`, and LINQ). The OTS tools
+that build and verify the repository are not runtime dependencies: they are parts of the Toolchain — see *OTS
+Integration Design* (`docs/design/ots.md`).
 
 ## Risk Control Measures
 
@@ -747,23 +720,21 @@ segregation; they are described under *Design Constraints* (*File Access Threat 
 4. **Output**: A `TrueTypeFont` object exposing metrics, codepoint-to-glyph lookup, glyph
    outlines, advance widths, and kerning adjustments
 
-**System font discovery and fallback path:**
+**Font face loading and glyph fallback path:**
 
-1. **Input**: `SystemFontCatalog.FindBestMatch`'s `familyNameHint`/`bold`/`italic`/`serif`/
-   `fixedPitch` parameters, or `LoadBundledFallback`'s `serif`/`fixedPitch`/`bold`/`italic`
-   parameters
-2. **Validation**: Neither method throws for any input; `FindBestMatch` simply returns `null` when
-   no match is found at either tier
-3. **Processing**: `Fonts` lazily enumerates the host operating system's installed fonts on first
-   access (platform-specific font directories/registries), caching the result for the process
-   lifetime; `FindBestMatch` first searches for an exact (case-insensitive) family-name match, then
-   falls back to a small, hand-maintained list of well-known generic-family names (sans-serif,
-   serif, or monospace); `LoadBundledFallback` instead selects one of the twelve bundled Liberation
-   Sans/Serif/Mono TrueType fonts (embedded resources) by the requested style combination and
-   loads it via `TrueTypeFont.Load`
-4. **Output**: `FindBestMatch` returns a `SystemFontInfo?` (family/subfamily name, derived
-   bold/italic/fixed-pitch style, and the file path/face index needed to load it);
-   `LoadBundledFallback` returns a ready-to-query `TrueTypeFont`
+1. **Input**: A `FontFace` of `DemaConsulting.Fonts` (`TrueTypeFont.Load(FontFace)`,
+   `FontChain.Load`), or `FontChain.LoadDefault`'s `serif`/`fixedPitch`/`bold`/`italic` parameters,
+   or a primary font and a code point (`FontChain.Resolve`)
+2. **Validation**: A `null` face, resolver result, font, or text is rejected with
+   `ArgumentNullException`; `LoadDefault` and `Resolve` never throw for any other input
+3. **Processing**: `FontFaceCache` looks the face up in its bounded (48 faces) least-recently-used
+   cache and, on a miss, opens the face and parses it with `TrueTypeFont.Load(Stream, int)` once,
+   whichever thread asks first; `LoadDefault` selects the Liberation Sans/Serif/Mono face of the style
+   combination from the standard chain; `Resolve` returns the primary font and glyph when the primary
+   font maps the code point, else asks the standard chain for the first covering candidate font
+   (consulting only the character maps of the faces, so a font that cannot help is never parsed)
+4. **Output**: A ready-to-query `TrueTypeFont` shared by every equal face, or the font and glyph
+   index to draw the code point with
 
 **Corner-rounding path:**
 

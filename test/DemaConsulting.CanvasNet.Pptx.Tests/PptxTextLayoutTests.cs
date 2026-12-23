@@ -4,6 +4,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
+using DemaConsulting.Fonts.NotoMath;
 
 namespace DemaConsulting.CanvasNet.Pptx.Tests;
 
@@ -1171,9 +1172,9 @@ public class PptxTextLayoutTests
     }
 
     /// <summary>
-    ///     Proves that a character that neither the run's primary font nor the bundled Liberation fallback font
-    ///     covers (the proportional-to sign) resolves to a real glyph from the bundled Noto chain of
-    ///     <see cref="GlyphFallback"/>, while a character nothing covers keeps the primary font's own
+    ///     Proves that a character that neither the run's primary font nor the Liberation fallback font
+    ///     covers (the proportional-to sign) resolves to a real glyph from the standard chain of
+    ///     DemaConsulting.Fonts (Noto Sans Math), while a character nothing covers keeps the primary font's own
     ///     missing glyph.
     /// </summary>
     [Fact]
@@ -1186,7 +1187,7 @@ public class PptxTextLayoutTests
         var privateUse = LayoutWithFallback(BuildSingleRunTextBody("\uE000"), primaryFont, fallbackFont);
 
         var glyph = Assert.Single(proportional.Glyphs);
-        Assert.Same(GlyphFallback.BundledFonts[1], glyph.Font);
+        Assert.Same(TrueTypeFont.Load(NotoMathFonts.Math), glyph.Font);
         Assert.NotEqual(0, glyph.GlyphIndex);
         var missing = Assert.Single(privateUse.Glyphs);
         Assert.Same(primaryFont, missing.Font);

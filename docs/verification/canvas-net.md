@@ -308,8 +308,8 @@ helpers correctly compose with its transform stack all the way down to pixel out
 
 **Test**: `CanvasNet_SystemIntegration_WordWrapMeasuredText_LinesFitWithoutSplittingWords`
 
-Exercises end-to-end system behavior across the `Rendering` and `Fonts` subsystems: loads the bundled
-Liberation Sans fallback font, splits a sentence into word and space tokens whose widths come from
+Exercises end-to-end system behavior across the `Rendering` and `Fonts` subsystems: loads the default
+Liberation Sans font (`FontChain.LoadDefault`), splits a sentence into word and space tokens whose widths come from
 `TextRenderer.MeasureText`, and packs them with `WordWrap.Pack` into a width a little wider than the
 first four words. Asserts the result has several lines, joining the lines gives the original sentence,
 each line (without trailing space) measures within the width, and the words appear in order, unsplit.
@@ -418,62 +418,72 @@ vector rasterization end to end, alongside the glyf and CFF outline flavors.
 Exercises end-to-end system behavior for the `Fonts` subsystem's multi-face collection support:
 reports the face count of a real, locally-assembled 2-face TrueType Collection (`.ttc`) fixture,
 loads both faces explicitly by index, and loads the same file with no explicit face index at all.
-Asserts the container reports 2 faces, face 0 resolves to "Open Sans", face 1 resolves to "Source
-Sans 3", and omitting the face index behaves identically to requesting face 0, confirming the
+Asserts the container reports 2 faces, face 0 and face 1 are different fonts (the glyf-flavored "Open Sans" and the
+CFF-flavored "Source Sans 3", with different glyph counts), and omitting the face index behaves identically to
+requesting face 0, confirming the
 system's face-count/face-selection API integrates correctly end to end against real `ttcf`
 container data.
 
-### Integration: Load a Font and Query Name and Style Metadata Returns Expected Values
+### Integration: Load a Font and Query Style Metadata Returns Expected Values
 
-**Test**: `CanvasNet_SystemIntegration_LoadFontAndQueryNameAndStyleMetadata_ReturnsExpectedValues`
+**Test**: `CanvasNet_SystemIntegration_LoadFontAndQueryStyleMetadata_ReturnsExpectedValues`
 
-Exercises end-to-end system behavior for the `Fonts` subsystem's name/style metadata APIs: loads
-the real "Open Sans" production font and resolves its family/subfamily/full/PostScript names and
-bold/italic/fixed-pitch style. Asserts every value matches this fixture's independently
-`fonttools`-confirmed metadata, confirming the system integrates `name`/`OS/2`/`post` table
+Exercises end-to-end system behavior for the `Fonts` subsystem's style metadata APIs: loads
+the real "Open Sans" production font and reads its bold/italic/fixed-pitch style. Asserts every value
+matches this fixture's independently
+`fonttools`-confirmed metadata, confirming the system integrates `OS/2`/`post` table
 parsing end to end against real font data.
 
-### Integration: Resolve System Font Fallback Returns Bundled Fallback Font
+### Integration: Load a Font Face Returns a Shared Usable Font
 
-**Test**: `CanvasNet_SystemIntegration_ResolveSystemFontFallback_ReturnsBundledFallbackFont`
+**Test**: `CanvasNet_SystemIntegration_LoadFontFace_ReturnsSharedUsableFont`
 
-Exercises end-to-end system behavior for the `Fonts` subsystem's bundled last-resort fallback
-font: requests the bundled Liberation Sans Regular fallback through
-`SystemFontCatalog.LoadBundledFallback` (deliberately not `FindBestMatch`, since what is actually
-installed on the host machine running the test varies by CI runner and platform). Asserts a
-genuine, well-formed, non-bold/non-italic/non-fixed-pitch font with real glyph data was loaded,
-confirming the system's fallback-font path integrates end to end deterministically, even on a CI
-environment with zero discoverable OS fonts.
+Exercises end-to-end system behavior for the `Fonts` subsystem's face loading: loads the Liberation
+Sans Regular face of `DemaConsulting.Fonts` through the public `TrueTypeFont.Load(FontFace)` twice (this
+never consults the host's installed fonts, so the result is the same on every CI runner). Asserts that
+both calls return the same instance, and that it is a genuine, well-formed, non-bold/non-italic/
+non-fixed-pitch font with real glyph data, confirming the face-loading path integrates end to end
+deterministically, even on a CI environment with zero discoverable OS fonts.
 
-### Integration: Resolve a Font-Family List Returns Bundled Fonts and the Failure Reason
+### Integration: Resolve a Font-Family List Returns Chain Fonts and the Failure Reason
 
-**Test**: `CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsBundledFontsAndFailureReason`
+**Test**: `CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsChainFontsAndFailureReason`
 
-Exercises end-to-end system behavior for the `Fonts` subsystem's CSS font-family resolution: a
-`FontResolver` with its default options (bundled fonts only, so the result never depends on the
-host) resolves `'No Such Family', serif` in bold to the bundled Liberation Serif Bold with no
+Exercises end-to-end system behavior for the `Fonts` subsystem's CSS font-family resolution: the
+`FontResolver` of `DemaConsulting.Fonts` over the standard chain (`FontChain.CreateResolver`) with its default
+options (chain fonts only, so the result never depends on the
+host) resolves `'No Such Family', serif` in bold to the Liberation Serif Bold face with no
 failure (the unknown first family is skipped, the generic keyword met), and `No Such Family` alone
-to the bundled Liberation Sans with the failure `no such font family was found`. Asserts the
-source, family, style and glyph data of the font, confirming the resolver integrates with the
-bundled fonts end to end.
+to the Liberation Sans with the failure `no such font family was found`. Asserts the
+source, family, style and glyph data of the font (loaded with `FontChain.LoadResolved`), confirming the
+resolver integrates with the standard chain end to end.
 
-### Integration: Load the Bundled Math Font and Read Its MATH Table
+### Integration: Text With Math Signs Uses Chain Fallback Glyphs and Reports Uncovered Characters
+
+**Test**: `CanvasNet_SystemIntegration_TextWithMathSigns_UsesChainFallbackGlyphsAndReportsUncovered`
+
+Exercises end-to-end system behavior across the `Rendering` and `Fonts` subsystems: measures and converts to
+a text path a string with the proportional-to and much-greater-than signs, which Liberation Sans lacks, and
+asserts that the signs have glyphs (the path has outlines and ends inside the measured width) and that
+`FontChain.FindMissing` lists nothing for them but exactly the private-use character U+E000 when it is added.
+
+### Integration: Load the Math Font and Read Its MATH Table
 
 **Test**: `CanvasNet_SystemIntegration_LoadMathFontAndReadMathTable_ReturnsMathLayoutData`
 
-Exercises end-to-end system behavior for reading a font's OpenType `MATH` table: takes the bundled
-Noto Sans Math from the public `GlyphFallback.BundledFonts` chain and reads its `MATH` table through
-the friend-visible `TrueTypeFont.TryGetMathTable`. Asserts the axis height (278) and fraction rule
-thickness (71), the italic correction of U+1D453 (145), and the 13 variants and 3-part assembly of
-`(`, and that the bundled Liberation Sans text font reports no `MATH` table. This confirms the
-system delivers the math layout data the MathML package needs without changing how fonts load.
+Exercises end-to-end system behavior for reading a font's OpenType `MATH` table: takes Noto Sans Math from
+`DemaConsulting.Fonts.NotoMath` through `TrueTypeFont.Load(FontFace)` and reads its `MATH` table through the
+friend-visible `TrueTypeFont.TryGetMathTable`. Asserts the axis height (278) and fraction rule thickness (71), the
+italic correction of U+1D453 (145), and the 13 variants and 3-part assembly of `(`, and that the Liberation Sans text
+font reports no `MATH` table. This confirms the system delivers the math layout data the MathML package needs without
+changing how fonts load.
 
 ### Integration: A Font With a Damaged MATH Table Loads and Rejects the Table
 
 **Test**: `CanvasNet_SystemIntegration_LoadFontWithDamagedMathTable_LoadsAndRejectsTheTable`
 
-Exercises end-to-end system behavior for a font whose `MATH` table is malformed: copies the bundled Noto Sans Math
-from the embedded resources of the library, sets the major version of the `MATH` table of the copy to 2, and loads
+Exercises end-to-end system behavior for a font whose `MATH` table is malformed: copies the bytes of Noto Sans Math
+from `DemaConsulting.Fonts.NotoMath`, sets the major version of the `MATH` table of the copy to 2, and loads
 both through the public `TrueTypeFont.Load(Stream)`. Asserts that the damaged font measures `x = 1 + 2` with
 `TextRenderer.MeasureText` and outlines `+` exactly as the undamaged font does, that the undamaged font has a `MATH`
 table, and that reading the table of the damaged font throws `InvalidDataException`. This confirms that a malformed

@@ -27,7 +27,7 @@ labels measure 40 by 24 pixels and whose label requests are recorded.
 
 The vector tests in `ShapeLibraryVectorTests.cs` compare every case of the upstream vectors
 `Fixtures/upstream-vectors/shapes.json` (296 cases) with this library. The vectors were recorded from the pinned Mermaid
-in headless Chrome with the bundled Liberation Sans by `tools/visual-diff/mermaid/gen-shape-vectors.mjs`, which inserts
+in headless Chrome with the Liberation Sans by `tools/visual-diff/mermaid/gen-shape-vectors.mjs`, which inserts
 every node with Mermaid's own `insertNode` and records the node's size, its drawn box, the label's translation and
 measured box, the computed paint of every drawn element, and 48 intersections (24 directions at two radii). The cases
 cover the 53 documented shapes with a short HTML label, a wrapping HTML label, and an SVG label, the undocumented
@@ -48,7 +48,7 @@ Unit tests reside in `ShapeLibraryTests.cs`, `ShapeLibraryVectorTests.cs`, and `
 - **Mocking**: A fixed label box (or a box chosen by the label's text) replaces the label measurement in the analytic
   geometry tests, and a fixed text width replaces Mermaid's `calculateTextWidth` in the entity box test of the minimum
   width
-- **Fonts**: The bundled Liberation fonts for the measured labels
+- **Fonts**: The Liberation fonts for the measured labels
 - **Files**: `Fixtures/upstream-vectors/shapes.json` of the test project (copied to the output folder)
 - **Isolation**: Each test draws its own nodes; the vectors are read once and not changed
 

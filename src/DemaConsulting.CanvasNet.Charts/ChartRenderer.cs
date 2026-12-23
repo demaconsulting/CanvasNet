@@ -63,7 +63,7 @@ public static partial class ChartRenderer
         {
             surface.Clear(effectiveOptions.BackgroundColor);
             var canvas = new DrawingContext(surface);
-            var font = effectiveOptions.Font ?? SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+            var font = effectiveOptions.Font ?? FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
 
             var layout = ComputeLayout(chart, width, height, effectiveOptions, font);
 

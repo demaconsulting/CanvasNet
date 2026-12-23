@@ -19,7 +19,7 @@ public readonly record struct GridResult(int VerticalLines, int HorizontalLines,
 ///     <para>
 ///         The grid is drawn <b>in place</b> on a surface the caller owns. Lines are 1 pixel wide at multiples of the
 ///         spacing, starting at the image edge; each pixel is blended at most once, so the intersections are not darker.
-///         The pixel coordinate of a line is written next to it with the bundled Liberation Sans font (never a system
+///         The pixel coordinate of a line is written next to it with the Liberation Sans font of DemaConsulting.Fonts (never a system
 ///         font), so the same inputs give the same pixels on every machine.
 ///     </para>
 ///     <para>
@@ -180,7 +180,7 @@ public static class GridOverlay
     /// <returns>The number of labels drawn.</returns>
     private static int DrawLabels(Surface surface, int spacing, Rgba32 color, int verticalLines, int horizontalLines)
     {
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         var canvas = new DrawingContext(surface);
         var sample = TextRenderer.MeasureText("0", font, LabelFontSize);
         var ascent = sample.Ascent;

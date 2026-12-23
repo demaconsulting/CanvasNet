@@ -2,13 +2,13 @@
 # Software Subsystem Requirements for Guides
 #
 # These requirements decompose the CanvasNetVegaLite system's guide responsibility into the Guides subsystem
-# (internal namespace DemaConsulting.CanvasNet.VegaLite.Guides): text measurement with the bundled fonts
-# (TextMeasurer), the title and subtitle block (TitleBuilder), the axis guide with its grid, ticks, labels,
-# domain line, and title (AxisBuilder), the shared rules for the labels of time guides (TimeLabels), the removal of
-# overlapping labels (LabelOverlap), the label expressions of axes and legends (LabelExpressions), and the legend guides
-# (LegendBuilder), including the header guides of composed views (the header properties and blocks of a facet, the
-# axis built in a header, and the owner of a shared legend). Guides produce scene items and the extents they need;
-# the layout places them. Each requirement here links down to the unit requirements that implement it. See
+# (internal namespace DemaConsulting.CanvasNet.VegaLite.Guides): text measurement with the fonts of the standard
+# DemaConsulting.Fonts chain (TextMeasurer), the title and subtitle block (TitleBuilder), the axis guide with its grid,
+# ticks, labels, domain line, and title (AxisBuilder), the shared rules for the labels of time guides (TimeLabels), the
+# removal of overlapping labels (LabelOverlap), the label expressions of axes and legends (LabelExpressions), and the
+# legend guides (LegendBuilder), including the header guides of composed views (the header properties and blocks of a
+# facet, the axis built in a header, and the owner of a shared legend). Guides produce scene items and the extents they
+# need; the layout places them. Each requirement here links down to the unit requirements that implement it. See
 # docs/verification/canvas-net-vega-lite/guides.md for the test-evidence mapping.
 
 sections:
@@ -18,13 +18,14 @@ sections:
         requirements:
           - id: CanvasNetVegaLite-Guides-TextMeasurement
             title: >-
-              The Guides subsystem shall resolve a font family to a TrueType font from the bundled fonts
+              The Guides subsystem shall resolve a font family to a TrueType font from the standard
+              DemaConsulting.Fonts chain
               by default - mapping generic and Arial-like names to Liberation Sans, serif names to
               Liberation Serif, and monospace names to Liberation Mono, with bold and italic selected
               from the weight and style - use additional directories or installed fonts only when the
               caller opts in, and measure text by the real advance widths of the resolved font.
             justification: |
-              Text width drives the layout of every axis and title; the bundled fonts keep the layout
+              Text width drives the layout of every axis and title; the fonts of the standard chain keep the layout
               identical on every machine.
             children:
               - CanvasNetVegaLite-Guides-TextMeasurer-BundledFonts
@@ -38,7 +39,7 @@ sections:
           - id: CanvasNetVegaLite-Guides-MissingGlyphs
             title: >-
               The Guides subsystem shall find the characters of a text item that neither the resolved font
-              nor the bundled fallback fonts cover, so that the document can report them.
+              nor the fallback fonts of the standard chain cover, so that the document can report them.
             justification: |
               A character that is drawn as a missing-glyph box should be named to the author.
             children:

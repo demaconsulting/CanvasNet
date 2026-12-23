@@ -68,22 +68,20 @@ supported/deferred boundary). **No non-placeholder (freeform) shape _enumeration
 full `<p:spTree>`, font loading, or rendering surface is implemented yet** - all deferred to later
 phases, which will build on this model to actually render a presentation's slides.
 
-**Phase 1d (this release)** adds DrawingML text body parsing, attribute-level run/paragraph
-property inheritance (including a slide master's own `<p:txStyles>` title/body/other style
-buckets), word-wrap/alignment/vertical-anchor/autofit text layout, and glyph-ink rendering onto a
-core `Canvas.Surface`, building on the Phase 1b/1c models: a shape's `<p:txBody>` resolves to an
-ordered paragraph/run structure; each run's/paragraph's effective properties resolve through the
-placeholder/layout/master/theme inheritance chain, attribute-by-attribute; the resolved text is
-word-wrapped, aligned, vertically anchored, and (where a `normAutofit` element is present)
-autofit within the owning shape's own bounding box; and the resulting glyphs are painted onto a
-`Canvas.Surface` via the core `Fonts.TrueTypeFont`/`SystemFontCatalog` and `Drawing.PathFiller`,
-mirroring `CanvasNetPdf`'s own glyph-painting pattern. Full text justification,
-`<a:spAutoFit>` shape-resize autofit, kerning, text clipping on overflow, and a full per-slide
-rendering entry point remain explicitly deferred (see *PptxDocument Unit Design*'s "Text Layout
-and Rendering (Phase 1d)" section for the complete supported/deferred boundary; bullets/numbering
-were deferred at that time but were later implemented by a Phase 2 Follow-Up). **No non-placeholder
-(freeform) shape _enumeration_ from a slide's full `<p:spTree>`, nor a full per-slide
-public rendering entry point, is implemented yet** - deferred to a later phase.
+**Phase 1d (this release)** adds DrawingML text body parsing, attribute-level run/paragraph property inheritance
+(including a slide master's own `<p:txStyles>` title/body/other style buckets),
+word-wrap/alignment/vertical-anchor/autofit text layout, and glyph-ink rendering onto a core `Canvas.Surface`, building
+on the Phase 1b/1c models: a shape's `<p:txBody>` resolves to an ordered paragraph/run structure; each run's/paragraph's
+effective properties resolve through the placeholder/layout/master/theme inheritance chain, attribute-by-attribute; the
+resolved text is word-wrapped, aligned, vertically anchored, and (where a `normAutofit` element is present) autofit
+within the owning shape's own bounding box; and the resulting glyphs are painted onto a `Canvas.Surface` via the core
+`Fonts.TrueTypeFont`/`FontChain` (the standard chain of DemaConsulting.Fonts) and `Drawing.PathFiller`, mirroring
+`CanvasNetPdf`'s own glyph-painting pattern. Full text justification, `<a:spAutoFit>` shape-resize autofit, kerning,
+text clipping on overflow, and a full per-slide rendering entry point remain explicitly deferred (see *PptxDocument Unit
+Design*'s "Text Layout and Rendering (Phase 1d)" section for the complete supported/deferred boundary; bullets/numbering
+were deferred at that time but were later implemented by a Phase 2 Follow-Up). **No non-placeholder (freeform) shape
+_enumeration_ from a slide's full `<p:spTree>`, nor a full per-slide public rendering entry point, is implemented
+yet** - deferred to a later phase.
 
 ## External Interfaces
 
@@ -132,46 +130,38 @@ package-bounded system in this repository's architecture convention of depending
 system for its shared types (`Canvas.Surface`, `Codecs.UnsupportedImageFeatureException`, and so
 on, as later phases add presentation rendering).
 
-**As of Phase 1b, `CanvasNetPptx` uses the `CanvasNet` core system's `Canvas` subsystem** -
-specifically `Canvas.Rgba32`, to represent a theme's resolved 12-slot color scheme (each
-`<a:srgbClr>`/`<a:sysClr>` slot resolved to a concrete `Rgba32` value). **As of Phase 1c,
-`CanvasNetPptx` additionally uses the `CanvasNet` core system's `Geometry` and `Drawing`
-subsystems** - `Geometry.Path`/`PathBuilder` to build and compose resolved shape geometry, and
-`Drawing.PathStroker`/`StrokeStyle` to realize a resolved stroke's outline, plus `Canvas.Gradient`/
-`LinearGradient` to represent a resolved gradient fill. **As of Phase 1d (this release),
-`CanvasNetPptx` additionally uses the `CanvasNet` core system's `Fonts` subsystem** -
-`Fonts.TrueTypeFont`/`SystemFontCatalog` to resolve a DrawingML typeface name hint to a concrete
-font and extract its glyph outlines - and the core `Drawing.PathFiller`/`Canvas.Surface` types to
-paint resolved glyph ink onto a rendering surface, mirroring `CanvasNetPdf`'s own
-font-resolution/glyph-painting pattern. **As of Phase 4, `CanvasNetPptx` additionally depends on
-the sibling `CanvasNetCharts` system** (its own separate package,
-`DemaConsulting.CanvasNet.Charts`) - specifically `DemaConsulting.CanvasNet.Charts.OpenXml`'s
-`OpenXmlChartParser`, to parse a `<p:graphicFrame>`'s referenced `chart#.xml` OPC part into a
-`Chart`, and `DemaConsulting.CanvasNet.Charts`'s `ChartRenderer`, to render that `Chart` onto a
-dedicated `Surface` before compositing it onto the slide via the existing `PaintPicture`
-primitive - see `docs/design/canvas-net-pptx/pptx-document.md`'s "Chart Graphic Frames (Phase 4)"
-design section for the full integration. This dependency is strictly one-directional:
-`CanvasNetCharts` must never reference `CanvasNetPptx` (see `docs/design/canvas-net-charts.md`'s
-own Dependencies section), so `CanvasNetPptx` depends on `CanvasNetCharts` exactly as it already
-depends on the core `CanvasNet` system, never the reverse. The package layer itself relies on the
-core `CanvasNet` system's `Packaging` subsystem (`OpcPackage`, which wraps
-`System.IO.Compression.ZipArchive` to read the `.pptx` ZIP container, and `SafeXml`) and on
-`System.Xml.Linq.XDocument`/`XElement` (parsing, as of Phase 1b, every presentation/theme/master/
-layout/slide part); the line packer behind text layout is the core `Rendering` subsystem's
-`WordWrap`. The `ProjectReference` to `CanvasNet` now has corresponding `dependency`
-edges in this system's own SysML2 model (`docs/sysml2/model/canvas-net-pptx.sysml`):
-`dependency usesCanvas from CanvasNetPptxSystem to Canvas;` (added at Phase 1b, the phase that
-actually first uses a `Canvas` subsystem type) and, added at Phase 1c,
+**As of Phase 1b, `CanvasNetPptx` uses the `CanvasNet` core system's `Canvas` subsystem** - specifically
+`Canvas.Rgba32`, to represent a theme's resolved 12-slot color scheme (each `<a:srgbClr>`/`<a:sysClr>` slot resolved to
+a concrete `Rgba32` value). **As of Phase 1c, `CanvasNetPptx` additionally uses the `CanvasNet` core system's `Geometry`
+and `Drawing` subsystems** - `Geometry.Path`/`PathBuilder` to build and compose resolved shape geometry, and
+`Drawing.PathStroker`/`StrokeStyle` to realize a resolved stroke's outline, plus `Canvas.Gradient`/ `LinearGradient` to
+represent a resolved gradient fill. **As of Phase 1d (this release), `CanvasNetPptx` additionally uses the `CanvasNet`
+core system's `Fonts` subsystem** - `Fonts.TrueTypeFont`/`FontChain` (the installed-font match of DemaConsulting.Fonts,
+then the standard chain) to resolve a DrawingML typeface name hint to a concrete font and extract its glyph outlines -
+and the core `Drawing.PathFiller`/`Canvas.Surface` types to paint resolved glyph ink onto a rendering surface, mirroring
+`CanvasNetPdf`'s own font-resolution/glyph-painting pattern. **As of Phase 4, `CanvasNetPptx` additionally depends on
+the sibling `CanvasNetCharts` system** (its own separate package, `DemaConsulting.CanvasNet.Charts`) - specifically
+`DemaConsulting.CanvasNet.Charts.OpenXml`'s `OpenXmlChartParser`, to parse a `<p:graphicFrame>`'s referenced
+`chart#.xml` OPC part into a `Chart`, and `DemaConsulting.CanvasNet.Charts`'s `ChartRenderer`, to render that `Chart`
+onto a dedicated `Surface` before compositing it onto the slide via the existing `PaintPicture` primitive - see
+`docs/design/canvas-net-pptx/pptx-document.md`'s "Chart Graphic Frames (Phase 4)" design section for the full
+integration. This dependency is strictly one-directional: `CanvasNetCharts` must never reference `CanvasNetPptx` (see
+`docs/design/canvas-net-charts.md`'s own Dependencies section), so `CanvasNetPptx` depends on `CanvasNetCharts` exactly
+as it already depends on the core `CanvasNet` system, never the reverse. The package layer itself relies on the core
+`CanvasNet` system's `Packaging` subsystem (`OpcPackage`, which wraps `System.IO.Compression.ZipArchive` to read the
+`.pptx` ZIP container, and `SafeXml`) and on `System.Xml.Linq.XDocument`/`XElement` (parsing, as of Phase 1b, every
+presentation/theme/master/ layout/slide part); the line packer behind text layout is the core `Rendering` subsystem's
+`WordWrap`. The `ProjectReference` to `CanvasNet` now has corresponding `dependency` edges in this system's own SysML2
+model (`docs/sysml2/model/canvas-net-pptx.sysml`): `dependency usesCanvas from CanvasNetPptxSystem to Canvas;` (added at
+Phase 1b, the phase that actually first uses a `Canvas` subsystem type) and, added at Phase 1c,
 `dependency usesGeometry from CanvasNetPptxSystem to Geometry;`/
-`dependency usesDrawing from CanvasNetPptxSystem to Drawing;`, mirroring `CanvasNetPdf`'s and
-`CanvasNetSvg`'s own precedent of adding a `dependency` edge only at the phase that actually
-first uses the referenced subsystem (for example `CanvasNetPdf`'s `Fonts` dependency was added
-only at its own Phase 4, not at Phase 1). Added this phase (Phase 1d), mirroring that same
-precedent: `dependency usesFonts from CanvasNetPptxSystem to Fonts;`. No other `CanvasNet`
-subsystem (`Codecs`) is used yet; a future phase that implements picture fill may add a further
-`dependency` edge at that time. Added at Phase 4 (this release), mirroring that same per-phase
-pattern but targeting a sibling *system* rather than a `CanvasNet` subsystem:
-`dependency usesCharts from CanvasNetPptxSystem to CanvasNetCharts;` - the SysML2 edge for the
+`dependency usesDrawing from CanvasNetPptxSystem to Drawing;`, mirroring `CanvasNetPdf`'s and `CanvasNetSvg`'s own
+precedent of adding a `dependency` edge only at the phase that actually first uses the referenced subsystem (for example
+`CanvasNetPdf`'s `Fonts` dependency was added only at its own Phase 4, not at Phase 1). Added this phase (Phase 1d),
+mirroring that same precedent: `dependency usesFonts from CanvasNetPptxSystem to Fonts;`. No other `CanvasNet` subsystem
+(`Codecs`) is used yet; a future phase that implements picture fill may add a further `dependency` edge at that time.
+Added at Phase 4 (this release), mirroring that same per-phase pattern but targeting a sibling *system* rather than a
+`CanvasNet` subsystem: `dependency usesCharts from CanvasNetPptxSystem to CanvasNetCharts;` - the SysML2 edge for the
 new, one-directional `ProjectReference` from `DemaConsulting.CanvasNet.Pptx.csproj` to
 `DemaConsulting.CanvasNet.Charts.csproj` described above.
 

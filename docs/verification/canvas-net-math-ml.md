@@ -308,7 +308,7 @@ alternative, and that the user guide gallery together uses `mfrac`, `msqrt`, `mr
 
 Renders every equation of the test corpus (the original and Firefox reference fixtures, the user guide gallery, and the
 README gallery, each as a case of the theory) onto a surface, writes the same equation as SVG through the typed model,
-draws the SVG with `SvgCodec` (the bundled math font registered under the family name the SVG uses) and compares the two
+draws the SVG with `SvgCodec` (the math font registered under the family name the SVG uses) and compares the two
 pictures after compositing over white. The comparison allows two levels of a color channel on at most one pixel in a
 thousand; across the corpus at the natural scale, at scale 2.5 over a background, and fitted into a 320 by 120 box the
 largest difference measured is one level on at most two pixels of a picture. The unit tests of the SVG producer cover

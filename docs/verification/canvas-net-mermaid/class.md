@@ -22,7 +22,7 @@ The expectations are stated in the tests as values worked out from Mermaid's doc
 against the pinned Mermaid release: the classes, parents, node and edge ids, and terminal labels of a known text, the
 metadata of a document, the location of a database or grammar error, the codes and lines of the reports, and the class
 boxes of the scene of every fixture. The scenarios use no mocking or stubbing: the preprocessor, the detector, the
-configuration resolver, the class style sheet, the shared rendering, and the bundled fonts are real. The subsystem is
+configuration resolver, the class style sheet, the shared rendering, and the standard fonts are real. The subsystem is
 internal, so its tests reach the model and the scene through the test assembly's `InternalsVisibleTo` access (the
 helpers `ClassFacts`, `SceneQuery`, and `MermaidTestHelpers`).
 
@@ -32,7 +32,7 @@ helpers `ClassFacts`, `SceneQuery`, and `MermaidTestHelpers`).
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
 - **Fixtures**: The original diagrams in `test/DemaConsulting.CanvasNet.Mermaid.Tests/Fixtures/class/*.mmd`
-- **Fonts**: The bundled fonts for the scenarios that measure or lay out
+- **Fonts**: The standard fonts for the scenarios that measure or lay out
 - **Isolation**: Each test opens its own document; the fixtures are only read
 
 ### Acceptance Criteria

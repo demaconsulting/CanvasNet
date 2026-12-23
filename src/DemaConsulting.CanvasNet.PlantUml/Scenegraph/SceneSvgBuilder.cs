@@ -29,7 +29,7 @@ namespace DemaConsulting.CanvasNet.PlantUml.Scenegraph;
 ///         <b>Text.</b> A <see cref="SceneText"/> becomes a <c>text</c> element at the start of its line on its baseline
 ///         (<c>xml:space="preserve"</c>); a line of several runs has one <c>tspan</c> per run with an explicit <c>x</c>,
 ///         the start the text layout measured, so the layout of the line does not depend on the advances, kerning, or
-///         shaping of the consumer. Each run names the font family of its bundled face first, then the usual installed
+///         shaping of the consumer. Each run names the font family of its face first, then the usual installed
 ///         equivalents and the CSS generic family (<see cref="Families"/>), the size, the weight (700 for bold, else 400),
 ///         the style, and the fill. An underline or a strike is a <c>rect</c> bar of the geometry the painter draws, not
 ///         a <c>text-decoration</c>, because the position of that decoration is the consumer's choice.
@@ -59,25 +59,25 @@ internal static class SceneSvgBuilder
 
     /// <summary>
     ///     The font families of the sans-serif face (the text layout's default and the face of every unknown family): the
-    ///     bundled Liberation Sans, then the fonts with its metrics that ship with the common systems (Arial, Helvetica),
+    ///     Liberation Sans, then the fonts with its metrics that ship with the common systems (Arial, Helvetica),
     ///     then the CSS generic family.
     /// </summary>
     internal static readonly IReadOnlyList<string> SansFamilies = ["Liberation Sans", "Arial", "Helvetica", "sans-serif"];
 
     /// <summary>
-    ///     The font families of the serif face: the bundled Liberation Serif, Times New Roman, Times, and the CSS generic
+    ///     The font families of the serif face: Liberation Serif, Times New Roman, Times, and the CSS generic
     ///     family.
     /// </summary>
     internal static readonly IReadOnlyList<string> SerifFamilies = ["Liberation Serif", "Times New Roman", "Times", "serif"];
 
     /// <summary>
-    ///     The font families of the monospace face: the bundled Liberation Mono, Courier New, Courier, and the CSS generic
+    ///     The font families of the monospace face: Liberation Mono, Courier New, Courier, and the CSS generic
     ///     family.
     /// </summary>
     internal static readonly IReadOnlyList<string> MonospaceFamilies = ["Liberation Mono", "Courier New", "Courier", "monospace"];
 
     /// <summary>
-    ///     Gets the font families written for a PlantUML font family: those of the bundled face that
+    ///     Gets the font families written for a PlantUML font family: those of the Liberation face that
     ///     <see cref="TextLayout.CssFamily"/> maps it to.
     /// </summary>
     /// <param name="family">The family as PlantUML writes it.</param>

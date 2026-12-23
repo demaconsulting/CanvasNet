@@ -671,7 +671,7 @@ internal sealed partial class ScenePainter
         ChargeText(local, text);
         var limit = Math.Min(text.Limit, MaxMagnitude);
         var font = new TextFont(text.FontFamily, text.FontSize, text.FontWeight, text.FontStyle);
-        var face = _measurer.Resolve(font).Font;
+        var face = _measurer.ResolveFont(font);
         var align = text.Align switch
         {
             "center" => TextAlign.Center,

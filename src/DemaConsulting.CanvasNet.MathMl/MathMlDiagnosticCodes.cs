@@ -67,13 +67,13 @@ public static class MathMlDiagnosticCodes
     public const string CssUnsupported = "mathml-css-unsupported";
 
     /// <summary>
-    ///     A character of a token has no glyph in the bundled math font nor in the bundled fallback fonts; it is drawn
+    ///     A character of a token has no glyph in the math font nor in the fonts of the standard fallback chain; it is drawn
     ///     as the missing-glyph box (<see cref="MathMlDiagnostic"/>).
     /// </summary>
     public const string TextMissingGlyph = "mathml-text-missing-glyph";
 
     /// <summary>
-    ///     A stretchy operator must grow to cover its neighbors, but neither the bundled math font, nor the Unicode-based
+    ///     A stretchy operator must grow to cover its neighbors, but neither the math font, nor the Unicode-based
     ///     glyph assemblies of MathML Core, nor a rule can stretch its character; it is drawn at its normal size
     ///     (<see cref="MathMlDiagnostic"/>).
     /// </summary>

@@ -5,6 +5,8 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Liberation;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 
@@ -506,7 +508,7 @@ public class SvgSystemIntegrationTests
 
         // Assert: both rendered ink, and the deterministic rendering equals the one that registers
         // bundled Liberation Sans explicitly
-        var fonts = new Dictionary<string, TrueTypeFont> { ["No Such Family 7f3a"] = SystemFontCatalog.LoadBundledFallback(false, false, false, false) };
+        var fonts = new Dictionary<string, TrueTypeFont> { ["No Such Family 7f3a"] = TrueTypeFont.Load(LiberationFonts.SansRegular) };
         using var expectedStream = ToStream(svg);
         var expected = SvgCodec.Load(expectedStream, 200, 60, fonts);
         var inked = false;

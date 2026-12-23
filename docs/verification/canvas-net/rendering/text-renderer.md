@@ -27,11 +27,11 @@ The `TextRenderer` unit is verified by
 - **Text path**: the `TextRenderer_CreateTextPath_*` tests check the placement of each glyph
   outline against hand-computed pen positions (advance 500 units and kerning -50 units of the
   synthetic font at size 100), the center and right alignment shifts, the empty-path cases (a real
-  bundled font supplies a space glyph with an advance but no contour), and bit-for-bit equivalence
+  Liberation font supplies a space glyph with an advance but no contour), and bit-for-bit equivalence
   with a test-local copy of the glyph-run algorithm that the SVG codec used before the method
-  existed (the independent oracle), over the synthetic and a bundled real font, several texts
+  existed (the independent oracle), over the synthetic and a real Liberation font, several texts
   (kerning pairs, a surrogate pair, a missing glyph), sizes, alignments, and an offset anchor.
-- **Truncation**: the `TextRenderer_TruncateToWidth_*` tests use the bundled Liberation Sans font
+- **Truncation**: the `TextRenderer_TruncateToWidth_*` tests use the Liberation Sans font
   (real kerning, so the non-monotonic-width case is exercised). The fit and cut scenarios assert the
   defining properties directly: the result fits, is a whole-character beginning plus the ellipsis, and
   one more character would not fit. Exact-budget scenarios derive the budget from `MeasureText` of the
@@ -45,7 +45,7 @@ The `TextRenderer` unit is verified by
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required; synthetic fonts are constructed in memory via `TestSupport/
-  SyntheticFontBuilder`, and the bundled Liberation fallback font (`SystemFontCatalog.LoadBundledFallback`)
+  SyntheticFontBuilder`, and the default Liberation Sans font (`FontChain.LoadDefault`)
   supplies realistic metrics, kerning, and a contour-less space glyph
 - **Isolation**: Each test constructs its own `Surface`/`DrawingContext`/synthetic-font fixture, with no
   shared state between tests
@@ -173,24 +173,30 @@ parameter, and that a size of zero, a negative size, NaN, or infinity is rejecte
 **Tests**: `TextRenderer_MeasureText_CharacterMissingInPrimary_UsesFallbackAdvance`,
 `TextRenderer_MeasureText_MixedRun_IsSumOfPartsWithoutCrossFontKerning`,
 `TextRenderer_DrawText_CharacterMissingInPrimary_DrawsFallbackGlyphNotNotdefBox`,
+`TextRenderer_DrawText_EmojiOrSymbolMissingInLiberation_RendersGlyphFromChain`,
+`TextRenderer_MeasureText_LatinEmojiAndSymbol_IsSumOfPartsFromTheChain`,
 `TextRenderer_CreateTextPath_CharacterCoveredByNoFont_UsesPrimaryNotdefOutline`,
 `TextRenderer_CreateTextPath_MixedText_AgreesWithMeasureAndDraw`,
 `TextRenderer_TruncateToWidth_FallbackCharacters_UseFallbackAdvances`,
 `TextRenderer_MeasureText_MixedText_IsDeterministicAcrossThreads`,
 `TextRenderer_DrawText_LiberationOnlyText_IsBitIdenticalToPreFallbackDigest`
 
-Verifies, with the real Liberation Sans and the bundled Noto fonts, that U+221D and U+226B measure with
+Verifies, with the real Liberation Sans and the Noto fonts of the standard chain, that U+221D and U+226B measure with
 the Noto Sans Math advance scaled by that font's own 1000 units per em (not the missing glyph's); that a
-mixed run measures as the sum of its parts (no kerning across fonts); that the fallback glyph is drawn as
-ink that differs from the missing-glyph box of a character nothing covers; that a character nothing covers
+mixed run measures as the sum of its parts (no kerning across fonts), also for a run of Latin letters, an
+emoji, and a symbol; that the fallback glyph is drawn as
+ink that differs from the missing-glyph box of a character nothing covers; that an emoji (U+1F600, U+2705, from
+Noto Emoji) and a symbol (U+2318, U+2764, from Noto Sans Symbols 2), which Liberation lacks, now render through the
+chain with the fallback font's advance, outlines in the text path, and non-empty ink that is not the missing-glyph
+box; that a character nothing covers
 creates the primary font's missing-glyph outline; that the text path of mixed text lies within the
 measured width for every alignment and that drawing is pixel-identical to a left-aligned draw at the
 computed start; that truncation keeps whole fallback characters using their advances; and that repeated
 and concurrent runs give identical widths and paths. A frozen SHA-256 digest of the measured widths and
 the drawn pixels of Liberation-only text (kerning pairs, accents, the euro sign), computed from the code
 before the fallback existed, proves that text the font covers is bit-identical. The existing legacy-oracle
-test now compares only texts the oracle (which has no fallback) can reproduce: texts the font covers or
-no bundled font covers (private-use characters).
+test compares only texts the oracle (which has no fallback) can reproduce: texts the font covers or
+no font of the chain covers (private-use characters).
 
 #### CanvasNet-Rendering-TextRenderer-IgnorableCharacters: Invisible Characters Take No Glyph, Advance, Or Kerning
 

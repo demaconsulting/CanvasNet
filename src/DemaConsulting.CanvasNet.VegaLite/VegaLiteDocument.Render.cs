@@ -665,8 +665,8 @@ public sealed partial class VegaLiteDocument
     ///     location and distinct set of characters.
     /// </summary>
     /// <remarks>
-    ///     A character the chosen font lacks is first looked up in the bundled fallback fonts
-    ///     (<see cref="GlyphFallback"/>); only a character that none covers is drawn as the font's missing-glyph
+    ///     A character the chosen font lacks is first looked up in the fallback fonts of the standard chain
+    ///     (<c>FontChain</c>); only a character that none covers is drawn as the font's missing-glyph
     ///     box and reported here as <c>vl-text-missing-glyph</c>. The scene is walked in drawing order, so the
     ///     warnings come in a deterministic order. Text that the painter does not draw (see
     ///     <see cref="ScenePainter.IsDrawable(SceneText, float, out Rgba32)"/>: a fill that is not visibly painted, or a

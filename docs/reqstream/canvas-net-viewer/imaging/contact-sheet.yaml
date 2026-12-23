@@ -56,9 +56,9 @@ sections:
 
       - id: CanvasNetViewer-Imaging-ContactSheet-Labels
         title: >-
-          The ContactSheet class shall, when labels are enabled, draw each label centered in the 22-pixel strip
-          below its cell image in 14-pixel text of the bundled Liberation Sans font (never a system font), cutting
-          a label that is wider than the cell to the longest beginning that fits followed by the ASCII text
+          The ContactSheet class shall, when labels are enabled, draw each label centered in the 22-pixel strip below
+          its cell image in 14-pixel text of the Liberation Sans font of DemaConsulting.Fonts (never a system font),
+          cutting a label that is wider than the cell to the longest beginning that fits followed by the ASCII text
           "...", and shall draw nothing when labels are disabled or an image has no label.
         justification: |
           A reader needs to know which image is which; using only the bundled font, and ASCII dots for the cut,

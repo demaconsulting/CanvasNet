@@ -32,21 +32,23 @@ scenarios assert on the tick values and the labels derived by hand from the d3 i
 the minimum step of a month and give the four month starts), and on the positions of the ticks on the scale. Every zone
 is a custom zone that the test creates and no test reads the host's zone, clock, or culture.
 
-No mocking or stubbing is used: font measurement is real, which is what makes the layout independent of installed
-fonts (the unit tests assert that generic and Arial-like family names resolve to the very same bundled font object
-whether or not system fonts are allowed). The subsystem performs no network or data-file input; font files are read
-only from the bundled resources and, in the one scenario that exercises `AdditionalDirectories`, from a temporary
-directory created and deleted by the test. The subsystem is internal, so its tests reach it through the test
-assembly's `InternalsVisibleTo` access.
+No mocking or stubbing is used: font measurement is real, which is what makes the layout independent of installed fonts
+(the unit tests assert that generic and Arial-like family names resolve to the very same Liberation font object whether
+or not system fonts are allowed). The subsystem performs no network or data-file input; font data comes only from the
+`DemaConsulting.Fonts` packages and, in the one scenario that exercises `AdditionalDirectories`, from a temporary
+directory created and deleted by the test. The subsystem is internal, so its tests reach it through the test assembly's
+`InternalsVisibleTo` access.
 
 ### Test Environment
 
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The Liberation fonts bundled with the core package; the single test that needs an installed non-generic
-  font skips itself (`Assert.Skip`) on a machine without one, and every other test is independent of installed fonts
-- **Files**: A per-test temporary folder holding a copy of a bundled font file, deleted by the test
+- **Fonts**: The Liberation fonts of the standard `DemaConsulting.Fonts` chain; the single test that needs an installed
+  non-generic font skips itself (`Assert.Skip`) on a machine without one, and every other test is independent of
+  installed fonts
+- **Files**: A per-test temporary folder holding a copy of the Noto Sans font file of `DemaConsulting.Fonts.NotoSans`,
+  deleted by the test
 - **Isolation**: Each test builds its own specification, measurer, and builders. Every time zone is a custom zone that
   the test creates; the time scenarios repeat under `tr-TR` and `de-DE` and never read the host's zone or clock
 

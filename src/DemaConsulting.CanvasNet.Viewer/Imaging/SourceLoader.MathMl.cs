@@ -21,8 +21,8 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 ///     </para>
 ///     <para>
 ///         MathML Core has no external references: the equation reads no other file and never uses the network, so the
-///         file-access policy has nothing to judge. A render is static and offline and uses only the math font bundled with
-///         the core (Noto Sans Math, with Noto Sans as the fallback), so the same equation gives the same pixels on every
+///         file-access policy has nothing to judge. A render is static and offline and uses only the math font of
+///         DemaConsulting.Fonts (Noto Sans Math, with the standard fallback chain), so the same equation gives the same pixels on every
 ///         machine. A warning of the library is the note <c>mathml-warning</c> with the specific <c>mathml-*</c> code in
 ///         <see cref="ImageDiagnostic.Detail"/> and the line and column in <see cref="ImageDiagnostic.Location"/>; an
 ///         element, attribute, or style the library recognizes but does not draw is the unsupported note named by its

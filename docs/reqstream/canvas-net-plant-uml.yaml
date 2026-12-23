@@ -8,7 +8,7 @@
 #
 # CanvasNetPlantUml is an independent software system distributed as its own NuGet package. It reads PlantUML diagram
 # text and renders a static, deterministic picture onto a CanvasNet Surface using only managed code, the public
-# CanvasNet APIs, and the fonts bundled with CanvasNet: there is no Java, no Graphviz, and no network access. Every
+# CanvasNet APIs, and the fonts of DemaConsulting.Fonts: there is no Java, no Graphviz, and no network access. Every
 # PlantUML diagram type is recognized; the types this version does not draw are reported as unsupported with a stable
 # plantuml-* identifier instead of failing or drawing a guess (see docs/design/canvas-net-plant-uml.md, Known
 # Differences, and the Phase Plan). The ported look and geometry of the MIT-licensed distribution of PlantUML are
@@ -440,7 +440,7 @@ sections:
       - id: CanvasNetPlantUml-DefaultLook
         title: >-
           The library shall draw a diagram with PlantUML's default look, changed by its supported skin parameters
-          (written on one line or in a block, in every drawn type), with the fonts bundled with CanvasNet only, so
+          (written on one line or in a block, in every drawn type), with the fonts of DemaConsulting.Fonts only, so
           that two renders of the same document and options have identical pixels on every machine.
         tags: [system]
         justification: |

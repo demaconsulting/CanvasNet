@@ -17,7 +17,7 @@ namespace DemaConsulting.CanvasNet.PlantUml;
 ///         exception. Untrusted text is bounded by <see cref="PlantUmlLimits"/>.
 ///     </para>
 ///     <para>
-///         Text is measured and drawn with the fonts bundled with CanvasNet only (PlantUML's <c>SansSerif</c> is Liberation
+///         Text is measured and drawn with the fonts of DemaConsulting.Fonts only (PlantUML's <c>SansSerif</c> is Liberation
 ///         Sans, which has the metrics of Arial), so a rendering is the same on every machine. The library never uses the
 ///         network. The package is not affiliated with the PlantUML project; the default look and layout geometry are
 ///         derived from the MIT-licensed distribution of PlantUML (see the package's third-party notice).

@@ -5,10 +5,10 @@ This document describes the unit-level verification strategy for the `MathFont` 
 
 #### Verification Approach
 
-The unit is verified against the bundled Noto Sans Math, whose `MATH` constants and glyph data are known facts of the
-font file (read independently with fontTools when the tests were written), through the test assembly's
-`InternalsVisibleTo` access. The font without a `MATH` table is another bundled font of the core. Nothing is mocked: the
-point of the unit is the real font. Unit tests reside in `Layout/MathFontTests.cs`.
+The unit is verified against the Noto Sans Math of DemaConsulting.Fonts, whose `MATH` constants and glyph data are known
+facts of the font file (read independently with fontTools when the tests were written), through the test assembly's
+`InternalsVisibleTo` access. The font without a `MATH` table is the Noto Sans of DemaConsulting.Fonts. Nothing is
+mocked: the point of the unit is the real font. Unit tests reside in `Layout/MathFontTests.cs`.
 
 #### Test Environment
 
@@ -42,8 +42,9 @@ for each of the 23 script, limit, stretch stack, overbar, underbar, and accent c
 
 **Tests**: `MathFontTests.MathFont_Resolve_FallsBackDeterministically`
 
-Asserts that a mathematical character resolves to the math font, an accented letter to Noto Sans, and a character no
-bundled font has to glyph 0 of the math font.
+Asserts that a mathematical character resolves to the math font, an accented letter to the first font of the standard
+chain that has it (Liberation Sans, the same face that `FontChain.Load` returns), and a character no font of the chain
+has to glyph 0 of the math font.
 
 ##### CanvasNetMathMl-Layout-MathFont-Metrics: Ink, Italic Correction, And Top Accent
 

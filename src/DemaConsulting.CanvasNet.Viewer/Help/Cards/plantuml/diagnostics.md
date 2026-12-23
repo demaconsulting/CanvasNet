@@ -34,7 +34,7 @@ see-also:
   reduced guarantees (a network share a roots policy accepted); the file is
   used.
 - `plantuml-text-missing-glyph`: Warning: a character that the font of its text
-  does not have; it is drawn with a bundled fallback font, or as a box when no
-  bundled font has it.
+  does not have; it is drawn with a fallback font of the standard chain, or as a
+  box when no font of the standard chain has it.
 - `plantuml-diagnostics-suppressed`: Warning: more reports than the diagnostics
   limit; the rest are not listed.

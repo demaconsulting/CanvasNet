@@ -1,0 +1,222 @@
+---
+# Software Unit Requirements for FontChain
+#
+# These requirements describe the observable behavior of the FontChain unit: the one standard
+# sequence of fallback fonts, the always-available default fonts, the font-family resolution over that
+# sequence, and the per-character glyph lookup that every text layout uses for a character that the
+# chosen font has no glyph for. The exact chain (17 faces and their order) and the bridge types that
+# implement it are design details (docs/design/canvas-net/fonts/font-chain.md) that are verified in
+# docs/verification/canvas-net/fonts/font-chain.md.
+
+sections:
+  - title: CanvasNet Requirements
+    sections:
+      - title: Fonts Requirements
+        sections:
+          - title: FontChain Requirements
+            requirements:
+              - id: CanvasNet-Fonts-FontChain-StandardChain
+                title: >-
+                  The Fonts subsystem shall make every text path fall back through the same fonts in
+                  the same fixed order on every machine whichever fonts are installed: the Liberation
+                  fonts first, then the Noto fonts for text, mathematics, symbols, and emoji.
+                justification: |
+                  Every text path must fall back through the same fonts in the same order, and the
+                  result must not depend on which fonts are installed; one sequence in one place keeps
+                  every renderer's output identical and reproducible on every machine.
+                children:
+                  - CanvasNet-Shared-Fonts-ChainFamilyOrder
+                  - CanvasNet-Shared-Fonts-ChainArgumentOrderIndependent
+                  - CanvasNet-Shared-Fonts-ChainEarlierStageWins
+                  - CanvasNet-Shared-Fonts-LicenseText
+                  - CanvasNet-Shared-Fonts-Provenance
+                  - CanvasNet-Shared-Fonts-LicenseIdentifierLiberation
+                  - CanvasNet-Shared-Fonts-LicenseIdentifierNoto
+                tests:
+                  - FontChain_Standard_HasSeventeenFacesInChainOrder
+
+              - id: CanvasNet-Fonts-FontChain-LoadDefault
+                title: >-
+                  The Fonts subsystem shall give, for each combination of serif, fixed-pitch, bold,
+                  and italic, a usable Liberation font of that design (a fixed-pitch design winning
+                  over serif) and style, the same one on every machine.
+                justification: |
+                  A caller that has no font, or whose requested font cannot be found, needs a usable
+                  font that is the same on every machine; the Liberation fonts of the standard chain
+                  are always available.
+                children:
+                  - CanvasNet-Shared-Fonts-DefaultFace
+                tests:
+                  - FontChain_LoadDefault_DesignAndStyle_ReturnsLiberationFaceOfThatFamilyAndStyle
+
+              - id: CanvasNet-Fonts-FontChain-LoadResolved
+                title: >-
+                  A font face that cannot be read shall not stop text from being drawn: the Fonts
+                  subsystem shall give the usable font of a face, and of a resolver result, and shall
+                  replace a face that cannot be read or parsed by the default font of the same weight
+                  and style instead of failing.
+                justification: |
+                  An installed font can be damaged, removed after it was scanned, or in a format that
+                  CanvasNet does not read; a text path must still draw its text, with the closest
+                  always-available font, rather than fail for one unusable file.
+                tests:
+                  - FontChain_LoadResolved_UnreadableFace_FallsBackToDefaultOfSameWeightAndStyle
+                  - FontChain_Load_NullFace_ThrowsArgumentNullException
+
+              - id: CanvasNet-Fonts-FontChain-CreateResolver
+                title: >-
+                  The Fonts subsystem shall provide a font-family resolver over the standard fallback
+                  fonts that, with its default options, resolves a CSS generic family without
+                  consulting any installed font.
+                justification: |
+                  Every consumer that draws text from a CSS-style font specification needs the same
+                  resolution policy, over the same fonts, and by default the same result on every
+                  machine; installed fonts are an explicit opt-in.
+                children:
+                  - CanvasNet-Shared-Fonts-FontSelectionFirstFamily
+                  - CanvasNet-Shared-Fonts-FontSelectionStyle
+                  - CanvasNet-Shared-Fonts-FontSelectionGenericFamilies
+                  - CanvasNet-Shared-Fonts-FontSelectionCommonAliasesEnabled
+                  - CanvasNet-Shared-Fonts-FontSelectionCommonAliasesDisabled
+                  - CanvasNet-Shared-Fonts-FontSelectionUnknownFamilyFailure
+                  - CanvasNet-Shared-Fonts-FontSelectionUnknownFamilyDefaultFace
+                  - CanvasNet-Shared-Fonts-FontSelectionEmptyFamilyList
+                  - CanvasNet-Shared-Fonts-FontSelectionSystemFontsOptIn
+                  - CanvasNet-Shared-Fonts-FontSelectionSystemFontsByFamily
+                tests:
+                  - FontChain_CreateResolver_DefaultOptions_ResolvesGenericFamilyFromChain
+                  - CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsChainFontsAndFailureReason
+
+              - id: CanvasNet-Fonts-FontChain-ResolvePrimary
+                title: >-
+                  A character that the chosen font has a glyph for shall be drawn with the chosen
+                  font and its own glyph, with no fallback lookup.
+                justification: |
+                  Text that the chosen font covers must be laid out exactly as it was before any
+                  fallback existed, and must not pay for a fallback lookup.
+                tests:
+                  - FontChain_Resolve_PrimaryCoversCodePoint_ReturnsPrimaryAndItsGlyph
+                  - TextRenderer_DrawText_LiberationOnlyText_IsBitIdenticalToPreFallbackDigest
+
+              - id: CanvasNet-Fonts-FontChain-ResolveFallback
+                title: >-
+                  Text that the chosen font lacks shall draw with a font that has the glyph,
+                  deterministically, in the same order on every machine: an emoji with Noto Emoji, a
+                  symbol with Noto Sans Symbols or Noto Sans Symbols 2 (in that order), a
+                  mathematical character with Noto Sans Math, and a script that only Noto Sans covers
+                  with Noto Sans, from a different fallback sequence when the caller supplies one.
+                justification: |
+                  Mathematical operators, arrows, symbols, and emoji are absent from the Liberation
+                  fonts; without a fallback they are drawn as missing-glyph boxes with no diagnostic.
+                  The data packages are references of the library, so the fallback adds nothing to
+                  its size, and using only them keeps every output reproducible on every machine.
+                children:
+                  - CanvasNet-Shared-Fonts-GlyphFallbackKeepsPrimary
+                  - CanvasNet-Shared-Fonts-GlyphFallbackUsesChainFace
+                  - CanvasNet-Shared-Fonts-GlyphFallbackUncovered
+                  - CanvasNet-Shared-Fonts-GlyphFallbackRunsContiguous
+                  - CanvasNet-Shared-Fonts-GlyphFallbackRunFaces
+                  - CanvasNet-Shared-Fonts-GlyphFallbackRunSurrogatePair
+                  - CanvasNet-Shared-Fonts-GlyphFallbackRunCombiningMark
+                  - CanvasNet-Shared-Fonts-GlyphFallbackRunJoiner
+                  - CanvasNet-Shared-Fonts-GlyphFallbackRunWhiteSpace
+                  - CanvasNet-Shared-Fonts-GlyphFallbackRunsEmptyText
+                  - CanvasNet-Shared-Fonts-CoverageAgreesWithGlyphMapping
+                  - CanvasNet-Shared-Fonts-CoverageDesignedRanges
+                tests:
+                  - FontChain_Resolve_LiberationPrimaryAndEmoji_ResolvesToNotoEmoji
+                  - FontChain_Resolve_LiberationPrimaryAndSymbol_ResolvesThroughSymbolsFonts
+                  - FontChain_Resolve_LiberationPrimaryAndMathOrScript_ResolvesToCoveringStage
+                  - FontChain_Resolve_ExplicitChain_UsesThatChain
+
+              - id: CanvasNet-Fonts-FontChain-ResolveUncovered
+                title: >-
+                  A character that neither the chosen font nor any fallback font covers shall be
+                  drawn as the chosen font's missing-glyph box.
+                justification: |
+                  A character that no font has must still be drawn as something the reader can see is
+                  missing, in the font the caller chose, rather than disappear or fail.
+                tests:
+                  - FontChain_Resolve_CodePointNobodyCovers_ReturnsPrimaryWithGlyphZero
+
+              - id: CanvasNet-Fonts-FontChain-ResolveInvisible
+                title: >-
+                  White space and an invisible character (a variation selector, a joiner, a
+                  bidirectional mark, or another format or control character) shall never turn into
+                  a glyph of another font: they keep the chosen font and its own glyph, which is the
+                  missing-glyph box when the chosen font does not map them.
+                justification: |
+                  An invisible character must not turn into a visible glyph of another font, nor take
+                  an advance; layouts skip it, and a fallback lookup for it would be both slow and
+                  wrong.
+                children:
+                  - CanvasNet-Shared-Fonts-GlyphClassificationIgnorable
+                  - CanvasNet-Shared-Fonts-GlyphClassificationWhiteSpace
+                  - CanvasNet-Shared-Fonts-GlyphClassificationVisible
+                  - CanvasNet-Shared-Fonts-GlyphIgnorableNotReplaced
+                  - CanvasNet-Shared-Fonts-GlyphIgnorableNoAdvance
+                tests:
+                  - FontChain_Resolve_WhitespaceOrIgnorable_NeverFallsBack
+
+              - id: CanvasNet-Fonts-FontChain-ResolveCandidates
+                title: >-
+                  The fallback fonts for a character shall match the style around it: for a font
+                  loaded from a font face of the package they follow the design and style of that
+                  face, and for a font that a caller parsed itself they follow a sans-serif design
+                  with the font's own fixed-pitch, bold, and italic flags.
+                justification: |
+                  The fallback should look like the text around it: a bold primary font falls back to
+                  a bold face where the chain has one. A user-supplied or document-embedded font has no
+                  face, so its own flags are the only style information there is.
+                children:
+                  - CanvasNet-Shared-Fonts-CandidatesForFaceBestPerStage
+                  - CanvasNet-Shared-Fonts-CandidatesFollowPrimaryStyle
+                  - CanvasNet-Shared-Fonts-CandidatesForDesign
+                tests:
+                  - FontChain_Resolve_FontOfCache_TakesCandidatesOfItsFace
+                  - FontChain_Resolve_UserParsedFont_TakesStyleBasedCandidates
+
+              - id: CanvasNet-Fonts-FontChain-FindMissing
+                title: >-
+                  The Fonts subsystem shall list the distinct code points of a text, ascending, that
+                  neither the chosen font nor the fallback fonts cover and that need a glyph, and
+                  nothing for text that is fully covered or consists of white space and invisible
+                  characters.
+                justification: |
+                  A caller that wants to report characters that will be drawn as missing-glyph boxes
+                  (the Vega-Lite and OpenSCAD diagnostics) needs exactly the characters that the text
+                  layout will fail to resolve, no more and no fewer.
+                children:
+                  - CanvasNet-Shared-Fonts-GlyphFallbackFindMissingUncovered
+                  - CanvasNet-Shared-Fonts-GlyphFallbackFindMissingInvisible
+                tests:
+                  - FontChain_FindMissing_TextWithUncoveredCharacters_ListsDistinctAscendingCodePoints
+
+              - id: CanvasNet-Fonts-FontChain-InstalledFonts
+                title: >-
+                  The Fonts subsystem shall give the usable font of the installed face that best
+                  matches a family-name hint and a style (an exact family match, else a well-known
+                  generic family), including a member of a font collection, and shall give no font
+                  when nothing matches or the file cannot be read, with a variant that then gives the
+                  default Liberation font of the design and style.
+                justification: |
+                  Documents that name a font without embedding it (PDF, PPTX, and VSDX) were drawn with
+                  the installed font of that name in 0.3.0, and the standard chain holds no such font;
+                  the match is the same on every release so that existing output does not change.
+                tests:
+                  - FontChain_TryLoadInstalled_InstalledFamily_LoadsTheMatchedInstalledFace
+                  - FontChain_LoadInstalledOrDefault_MadeUpFamily_GivesUsableFont
+                  - FontChain_LoadInstalledOrDefault_NoInstalledMatch_IsTheStandardDefaultFace
+                  - FontChain_Load_InstalledCollectionMember_LoadsThroughFaceIndex
+
+              - id: CanvasNet-Fonts-FontChain-ArgumentValidation
+                title: >-
+                  The Fonts subsystem shall throw ArgumentNullException for a null face, resolver
+                  result, primary font, fallback sequence, or text.
+                justification: |
+                  A null argument is a caller defect that should be reported at the call rather than
+                  as a null dereference somewhere inside a text layout.
+                tests:
+                  - FontChain_Resolve_NullArguments_ThrowArgumentNullException
+                  - FontChain_Load_NullFace_ThrowsArgumentNullException
+                  - FontChain_LoadResolved_UnreadableFace_FallsBackToDefaultOfSameWeightAndStyle

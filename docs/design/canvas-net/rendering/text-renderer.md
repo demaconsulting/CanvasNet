@@ -32,7 +32,7 @@ where:
 
 - `Width` is the sum of scaled advance widths across every glyph in the string, plus scaled
   kerning between adjacent glyphs of the same font. A character the font lacks is measured with
-  the advance of its bundled fallback glyph (see the run walker below).
+  the advance of its fallback glyph from the standard chain (see the run walker below).
 - `Ascent` is the font's `Ascender` field scaled to pixels.
 - `Descent` is the absolute value of the font's `Descender` field scaled to pixels.
 
@@ -106,20 +106,19 @@ shared default is the single character U+2026, a pure API-design choice.
 
 ##### Run walker (private, `EnumerateRun` and `EnumerateGlyphPlacements`)
 
-`EnumerateRun` is the single home of the rune iteration, the glyph fallback, the
-kerning-before-advance order, and the float accumulation order. A rune for which
-`GlyphFallback.IsIgnorable` is true (a variation selector, a zero-width joiner, a bidirectional mark,
-the soft hyphen, ...) is skipped first, before a glyph is resolved and before the pen or the
-previous-glyph state is touched: it takes no glyph and no advance, and the two characters on either
-side of it are still kerned as neighbors. For every other rune it asks
-`GlyphFallback.Resolve(font, rune)` for the font and glyph that draw it. For a character the primary
-font maps this is the primary font itself with its own glyph, and nothing else is loaded; for a
-character it lacks it is the first bundled Noto font that has a glyph (or the primary font's glyph 0,
-its missing glyph, when none has). The scale is `size / glyphFont.UnitsPerEm` - the Noto fonts have
-1000 units per em and Liberation 2048, so the scale is that of the font that supplies the glyph.
-Kerning with the previous glyph is applied only when the previous glyph came from the same
-`TrueTypeFont` instance, since glyph indices of different fonts are unrelated. It yields
-`(glyphFont, glyphIndex, scale, pen)` with the pen after kerning, then adds the scaled advance.
+`EnumerateRun` is the single home of the rune iteration, the glyph fallback, the kerning-before-advance order, and the
+float accumulation order. A rune for which `DemaConsulting.Fonts.GlyphFallback.IsIgnorable` is true (a variation
+selector, a zero-width joiner, a bidirectional mark, the soft hyphen, ...) is skipped first, before a glyph is resolved
+and before the pen or the previous-glyph state is touched: it takes no glyph and no advance, and the two characters on
+either side of it are still kerned as neighbors. For every other rune it asks `FontChain.Resolve(font, rune)` for the
+font and glyph that draw it. For a character the primary font maps this is the primary font itself with its own glyph,
+and nothing else is loaded; for a character it lacks it is the first font of the standard chain's candidates for the
+primary font (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, Noto Emoji) that has a glyph (or
+the primary font's glyph 0, its missing glyph, when none has). The scale is `size / glyphFont.UnitsPerEm` - the Noto
+fonts have 1000 units per em and Liberation 2048, so the scale is that of the font that supplies the glyph. Kerning with
+the previous glyph is applied only when the previous glyph came from the same `TrueTypeFont` instance, since glyph
+indices of different fonts are unrelated. It yields `(glyphFont, glyphIndex, scale, pen)` with the pen after kerning,
+then adds the scaled advance.
 
 `MeasureText` takes the pen after the last glyph plus its advance (a run starting at zero), `DrawText`
 and `CreateTextPath` use `EnumerateGlyphPlacements`, which filters `EnumerateRun` to the glyphs that have an
@@ -130,11 +129,12 @@ the primary font. Glyphs without outlines still advance the pen and take part in
 
 ##### Glyph fallback behavior
 
-The fallback is deterministic and machine independent: no installed font is consulted. It is regular
-style only (a bold or italic request is not synthesized for a fallback glyph), there is no shaping or
-combining-mark attachment (as before), and a character that no bundled font covers draws the primary
+The fallback is deterministic and machine independent: no installed font is consulted. It follows the
+weight and style of the primary font where the chain has it (the Liberation faces; the Noto fallback
+fonts have only a regular style, and a bold or italic request is not synthesized for them), there is no shaping or
+combining-mark attachment (as before), and a character that no font of the chain covers draws the primary
 font's missing-glyph outline. `TextRenderer` has no diagnostics channel; a caller that must report such
-characters uses `GlyphFallback.FindMissing`.
+characters uses `FontChain.FindMissing`.
 
 #### Error Handling
 
@@ -149,7 +149,7 @@ characters uses `GlyphFallback.FindMissing`.
 
 `TextRenderer` depends on this subsystem's own `DrawingContext` unit, the `Fonts` subsystem's
 `TrueTypeFont` unit (glyph outlines, advance widths, kerning, and `Ascender`/`Descender`/
-`UnitsPerEm` metrics) and `GlyphFallback` unit (the bundled fallback chain), the `Geometry` subsystem's `Path` and
+`UnitsPerEm` metrics) and `FontChain` unit (the standard fallback chain), the `Geometry` subsystem's `Path` and
 `PathBuilder` units
 (`PathBuilder.AppendPath` places each outline in `CreateTextPath`), the `Drawing` subsystem's
 `PathFiller` unit, and `System.Numerics.Matrix3x2`/`System.Text.Rune` from the .NET Base Class

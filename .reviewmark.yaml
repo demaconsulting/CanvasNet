@@ -31,6 +31,9 @@ needs-review:
   - "docs/user_guide/examples/*.mmd"   # User guide gallery diagram sources (Mermaid)
   - "docs/user_guide/examples/*.puml"  # User guide gallery diagram sources (PlantUML)
   - "docs/user_guide/examples/embedding/*"  # Example sources of the chapter "Embedding Pictures in Markdown"
+  - "src/Directory.Build.props"   # Shared build, SBOM, and reviewed license-conclusion settings of every package
+  - "src/**/sbom-decoration*.yaml"  # SBOM decorations (third-party content that a package bundles or ports)
+  - ".fileassert.yaml"            # FileAssert document and package assertions
   - "src/DemaConsulting.CanvasNet.Viewer/Help/Cards/**/*"  # Library help cards and their example sources (embedded)
   - "src/DemaConsulting.CanvasNet.Tool/Commands/Help/**/*.md"  # Tool help cards and card overlays (embedded)
   - "src/**/PublicAPI.*.txt"      # Public API baselines (what each package promises; enforced by the build)
@@ -724,7 +727,6 @@ reviews:
       - "docs/verification/canvas-net/fonts.md"              # subsystem verification
       - "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticFontBuilder.cs"  # shared test helper
       - "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticCidKeyedCff.cs"  # shared test helper (CID-keyed CFF)
-      - "src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md"  # bundled-font provenance/licensing documentation
 
   # CanvasNet-Fonts-TrueTypeFont Review (one per unit)
   - id: CanvasNet-Fonts-TrueTypeFont
@@ -754,7 +756,6 @@ reviews:
       - "src/DemaConsulting.CanvasNet/Fonts/CffStandardEncoding.cs"  # internal helper (CFF standard encoding table)
       - "src/DemaConsulting.CanvasNet/Fonts/HmtxHheaReader.cs"    # internal helper source
       - "src/DemaConsulting.CanvasNet/Fonts/KernTable.cs"         # internal helper source
-      - "src/DemaConsulting.CanvasNet/Fonts/NameTable.cs"         # internal helper source (name-table resolution)
       - "src/DemaConsulting.CanvasNet/Fonts/StyleTable.cs"        # internal helper source (style derivation)
       - "src/DemaConsulting.CanvasNet/Fonts/MathTable.cs"         # internal helper source (OpenType MATH table)
       - "src/DemaConsulting.CanvasNet/Fonts/OpenTypeCoverage.cs"  # internal helper source (OpenType coverage)
@@ -770,7 +771,6 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/Type1PfaReaderTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/HmtxHheaReaderTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/KernTableTests.cs"      # unit tests
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/NameTableTests.cs"      # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/StyleTableTests.cs"     # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/MathTableTests.cs"      # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/OpenTypeCoverageTests.cs"  # unit tests
@@ -781,98 +781,39 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/FontFixtures/README.md"  # fixture provenance/licensing documentation
       - "test/DemaConsulting.CanvasNet.Tests/FontFixtures/*.LICENSE"  # fixture font licenses
 
-  # CanvasNet-Fonts-SystemFontCatalog Review (one per unit)
-  - id: CanvasNet-Fonts-SystemFontCatalog
-    title: Review that CanvasNet Fonts SystemFontCatalog Implementation is Correct
+  # CanvasNet-Fonts-FontFaceCache Review (one per unit)
+  - id: CanvasNet-Fonts-FontFaceCache
+    title: Review that CanvasNet Fonts FontFaceCache Implementation is Correct
     context:
       - "docs/design/canvas-net.md"
       - "docs/reqstream/canvas-net.yaml"
       - "docs/design/canvas-net/fonts.md"
       - "docs/reqstream/canvas-net/fonts.yaml"
     paths:
-      - "docs/reqstream/canvas-net/fonts/system-font-catalog.yaml"  # unit requirements
-      - "docs/design/canvas-net/fonts/system-font-catalog.md"      # unit design
-      - "docs/verification/canvas-net/fonts/system-font-catalog.md"  # unit verification
-      - "docs/sysml2/model/canvas-net/fonts/system-font-catalog.sysml"  # unit model
-      - "src/DemaConsulting.CanvasNet/Fonts/SystemFontCatalog.cs"   # unit source
-      - "src/DemaConsulting.CanvasNet/Fonts/SfntHeaderReader.cs"   # internal helper source
-      - "src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md"  # bundled-font provenance/licensing documentation
-      - "src/DemaConsulting.CanvasNet/DemaConsulting.CanvasNet.csproj"  # embedded-resource/license packaging
-      - "test/DemaConsulting.CanvasNet.Tests/DemaConsulting.CanvasNet.Tests.csproj"  # test project (embedded fixtures)
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogTests.cs"  # unit tests
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogRealDiscoveryIntegrationTests.cs"  # unit tests
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/BundledLiberationFontsTests.cs"  # unit tests
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/BundledNotoFontsTests.cs"  # unit tests
+      - "docs/reqstream/canvas-net/fonts/font-face-cache.yaml"  # unit requirements
+      - "docs/design/canvas-net/fonts/font-face-cache.md"      # unit design
+      - "docs/verification/canvas-net/fonts/font-face-cache.md"  # unit verification
+      - "docs/sysml2/model/canvas-net/fonts/font-face-cache.sysml"  # unit model
+      - "src/DemaConsulting.CanvasNet/Fonts/FontFaceCache.cs"  # unit source
+      - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontFaceCacheTests.cs"  # unit tests
 
-  # CanvasNet-Fonts-FontDirectoryScanner Review (one per unit)
-  - id: CanvasNet-Fonts-FontDirectoryScanner
-    title: Review that CanvasNet Fonts FontDirectoryScanner Implementation is Correct
+  # CanvasNet-Fonts-FontChain Review (one per unit)
+  - id: CanvasNet-Fonts-FontChain
+    title: Review that CanvasNet Fonts FontChain Implementation is Correct
     context:
       - "docs/design/canvas-net.md"
       - "docs/reqstream/canvas-net.yaml"
       - "docs/design/canvas-net/fonts.md"
       - "docs/reqstream/canvas-net/fonts.yaml"
-      - "src/DemaConsulting.CanvasNet/Fonts/SfntHeaderReader.cs"  # header-only reader (reviewed with SystemFontCatalog)
+      - "src/DemaConsulting.CanvasNet/Fonts/FontFaceCache.cs"  # cache that FontChain loads through
     paths:
-      - "docs/reqstream/canvas-net/fonts/font-directory-scanner.yaml"  # unit requirements
-      - "docs/design/canvas-net/fonts/font-directory-scanner.md"      # unit design
-      - "docs/verification/canvas-net/fonts/font-directory-scanner.md"  # unit verification
-      - "docs/sysml2/model/canvas-net/fonts/font-directory-scanner.sysml"  # unit model
-      - "src/DemaConsulting.CanvasNet/Fonts/FontDirectoryScanner.cs"  # unit source
-      - "src/DemaConsulting.CanvasNet/Fonts/FontScanLimits.cs"        # bounds record source
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontDirectoryScannerTests.cs"  # unit tests
-
-  # CanvasNet-Fonts-GenericFontFamilies Review (one per unit)
-  - id: CanvasNet-Fonts-GenericFontFamilies
-    title: Review that CanvasNet Fonts GenericFontFamilies Implementation is Correct
-    context:
-      - "docs/design/canvas-net.md"
-      - "docs/reqstream/canvas-net.yaml"
-      - "docs/design/canvas-net/fonts.md"
-      - "docs/reqstream/canvas-net/fonts.yaml"
-    paths:
-      - "docs/reqstream/canvas-net/fonts/generic-font-families.yaml"  # unit requirements
-      - "docs/design/canvas-net/fonts/generic-font-families.md"      # unit design
-      - "docs/verification/canvas-net/fonts/generic-font-families.md"  # unit verification
-      - "docs/sysml2/model/canvas-net/fonts/generic-font-families.sysml"  # unit model
-      - "src/DemaConsulting.CanvasNet/Fonts/GenericFontFamilies.cs"  # unit source
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/GenericFontFamiliesTests.cs"  # unit tests
-
-  # CanvasNet-Fonts-FontResolver Review (one per unit)
-  - id: CanvasNet-Fonts-FontResolver
-    title: Review that CanvasNet Fonts FontResolver Implementation is Correct
-    context:
-      - "docs/design/canvas-net.md"
-      - "docs/reqstream/canvas-net.yaml"
-      - "docs/design/canvas-net/fonts.md"
-      - "docs/reqstream/canvas-net/fonts.yaml"
-      - "src/DemaConsulting.CanvasNet/Fonts/FontDirectoryScanner.cs"  # scan used by the resolver
-      - "src/DemaConsulting.CanvasNet/Fonts/GenericFontFamilies.cs"  # classification used by the resolver
-    paths:
-      - "docs/reqstream/canvas-net/fonts/font-resolver.yaml"  # unit requirements
-      - "docs/design/canvas-net/fonts/font-resolver.md"      # unit design
-      - "docs/verification/canvas-net/fonts/font-resolver.md"  # unit verification
-      - "docs/sysml2/model/canvas-net/fonts/font-resolver.sysml"  # unit model
-      - "src/DemaConsulting.CanvasNet/Fonts/FontResolver.cs"         # unit source
-      - "src/DemaConsulting.CanvasNet/Fonts/FontResolverOptions.cs"  # options record source
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontResolverTests.cs"  # unit tests
-
-  # CanvasNet-Fonts-GlyphFallback Review (one per unit)
-  - id: CanvasNet-Fonts-GlyphFallback
-    title: Review that CanvasNet Fonts GlyphFallback Implementation is Correct
-    context:
-      - "docs/design/canvas-net.md"
-      - "docs/reqstream/canvas-net.yaml"
-      - "docs/design/canvas-net/fonts.md"
-      - "docs/reqstream/canvas-net/fonts.yaml"
-      - "src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md"  # provenance and coverage of the chain fonts
-    paths:
-      - "docs/reqstream/canvas-net/fonts/glyph-fallback.yaml"  # unit requirements
-      - "docs/design/canvas-net/fonts/glyph-fallback.md"      # unit design
-      - "docs/verification/canvas-net/fonts/glyph-fallback.md"  # unit verification
-      - "docs/sysml2/model/canvas-net/fonts/glyph-fallback.sysml"  # unit model
-      - "src/DemaConsulting.CanvasNet/Fonts/GlyphFallback.cs"         # unit source
-      - "test/DemaConsulting.CanvasNet.Tests/Fonts/GlyphFallbackTests.cs"  # unit tests
+      - "docs/reqstream/canvas-net/fonts/font-chain.yaml"  # unit requirements
+      - "docs/design/canvas-net/fonts/font-chain.md"      # unit design
+      - "docs/verification/canvas-net/fonts/font-chain.md"  # unit verification
+      - "docs/sysml2/model/canvas-net/fonts/font-chain.sysml"  # unit model
+      - "src/DemaConsulting.CanvasNet/Fonts/FontChain.cs"  # unit source
+      - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontChainTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontChainInstalledTests.cs"  # unit tests (installed fonts)
 
   # CanvasNet-Rendering Review (one per subsystem)
   - id: CanvasNet-Rendering
@@ -911,7 +852,7 @@ reviews:
       - "docs/reqstream/canvas-net.yaml"
       - "docs/design/canvas-net/rendering.md"
       - "docs/reqstream/canvas-net/rendering.yaml"
-      - "src/DemaConsulting.CanvasNet/Fonts/GlyphFallback.cs"  # fallback chain used for characters the font lacks
+      - "src/DemaConsulting.CanvasNet/Fonts/FontChain.cs"  # standard chain and glyph lookup for missing characters
     paths:
       - "docs/reqstream/canvas-net/rendering/text-renderer.yaml"        # unit requirements
       - "docs/design/canvas-net/rendering/text-renderer.md"            # unit design
@@ -1792,6 +1733,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxTextTests.cs"  # phase 1d unit tests (text parsing)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxTextLayoutTests.cs"  # phase 1d unit tests (text layout)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxTextRenderTests.cs"  # phase 1d unit tests (glyph rendering)
+      - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxInstalledFontTests.cs"  # installed-font matching test
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxImagesTests.cs"  # phase 1e unit tests (images)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxTablesTests.cs"  # phase 1e unit tests (tables)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxGroupsTests.cs"  # phase 1e unit tests (shape tree/groups)
@@ -7435,6 +7377,31 @@ reviews:
       - "docs/reqstream/shared/pdf-kit.yaml"                               # Shared Package requirements
       - "docs/design/shared/pdf-kit.md"                                    # Shared Package integration design
       - "docs/verification/shared/pdf-kit.md"                              # Shared Package verification
+
+  # Shared-Fonts Review (one per Shared Package)
+  - id: Shared-Fonts
+    title: Review that DemaConsulting.Fonts Provides Required Functionality
+    paths:
+      - "docs/reqstream/shared/fonts.yaml"                                 # Shared Package requirements
+      - "docs/design/shared/fonts.md"                                      # Shared Package integration design
+      - "docs/verification/shared/fonts.md"                                # Shared Package verification
+      - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontsPackageTests.cs"   # Shared Package downstream tests
+
+  # CanvasNet-Licensing Review (licensing, SBOM, and package assertions of every package)
+  - id: CanvasNet-Licensing
+    title: Review that the Licensing, SBOM, and Package Assertions Are Correct
+    paths:
+      - "src/Directory.Build.props"                                        # reviewed license conclusions
+      - "src/sbom-decoration-d3.yaml"                                      # shared D3 decoration
+      - "src/DemaConsulting.CanvasNet.Layout/sbom-decoration.yaml"         # Layout decoration
+      - "src/DemaConsulting.CanvasNet.MathMl/sbom-decoration.yaml"         # MathMl decoration
+      - "src/DemaConsulting.CanvasNet.Mermaid/sbom-decoration.yaml"        # Mermaid decoration
+      - "src/DemaConsulting.CanvasNet.PlantUml/sbom-decoration.yaml"       # PlantUml decoration
+      - "src/DemaConsulting.CanvasNet.Tool/sbom-decoration.yaml"           # Tool decoration
+      - "src/DemaConsulting.CanvasNet.VegaLite/sbom-decoration.yaml"       # VegaLite decoration
+      - "src/DemaConsulting.CanvasNet.Viewer/sbom-decoration.yaml"         # Viewer decoration
+      - ".fileassert.yaml"                                                 # package and document assertions
+      - "docs/design/shared/fonts.md"                                      # license notice mechanism of the fonts
 
   # OTS-TestResults Review (one per OTS item)
   - id: OTS-TestResults

@@ -33,8 +33,9 @@ The equation is laid out by the rules of MathML Core and compared with Chrome
 - `ms` is drawn without quotes, as MathML Core and Chrome draw it.
 - Percentages of `mspace` and `mpadded` are ignored, as MathML Core says.
 - There is no line breaking, no right-to-left layout, and no style sheet.
-- A character that Noto Sans Math lacks is drawn with the bundled Noto Sans and
-  the other fallback fonts; the picture never depends on installed fonts.
+- A character that Noto Sans Math lacks is drawn with a font of the standard
+  fallback chain (Liberation Sans first); the picture never depends on
+  installed fonts.
 - A slanted letter gets its italic correction as clearance before a fence or a
   superscript where its ink would otherwise collide with it (the 2 of ζ², the k
   of y to the k, a parenthesis after f); Chrome lets them touch.

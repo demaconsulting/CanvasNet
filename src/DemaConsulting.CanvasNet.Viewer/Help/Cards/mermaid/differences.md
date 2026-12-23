@@ -14,8 +14,8 @@ The differences of one diagram type are on its settings card, for example
 
 ## Known differences
 
-- Text is measured and drawn with the bundled Liberation Sans (Mermaid's default
-  trebuchet ms, verdana, and arial map to it) and the bundled Noto fallback
+- Text is measured and drawn with the Liberation Sans (Mermaid's default
+  trebuchet ms, verdana, and arial map to it) and the standard fallback
   fonts, never an installed font, so the result does not depend on the machine;
   against Mermaid rendered with the same font the layout matches to a hundredth
   of a pixel.
@@ -58,6 +58,7 @@ The differences of one diagram type are on its settings card, for example
   drawn.
 - The texts of class and state diagrams are always cleaned as at Mermaid's
   strict level; securityLevel changes nothing.
-- A character that no bundled font has is drawn as the missing-glyph box in a
+- A character that no font of the standard chain has is drawn as the
+  missing-glyph box in a
   pie, gantt, packet, or git graph text without the warning
   mermaid-text-missing-glyph.

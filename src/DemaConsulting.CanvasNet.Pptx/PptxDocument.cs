@@ -54,8 +54,8 @@ namespace DemaConsulting.CanvasNet.Pptx;
 ///         attribute-level run/paragraph property-inheritance resolver walking the
 ///         placeholder/layout/master <c>&lt;p:txStyles&gt;</c>/theme chain; word-wrap,
 ///         horizontal alignment, vertical anchor, and a three-tier autofit policy; and a
-///         glyph-ink painting primitive reusing the core <see cref="Fonts.TrueTypeFont"/>/
-///         <see cref="Fonts.SystemFontCatalog"/> infrastructure. Bullets/numbering, full text
+///         glyph-ink painting primitive reusing the core <see cref="Fonts.TrueTypeFont"/> and the
+///         standard font chain of DemaConsulting.Fonts. Bullets/numbering, full text
 ///         justification, <c>spAutoFit</c> shape-resize behavior, kerning, and text clipping on
 ///         overflow are explicitly deferred.
 ///     </para>

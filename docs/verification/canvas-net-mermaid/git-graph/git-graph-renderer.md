@@ -17,7 +17,7 @@ of (-95.78125, -20.5, 103.78125, 37) is the one `mmdc` writes). The positions, b
 18 fixtures against the goldens drawn by Mermaid are verified at the system level by the reference layout tests.
 
 No mocking or stubbing is used; the preprocessor, the detector, the configuration resolver, the git graph style sheet,
-the `GitGraphParser` unit, the text metrics, and the bundled fonts are real. The internal types are reached through
+the `GitGraphParser` unit, the text metrics, and the standard fonts are real. The internal types are reached through
 the test assembly's `InternalsVisibleTo` access.
 
 Unit tests reside in `GitGraphRendererTests.cs` within the `DemaConsulting.CanvasNet.Mermaid.Tests` project, in the
@@ -29,7 +29,7 @@ Unit tests reside in `GitGraphRendererTests.cs` within the `DemaConsulting.Canva
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
 - **Fixtures**: `Fixtures/gitgraph/04-rerouting.mmd` for the rerouting lanes
-- **Fonts**: The bundled fonts
+- **Fonts**: The standard fonts
 - **Isolation**: Each test lays out its own text
 
 #### Acceptance Criteria

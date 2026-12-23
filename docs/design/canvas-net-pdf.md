@@ -124,16 +124,16 @@ options and result types). The `PdfDocument` members are:
   (CropBox-based, rotation-adjusted) width/height and normalized effective rotation as a `PdfPageInfo`. Throws
   `ArgumentOutOfRangeException` for `pageIndex < 0 || pageIndex >= PageCount`, and
   `ObjectDisposedException` once disposed.
-- **PdfDocument.Render(int pageIndex, int width, int height, PdfRenderOptions? options = null)**: Returns a
-  `Surface` of the caller-specified `width`x`height` for the given page, painted with the page's interpreted content
-  (path construction/painting with real device color, solid fills or shading/tiling pattern fills, placed image
-  XObjects, nested Form XObjects and transparency groups, and shown text drawn from embedded fonts or an
-  automatically substituted system/bundled fallback font). Validates `pageIndex` the same way as `GetPageInfo`,
-  throws `ArgumentOutOfRangeException` naming `width` or `height` and the limit when either is outside 1 to
-  `Surface.MaxDimension`, tolerates damaged content (see *Leniency and
-  fail-closed behavior*), throws `InvalidDataException` or `Codecs.UnsupportedImageFeatureException` for the
-  five fail-closed conditions, and throws `ObjectDisposedException` once disposed. An object CanvasNetPdf cannot read is
-  skipped rather than thrown (see *Leniency and fail-closed behavior*).
+- **PdfDocument.Render(int pageIndex, int width, int height, PdfRenderOptions? options = null)**: Returns a `Surface` of
+  the caller-specified `width`x`height` for the given page, painted with the page's interpreted content (path
+  construction/painting with real device color, solid fills or shading/tiling pattern fills, placed image XObjects,
+  nested Form XObjects and transparency groups, and shown text drawn from embedded fonts or an automatically substituted
+  system font or standard-chain (DemaConsulting.Fonts) fallback font). Validates `pageIndex` the same way as
+  `GetPageInfo`, throws `ArgumentOutOfRangeException` naming `width` or `height` and the limit when either is outside 1
+  to `Surface.MaxDimension`, tolerates damaged content (see *Leniency and fail-closed behavior*), throws
+  `InvalidDataException` or `Codecs.UnsupportedImageFeatureException` for the five fail-closed conditions, and throws
+  `ObjectDisposedException` once disposed. An object CanvasNetPdf cannot read is skipped rather than thrown (see
+  *Leniency and fail-closed behavior*).
 - **PdfDocument.Render(int pageIndex, float dpi, PdfRenderOptions? options = null)**: Convenience overload preserving
   the page's own aspect ratio: reads `GetPageInfo(pageIndex)`'s rotation-adjusted point-space width/height,
   scales both by `dpi / 72`, rounds to the nearest pixel, and delegates to
@@ -185,8 +185,11 @@ method's full parameter and exception detail.
   cell
 - The `Fonts` subsystem's `TrueTypeFont` unit — loads an embedded TrueType (`/FontFile2`), classic Type 1
   (`/FontFile`) or Type1C/CFF (`/FontFile3`) program and resolves each shown glyph to an outline
-- The `Fonts` subsystem's `SystemFontCatalog` and `GlyphFallback` units — locate the closest-matching installed font
-  (or bundled Liberation or Noto fallback) when a font declares no embedded font program, and fall back per character
+- The `Fonts` subsystem's `FontChain` unit and the `DemaConsulting.Fonts` packages — the installed-font match of
+  DemaConsulting.Fonts (an exact family, else the well-known generic families) locates the closest-matching installed
+  font (or the Liberation fallback of the standard chain: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and
+  Symbols 2, Noto Emoji) when a font declares no embedded font program, and
+  `FontChain.Resolve` falls back per character
 - `DemaConsulting.PdfKit.Core` (a package of the separate PdfKit repository, referenced as a NuGet package
   and modeled as a Shared Package; see *PdfKit Shared Package Integration Design*, `docs/design/shared/pdf-kit.md`) —
   the only PDF parser: document structure and repair, page tree, encryption, stream filters, content-stream
@@ -242,7 +245,7 @@ non-`/Standard` security handler), `pdf-colorspace-{name}` (an unrecognized or u
 `pdf-shading-type-{n}`, `pdf-shading-colorspace-{family}`, `pdf-shading-mesh-too-many-vertices`,
 `pdf-shading-mesh-too-many-patches`, `pdf-shading-mesh-too-complex`, `pdf-functiontype-{n}`,
 `pdf-function-multiinput`, `pdf-function-bitspersample-{n}`, `pdf-font-symbolic-not-embedded` (`Symbol`/`ZapfDingbats`
-descriptor flags without an embedded font program, other than the bundled Symbol and ZapfDingbats substitutes),
+descriptor flags without an embedded font program, other than the Noto-based Symbol and ZapfDingbats substitutes),
 `pdf-font-fontfile3-unrecognized-shape` and
 `pdf-ccittfax-colorspace`. `/Annots` (annotations) and AcroForms are simply not processed — page rendering silently
 ignores them — since this is an unimplemented feature, not a skipped unreadable object. `PdfImageDecoder` applies the

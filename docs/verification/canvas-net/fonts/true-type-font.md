@@ -4,7 +4,7 @@ This document describes the unit-level verification strategy for the `TrueTypeFo
 supporting internal helpers `SfntContainer`, `CmapTable`, `GlyfLocaReader`, `IGlyphOutlineSource`,
 `CffTable`, `CffCharstringInterpreter`, `CffStandardEncoding`, `Type1Table`,
 `Type1CharstringInterpreter`, `Type1CharstringDecryption`, `Type1PfbReader`, `Type1PfaReader`,
-`Type1StandardGlyphNames`, `HmtxHheaReader`, `KernTable`, `NameTable`, `StyleTable`, `MathTable`,
+`Type1StandardGlyphNames`, `HmtxHheaReader`, `KernTable`, `StyleTable`, `MathTable`,
 and `OpenTypeCoverage`.
 
 #### Verification Approach
@@ -21,9 +21,9 @@ OFL-licensed production font fixtures (`OpenSans-Regular.ttf`, `SourceSans3-Regu
 locally-assembled `OpenSans-SourceSans3.ttc`) to prove the unit genuinely composes with the
 `Drawing` pipeline on real-world glyph data - across all three outline-flavor/container
 combinations this phase adds - complementing (rather than replacing) the synthetic-fixture
-coverage above. Further integration tests in the same file read the `MATH` table of the bundled
-Noto Sans Math (loaded through the cached `SystemFontCatalog.LoadBundledFallbackCore`, a
-documented dependency within the same subsystem) and assert values confirmed with `fonttools`.
+coverage above. Further integration tests in the same file read the `MATH` table of Noto Sans Math
+(the `NotoMathFonts.Math` face of `DemaConsulting.Fonts.NotoMath`, loaded through `TrueTypeFont.Load(FontFace)`) and
+assert values confirmed with `fonttools`.
 
 #### Test Environment
 
@@ -602,59 +602,18 @@ Verifies a truncated `ttcf` header, a header declaring zero fonts, and a truncat
 offset table are all rejected with `InvalidDataException`, both through the public `Load` path
 and directly against `TryReadTtcHeader`.
 
-##### CanvasNet-Fonts-TrueTypeFont-GetNameInfoResolvesTypographicNames: Typographic Names (16/17) Are Preferred When Present
+##### CanvasNet-Fonts-TrueTypeFont-LoadFontFace: A Face Of DemaConsulting.Fonts Loads Into A Shared Parsed Font
 
-**Tests**: `TrueTypeFont_GetNameInfo_TypographicNamesPresent_PrefersNameId16And17`
+**Tests**: `TrueTypeFont_LoadFontFace_EqualFaces_ReturnSameInstance`,
+`FontChain_Load_NullFace_ThrowsArgumentNullException`,
+`CanvasNet_SystemIntegration_LoadFontFace_ReturnsSharedUsableFont`
 
-Builds a synthetic font whose `name` table carries both the standard (`1`/`2`) and typographic
-(`16`/`17`) family/subfamily records with distinct values, and asserts `GetNameInfo()` resolves
-`FamilyName`/`SubfamilyName` from the typographic records.
-
-##### CanvasNet-Fonts-TrueTypeFont-GetNameInfoFallsBackToStandardNames: Standard Names Resolve Without Typographic Records
-
-**Tests**: `TrueTypeFont_GetNameInfo_TypographicNamesAbsent_FallsBackToNameId1And2`
-
-Builds a synthetic font whose `name` table carries only the standard (`1`/`2`) family/subfamily
-records, and asserts `GetNameInfo()` still resolves `FamilyName`/`SubfamilyName` from them.
-
-##### CanvasNet-Fonts-TrueTypeFont-GetNameInfoPlatformPreference: Windows-Platform Records Are Preferred Over Macintosh
-
-**Tests**: `TrueTypeFont_GetNameInfo_WindowsAndMacintoshRecordsPresent_PrefersWindowsRecord`
-
-Builds a synthetic font whose `name` table carries both a Windows-platform and a
-Macintosh-platform record for the same nameID with distinct values, and asserts `GetNameInfo()`
-resolves from the Windows-platform record.
-
-##### CanvasNet-Fonts-TrueTypeFont-GetNameInfoMacintoshFallback: Macintosh Records Resolve Without a Windows Record
-
-**Tests**: `TrueTypeFont_GetNameInfo_OnlyMacintoshRecordPresent_ResolvesFromMacintoshRecord`
-
-Builds a synthetic font whose `name` table carries only a Macintosh-platform (Mac Roman) record,
-and asserts `GetNameInfo()` correctly decodes and resolves its string.
-
-##### CanvasNet-Fonts-TrueTypeFont-GetNameInfoMissingRecordTolerant: A Single Missing Record Does Not Affect the Others
-
-**Tests**: `TrueTypeFont_GetNameInfo_PostScriptNameRecordMissing_ReturnsNullPostScriptName`
-
-Builds a synthetic font whose `name` table omits the PostScript name (nameID `6`) record, and
-asserts `GetNameInfo().PostScriptName` is `null` while `FamilyName`/`SubfamilyName`/`FullName`
-still resolve normally.
-
-##### CanvasNet-Fonts-TrueTypeFont-GetNameInfoNoNameTableTolerant: A Completely Absent `name` Table Yields an All-Null Result
-
-**Tests**: `TrueTypeFont_GetNameInfo_NoNameTable_ReturnsAllNullFontNameInfo`
-
-Builds a synthetic font with no `name` table at all, and asserts `GetNameInfo()` returns a
-`FontNameInfo` with every member `null` rather than throwing.
-
-##### CanvasNet-Fonts-TrueTypeFont-GetNameInfoMalformedRecordTolerant: A Malformed Record Is Ignored, Not the Table
-
-**Tests**: `TrueTypeFont_GetNameInfo_MalformedNameRecord_IgnoresRecordWithoutThrowing`
-
-Builds a synthetic font whose `name` table contains one record whose declared string
-offset/length falls outside the table's own bounds alongside other well-formed records, and
-asserts `GetNameInfo()` ignores only the malformed record (without throwing) while the other
-records still resolve.
+Loads the Liberation Sans Bold face twice through `TrueTypeFont.Load(FontFace)` and asserts the same
+instance (also the one `FontChain.Load` returns); loads two equal faces made from the same bytes of
+Liberation Sans Italic and asserts one shared instance, different from that of the Bold face; and
+asserts that a `null` face is rejected with `ArgumentNullException`. The system-integration test asserts
+a usable font for the Liberation Sans Regular face. The cache behind the call (bound, eviction,
+failed parses, concurrency) is verified by the `FontFaceCache` unit's own verification design.
 
 ##### CanvasNet-Fonts-TrueTypeFont-StyleFromOs2FsSelection: `OS/2.fsSelection` Bold/Italic Bits Drive `IsBold`/`IsItalic`
 

@@ -543,19 +543,19 @@ equivalence test against the algorithm this codec used before the method existed
 `SvgCodec_Load_ExplicitNullFontsLiteral_CompilesUnambiguouslyAndFallsBackToBuiltInFont`
 
 The new `SvgDefaultFontTests.cs` class compares each rendering pixel-for-pixel against an oracle:
-the same text rendered with the expected bundled Liberation font (obtained from
-`SystemFontCatalog.LoadBundledFallback`) registered by the caller as an ordinary family, so no
+the same text rendered with the expected Liberation font of the standard chain (obtained from
+`FontChain.LoadDefault`) registered by the caller as an ordinary family, so no
 expectation depends on glyph geometry being hand-computed or on the host's installed fonts. It
 asserts: each generic keyword (case-insensitive, quoted or not) renders the matching Sans/Serif/Mono
 font with no registered font; the three families render differently from one another (so the
 equality checks cannot pass vacuously); a `font-weight` of 600 or more selects the bold variant, 500
 and `normal` do not, and `italic`/`oblique` select the italic variant; an unknown family, and a
-`text` with no `font-family`, render bundled Liberation Sans in the requested weight/style when
+`text` with no `font-family`, render Liberation Sans in the requested weight/style when
 installed fonts are disabled; a family list is walked in order, an unknown name being skipped and
 the first generic keyword deciding the font; two elements of one family in different weights each
 get their own variant in a single render; a family installed on the host (chosen from
-`SystemFontCatalog.Fonts`) renders with that installed font, degrading to the unknown-family
-expectation on a host where nothing installed differs from the bundled font; the bundled family names
+`SystemFontCatalog.Faces` of `DemaConsulting.Fonts`) renders with that installed font, degrading to the unknown-family
+expectation on a host where nothing installed differs from the Liberation font; the Liberation family names
 `Liberation Sans`, `Liberation Serif` and `Liberation Mono` (any case, quoted, or after an unknown family) render the
 bundled Sans/Serif/Mono with installed fonts disabled, and a quoted family containing a comma is one family; and
 `clipPath` text

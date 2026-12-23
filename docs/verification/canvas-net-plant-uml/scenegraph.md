@@ -6,7 +6,7 @@ CanvasNetPlantUml (namespace `DemaConsulting.CanvasNet.PlantUml.Scenegraph`): th
 
 ### Verification Approach
 
-The subsystem is verified by laying out a label with the bundled fonts, placing it in a scene with a box as PlantUML
+The subsystem is verified by laying out a label with the standard fonts, placing it in a scene with a box as PlantUML
 sizes a participant, painting the scene at a scale, and asserting the box size and the sampled pixels. No mocking is
 required. Subsystem tests reside in `Scenegraph/ScenegraphTests.cs`.
 

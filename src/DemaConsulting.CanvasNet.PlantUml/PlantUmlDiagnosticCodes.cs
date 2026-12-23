@@ -111,7 +111,7 @@ public static class PlantUmlDiagnosticCodes
     public const string PragmaIgnored = "plantuml-pragma-ignored";
 
     /// <summary>
-    ///     A character has no glyph in the bundled face of its text and is drawn with a bundled fallback font, or with
+    ///     A character has no glyph in the face of its text and is drawn with a fallback font of the standard chain, or with
     ///     the missing-glyph box (a warning).
     /// </summary>
     public const string TextMissingGlyph = "plantuml-text-missing-glyph";

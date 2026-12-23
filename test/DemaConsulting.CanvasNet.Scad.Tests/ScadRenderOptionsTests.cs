@@ -70,11 +70,7 @@ public class ScadRenderOptionsTests
         var directory = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "canvasnet-test-scad-options-" + Guid.NewGuid())).FullName;
         try
         {
-            using (var source = typeof(SystemFontCatalog).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.LiberationSerif-Bold.ttf")!)
-            using (var target = File.Create(Path.Join(directory, "SerifBold.ttf")))
-            {
-                source.CopyTo(target);
-            }
+            File.WriteAllBytes(Path.Join(directory, "SerifBold.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifBold.ReadAllBytes());
 
             var callers = new List<string> { directory };
             var fonts = new ScadFontResolutionOptions { UseSystemFonts = false, AdditionalDirectories = callers };

@@ -1803,46 +1803,45 @@ sections:
         tests:
           - CanvasNet_SystemIntegration_LoadFaceFromTtcContainerByIndex_ReturnsExpectedFace
 
-      - id: CanvasNet-Lib-FontsNameStyleMetadata
+      - id: CanvasNet-Lib-FontsStyleMetadata
         title: >-
-          The library shall expose a loaded font's human-readable name (family, subfamily,
-          full name, PostScript name) and derived bold/italic/fixed-pitch style, so callers
-          can label or classify a font without inspecting its raw font tables themselves.
+          The library shall expose a loaded font's derived bold/italic/fixed-pitch style, so
+          callers can classify a font without inspecting its raw font tables themselves.
         tags: [system]
         justification: |
-          Callers selecting or labeling a loaded font (for example choosing a system fallback
-          font, or displaying a font picker) need its human-readable name and basic style
-          classification, resolved consistently regardless of exactly which name/style tables
-          a real-world font actually supplies.
+          Callers selecting or classifying a loaded font (for example choosing the fallback
+          candidates of a font they parsed themselves) need its basic style classification,
+          resolved consistently regardless of exactly which style tables a real-world font
+          actually supplies.
         children:
-          - CanvasNet-Fonts-NameStyleMetadata
+          - CanvasNet-Fonts-StyleMetadata
         tests:
-          - CanvasNet_SystemIntegration_LoadFontAndQueryNameAndStyleMetadata_ReturnsExpectedValues
+          - CanvasNet_SystemIntegration_LoadFontAndQueryStyleMetadata_ReturnsExpectedValues
 
-      - id: CanvasNet-Lib-FontsSystemFontDiscovery
+      - id: CanvasNet-Lib-FontsFaceLoading
         title: >-
-          The library shall discover fonts installed on the host operating system, match a
-          requested family name and style against them, and provide a bundled last-resort
-          fallback font, so a caller substituting a non-embedded font always obtains a usable
-          font even when nothing installed matches or no host fonts are found at all.
+          The library shall load the same usable font for equal font faces of DemaConsulting.Fonts,
+          so a caller always obtains a usable font (the always-available Liberation fonts need no
+          installed font), without the library ever holding more parsed fonts than a fixed bound
+          however many distinct faces are requested.
         tags: [system]
         justification: |
-          A caller resolving a document's non-embedded font needs to know what fonts are
-          actually installed on the host machine, a best-effort way to match a requested
-          family/style against them, and a deterministic last resort when nothing matches -
-          without having to bundle or discover fonts itself.
+          The library embeds no font; its fonts come from the DemaConsulting.Fonts packages. A
+          caller needs the usable font of a face deterministically, even in an environment with no
+          installed fonts, and the library renders untrusted documents that can name many fonts, so
+          the number of fonts it keeps must be bounded.
         children:
-          - CanvasNet-Fonts-SystemFontDiscovery
+          - CanvasNet-Fonts-FaceLoading
         tests:
-          - CanvasNet_SystemIntegration_ResolveSystemFontFallback_ReturnsBundledFallbackFont
+          - CanvasNet_SystemIntegration_LoadFontFace_ReturnsSharedUsableFont
 
       - id: CanvasNet-Lib-FontsFontResolution
         title: >-
           The library shall resolve a CSS font-family list, a bold flag and an italic flag to a
-          loaded font without failing, mapping generic family keywords to the bundled fonts,
-          looking other families up in caller-supplied font directories, optionally among the
-          installed fonts and then among the bundled family names, and reporting why the
-          bundled Liberation Sans was used when no listed family could be met.
+          loaded font without failing: generic family keywords map to the Liberation fonts, other
+          families are looked up among the fonts of the standard fallback sequence, and optionally
+          in caller-supplied font directories and the installed fonts, and the reason is reported
+          when the Liberation Sans was used because no listed family could be met.
         tags: [system]
         justification: |
           Callers drawing text from a CSS-style font specification need one deterministic,
@@ -1851,23 +1850,24 @@ sections:
         children:
           - CanvasNet-Fonts-FontResolution
         tests:
-          - CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsBundledFontsAndFailureReason
+          - CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsChainFontsAndFailureReason
 
       - id: CanvasNet-Lib-FontsGlyphFallback
         title: >-
           The library shall draw, measure, and convert to an outline a character that the chosen
-          font has no glyph for with a glyph from the bundled Noto fonts, the same way in every
-          operation and on every machine, and shall let a caller list the characters that no
-          bundled font covers.
+          font has no glyph for with a glyph from a font that has it (the Noto fonts for
+          mathematical signs, symbols, and emoji), deterministically, in the same order on every
+          machine and the same way in every operation, and shall let a caller list the characters
+          that no font covers.
         tags: [system]
         justification: |
-          Text with mathematical signs, arrows, or symbols must not turn into unexplained
+          Text with mathematical signs, arrows, symbols, or emoji must not turn into unexplained
           missing-glyph boxes, and the result must not depend on which fonts are installed.
         children:
           - CanvasNet-Fonts-GlyphFallback
           - CanvasNet-Rendering-TextRendering
         tests:
-          - CanvasNet_SystemIntegration_TextWithMathSigns_UsesBundledFallbackGlyphsAndReportsUncovered
+          - CanvasNet_SystemIntegration_TextWithMathSigns_UsesChainFallbackGlyphsAndReportsUncovered
 
       - id: CanvasNet-Lib-FontsMathTable
         title: >-

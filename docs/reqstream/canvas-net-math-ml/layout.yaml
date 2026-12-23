@@ -287,12 +287,12 @@ sections:
 
           - id: CanvasNetMathMl-Layout-MathFont
             title: >-
-              The Layout subsystem shall lay equations out with the bundled Noto Sans Math, its MATH constants, and the
-              metrics of its glyphs, with the deterministic bundled fallback for the characters it lacks, and shall
-              report a character no bundled font has.
+              The Layout subsystem shall lay equations out with the Noto Sans Math of the DemaConsulting.Fonts packages,
+              its MATH constants, and the metrics of its glyphs, with the deterministic fallback of the standard font
+              chain for the characters it lacks, and shall report a character no font of the chain has.
             justification: |
-              The math font with its MATH table gives the metrics of a browser's math layout, and bundled fonts only
-              make the layout identical on every machine.
+              The math font with its MATH table gives the metrics of a browser's math layout, and package-provided fonts
+              only make the layout identical on every machine.
             children:
               - CanvasNetMathMl-Layout-MathFont-Constants
               - CanvasNetMathMl-Layout-MathFont-Fallback

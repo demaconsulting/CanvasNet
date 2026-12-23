@@ -19,9 +19,10 @@ see-also:
   specification's folder, absolute, or a file: URI without a host), sequence,
   and the datasets of the specification; the file-access policy decides which
   local files may be read.
-- Dates in UTC; text drawn with the bundled Liberation fonts, and a character
-  they lack (such as the math sign U+221D) taken from the bundled Noto Sans,
-  Noto Sans Math, or Noto Sans Symbols 2, per character; a character none covers
+- Dates in UTC; text drawn with the Liberation fonts, and a character
+  they lack (such as the math sign U+221D) taken from the Noto Sans,
+  Noto Sans Math, Noto Sans Symbols, or Noto Emoji fonts, per character; a
+  character none covers
   is drawn as the font's missing-glyph box and warned about
   (vl-text-missing-glyph).
 

@@ -4,7 +4,7 @@ using DemaConsulting.CanvasNet.PlantUml.Scenegraph;
 namespace DemaConsulting.CanvasNet.PlantUml.Tests.Scenegraph;
 
 /// <summary>
-///     Unit tests for the <c>TextLayout</c> unit: the metrics of the bundled fonts as PlantUML measures them, the line
+///     Unit tests for the <c>TextLayout</c> unit: the metrics of the fonts of DemaConsulting.Fonts as PlantUML measures them, the line
 ///     breaks, the creole subset, wrapping and the reports.
 /// </summary>
 public class TextLayoutTests
@@ -13,7 +13,7 @@ public class TextLayoutTests
     private static readonly SceneFont Font14 = new("SansSerif", 14, false, false);
 
     /// <summary>
-    ///     Creates a text layout over the bundled fonts.
+    ///     Creates a text layout over the fonts of DemaConsulting.Fonts.
     /// </summary>
     /// <returns>The layout.</returns>
     private static TextLayout CreateLayout() => new(TextLayout.CreateFontResolver());
@@ -156,7 +156,7 @@ public class TextLayoutTests
     }
 
     /// <summary>
-    ///     Validates that a character missing from the bundled face is reported.
+    ///     Validates that a character missing from the face is reported.
     /// </summary>
     [Fact]
     public void PlantUmlTextLayout_Layout_MissingGlyph_Warns()
@@ -176,7 +176,7 @@ public class TextLayoutTests
     }
 
     /// <summary>
-    ///     Validates the mapping of PlantUML's families to the bundled ones.
+    ///     Validates the mapping of PlantUML's families to the Liberation ones.
     /// </summary>
     [Fact]
     public void PlantUmlTextLayout_CssFamily_MapsToBundledFamilies()

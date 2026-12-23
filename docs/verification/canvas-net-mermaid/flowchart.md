@@ -19,7 +19,7 @@ The expectations are stated in the tests as values worked out from Mermaid's doc
 the pinned Mermaid release: the counts and direction of a known text, the order and parents of the layout nodes, the
 compiled styles and markers of the layout input, the codes and lines of the reports, and the line and column of a
 syntax error in the original text after a frontmatter and a comment. The scenarios use no mocking or stubbing: the
-preprocessor, the detector, the configuration resolver, the shared rendering, and the bundled fonts are real. The
+preprocessor, the detector, the configuration resolver, the shared rendering, and the standard fonts are real. The
 subsystem is internal, so its tests reach the model through the test assembly's `InternalsVisibleTo` access.
 
 ### Test Environment
@@ -28,7 +28,7 @@ subsystem is internal, so its tests reach the model through the test assembly's 
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
 - **Fixtures**: The original diagrams in `test/DemaConsulting.CanvasNet.Mermaid.Tests/Fixtures/flowchart/*.mmd`
-- **Fonts**: The bundled fonts for the scenarios that measure or render
+- **Fonts**: The standard fonts for the scenarios that measure or render
 - **Isolation**: Each test opens its own document; the fixtures are only read
 
 ### Acceptance Criteria

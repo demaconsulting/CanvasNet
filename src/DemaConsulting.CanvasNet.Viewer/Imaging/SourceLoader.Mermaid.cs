@@ -26,7 +26,7 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 ///         a theme the text sets itself still overrides, as with <c>mmdc -t</c>.
 ///     </para>
 ///     <para>
-///         A render is static and offline and uses only the fonts bundled with the libraries, so the same diagram gives the
+///         A render is static and offline and uses only the fonts of DemaConsulting.Fonts, so the same diagram gives the
 ///         same pixels on every machine. A warning of the library is the note <c>mermaid-warning</c> with the specific
 ///         <c>mermaid-*</c> code in <see cref="ImageDiagnostic.Detail"/>; a construct the library recognizes but does not
 ///         draw is the unsupported note named by its feature (a diagram type that is not drawn, such as a user

@@ -239,8 +239,8 @@ public sealed class ScadRenderOptions
     ///     the host are searched).
     /// </summary>
     /// <remarks>
-    ///     Only an explicit <c>font</c> argument is affected: text without one always uses the bundled Liberation Sans
-    ///     Regular font. See <see cref="ScadFontResolutionOptions"/> for the search order and how to make an explicit
+    ///     Only an explicit <c>font</c> argument is affected: text without one always uses the Liberation Sans
+    ///     Regular font of the standard font chain (DemaConsulting.Fonts). See <see cref="ScadFontResolutionOptions"/> for the search order and how to make an explicit
     ///     font independent of the host.
     /// </remarks>
     public ScadFontResolutionOptions? FontResolution { get; init; }

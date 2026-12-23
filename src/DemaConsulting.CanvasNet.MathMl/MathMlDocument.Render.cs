@@ -10,7 +10,7 @@ namespace DemaConsulting.CanvasNet.MathMl;
 /// </content>
 /// <remarks>
 ///     Pipeline of one call: the reports found while reading are recorded first; the style of the <c>math</c> element is
-///     computed from the options, the layout engine lays the tree out into boxes over the bundled math font, and the
+///     computed from the options, the layout engine lays the tree out into boxes over the math font, and the
 ///     painter draws them. The picture is the union of the content box of the <c>math</c> element and the ink of
 ///     everything painted grown by an antialiasing allowance (one CSS pixel, and at least one device pixel), rounded out
 ///     to whole pixels, so ink that overhangs its box (an italic f, a stretched fence, the tail of a radical) is never
@@ -66,8 +66,8 @@ public sealed partial class MathMlDocument
     ///     <para>
     ///         The surface is filled with <see cref="MathMlRenderOptions.Background"/>, or left transparent when it is null,
     ///         and the equation is drawn on it. Rendering is deterministic: two renders of the same document and options
-    ///         have identical pixels, for every degree of parallelism and on every .NET version, because only the bundled
-    ///         fonts are used.
+    ///         have identical pixels, for every degree of parallelism and on every .NET version, because only the fonts of
+    ///         DemaConsulting.Fonts are used.
     ///     </para>
     ///     <para>
     ///         Warnings and unsupported-feature reports go through the handlers of the options, in the order they were

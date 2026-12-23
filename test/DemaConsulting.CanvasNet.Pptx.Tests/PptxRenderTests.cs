@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.CanvasNet.Fonts;
 
 namespace DemaConsulting.CanvasNet.Pptx.Tests;
 
@@ -2603,7 +2604,7 @@ public partial class PptxRenderTests
             textBody, placeholderProperties, theme,
             placeholderProperties.EffectivePlaceholderType ?? slidePlaceholder.Type,
             frame.WidthEmu, frame.HeightEmu,
-            (family, bold, italic) => DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.LoadBundledFallback(bold, italic, bold, italic));
+            (family, bold, italic) => FontChain.LoadDefault(bold, italic, bold, italic));
 
         Assert.Equal(1f, layoutResult.AppliedFontScale);
     }

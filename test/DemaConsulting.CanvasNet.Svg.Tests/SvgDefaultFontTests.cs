@@ -2,6 +2,7 @@ using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 
@@ -9,8 +10,8 @@ namespace DemaConsulting.CanvasNet.Svg.Tests;
 ///     Unit tests for <see cref="SvgCodec"/>'s default font resolution: how a <c>text</c> element is
 ///     drawn when no caller-registered font satisfies its <c>font-family</c>. A caller-registered font
 ///     takes precedence; otherwise each family in the list is tried in order (generic keywords map to
-///     the bundled Liberation fonts, other names are looked up among installed fonts), and bundled
-///     Liberation Sans is the last resort. Every expectation is a pixel-for-pixel comparison against
+///     the Liberation fonts of the DemaConsulting.Fonts standard chain, other names are looked up among
+///     installed fonts), and Liberation Sans is the last resort. Every expectation is a pixel-for-pixel comparison against
 ///     the same text rendered with the expected font registered explicitly by the caller, so none of
 ///     them depends on which fonts the host has installed unless the test says so.
 /// </summary>
@@ -54,7 +55,7 @@ public class SvgDefaultFontTests
 
     /// <summary>Gets the bundled Liberation font for the given axes.</summary>
     private static TrueTypeFont Bundled(bool serif = false, bool mono = false, bool bold = false, bool italic = false) =>
-        SystemFontCatalog.LoadBundledFallback(serif, mono, bold, italic);
+        FontChain.LoadDefault(serif, mono, bold, italic);
 
     /// <summary>Counts the pixels that received any ink.</summary>
     private static int CountInk(Surface surface)
@@ -385,16 +386,16 @@ public class SvgDefaultFontTests
         var bundledSans = RenderReference(Bundled());
         string? family = null;
         Surface? expected = null;
-        foreach (var candidate in SystemFontCatalog.Fonts)
+        foreach (var candidate in SystemFontCatalog.Faces)
         {
-            var name = candidate.FamilyName;
+            var name = candidate.Family;
             if (name.Contains(',') || name.Contains('\'') || name.Contains('"') || string.IsNullOrWhiteSpace(name))
             {
                 continue;
             }
 
-            var match = SystemFontCatalog.FindBestMatch(name, bold: false, italic: false, serif: false, fixedPitch: false);
-            if (match is not { } info || !string.Equals(info.FamilyName, name, StringComparison.OrdinalIgnoreCase))
+            var info = SystemFontCatalog.FindInFamily(SystemFontCatalog.Faces, name, bold: false, italic: false);
+            if (info is null)
             {
                 continue;
             }
@@ -402,7 +403,7 @@ public class SvgDefaultFontTests
             TrueTypeFont font;
             try
             {
-                font = TrueTypeFont.Load(info.FilePath, info.FaceIndex);
+                font = FontChain.Load(info);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {

@@ -19,7 +19,7 @@ by `tools/visual-diff/render-mermaid.mjs` with the browser's clock and time zone
 by the reference layout tests.
 
 No mocking or stubbing is used; the parser, the model and its date compilation, the configuration resolver, the gantt
-style sheet, the text metrics, and the bundled fonts are real (the helper `SceneQuery` opens and lays out a text). The
+style sheet, the text metrics, and the standard fonts are real (the helper `SceneQuery` opens and lays out a text). The
 internal types are reached through the test assembly's `InternalsVisibleTo` access.
 
 Unit tests reside in `GanttRendererTests.cs` within the `DemaConsulting.CanvasNet.Mermaid.Tests` project, in the
@@ -30,7 +30,7 @@ Unit tests reside in `GanttRendererTests.cs` within the `DemaConsulting.CanvasNe
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled fonts for the scenarios that lay out
+- **Fonts**: The standard fonts for the scenarios that lay out
 - **Clock**: A fixed `MermaidRenderOptions.Now`; the system clock is never read
 - **Isolation**: Each test draws its own text; no files are read
 

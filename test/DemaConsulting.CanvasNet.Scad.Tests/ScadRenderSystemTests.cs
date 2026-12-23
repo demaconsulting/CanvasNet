@@ -1949,7 +1949,7 @@ public class ScadRenderSystemTests
     /// <returns>The scale and the ink extents before alignment.</returns>
     private static TextLayoutResult TextLayout(string text, double size, string direction = "ltr", double spacing = 1.0)
     {
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         var reference = font.GetGlyphOutline(font.GetGlyphIndex('H')).GetBounds();
         var scale = size / (reference.Bottom - reference.Top);
         var ink = text.Distinct().ToDictionary(
@@ -1994,7 +1994,7 @@ public class ScadRenderSystemTests
     /// <returns>The area.</returns>
     private static double OutlineArea(char character)
     {
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         var subpath = Assert.Single(font.GetGlyphOutline(font.GetGlyphIndex(character)).Subpaths);
         var points = new List<(double X, double Y)> { (subpath.Start.X, subpath.Start.Y) };
         foreach (var command in subpath.Commands)

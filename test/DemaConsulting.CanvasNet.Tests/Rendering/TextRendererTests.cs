@@ -7,6 +7,7 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
+using DemaConsulting.Fonts.NotoMath;
 using GeoPath = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Tests.Rendering;
@@ -524,7 +525,7 @@ public class TextRendererTests
     public void TextRenderer_CreateTextPath_WhitespaceOnlyText_ReturnsEmptyPath()
     {
         // Arrange: a real font whose space glyph has an advance but no contours
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
 
         // Act
         var path = TextRenderer.CreateTextPath("   ", font, 16f, 5f, 20f);
@@ -553,14 +554,14 @@ public class TextRendererTests
     ///     Proves that the result is bit-identical to the glyph-run algorithm the SVG codec used before the
     ///     method existed, across texts (kerning pairs, a surrogate pair, a missing glyph), sizes, anchors and
     ///     positions. The legacy algorithm has no fallback, so the texts are ones that either the font covers
-    ///     or no bundled font covers (private-use characters).
+    ///     or no font of the standard chain covers (private-use characters).
     /// </summary>
     [Fact]
     public void TextRenderer_CreateTextPath_MatchesLegacyGlyphRunOracle()
     {
-        // Arrange: a bundled real font with kerning, and the synthetic font that maps only 'A' (so the texts
+        // Arrange: a real font with kerning, and the synthetic font that maps only 'A' (so the texts
         // that are not made of 'A', spaces and private-use characters would be given fallback glyphs)
-        var real = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var real = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         var fonts = new[] { real, NewFont() };
         var realOnly = new[] { "Hello, World!", "AVATAR To Wa fi" };
         var texts = new[] { "A\U000F0000 AA \uE000", "AAAA", " " };
@@ -596,7 +597,7 @@ public class TextRendererTests
     public void TextRenderer_DrawText_LiberationOnlyText_IsBitIdenticalToPreFallbackDigest()
     {
         // Arrange: Liberation Sans and a text of kerning pairs, ligature-like pairs, accents, and the euro sign
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         const string text = "Hello, World! fi AVATAR \u00FC \u20AC";
         var surface = new Surface(420, 90);
         var context = new DrawingContext(surface);
@@ -707,7 +708,7 @@ public class TextRendererTests
     {
         // Arrange
         var primary = RealFont();
-        var math = GlyphFallback.BundledFonts[1];
+        var math = TrueTypeFont.Load(NotoMathFonts.Math);
         var text = char.ConvertFromUtf32(codePoint);
         var glyph = math.GetGlyphIndex(codePoint);
 
@@ -745,7 +746,7 @@ public class TextRendererTests
     [Fact]
     public void TextRenderer_DrawText_CharacterMissingInPrimary_DrawsFallbackGlyphNotNotdefBox()
     {
-        // Arrange: draw the proportional-to sign and a character no bundled font covers (the missing-glyph box)
+        // Arrange: draw the proportional-to sign and a character no font of the chain covers (the missing-glyph box)
         var font = RealFont();
         var black = new Rgba32(0, 0, 0, 255);
         var fallback = new Surface(64, 64);
@@ -765,11 +766,76 @@ public class TextRendererTests
         }
 
         Assert.True(different, "the fallback glyph must not be the .notdef box");
-        Assert.Empty(GlyphFallback.FindMissing(font, "\u221D"));
+        Assert.Empty(FontChain.FindMissing(font, "\u221D"));
     }
 
     /// <summary>
-    ///     Proves that a character no bundled font covers draws the primary font's missing-glyph outline.
+    ///     Proves that an emoji (which only Noto Emoji covers) and a symbol (which only the Noto Sans Symbols fonts
+    ///     cover), drawn with a Liberation primary font, now render through the standard chain: the width is the
+    ///     fallback font's advance, the text path has outlines, and the drawn ink is a real glyph and not the missing-glyph box.
+    /// </summary>
+    [Theory]
+    [InlineData("\U0001F600", "Noto Emoji")]
+    [InlineData("\u2705", "Noto Emoji")]
+    [InlineData("\u2318", "Noto Sans Symbols 2")]
+    [InlineData("\u2764", "Noto Sans Symbols 2")]
+    public void TextRenderer_DrawText_EmojiOrSymbolMissingInLiberation_RendersGlyphFromChain(string text, string expectedFamily)
+    {
+        // Arrange: a Liberation Sans primary that has no glyph for the text, and the font that the chain gives for it
+        var font = RealFont();
+        var codePoint = char.ConvertToUtf32(text, 0);
+        Assert.Equal(0, font.GetGlyphIndex(codePoint));
+        var (fallback, fallbackGlyph) = FontChain.Resolve(font, codePoint);
+        Assert.True(FontFaceCache.Shared.TryGetFace(fallback, out var fallbackFace));
+        Assert.Equal(expectedFamily, fallbackFace.Family);
+        var black = new Rgba32(0, 0, 0, 255);
+
+        // Act
+        var width = TextRenderer.MeasureText(text, font, 32f).Width;
+        var path = TextRenderer.CreateTextPath(text, font, 32f, 10f, 40f);
+        var drawn = new Surface(64, 64);
+        new DrawingContext(drawn).DrawText(text, 10, 40, TextAlign.Left, font, 32f, black);
+        var box = new Surface(64, 64);
+        new DrawingContext(box).DrawText("\uE000", 10, 40, TextAlign.Left, font, 32f, black);
+
+        // Assert: the advance of the fallback glyph (in its own units per em), outlines, ink, and not the box
+        Assert.Equal(fallback.GetAdvanceWidth(fallbackGlyph) * (32f / fallback.UnitsPerEm), width, 3);
+        Assert.NotEmpty(path.Subpaths);
+        Assert.True(CountInk(drawn) > 0);
+        Assert.Empty(FontChain.FindMissing(font, text));
+        var different = false;
+        for (var y = 0; y < drawn.Height; y++)
+        {
+            different |= !drawn.GetRowSpanBytes(y).SequenceEqual(box.GetRowSpanBytes(y));
+        }
+
+        Assert.True(different, "the chain glyph must not be the .notdef box");
+    }
+
+    /// <summary>
+    ///     Proves that text that mixes Latin letters, an emoji and a symbol is measured and drawn as the sum of its
+    ///     parts, each with the font that covers it.
+    /// </summary>
+    [Fact]
+    public void TextRenderer_MeasureText_LatinEmojiAndSymbol_IsSumOfPartsFromTheChain()
+    {
+        // Arrange
+        var font = RealFont();
+
+        // Act
+        var whole = TextRenderer.MeasureText("ab\U0001F600\u2318cd", font, 24f).Width;
+        var parts = TextRenderer.MeasureText("ab", font, 24f).Width
+            + TextRenderer.MeasureText("\U0001F600", font, 24f).Width
+            + TextRenderer.MeasureText("\u2318", font, 24f).Width
+            + TextRenderer.MeasureText("cd", font, 24f).Width;
+
+        // Assert
+        Assert.Equal(parts, whole, 3);
+        Assert.True(TextRenderer.MeasureText("\U0001F600", font, 24f).Width > 0f);
+    }
+
+    /// <summary>
+    ///     Proves that a character no font of the chain covers draws the primary font's missing-glyph outline.
     /// </summary>
     [Fact]
     public void TextRenderer_CreateTextPath_CharacterCoveredByNoFont_UsesPrimaryNotdefOutline()
@@ -899,7 +965,7 @@ public class TextRendererTests
         // Arrange
         var font = RealFont();
         var black = new Rgba32(0, 0, 0, 255);
-        Assert.Empty(GlyphFallback.FindMissing(font, "\u2764"));
+        Assert.Empty(FontChain.FindMissing(font, "\u2764"));
 
         // Act
         var variation = DrawOnNewSurface("A\uFE0FA", font, black);
@@ -983,11 +1049,11 @@ public class TextRendererTests
     }
 
     /// <summary>
-    ///     Loads the bundled Liberation Sans font, a real font with kerning, used by the truncation tests.
+    ///     Loads Liberation Sans from the standard chain, a real font with kerning, used by the truncation tests.
     /// </summary>
     /// <returns>The font.</returns>
     private static TrueTypeFont RealFont() =>
-        SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
 
     /// <summary>
     ///     Test-local copy of the truncation algorithm the chart renderer used before

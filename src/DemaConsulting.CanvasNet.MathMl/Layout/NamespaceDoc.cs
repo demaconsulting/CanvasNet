@@ -2,7 +2,7 @@ namespace DemaConsulting.CanvasNet.MathMl.Layout;
 
 /// <summary>
 ///     The <c>DemaConsulting.CanvasNet.MathMl.Layout</c> namespace lays an equation tree out into a tree of boxes, as
-///     MathML Core lays it out, over the OpenType MATH table of the bundled Noto Sans Math font.
+///     MathML Core lays it out, over the OpenType MATH table of the Noto Sans Math font of DemaConsulting.Fonts.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -17,7 +17,7 @@ namespace DemaConsulting.CanvasNet.MathMl.Layout;
 ///     </para>
 ///     <para>
 ///         Everything here is internal. A layout is deterministic: it depends only on the tree, the options of the call
-///         and the bundled fonts.
+///         and the fonts of DemaConsulting.Fonts.
 ///     </para>
 /// </remarks>
 internal static class NamespaceDoc

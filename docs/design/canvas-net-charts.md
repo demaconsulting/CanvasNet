@@ -115,9 +115,11 @@ constructor parameter and exception detail.
 - The `Drawing` subsystem — path filling/stroking and tile-paint primitives `ChartRenderer` uses
   to paint bars/columns/lines/areas/wedges/axes/legend/title
 - The `Geometry` subsystem — transforms and rectangles used throughout layout and painting
-- The `Fonts` subsystem — TrueType text layout/metrics, used to measure and draw every text label
-- The `Rendering` subsystem — the bundled Liberation Sans fallback font used when
+- The `Fonts` subsystem — TrueType text layout/metrics, used to measure and draw every text label, and the internal
+  `FontChain` (the standard `DemaConsulting.Fonts` chain) whose Liberation Sans Regular face is used when
   `ChartRenderOptions.Font` is not supplied
+- The `Rendering` subsystem — the text renderer that measures and draws the labels (taking a character that the font
+  lacks from the standard chain)
 
 **`CanvasNetCharts` must never reference `DemaConsulting.CanvasNet.Pptx`,
 `DemaConsulting.CanvasNet.Pdf`, `DemaConsulting.CanvasNet.Svg`, or a future

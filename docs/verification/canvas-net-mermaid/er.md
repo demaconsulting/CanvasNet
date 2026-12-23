@@ -24,7 +24,7 @@ against the pinned Mermaid release: the entities, node ids, parents, aliases, cl
 labels of a known text, the metadata of a document, the location and expected tokens of a grammar error, the codes and
 lines of the reports, and the nodes, clusters, and edges of the scene of every fixture. The scenarios use no mocking or
 stubbing: the preprocessor, the detector, the configuration resolver, the ER style sheet, the shared rendering, and the
-bundled fonts are real. The subsystem is internal, so its tests reach the model and the scene through the test
+standard fonts are real. The subsystem is internal, so its tests reach the model and the scene through the test
 assembly's `InternalsVisibleTo` access (the helpers `ErFacts`, `SceneQuery`, and `MermaidTestHelpers`).
 
 ### Test Environment
@@ -33,7 +33,7 @@ assembly's `InternalsVisibleTo` access (the helpers `ErFacts`, `SceneQuery`, and
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
 - **Fixtures**: The original diagrams in `test/DemaConsulting.CanvasNet.Mermaid.Tests/Fixtures/er/*.mmd`
-- **Fonts**: The bundled fonts for the scenarios that measure or lay out
+- **Fonts**: The standard fonts for the scenarios that measure or lay out
 - **Isolation**: Each test opens its own document; the fixtures are only read
 
 ### Acceptance Criteria

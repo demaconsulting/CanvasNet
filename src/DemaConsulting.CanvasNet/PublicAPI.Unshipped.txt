@@ -1,1 +1,85 @@
 #nullable enable
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontDirectoryScanner
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.FamilyName.get -> string?
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.FamilyName.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.FontNameInfo() -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.FontNameInfo(string? FamilyName, string? SubfamilyName, string? FullName, string? PostScriptName) -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.FullName.get -> string?
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.FullName.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.PostScriptName.get -> string?
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.PostScriptName.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.SubfamilyName.get -> string?
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontNameInfo.SubfamilyName.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolver
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolver.FontResolver(DemaConsulting.CanvasNet.Fonts.FontResolverOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolver.Resolve(string? cssFamilyList, bool bold, bool italic, out string? failure) -> DemaConsulting.CanvasNet.Fonts.ResolvedFont!
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions.AdditionalDirectories.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions.AdditionalDirectories.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions.MapCommonAliasesToBundled.get -> bool
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions.MapCommonAliasesToBundled.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions.ScanLimits.get -> DemaConsulting.CanvasNet.Fonts.FontScanLimits!
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions.ScanLimits.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions.UseSystemFonts.get -> bool
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontResolverOptions.UseSystemFonts.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits.MaxDirectories.get -> int
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits.MaxDirectories.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits.MaxEntries.get -> int
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits.MaxEntries.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits.MaxFaces.get -> int
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits.MaxFaces.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits.MaxFontFiles.get -> int
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontScanLimits.MaxFontFiles.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontSource
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontSource.AdditionalDirectory = 1 -> DemaConsulting.CanvasNet.Fonts.FontSource
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontSource.Bundled = 0 -> DemaConsulting.CanvasNet.Fonts.FontSource
+*REMOVED*DemaConsulting.CanvasNet.Fonts.FontSource.System = 2 -> DemaConsulting.CanvasNet.Fonts.FontSource
+*REMOVED*DemaConsulting.CanvasNet.Fonts.GenericFontFamilies
+*REMOVED*DemaConsulting.CanvasNet.Fonts.GlyphFallback
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Bold.get -> bool
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Bold.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Family.get -> string!
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Family.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Font.get -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont!
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Font.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Italic.get -> bool
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Italic.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.ResolvedFont(DemaConsulting.CanvasNet.Fonts.TrueTypeFont! Font, string! Family, DemaConsulting.CanvasNet.Fonts.FontSource Source, bool Bold, bool Italic) -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Source.get -> DemaConsulting.CanvasNet.Fonts.FontSource
+*REMOVED*DemaConsulting.CanvasNet.Fonts.ResolvedFont.Source.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontCatalog
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.Bold.get -> bool
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.Bold.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.FaceIndex.get -> int
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.FaceIndex.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.FamilyName.get -> string!
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.FamilyName.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.FilePath.get -> string!
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.FilePath.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.FixedPitch.get -> bool
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.FixedPitch.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.Italic.get -> bool
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.Italic.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.SubfamilyName.get -> string!
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.SubfamilyName.init -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.SystemFontInfo() -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.SystemFontInfo.SystemFontInfo(string! FamilyName, string! SubfamilyName, bool Bold, bool Italic, bool FixedPitch, string! FilePath, int FaceIndex) -> void
+*REMOVED*DemaConsulting.CanvasNet.Fonts.TrueTypeFont.GetNameInfo() -> DemaConsulting.CanvasNet.Fonts.FontNameInfo
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.FontDirectoryScanner.Scan(System.Collections.Generic.IEnumerable<string!>! directories, DemaConsulting.CanvasNet.Fonts.FontScanLimits? limits = null, bool trustLinkedFiles = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Fonts.SystemFontInfo>!
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.GenericFontFamilies.SplitFamilyList(string? cssFontFamily) -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.GenericFontFamilies.TryClassify(string? familyName, bool includeCommonAliases, out bool serif, out bool fixedPitch) -> bool
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.GlyphFallback.BundledFonts.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Fonts.TrueTypeFont!>!
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.GlyphFallback.FindMissing(DemaConsulting.CanvasNet.Fonts.TrueTypeFont! primary, string! text) -> System.Collections.Generic.IReadOnlyList<int>!
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.GlyphFallback.IsIgnorable(int codePoint) -> bool
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.GlyphFallback.NeedsGlyph(int codePoint) -> bool
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.GlyphFallback.Resolve(DemaConsulting.CanvasNet.Fonts.TrueTypeFont! primary, int codePoint) -> (DemaConsulting.CanvasNet.Fonts.TrueTypeFont! Font, int GlyphIndex)
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.FindBestMatch(string! familyNameHint, bool bold, bool italic, bool serif, bool fixedPitch) -> DemaConsulting.CanvasNet.Fonts.SystemFontInfo?
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.FindInFamily(System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Fonts.SystemFontInfo>! faces, string! family, bool bold, bool italic) -> DemaConsulting.CanvasNet.Fonts.SystemFontInfo?
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.Fonts.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.Fonts.SystemFontInfo>!
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.Load(DemaConsulting.CanvasNet.Fonts.SystemFontInfo info) -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont?
+*REMOVED*static DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.LoadBundledFallback(bool serif, bool fixedPitch, bool bold, bool italic) -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont!
+static DemaConsulting.CanvasNet.Fonts.TrueTypeFont.Load(DemaConsulting.Fonts.FontFace! face) -> DemaConsulting.CanvasNet.Fonts.TrueTypeFont!

@@ -752,8 +752,8 @@ sections:
 
       - id: CanvasNetTool-System-MontageLabels
         title: >-
-          The tool shall draw, when `montage` is given `--labels`, the file name of each input (and the
-          page number of a page of a document) in the bundled font under its cell, in black on a light
+          The tool shall draw, when `montage` is given `--labels`, the file name of each input (and the page number of a
+          page of a document) in the Liberation Sans font of DemaConsulting.Fonts under its cell, in black on a light
           background and in white on a dark one, so that the labels look the same on every machine.
         tags: [system]
         justification: |
@@ -863,7 +863,7 @@ sections:
           The tool shall render a Vega-Lite chart (a `.vl.json` or `.vl` file, or a `.json` file with a
           Vega-Lite schema) at the size the size options ask for (its laid-out natural size by default),
           over the background of the chart (white by default) unless `--background` says otherwise, with
-          UTC dates and only the fonts bundled with the tool, without reading anything from the network and
+          UTC dates and only the fonts of DemaConsulting.Fonts, without reading anything from the network and
           reading the local data files of a chart (CSV, TSV, or JSON named by a url) relative to the folder of
           its specification under the mode of `--file-access`, with no option for another data folder, giving the same
           picture every time; shall describe a chart with the `info` command (its
@@ -903,7 +903,7 @@ sections:
         title: >-
           The tool shall render a Mermaid diagram (a `.mmd` or `.mermaid` file) at the size the size options ask for
           (the size Mermaid lays it out at by default, placed as Mermaid places it), over white unless `--background`
-          says otherwise, with only the fonts bundled with the tool and without reading anything from the network,
+          says otherwise, with only the fonts of DemaConsulting.Fonts and without reading anything from the network,
           giving the same picture every time, in the theme `--theme` names (default, base, dark, forest, or neutral;
           the theme fragment of the input, flow.mmd#theme=dark, wins over the option, and a theme the text sets itself
           wins over both); shall show the pictures of its nodes (a raster, an SVG file, a model, a chart, a page of a
@@ -948,7 +948,7 @@ sections:
           The tool shall render a PlantUML sequence, activity, class, object, state, use case, component, or deployment
           diagram (a `.puml`, `.plantuml`, or `.pu` file) at the size the size options ask for (the size PlantUML lays
           it out at by default), over the diagram's own background (white by default) unless `--background` says
-          otherwise, with only the fonts bundled with the tool, with no Java, no Graphviz, and nothing read from the
+          otherwise, with only the fonts of DemaConsulting.Fonts, with no Java, no Graphviz, and nothing read from the
           network, giving the same picture every time; shall read its
           `!include` files relative to the file that names them under the file-access mode of `--file-access`; shall
           describe a diagram with the `info` command (its laid-out size and, in the same `diagram` object as a Mermaid
@@ -982,7 +982,7 @@ sections:
           The tool shall render a MathML Core equation (a `.mml` file) at the size the size options ask for (its
           natural size at a 16 pixel font size by default, laid out again at the scale so that it stays sharp), over
           white unless `--background` says otherwise, in the display its `math` element declares or the one the
-          `display=` fragment of the input names, with only the math font bundled with the tool and nothing read from
+          `display=` fragment of the input names, with only the math font of DemaConsulting.Fonts and nothing read from
           another file or the network, giving the same picture every time; shall describe an equation with the `info`
           command (its natural size and an `equation` object with its display, number of elements, baseline, text
           alternative, and annotation encodings), list the `mathml` format of the kind `equation` with the `formats`

@@ -1,4 +1,5 @@
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
@@ -42,6 +43,6 @@ internal static partial class SvgRenderSupport
 
         var bold = requestedWeight >= BoldWeightThreshold;
         var italic = requestedStyle == SvgFontStyle.Italic;
-        return defaultFonts.Resolve(fontFamily, bold, italic, out _).Font;
+        return FontChain.LoadResolved(defaultFonts.Resolve(fontFamily, bold, italic, out _));
     }
 }

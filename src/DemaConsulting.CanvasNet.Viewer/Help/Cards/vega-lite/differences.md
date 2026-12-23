@@ -14,9 +14,10 @@ encodings, transforms, params, layout, and composition.
 
 ## Known differences
 
-- Text is measured with the bundled fonts, so labels, legends, and facet headers
+- Text is measured with the standard fonts, so labels, legends, and facet
+  headers
   can differ from a browser by a few pixels. A character the Liberation fonts
-  lack is drawn from the bundled Noto fonts, never from an installed font, so
+  lack is drawn from the Noto fonts, never from an installed font, so
   the result does not depend on the machine.
 - Compared with vega-embed: no actions menu, no signals, no renderer choice, and
   no injection of config or datasets by the host.

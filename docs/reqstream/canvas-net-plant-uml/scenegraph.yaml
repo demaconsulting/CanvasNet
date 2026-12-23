@@ -3,7 +3,7 @@
 #
 # These requirements decompose the CanvasNetPlantUml system's drawing into the Scenegraph subsystem (internal
 # namespace DemaConsulting.CanvasNet.PlantUml.Scenegraph): the scene a layout produces (SceneModel), the measurement
-# and layout of text with the bundled fonts (TextLayout), and the painting onto a Surface (ScenePainter). Each
+# and layout of text with the standard fonts (TextLayout), and the painting onto a Surface (ScenePainter). Each
 # requirement here links down to the unit requirements that implement it. See
 # docs/verification/canvas-net-plant-uml/scenegraph.md for the test-evidence mapping.
 
@@ -31,9 +31,9 @@ sections:
 
           - id: CanvasNetPlantUml-Scenegraph-Text
             title: >-
-              The Scenegraph subsystem shall measure and draw text with the bundled fonts only, with PlantUML's metrics,
-              its line breaks, and its creole markup subset, and shall report markup outside the subset and characters
-              the bundled fonts lack.
+              The Scenegraph subsystem shall measure and draw text with the standard fonts only, with PlantUML's
+              metrics, its line breaks, and its creole markup subset, and shall report markup outside the subset and
+              characters the standard fonts lack.
             justification: |
               Text decides the size of every element; it must measure as PlantUML measures it and look the same on
               every machine.

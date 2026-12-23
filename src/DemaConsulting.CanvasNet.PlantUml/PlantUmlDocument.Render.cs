@@ -60,7 +60,7 @@ public sealed partial class PlantUmlDocument
     ///         background when it is null (white, as PlantUML draws it, unless <c>skinparam backgroundColor</c> changes
     ///         it; the empty picture of a type that is not drawn is transparent), and the diagram is drawn on it.
     ///         Rendering is deterministic: two renders of the same document and options have identical pixels, for every
-    ///         degree of parallelism and on every .NET version, because only the bundled fonts are used.
+    ///         degree of parallelism and on every .NET version, because only the fonts of DemaConsulting.Fonts are used.
     ///     </para>
     ///     <para>
     ///         Warnings and unsupported-feature reports go through the handlers of the options, in the order they were

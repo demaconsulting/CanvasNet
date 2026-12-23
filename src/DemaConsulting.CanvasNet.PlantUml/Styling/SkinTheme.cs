@@ -230,7 +230,7 @@ internal sealed record ElementStyle(
 /// <remarks>
 ///     <para>
 ///         The defaults are the values of PlantUML's default skin (the modern look, not the older yellow and red
-///         "rose" look): a white document, <c>SansSerif</c> text (drawn with the bundled Liberation Sans, which has the
+///         "rose" look): a white document, <c>SansSerif</c> text (drawn with Liberation Sans, which has the
 ///         metrics of Arial, Java's <c>SansSerif</c> on Windows) of 14 pixels, participants filled with <c>#E2E2F0</c>
 ///         and outlined with <c>#181818</c> half a pixel wide, notes filled with <c>#FEFFDD</c>, group frames black and
 ///         1.5 pixels wide, the links of the graph diagrams with labels of 13 pixels, their package clusters (corners of 5) outlined in

@@ -14,8 +14,9 @@ types are visible only to the other subsystems of the system and, through `Inter
 contains seven units:
 
 - **TextMeasurer** - the internal `TextMeasurer` with `TextFont`, `ResolvedFont`, `FontSource`, `TextExtent`, and
-  `FontMetrics`: font resolution (bundled Liberation fonts by default), text measurement, line splitting, truncation,
-  and Vega's text bounds; see *TextMeasurer Unit Design* (`guides/text-measurer.md`)
+  `FontMetrics`: font resolution (the Liberation fonts of the standard `DemaConsulting.Fonts` chain by default), text
+  measurement, line splitting, truncation, and Vega's text bounds; see *TextMeasurer Unit Design*
+  (`guides/text-measurer.md`)
 - **TitleBuilder** - the internal `TitleBuilder` and `TitleBlock`: the title and subtitle scene items and their
   placement; see *TitleBuilder Unit Design* (`guides/title-builder.md`)
 - **AxisBuilder** - the internal `AxisBuilder` with `AxisRequest`, `AxisTick`, and `AxisResult`: one axis of a position
@@ -65,14 +66,12 @@ the `title` position tag; a header block (facet headers) has none and reports no
 **Consumed**: `SpecNode` and `ResolvedConfig` from the `SpecModel` subsystem; `ScaleModel`, `ResolvedScale`, `Ticks`
 (including the time ticks), and `NumberFormat` from the `Scales` subsystem; `DataValue` and the time model
 (`TimeCalendar`, `TimeUnitSpec`, `DateTimeObject`, `TimeFormat`, and `JsDateParser`) from the `Data` subsystem;
-`RowExpressions`, `CompiledExpression`, and the shared evaluator from the `Expressions`
-subsystem; the scene
-types (`SceneGroup`,
-`SceneRule`, `SceneText`, `SceneBounds`, `ScenePositionTag`, and the others) from the `Scenegraph` subsystem;
-`ViewExtents` from the `Layout`
-subsystem; the public `VegaLiteFontOptions`, `VegaLiteLimits`, `VegaLiteLocation`, `VegaLiteSpecException`, and
-`VegaLiteRenderException` of the `VegaLiteDocument` unit; and the core `Fonts` (`TrueTypeFont`, `SystemFontCatalog`) and
-`Rendering` (`TextRenderer`) subsystems through their public API.
+`RowExpressions`, `CompiledExpression`, and the shared evaluator from the `Expressions` subsystem; the scene types
+(`SceneGroup`, `SceneRule`, `SceneText`, `SceneBounds`, `ScenePositionTag`, and the others) from the `Scenegraph`
+subsystem; `ViewExtents` from the `Layout` subsystem; the public `VegaLiteFontOptions`, `VegaLiteLimits`,
+`VegaLiteLocation`, `VegaLiteSpecException`, and `VegaLiteRenderException` of the `VegaLiteDocument` unit; the core
+`Fonts` (`TrueTypeFont` and the internal `FontChain`) and `Rendering` (`TextRenderer`) subsystems; and `FontResolver`,
+`ResolvedFont`, and `GenericFontFamilies` of the `DemaConsulting.Fonts` package.
 
 **Consumers**: `VegaLiteDocument` (the pipeline creates the measurer, the title, and the axes), `ViewLayout` (reads the
 `TitleBlock`), `ScenePainter` (draws text with the same measurer, so that what was measured is what is drawn), and
@@ -82,9 +81,9 @@ subsystem; the public `VegaLiteFontOptions`, `VegaLiteLimits`, `VegaLiteLocation
 
 **One measurer per render.** A `TextMeasurer` is created for the font options of the render and shared by every unit
 that measures or draws text, so that measurement and painting can never disagree and the fonts are resolved once. It
-resolves CSS font requests to the bundled Liberation fonts for the generic and Arial-like families, so charts render
-identically on every machine regardless of the installed fonts; only a family that the specification names explicitly is
-looked up in the additional directories and, when allowed, in the installed fonts.
+resolves CSS font requests to the Liberation fonts of the standard `DemaConsulting.Fonts` chain for the generic and
+Arial-like families, so charts render identically on every machine regardless of the installed fonts; only a family that
+the specification names explicitly is looked up in the additional directories and, when allowed, in the installed fonts.
 
 **Vega's text layout, not the font's metrics.** Layout follows the rules Vega uses for text: a line is as tall as the
 font size, successive lines are a line height (font size plus 2) apart, and the baseline of a text item is shifted from

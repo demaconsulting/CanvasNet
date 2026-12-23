@@ -9,7 +9,7 @@
 
     1. Draws the diagram with "canvasnet render <diagram.mmd> --scale N -o ours.png".
     2. Draws it with render-mermaid.mjs (mermaid-cli's renderMermaid through puppeteer, with liberation.css so that
-       the browser measures text with the Liberation Sans faces CanvasNet bundles), giving ref.png and the layout
+       the browser measures text with the Liberation Sans faces of DemaConsulting.Fonts), giving ref.png and the layout
        read back from the SVG, ref.layout.json (the format of the layout goldens).
     3. Runs "canvasnet compare ours.png ref.png --resize-to a --side-by-side side-by-side.png --json" and prints the
        sizes, the RMSE, SSIM and the share of differing pixels.

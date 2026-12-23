@@ -190,7 +190,7 @@ internal sealed record SceneShadow(double OffsetX, double OffsetY, double Blur, 
 /// <summary>
 ///     The font of a <see cref="SceneTextRun"/>: a CSS family list, a size and a style.
 /// </summary>
-/// <param name="Family">The CSS <c>font-family</c> list (resolved to bundled fonts by the painter).</param>
+/// <param name="Family">The CSS <c>font-family</c> list (resolved to the fonts of DemaConsulting.Fonts by the painter).</param>
 /// <param name="Size">The font size in scene units.</param>
 /// <param name="Bold">Whether the run is bold.</param>
 /// <param name="Italic">Whether the run is italic.</param>

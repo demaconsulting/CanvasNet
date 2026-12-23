@@ -12,7 +12,7 @@ document systems in this repository. It reads PlantUML text and **parses** it in
 **describes** the diagram without drawing it (diagram type, whether this version draws it, title, node, edge, and
 subgraph counts), **measures** the size it renders at, and **renders** it onto a `Surface` (the core `CanvasNet` pixel
 buffer) at its natural size multiplied by a scale or fitted inside an exact size. Rendering is static, deterministic
-(pixel-identical surfaces on every run, thread, and platform, because only the bundled fonts are used), and offline (no
+(pixel-identical surfaces on every run, thread, and platform, because only the standard fonts are used), and offline (no
 network, no Java runtime, no Graphviz), and uses only the .NET base class library, the public API of the core
 `CanvasNet` package, the internal graph layout of the `CanvasNetLayout` package, and, for the SVG export, the public
 SVG document model of the `CanvasNetSvg` package.
@@ -34,7 +34,7 @@ The system is decomposed into one direct unit and internal subsystems:
 - **Styling** (subsystem) - the `SkinTheme` unit (PlantUML's default look) and the `SkinParams` unit (the `skinparam`
   statements and PlantUML's colors); see *Styling Subsystem Design*.
 - **Scenegraph** (subsystem) - the `SceneModel` unit (the scene a layout produces and the page texts around it), the
-  `TextLayout` unit (text measured as PlantUML measures it, with the bundled fonts and the creole subset), the
+  `TextLayout` unit (text measured as PlantUML measures it, with the standard fonts and the creole subset), the
   `ScenePainter` unit (the pixels), and the `SceneSvgBuilder` unit (the typed SVG document of the same scene: paths and
   text); see *Scenegraph Subsystem Design*.
 - **Sequence** (subsystem) - the `SequenceParser` unit (the sequence statements), the `SequenceModel` unit (the parsed
@@ -127,9 +127,10 @@ CanvasNetPlantUml references the sibling `CanvasNetLayout` system (the graph lib
 through internal friend access: `Graph`, `DagreLayout.Run`, and the abstract `LayoutWorkMeter`, whose PlantUML failures
 `PlantUmlLayoutWorkMeter` creates) for the diagrams that PlantUML lays out with Graphviz, and the sibling `CanvasNet`
 system through its public API: its `Canvas` subsystem (`Surface`, `Rgba32`, `CssColor`), `Geometry` (paths), `Drawing`
-(path filling and stroking), `Fonts` (the bundled fonts through a font resolver with no system fonts), `Rendering` (text
-measuring and text paths), `Files` (the file reference resolver and the file-access policy of the include files), and
-`ImageSources` (the image source interface). The SVG export builds the public document model of the sibling `Svg`
+(path filling and stroking), `Fonts` (the standard chain of DemaConsulting.Fonts through a font resolver with no system
+fonts, and the internal `FontChain` bridge), `Rendering`
+(text measuring and text paths), `Files` (the file reference resolver and the file-access policy of the include files),
+and `ImageSources` (the image source interface). The SVG export builds the public document model of the sibling `Svg`
 package (its `SvgDocument`, `SvgGroup`, `SvgText`, `SvgPath`, and `SvgRect` nodes, `SvgFactory`, and
 `SvgDocument.ToSvgString`) through its public API only, with no friend access; the
 dependency is one way (`Svg` references only the core), so there is no cycle. It has no OTS runtime dependency and
@@ -181,7 +182,7 @@ system it depends on (see the platform requirements of the system).
 
 Reading and rendering do not depend on the culture, the current directory, the installed fonts, or the machine: every
 number is read with the invariant culture, every type and count is a pure function of the text and the limits, and text
-is measured and drawn with the fonts bundled with CanvasNet only (`SansSerif` is Liberation Sans, which has the metrics
+is measured and drawn with the fonts of DemaConsulting.Fonts only (`SansSerif` is Liberation Sans, which has the metrics
 of Arial, Java's `SansSerif` on Windows), as PlantUML measures it with Java's logical fonts.
 
 ### Third-Party Provenance and Attribution

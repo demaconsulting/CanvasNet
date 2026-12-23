@@ -16,3 +16,6 @@ Each package's individual verification document records the detailed approach an
 
 - **DemaConsulting.PdfKit.Core (PdfKit)**: verified by downstream evidence via `PdfDocument` tests that open, decode,
   interpret and render real and synthesized PDF documents.
+- **DemaConsulting.Fonts (Fonts)**: verified by downstream evidence via the `FontsPackageTests` of the core test
+  project, which resolve family lists, walk the fallback chain, compare face coverage with the glyph mapping of the
+  parsed fonts and measure fallback text with `TextRenderer`.

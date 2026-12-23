@@ -7,15 +7,15 @@ This document provides the system-level design for CanvasNetMathMl.
 ## Architecture
 
 CanvasNetMathMl is a static renderer of MathML Core equations, delivered as its own NuGet package
-(`DemaConsulting.CanvasNet.MathMl`, root namespace `DemaConsulting.CanvasNet.MathMl`), independent of the other
-document systems in this repository. It reads the text of one `math` element and **parses** it into a validated,
-immutable document, **describes** the equation without drawing it (display mode, element count, text alternative, and
+(`DemaConsulting.CanvasNet.MathMl`, root namespace `DemaConsulting.CanvasNet.MathMl`), independent of the other document
+systems in this repository. It reads the text of one `math` element and **parses** it into a validated, immutable
+document, **describes** the equation without drawing it (display mode, element count, text alternative, and
 annotations), **measures** the size it renders at with the row of its baseline, and **renders** it onto a `Surface` (the
 core `CanvasNet` pixel buffer) at its natural size multiplied by a scale or fitted inside an exact size. Rendering is
-static, deterministic (pixel-identical surfaces on every run, thread, and platform, because only the bundled fonts are
-used), and offline (no browser, no network, no file other than the one opened), and uses only the .NET base class
-library, the public API of the core `CanvasNet` package, the internal OpenType `MATH` table reader of the core
-through friend access, and, for the SVG export, the public SVG document model of the sibling
+static, deterministic (pixel-identical surfaces on every run, thread, and platform, because only the fonts of
+DemaConsulting.Fonts are used), and offline (no browser, no network, no file other than the one opened), and uses only
+the .NET base class library, the public API of the core `CanvasNet` package, the internal OpenType `MATH` table reader
+of the core through friend access, and, for the SVG export, the public SVG document model of the sibling
 `DemaConsulting.CanvasNet.Svg` package.
 
 The goal is **fidelity to MathML Core as browsers implement it**: an equation must have the boxes that Chrome computes
@@ -48,14 +48,13 @@ The system is decomposed into three direct units and two internal subsystems:
   `MathMlReader` unit (the text into the equation tree), the `MathTree` unit (the equation model), and the
   `AttributeValues` unit (the parsers of attribute values and of the inline style); see *Syntax Subsystem Design*.
 - **Layout** (subsystem) - the `LayoutEngine` unit (the walk and dispatch), the `StyleResolver` unit (the computed
-  styles), the `MathFont` unit (the bundled math font and its `MATH` data), the `MathBox` unit (the box model), the
-  `TokenLayout` unit (the token elements, the properties of operators, and the `mathvariant` tables), the `RowLayout`
-  unit (rows, their stretchy operators, and grouping elements), the `FractionLayout` unit (`mfrac`), the
-  `RadicalLayout` unit (`msqrt` and `mroot`), the `ScriptLayout` unit (`msub`, `msup`, `msubsup`, and
-  `mmultiscripts`), the `UnderOverLayout` unit (`munder`, `mover`, and `munderover`), the `TableLayout` unit (`mtable`,
-  `mtr`, and `mtd`), the `OperatorDictionary` unit
-  (the operator dictionary of MathML Core), and the `StretchyGlyphs` unit (size variants, glyph assemblies, and their
-  fallbacks); see *Layout Subsystem Design*.
+  styles), the `MathFont` unit (the Noto Sans Math of DemaConsulting.Fonts and its `MATH` data), the `MathBox` unit (the
+  box model), the `TokenLayout` unit (the token elements, the properties of operators, and the `mathvariant` tables),
+  the `RowLayout` unit (rows, their stretchy operators, and grouping elements), the `FractionLayout` unit (`mfrac`), the
+  `RadicalLayout` unit (`msqrt` and `mroot`), the `ScriptLayout` unit (`msub`, `msup`, `msubsup`, and `mmultiscripts`),
+  the `UnderOverLayout` unit (`munder`, `mover`, and `munderover`), the `TableLayout` unit (`mtable`, `mtr`, and `mtd`),
+  the `OperatorDictionary` unit (the operator dictionary of MathML Core), and the `StretchyGlyphs` unit (size variants,
+  glyph assemblies, and their fallbacks); see *Layout Subsystem Design*.
 
 The SysML2 model names the system `CanvasNetMathMlSystem` and prefixes the names of its subsystems and units with
 `MathMl` (`MathMlDocument`, `MathMlPainter`, `MathMlSvgBuilder`, `MathMlSyntax`, `MathMlReader`,
@@ -120,16 +119,16 @@ flowchart LR
 ## Dependencies
 
 CanvasNetMathMl references the sibling `CanvasNet` system: its `Canvas` subsystem (`Surface`, `Rgba32`, `CssColor`),
-`Geometry` (paths), `Drawing` (path filling), `Fonts` (the bundled Noto Sans Math through the shared cache of
-`SystemFontCatalog`, its `MATH` table through `TrueTypeFont.TryGetMathTable`, the glyph outlines, and the bundled
-`GlyphFallback`), `Packaging` (the hardened XML reader `SafeXml`), and `ImageSources` (the image-source contract that
-`MathMlImageSource` implements). The `MATH` table reader and the bundled-font cache are internal to the core and reached
-through friend access (`InternalsVisibleTo`), so that the SFNT data is parsed once, by the core that owns SFNT parsing.
-The SVG export builds the public document model of the sibling `Svg` package (its `SvgDocument`, `SvgText`, `SvgPath`,
-and `SvgRect` nodes, `SvgFactory`, and `SvgDocument.ToSvgString`) through its public API only, with no friend access;
-the dependency is one way (`Svg` references only the core), so there is no cycle. It has no OTS runtime dependency and
-references no other format package of the repository. See *CanvasNet System Design* and *CanvasNetSvg System Design* for
-the referenced subsystems.
+`Geometry` (paths), `Drawing` (path filling), `Fonts` (the Noto Sans Math of DemaConsulting.Fonts through the shared
+face cache of the internal `FontChain`, its `MATH` table through `TrueTypeFont.TryGetMathTable`, the glyph outlines, and
+the standard fallback chain through `FontChain.Resolve`), `Packaging` (the hardened XML reader `SafeXml`), and
+`ImageSources` (the image-source contract that `MathMlImageSource` implements). The `MATH` table reader and `FontChain`
+are internal to the core and reached through friend access (`InternalsVisibleTo`), so that the SFNT data is parsed once,
+by the core that owns SFNT parsing. The SVG export builds the public document model of the sibling `Svg` package (its
+`SvgDocument`, `SvgText`, `SvgPath`, and `SvgRect` nodes, `SvgFactory`, and `SvgDocument.ToSvgString`) through its
+public API only, with no friend access; the dependency is one way (`Svg` references only the core), so there is no
+cycle. It has no OTS runtime dependency and references no other format package of the repository. See *CanvasNet System
+Design* and *CanvasNetSvg System Design* for the referenced subsystems.
 
 ## Risk Control Measures
 
@@ -164,23 +163,23 @@ reads the rewritten text with the hardened XML reader, maps every position back 
 equation tree, keeping what it finds to report (foreign elements, links, stray text) as pending reports and the
 annotations as raw text. The document keeps the tree, the reports, and the description. A measure or render call creates
 a report sink, replays the pending reports, resolves the style of the `math` element from the options, and has the
-`LayoutEngine` lay the tree out into a tree of boxes over the bundled math font, reporting what it does not draw. Within
-each row, the engine infers the form of every embellished operator from its position, the token layout gives the
-operator the spacing and properties of the operator dictionary (overridden by its attributes), and the row lays its
-stretchy operators out again to the height of their neighbors, stretched by the size variants and glyph assemblies of
-the `MATH` table or their fallbacks. The children of a fraction and of a root get the user agent rules of their
-positions (script level and math style) before their own attributes; the fraction layout places the numerator and the
-denominator around a bar on the math axis, and the radical layout stretches the radical symbol over its base. The
-scripts of a scripted element are postfix operators one script level smaller (an accent keeps the size of its base); the
-script layout shifts subscripts and superscripts by the script constants, and the under- and overscript layout places
-limits, accents, and other scripts around their base after the operators stretchy along the inline axis are laid out
-again to the width of the widest other child; outside display style, the limits of an operator with `movablelimits` are
-laid out as scripts. The cells of a table are laid out as rows of their children in compact math style; the table layout
-places them on the grid of their spans, pads them, aligns them on the baselines of their rows, and centers the table on
-the math axis. The picture is the content box of the `math` element united with the ink of every painted item grown by
-an antialiasing allowance (one CSS pixel, and at least one device pixel), rounded out to whole pixels at the scale, with
-the baseline on a whole row; `Measure` returns its size and `Render` has the painter draw the boxes onto a new surface.
-The reports are delivered once, on the calling thread, after the work.
+`LayoutEngine` lay the tree out into a tree of boxes over the Noto Sans Math font of DemaConsulting.Fonts, reporting
+what it does not draw. Within each row, the engine infers the form of every embellished operator from its position, the
+token layout gives the operator the spacing and properties of the operator dictionary (overridden by its attributes),
+and the row lays its stretchy operators out again to the height of their neighbors, stretched by the size variants and
+glyph assemblies of the `MATH` table or their fallbacks. The children of a fraction and of a root get the user agent
+rules of their positions (script level and math style) before their own attributes; the fraction layout places the
+numerator and the denominator around a bar on the math axis, and the radical layout stretches the radical symbol over
+its base. The scripts of a scripted element are postfix operators one script level smaller (an accent keeps the size of
+its base); the script layout shifts subscripts and superscripts by the script constants, and the under- and overscript
+layout places limits, accents, and other scripts around their base after the operators stretchy along the inline axis
+are laid out again to the width of the widest other child; outside display style, the limits of an operator with
+`movablelimits` are laid out as scripts. The cells of a table are laid out as rows of their children in compact math
+style; the table layout places them on the grid of their spans, pads them, aligns them on the baselines of their rows,
+and centers the table on the math axis. The picture is the content box of the `math` element united with the ink of
+every painted item grown by an antialiasing allowance (one CSS pixel, and at least one device pixel), rounded out to
+whole pixels at the scale, with the baseline on a whole row; `Measure` returns its size and `Render` has the painter
+draw the boxes onto a new surface. The reports are delivered once, on the calling thread, after the work.
 
 ## Design Constraints
 
@@ -192,9 +191,9 @@ system it depends on (see the platform requirements of the system).
 ### Determinism
 
 Reading and rendering do not depend on the culture, the current directory, the installed fonts, or the machine: every
-number is read with the invariant culture, the layout is a pure function of the tree, the options, and the bundled
-font, and every glyph comes from the bundled fonts (Noto Sans Math, then the bundled fallback chain of the core). A
-document holds no mutable state, so it can be measured and rendered from several threads at once.
+number is read with the invariant culture, the layout is a pure function of the tree, the options, and the bundled font,
+and every glyph comes from the fonts of DemaConsulting.Fonts (Noto Sans Math, then the standard fallback chain through
+`FontChain`). A document holds no mutable state, so it can be measured and rendered from several threads at once.
 
 ### Untrusted Input and Limits
 
@@ -210,14 +209,14 @@ The code of CanvasNetMathMl is original: the layout is implemented from the text
 example, or test of a browser or of the specifications is copied. Five generated data tables are derived with
 attribution: the 2125 named character references from the W3C *XML Entity Definitions for Characters* HTML+MathML set
 (`Syntax/CharacterReferences.Table.cs`), the italic mapping of MathML Core Appendix C.1 and the `mathvariant` mappings
-derived from the `<font>` decompositions of the Unicode Character Database (`Layout/MathVariants.Data.cs`), the
-operator dictionary of MathML Core Appendix B.1 (`Layout/OperatorDictionary.Data.cs`), and the Unicode-based glyph
-assemblies of MathML Core Appendix B.4 (`Layout/StretchyGlyphs.Fallback.cs`). They are
-generated by the developer tool `tools/mathml-data/update-mathml-tables.ps1` from pinned sources (never at build or run
-time), each starts with a `// Generated by ...` and a `// Portions derived from ...` header, and the license texts
-(`LICENSE-w3c.txt`, `LICENSE-unicode.txt`) and the provenance table ship in
-`src/DemaConsulting.CanvasNet.MathMl/third-party/` and in the package's `licenses\` folder. The package is not
-affiliated with the W3C or Unicode, Inc. The bundled Noto Sans Math font and its license belong to the core package.
+derived from the `<font>` decompositions of the Unicode Character Database (`Layout/MathVariants.Data.cs`), the operator
+dictionary of MathML Core Appendix B.1 (`Layout/OperatorDictionary.Data.cs`), and the Unicode-based glyph assemblies of
+MathML Core Appendix B.4 (`Layout/StretchyGlyphs.Fallback.cs`). They are generated by the developer tool
+`tools/mathml-data/update-mathml-tables.ps1` from pinned sources (never at build or run time), each starts with a
+`// Generated by ...` and a `// Portions derived from ...` header, and the license texts (`LICENSE-w3c.txt`,
+`LICENSE-unicode.txt`) and the provenance table ship in `src/DemaConsulting.CanvasNet.MathMl/third-party/` and in the
+package's `licenses\` folder. The package is not affiliated with the W3C or Unicode, Inc. The Noto Sans Math font and
+its license belong to the DemaConsulting.Fonts.NotoMath package.
 
 ### Known Differences
 

@@ -47,7 +47,7 @@ internal sealed partial class ScenePainter
             if (run.Text.Length > 0 && (float)size > 0 && IsBounded(size, advance) && run.Color.A > 0)
             {
                 var face = _text.Resolve(run.Font);
-                var path = TextRenderer.CreateTextPath(run.Text, face.Font, (float)size, (float)x, (float)baseline);
+                var path = TextRenderer.CreateTextPath(run.Text, face, (float)size, (float)x, (float)baseline);
                 PathFiller.Fill(surface, path, run.Color, FillRule.NonZero, FlattenTolerance);
                 if (run.Underline)
                 {

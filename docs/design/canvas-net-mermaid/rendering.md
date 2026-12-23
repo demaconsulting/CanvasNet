@@ -47,7 +47,7 @@ five units:
   `LabelBuilder.Markdown.cs`, `LabelBuilder.MarkdownLexer.cs`, `LabelBuilder.Svg.cs`, and
   `LabelBuilder.TextDimensions.cs`) with `LabelFont`, `LabelRequest`, `LabelRun`, `LabelLine`, `LabelImage`,
   `LabelLayout`, and `TextDimensions`: the label text of Mermaid's `createText` (plain and markdown strings, HTML
-  labels, and SVG labels) laid out and measured with the bundled fonts, Mermaid's text utilities, which measure and
+  labels, and SVG labels) laid out and measured with the standard fonts, Mermaid's text utilities, which measure and
   wrap the texts of sequence diagrams, and the test that finds a Font Awesome icon in a label
   (`ContainsFontAwesome`), which the flowchart and the mindmap share; see *LabelBuilder Unit Design*
   (`rendering/label-builder.md`)
@@ -106,8 +106,9 @@ names the subsystem `MermaidRendering` (the core library already has a `Renderin
   `SceneRect`, `SceneFont`, `SceneTextRun` (with its `Underline`), `ISceneImageLoader`, and `ScenePositionTag`
 - the package root: `MermaidLocation`, `MermaidReportSink`, `MermaidDiagnosticCodes`, `MermaidRenderException`, and
   `MermaidLimits`
-- the core `CanvasNet` public API: `Rgba32` and `Surface` (`Canvas`), `FontResolver` and `TrueTypeFont` (`Fonts`),
-  `WordWrap` (`Rendering`), and `IImageResolver` (`ImageSources`)
+- the core `CanvasNet` public API: `Rgba32` and `Surface` (`Canvas`), `TrueTypeFont` (`Fonts`), `WordWrap`
+  (`Rendering`), and `IImageResolver` (`ImageSources`); the internal `FontChain` (`Fonts`, through internal friend
+  access); and the `FontResolver` of DemaConsulting.Fonts
 
 **Consumers**: the `Flowchart` subsystem builds the layout data (`FlowchartModel.GetData`), validates the shape names
 of `@{ shape: ... }` with `ShapeNames`, creates the `NodeImages`, `LabelBuilder`, and `ShapeContext` of a render, and
@@ -179,7 +180,7 @@ does.
 **A literal port.** The units follow the pinned Mermaid's code, including its quirks, because layout fidelity is
 measured to hundredths of a pixel: the shape formulas and their intersect functions, the path data rounded to three
 decimals as d3-path writes it, the anchors and cuts of `mermaid-graphlib.js`, and the label layout of the browser
-emulated with the bundled fonts. The ported files are (see `third-party/README.md` for the provenance):
+emulated with the standard fonts. The ported files are (see `third-party/README.md` for the provenance):
 
 - `ClusterLayout`: `rendering-util/layout-algorithms/dagre/index.js` and `mermaid-graphlib.js`,
   `layout-algorithms/common/index.ts`, `rendering-elements/nodes.ts` (`positionNode`), and
@@ -205,8 +206,9 @@ emulated with the bundled fonts. The ported files are (see `third-party/README.m
   and `diagrams/common/common.ts` (`splitBreaks`)
 - `NodeImages` is original work of this repository.
 
-**Fonts.** Text is measured and drawn with the faces of the call's `FontResolver` (the bundled Liberation Sans, which
-the resolver gives for Mermaid's default family names), with line boxes of 1.5 font sizes for HTML labels and lines 1.1
+**Fonts.** Text is measured and drawn with the faces of the call's `FontResolver` (DemaConsulting.Fonts, over the
+standard chain: Liberation Sans, which the resolver gives for Mermaid's default family names, and Noto Sans where a
+family list names it), with line boxes of 1.5 font sizes for HTML labels and lines 1.1
 font sizes apart for SVG labels, as Mermaid's style sheet and `createFormattedText` give them; each run of SVG text
 advances by its width rounded up to a 64th of a pixel, as the browser lays out SVG text runs.
 

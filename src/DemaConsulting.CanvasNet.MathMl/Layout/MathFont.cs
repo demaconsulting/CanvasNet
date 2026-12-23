@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts.NotoMath;
 
 namespace DemaConsulting.CanvasNet.MathMl.Layout;
 
@@ -190,15 +191,16 @@ internal readonly record struct StretchPart(TrueTypeFont Font, int Glyph, double
 internal sealed record StretchConstruction(IReadOnlyList<StretchVariant> Variants, IReadOnlyList<StretchPart>? Parts, double AssemblyItalicCorrection);
 
 /// <summary>
-///     The math font of the layout: the bundled Noto Sans Math with its OpenType MATH table, scaled to a font size, with
-///     the deterministic per-character fallback of the core for the characters it lacks.
+///     The math font of the layout: the Noto Sans Math of DemaConsulting.Fonts with its OpenType MATH table, scaled to a
+///     font size, with the deterministic per-character fallback of the standard font chain for the characters it lacks.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         <b>Why one font.</b> A browser draws MathML with a math font (<c>font-family: math</c>) whose MATH table
-///         drives the layout; the bundled Noto Sans Math gives the same result on every machine. A character it has no
-///         glyph for (an accented letter in an <c>mtext</c>) falls back through <see cref="GlyphFallback"/> (Noto Sans,
-///         then Noto Sans Symbols 2), never through an installed font.
+///         drives the layout; the Noto Sans Math of the DemaConsulting.Fonts.NotoMath package gives the same result on
+///         every machine. A character it has no glyph for (an accented letter in an <c>mtext</c>) falls back through
+///         <see cref="FontChain.Resolve(TrueTypeFont, int)"/> (the standard chain: Liberation, Noto Sans, and so on),
+///         never through an installed font.
 ///     </para>
 ///     <para>
 ///         <b>Units.</b> The constants and the glyph metrics are read in font design units and scaled to CSS pixels at the
@@ -212,15 +214,12 @@ internal sealed record StretchConstruction(IReadOnlyList<StretchVariant> Variant
 /// </remarks>
 internal sealed class MathFont
 {
-    /// <summary>The bundled file name of the math font.</summary>
-    public const string BundledFileName = "NotoSansMath-Regular.ttf";
-
     /// <summary>The flattening tolerance of the ink bounds in font design units: tight within a fraction of a unit.</summary>
     private const float InkTolerance = 0.5f;
 
     /// <summary>The shared default font, created on first use.</summary>
     private static readonly Lazy<MathFont> LazyDefault =
-        new(() => new MathFont(SystemFontCatalog.LoadBundledFallbackCore(BundledFileName)), LazyThreadSafetyMode.ExecutionAndPublication);
+        new(() => new MathFont(FontChain.Load(NotoMathFonts.Math)), LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>The MATH table of the primary font.</summary>
     private readonly MathTable _table;
@@ -246,7 +245,7 @@ internal sealed class MathFont
     }
 
     /// <summary>
-    ///     Gets the default math font: the bundled Noto Sans Math.
+    ///     Gets the default math font: the Noto Sans Math of DemaConsulting.Fonts.
     /// </summary>
     /// <exception cref="InvalidDataException">Thrown on first use when its MATH table cannot be read (a packaging defect).</exception>
     public static MathFont Default => LazyDefault.Value;
@@ -335,12 +334,12 @@ internal sealed class MathFont
     public double Constant(MathConstant constant, double fontSize) => RawConstant(constant) * fontSize / UnitsPerEm;
 
     /// <summary>
-    ///     Resolves the font and glyph of a character: the primary font when it has a glyph, else the first bundled
-    ///     fallback font that has one, else glyph 0 (the missing-glyph box) of the primary font.
+    ///     Resolves the font and glyph of a character: the primary font when it has a glyph, else the first font of the
+    ///     standard fallback chain that has one, else glyph 0 (the missing-glyph box) of the primary font.
     /// </summary>
     /// <param name="codePoint">The code point.</param>
     /// <returns>The font and the glyph index.</returns>
-    public (TrueTypeFont Font, int Glyph) Resolve(int codePoint) => GlyphFallback.Resolve(Primary, codePoint);
+    public (TrueTypeFont Font, int Glyph) Resolve(int codePoint) => FontChain.Resolve(Primary, codePoint);
 
     /// <summary>
     ///     Gets the advance width of a glyph in CSS pixels.

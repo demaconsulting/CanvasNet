@@ -179,7 +179,7 @@ public sealed record MontageResult(SheetLayout Layout, WriteResult Written, IRea
 ///         The sheet is composed as a stream: each input is loaded into its cell (a vector input is rendered at the cell
 ///         size, a raster input is fitted into it), added to the sheet, and disposed before the next one is loaded, so
 ///         the memory in use is the sheet and one input. With labels the file name (and <c>p</c> and the page number of
-///         a document page) is drawn below each cell in the bundled font. The sheet is staged and moved into place only
+///         a document page) is drawn below each cell in the Liberation Sans of DemaConsulting.Fonts. The sheet is staged and moved into place only
 ///         when it is complete, and it may not be the same file as any input.
 ///     </para>
 ///     <para>

@@ -3,6 +3,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.Fonts.NotoMath;
 using GlyphPath = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Tests.Fonts;
@@ -16,16 +17,13 @@ namespace DemaConsulting.CanvasNet.Tests.Fonts;
 ///     <c>Fonts</c> test builds via <see cref="TestSupport.SyntheticFontBuilder"/>.
 /// </summary>
 /// <remarks>
-///     The expected <see cref="TrueTypeFont.GetNameInfo"/>/<see cref="TrueTypeFont.IsBold"/>/
-///     <see cref="TrueTypeFont.IsItalic"/>/<see cref="TrueTypeFont.IsFixedPitch"/> values asserted
-///     by the name/style metadata tests below were confirmed directly against these exact fixture
+///     The expected <see cref="TrueTypeFont.IsBold"/>/<see cref="TrueTypeFont.IsItalic"/>/
+///     <see cref="TrueTypeFont.IsFixedPitch"/> values asserted
+///     by the style metadata tests below were confirmed directly against these exact fixture
 ///     files using a throwaway <c>fonttools</c> (Python) inspection script - not guessed - which
-///     read <c>name.getName(nameID, platformID, encodingID, languageID)</c> for IDs 1/2/4/6/16/17
-///     under both <c>(3, 1, 0x409)</c> and <c>(1, 0, 0)</c>, and printed
-///     <c>OS/2.fsSelection</c>/<c>usWeightClass</c>, <c>head.macStyle</c>, and
+///     printed <c>OS/2.fsSelection</c>/<c>usWeightClass</c>, <c>head.macStyle</c>, and
 ///     <c>post.isFixedPitch</c>/<c>italicAngle</c>. All three fixtures (and both faces of the
-///     <c>.ttc</c>) were confirmed to have no <c>nameID</c> 16/17 records, and to be
-///     Regular/non-bold/non-italic/non-fixed-pitch.
+///     <c>.ttc</c>) were confirmed to be Regular/non-bold/non-italic/non-fixed-pitch.
 /// </remarks>
 public class TrueTypeFontRealFontIntegrationTests
 {
@@ -135,24 +133,17 @@ public class TrueTypeFontRealFontIntegrationTests
     }
 
     /// <summary>
-    ///     Proves that the real "Open Sans" production font exposes the exact family/subfamily/
-    ///     full/PostScript name and bold/italic/fixed-pitch style metadata confirmed directly
-    ///     against the fixture via <c>fonttools</c> (see this class's remarks): a font with no
-    ///     <c>nameID</c> 16/17 records (so the 1/2 fallback path resolves), non-bold, non-italic,
-    ///     non-fixed-pitch.
+    ///     Proves that the real "Open Sans" production font exposes the bold/italic/fixed-pitch
+    ///     style metadata confirmed directly against the fixture via <c>fonttools</c> (see this
+    ///     class's remarks): non-bold, non-italic, non-fixed-pitch.
     /// </summary>
     [Fact]
-    public void TrueTypeFont_RealOpenSansFont_ExposesExpectedNameAndStyleMetadata()
+    public void TrueTypeFont_RealOpenSansFont_ExposesExpectedStyleMetadata()
     {
-        // Act: load the real font and resolve its name/style metadata
+        // Act: load the real font and read its style metadata
         var font = TrueTypeFont.Load(FontPath);
-        var info = font.GetNameInfo();
 
         // Assert: the exact values confirmed via fonttools inspection of this fixture
-        Assert.Equal("Open Sans", info.FamilyName);
-        Assert.Equal("Regular", info.SubfamilyName);
-        Assert.Equal("Open Sans Regular", info.FullName);
-        Assert.Equal("OpenSans-Regular", info.PostScriptName);
         Assert.False(font.IsBold);
         Assert.False(font.IsItalic);
         Assert.False(font.IsFixedPitch);
@@ -160,21 +151,16 @@ public class TrueTypeFontRealFontIntegrationTests
 
     /// <summary>
     ///     Proves that the real "Source Sans 3" CFF/OpenType production font exposes the exact
-    ///     name/style metadata confirmed directly against the fixture via <c>fonttools</c> (see
+    ///     style metadata confirmed directly against the fixture via <c>fonttools</c> (see
     ///     this class's remarks).
     /// </summary>
     [Fact]
-    public void TrueTypeFont_RealSourceSans3OtfFont_ExposesExpectedNameAndStyleMetadata()
+    public void TrueTypeFont_RealSourceSans3OtfFont_ExposesExpectedStyleMetadata()
     {
-        // Act: load the real CFF/OpenType font and resolve its name/style metadata
+        // Act: load the real CFF/OpenType font and read its style metadata
         var font = TrueTypeFont.Load(OtfFontPath);
-        var info = font.GetNameInfo();
 
         // Assert: the exact values confirmed via fonttools inspection of this fixture
-        Assert.Equal("Source Sans 3", info.FamilyName);
-        Assert.Equal("Regular", info.SubfamilyName);
-        Assert.Equal("Source Sans 3", info.FullName);
-        Assert.Equal("SourceSans3-Regular", info.PostScriptName);
         Assert.False(font.IsBold);
         Assert.False(font.IsItalic);
         Assert.False(font.IsFixedPitch);
@@ -182,43 +168,38 @@ public class TrueTypeFontRealFontIntegrationTests
 
     /// <summary>
     ///     Proves that both faces of the locally-assembled <c>ttcf</c> container independently
-    ///     expose their own real name/style metadata - face 0's "Open Sans" metadata and face 1's
-    ///     "Source Sans 3" metadata are never cross-contaminated, confirming per-face table
-    ///     resolution is correct for <c>name</c>/<c>OS/2</c>/<c>post</c> exactly as it already is
-    ///     for every other table this unit reads.
+    ///     expose their own real data and style metadata - face 0 is the "Open Sans" font and
+    ///     face 1 the "Source Sans 3" font (they have different glyph counts), and the style
+    ///     metadata of each is read from its own <c>OS/2</c>/<c>post</c> tables.
     /// </summary>
     [Fact]
-    public void TrueTypeFont_RealTtcContainer_BothFaces_ExposeExpectedNameAndStyleMetadataIndependently()
+    public void TrueTypeFont_RealTtcContainer_BothFaces_ExposeExpectedStyleMetadataIndependently()
     {
-        // Act: load both faces and resolve each one's own name/style metadata
+        // Act: load both faces
         var faceZero = TrueTypeFont.Load(TtcFontPath, 0);
-        var faceZeroInfo = faceZero.GetNameInfo();
-
         var faceOne = TrueTypeFont.Load(TtcFontPath, 1);
-        var faceOneInfo = faceOne.GetNameInfo();
+        var openSans = TrueTypeFont.Load(FontPath);
+        var sourceSans = TrueTypeFont.Load(OtfFontPath);
 
-        // Assert: face 0 matches the standalone Open Sans fixture's metadata
-        Assert.Equal("Open Sans", faceZeroInfo.FamilyName);
-        Assert.Equal("OpenSans-Regular", faceZeroInfo.PostScriptName);
+        // Assert: face 0 matches the standalone Open Sans fixture, face 1 the standalone Source Sans 3 fixture
+        Assert.Equal(openSans.GlyphCount, faceZero.GlyphCount);
+        Assert.Equal(sourceSans.GlyphCount, faceOne.GlyphCount);
+        Assert.NotEqual(faceZero.GlyphCount, faceOne.GlyphCount);
         Assert.False(faceZero.IsBold);
         Assert.False(faceZero.IsItalic);
         Assert.False(faceZero.IsFixedPitch);
-
-        // Assert: face 1 matches the standalone Source Sans 3 fixture's metadata, not face 0's
-        Assert.Equal("Source Sans 3", faceOneInfo.FamilyName);
-        Assert.Equal("SourceSans3-Regular", faceOneInfo.PostScriptName);
         Assert.False(faceOne.IsBold);
         Assert.False(faceOne.IsItalic);
         Assert.False(faceOne.IsFixedPitch);
     }
 
     /// <summary>
-    ///     Loads the bundled Noto Sans Math font (the shared, cached instance) - the font whose
+    ///     Loads the Noto Sans Math font (the shared, cached instance from DemaConsulting.Fonts) - the font whose
     ///     <c>MATH</c> table MathML layout reads. The expected values asserted below were read from
     ///     this exact font file with a throwaway <c>fonttools</c> (Python) inspection script, not
     ///     guessed.
     /// </summary>
-    private static TrueTypeFont LoadNotoSansMath() => SystemFontCatalog.LoadBundledFallbackCore("NotoSansMath-Regular.ttf");
+    private static TrueTypeFont LoadNotoSansMath() => TrueTypeFont.Load(NotoMathFonts.Math);
 
     /// <summary>
     ///     Gets the <c>MATH</c> table of a font that must have one.
@@ -381,8 +362,8 @@ public class TrueTypeFontRealFontIntegrationTests
     [Fact]
     public void TrueTypeFont_RealNotoSansMathWithDamagedMathTable_LoadsAndRejectsTheTable()
     {
-        // Arrange: the bundled font, and a copy whose MATH table claims major version 2
-        var bytes = ReadBundledFont("NotoSansMath-Regular.ttf");
+        // Arrange: the Noto Sans Math font, and a copy whose MATH table claims major version 2
+        var bytes = NotoMathFonts.Math.ReadAllBytes();
         var damaged = (byte[])bytes.Clone();
         damaged[FindTableOffset(damaged, "MATH") + 1] = 2;
 
@@ -400,20 +381,6 @@ public class TrueTypeFontRealFontIntegrationTests
         Assert.Equal(original.GetGlyphOutline(plus).GetBounds(), font.GetGlyphOutline(plus).GetBounds());
         Assert.True(original.TryGetMathTable(out _));
         Assert.Throws<InvalidDataException>(() => font.TryGetMathTable(out _));
-    }
-
-    /// <summary>
-    ///     Reads the bytes of a font bundled as an embedded resource of the core library.
-    /// </summary>
-    /// <param name="bundledName">The file name of the bundled font.</param>
-    /// <returns>The bytes of the font file.</returns>
-    private static byte[] ReadBundledFont(string bundledName)
-    {
-        using var source = typeof(SystemFontCatalog).Assembly.GetManifestResourceStream(
-            "DemaConsulting.CanvasNet.Fonts.BundledFonts." + bundledName)!;
-        using var buffer = new MemoryStream();
-        source.CopyTo(buffer);
-        return buffer.ToArray();
     }
 
     /// <summary>

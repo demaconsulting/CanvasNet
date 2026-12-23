@@ -31,13 +31,13 @@ CanvasNet provides:
 - 📄 **Documents and Drawings**: SVG, PDF pages, PowerPoint slides with charts, and Visio pages
 - 🧊 **OpenSCAD and 3D**: `.scad` models with a clean-room interpreter, CSG engine, and 3D renderer
 - 📊 **Charts and Diagrams**: Vega-Lite charts, and Mermaid and PlantUML diagrams, with no browser or Java
-- 🧮 **MathML Equations**: MathML Core laid out as a browser does, with the bundled Noto Sans Math
+- 🧮 **MathML Equations**: MathML Core laid out as a browser does, with the Noto Sans Math font
 - 🧩 **Composition**: Any format can be a picture in an SVG, a Mermaid node, or a Vega-Lite chart
 - 🔭 **Viewer**: One library call renders any supported file, page, slide, or view
 - 🖥️ **Command-Line Tool**: `canvasnet` renders, converts, compares, montages, inspects, and flattens
 - 🤖 **AI Agent Friendly**: Help cards with worked examples, JSON results, and stable error codes
 - 📝 **Pandoc Filter**: Draws diagrams, models, charts, and equations while a document builds
-- 🔐 **Security Controls**: Opt-in file-access policies, resource limits, bundled fonts, no network access
+- 🔐 **Security Controls**: Opt-in file-access policies, resource limits, the same fonts everywhere, no network access
 - 📖 **API Reference Included**: Library packages with public APIs ship a Markdown API reference in `api/`
 - 💻 **Cross-Platform**: Runs on Windows, Linux, and macOS
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
@@ -136,7 +136,8 @@ Copyright (c) DEMA Consulting. Licensed under the MIT License. See [LICENSE][lin
 
 By contributing to this project, you agree that your contributions will be licensed under the MIT License.
 
-The packages bundle the Liberation and Noto fonts (SIL Open Font License 1.1), and the VegaLite, Mermaid, Layout,
+The fonts (Liberation and Noto, SIL Open Font License 1.1) come from the DemaConsulting.Fonts packages, which carry
+their own license texts, and the VegaLite, Mermaid, Layout,
 PlantUml, and MathMl packages contain code or data ported, with attribution, from third-party projects; the license
 texts ship in the packages under `licenses/`. See the [third-party notices][link-guide-notices] for the details.
 

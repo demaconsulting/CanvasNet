@@ -34,7 +34,7 @@ public class TitleBuilderTests
     /// <param name="bold">Whether the bold face is used.</param>
     /// <returns>The advance width.</returns>
     private static double Width(string text, float size, bool bold) =>
-        TextRenderer.MeasureText(text, SystemFontCatalog.LoadBundledFallback(false, false, bold, false), size).Width;
+        TextRenderer.MeasureText(text, FontChain.LoadDefault(false, false, bold, false), size).Width;
 
     /// <summary>
     ///     Validates the defaults, then each orient and anchor, the subtitle and the extent that results.

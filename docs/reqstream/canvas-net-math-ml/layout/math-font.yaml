@@ -14,8 +14,9 @@ sections:
             requirements:
               - id: CanvasNetMathMl-Layout-MathFont-Constants
                 title: >-
-                  The MathFont unit shall provide the bundled Noto Sans Math with the constants of its OpenType MATH
-                  table, raw in font units and scaled to a font size, and shall refuse a font without a MATH table.
+                  The MathFont unit shall provide the Noto Sans Math of DemaConsulting.Fonts with the constants of its
+                  OpenType MATH table, raw in font units and scaled to a font size, and shall refuse a font without a
+                  MATH table.
                 justification: |
                   The constants drive the spacing and the script sizes of the layout; a font without them cannot lay
                   math out.
@@ -28,8 +29,8 @@ sections:
               - id: CanvasNetMathMl-Layout-MathFont-Fallback
                 title: >-
                   The MathFont unit shall resolve a character to the math font when it has the glyph, else to the first
-                  bundled fallback font that has it, else to the missing-glyph box of the math font, the same on every
-                  machine.
+                  standard fallback chain font that has it, else to the missing-glyph box of the math font, the same on
+                  every machine.
                 justification: |
                   Text in equations uses letters the math font lacks, and installed fonts must never change a picture.
                 tests:

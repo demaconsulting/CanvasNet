@@ -29,7 +29,7 @@ namespace DemaConsulting.CanvasNet.Mermaid;
 ///     </para>
 ///     <para>
 ///         Rendering is static, offline and deterministic: nothing is fetched from the network, no script runs, links and
-///         click handlers are not followed, fonts come from the bundled Liberation families (Mermaid's default
+///         click handlers are not followed, fonts come from the standard chain of DemaConsulting.Fonts (Mermaid's default
 ///         <c>"trebuchet ms", verdana, arial, sans-serif</c> resolves to Liberation Sans), and two renders of the same
 ///         document and options give identical pixels and identical reports. The resource limits of
 ///         <see cref="MermaidLimits"/> bound the work, not the clock, so the cancellation token of a call is the only

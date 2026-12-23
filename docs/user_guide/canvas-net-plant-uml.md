@@ -10,7 +10,7 @@ the `DemaConsulting.CanvasNet.Layout` package (the graph layout), and the `DemaC
 typed SVG model of the SVG export). It reads diagrams written in the PlantUML text language and draws **sequence
 diagrams**, **activity diagrams** (the new syntax), **class diagrams**, **object diagrams**, **state diagrams**, **use
 case diagrams**, **component diagrams**, and **deployment diagrams** as static pictures with PlantUML's default look,
-using only managed code and the fonts bundled with the libraries: no Java, no Graphviz, and no network. Every other
+using only managed code and the fonts of DemaConsulting.Fonts: no Java, no Graphviz, and no network. Every other
 PlantUML diagram type is recognized and reported, never drawn wrongly. The package is derived with attribution from the
 MIT-licensed PlantUML sources and is **not affiliated with or endorsed by** the PlantUML project (see *PlantUML
 Third-Party Attribution*).
@@ -525,7 +525,7 @@ The codes, with their kind and when each is reported:
 - **`plantuml-include-reduced-guarantees`**: Warning: an `!include` file read with reduced guarantees (a network share a
   roots policy accepted); the file is used.
 - **`plantuml-text-missing-glyph`**: Warning: a character that the font of its text does not have; it is drawn with a
-  bundled fallback font, or as a box when no bundled font has it.
+  fallback font of the standard chain, or as a box when no font of the standard chain has it.
 - **`plantuml-diagnostics-suppressed`**: Warning: more reports than the diagnostics limit; the rest are not listed.
 
 The codes of this list are also the bullets of the help cards `plantuml/unsupported` and `plantuml/diagnostics` (of the
@@ -554,10 +554,10 @@ with a warning, so the document shows its code.
 Rendering is **deterministic**: two renders of one document with the same options give identical pixels, for every
 degree of parallelism, on every machine, and in every culture. The package reads no clock, environment variable,
 locale, or installed font, runs no script, starts no process (no Java, no Graphviz), and never uses the network. Text
-is measured and drawn with the bundled fonts only: PlantUML's default `SansSerif` (Arial on Windows), `sans-serif`,
-`Arial`, and any font name that is not bundled resolve to Liberation Sans, which has Arial's advances; `Serif` and
-`Times` to Liberation Serif; and `Monospaced` and `Courier` to Liberation Mono. The bundled fallback fonts draw the
-characters these lack, with the warning `plantuml-text-missing-glyph`.
+is measured and drawn with the standard fonts only: PlantUML's default `SansSerif` (Arial on Windows), `sans-serif`,
+`Arial`, and any other font name resolve to Liberation Sans, which has Arial's advances;
+`Serif` and `Times` to Liberation Serif; and `Monospaced` and `Courier` to Liberation Mono. The standard fallback fonts
+draw the characters these lack, with the warning `plantuml-text-missing-glyph`.
 
 The layout is checked against PlantUML itself: a set of original reference diagrams is drawn by the MIT distribution of
 PlantUML (`tools/visual-diff/update-plantuml-goldens.ps1` names the release and draws them again; it is never run by the
@@ -662,10 +662,10 @@ package guide), which this package now references, and writes it with `SvgDocume
   or beyond 32,768 pixels) is not written either.
 - **Text.** A line of text is a `text` element at the start of the line on its baseline with `xml:space="preserve"`; a
   line of several runs has one `tspan` per run with an explicit `x` (the start the text layout measured), the font, and
-  the color of the run, so the consumer's kerning and shaping cannot move a run. The `font-family` is the bundled
-  Liberation face the text was measured with, then its usual installed equivalents, then a CSS generic family:
-  `'Liberation Sans', Arial, Helvetica, sans-serif` (PlantUML's `SansSerif`, `Arial`, and any name that is not bundled),
-  `'Liberation Serif', 'Times New Roman', Times, serif` (`Serif` and `Times`), or
+  the color of the run, so the consumer's kerning and shaping cannot move a run. The `font-family` is the Liberation
+  face of the DemaConsulting.Fonts packages that the text was measured with, then its usual installed equivalents, then
+  a CSS generic family: `'Liberation Sans', Arial, Helvetica, sans-serif` (PlantUML's `SansSerif`, `Arial`, and any
+  other name), `'Liberation Serif', 'Times New Roman', Times, serif` (`Serif` and `Times`), or
   `'Liberation Mono', 'Courier New', Courier, monospace` (`Monospaced` and `Courier`), with `font-size`, `font-weight`
   (700 for bold), `font-style`, and `fill`. An underline or a strike is a thin `rect` of the geometry the painter draws,
   not a `text-decoration`, whose position is the consumer's choice. A character that XML cannot carry (a control
@@ -682,7 +682,7 @@ package guide), which this package now references, and writes it with `SvgDocume
   `plantuml-render-failed` rather than be dropped; every item this version draws has a form.
 - **Fonts.** The text is real text in the named fonts, so its appearance in another viewer depends on the fonts
   installed there: the position of every run is kept, but another font has other shapes and widths. The SVG renderer of
-  CanvasNet resolves the Liberation names to the bundled fonts, so it draws what `Render` draws.
+  CanvasNet resolves the Liberation names to the standard fonts, so it draws what `Render` draws.
 - **Parity.** A test draws every diagram of the test corpus (the reference fixtures of every diagram type and the
   gallery) the raster way, writes the SVG, draws it with `SvgCodec`, and compares the pixels at the natural scale, at
   scale 2.5 over a background, and fitted into a box. With the same curve flattening in both renderers, no pixel of any

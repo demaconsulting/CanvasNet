@@ -3,6 +3,7 @@ using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.PlantUml.Scenegraph;
 
@@ -97,16 +98,16 @@ internal sealed record TextBlock(IReadOnlyList<TextLine> Lines)
 }
 
 /// <summary>
-///     Measures and lays out the texts of a diagram with the bundled fonts, as PlantUML measures them with Java's logical
+///     Measures and lays out the texts of a diagram with the fonts of DemaConsulting.Fonts, as PlantUML measures them with Java's logical
 ///     fonts, and reads PlantUML's creole markup.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <b>Fonts.</b> Only the fonts bundled with CanvasNet are used: <c>SansSerif</c>, <c>sans-serif</c>,
+///         <b>Fonts.</b> Only the fonts of the standard chain of DemaConsulting.Fonts are used: <c>SansSerif</c>, <c>sans-serif</c>,
 ///         <c>Arial</c>, <c>Helvetica</c>, and any unknown family are Liberation Sans (which has the metrics of Arial,
 ///         Java's <c>SansSerif</c> on Windows), <c>Serif</c> and <c>Times</c> are Liberation Serif, and
 ///         <c>Monospaced</c> and <c>Courier</c> are Liberation Mono. A character the face lacks is measured and drawn
-///         with the core's bundled fallback fonts and reported as the warning
+///         with the fallback fonts of that chain and reported as the warning
 ///         <see cref="PlantUmlDiagnosticCodes.TextMissingGlyph"/>.
 ///     </para>
 ///     <para>
@@ -132,7 +133,7 @@ internal sealed partial class TextLayout
     private readonly FontResolver _fonts;
 
     /// <summary>The faces resolved so far, by family, weight and style.</summary>
-    private readonly Dictionary<(string Family, bool Bold, bool Italic), ResolvedFont> _faces = [];
+    private readonly Dictionary<(string Family, bool Bold, bool Italic), TrueTypeFont> _faces = [];
 
     /// <summary>
     ///     Initializes a text layout.
@@ -151,15 +152,15 @@ internal sealed partial class TextLayout
     public FontResolver Fonts => _fonts;
 
     /// <summary>
-    ///     Creates the font resolver of a rendering: bundled fonts only, so text never depends on the fonts installed on
-    ///     the machine.
+    ///     Creates the font resolver of a rendering: the standard chain of DemaConsulting.Fonts only, so text never
+    ///     depends on the fonts installed on the machine.
     /// </summary>
     /// <returns>A new resolver for one rendering.</returns>
     public static FontResolver CreateFontResolver() =>
-        new(new FontResolverOptions { MapCommonAliasesToBundled = true, UseSystemFonts = false });
+        FontChain.CreateResolver(new FontResolverOptions { MapCommonAliasesToBundled = true });
 
     /// <summary>
-    ///     Maps a PlantUML font family to the CSS generic family of the bundled font that draws it.
+    ///     Maps a PlantUML font family to the CSS generic family of the Liberation font that draws it.
     /// </summary>
     /// <param name="family">The family as PlantUML writes it.</param>
     /// <returns><c>serif</c>, <c>monospace</c>, or <c>sans-serif</c>.</returns>
@@ -175,17 +176,17 @@ internal sealed partial class TextLayout
     }
 
     /// <summary>
-    ///     Resolves the bundled face of a font.
+    ///     Resolves the face of a font.
     /// </summary>
     /// <param name="font">The font.</param>
-    /// <returns>The face.</returns>
-    public ResolvedFont Resolve(SceneFont font)
+    /// <returns>The parsed face.</returns>
+    public TrueTypeFont Resolve(SceneFont font)
     {
         ArgumentNullException.ThrowIfNull(font);
         var key = (CssFamily(font.Family), font.Bold, font.Italic);
         if (!_faces.TryGetValue(key, out var face))
         {
-            face = _fonts.Resolve(key.Item1, font.Bold, font.Italic, out _);
+            face = FontChain.LoadResolved(_fonts.Resolve(key.Item1, font.Bold, font.Italic, out _));
             _faces[key] = face;
         }
 
@@ -199,7 +200,7 @@ internal sealed partial class TextLayout
     /// <returns>The line height and the descent, in scene units.</returns>
     public (double Height, double Descent) LineMetrics(SceneFont font)
     {
-        var face = Resolve(font).Font;
+        var face = Resolve(font);
         var units = (double)face.UnitsPerEm;
         var ascent = Math.Max(face.Ascender / units, LogicalMinAscent);
         var descent = Math.Max(Math.Abs(face.Descender) / units, LogicalMinDescent);
@@ -232,7 +233,7 @@ internal sealed partial class TextLayout
             return 0;
         }
 
-        var face = Resolve(font).Font;
+        var face = Resolve(font);
         var scale = font.Size / face.UnitsPerEm;
         double width = 0;
         foreach (var rune in text.EnumerateRunes())
@@ -246,7 +247,7 @@ internal sealed partial class TextLayout
             width += face.GetAdvanceWidth(glyph) * scale;
         }
 
-        // A run with a missing character is measured as it is drawn: with the bundled fallback fonts
+        // A run with a missing character is measured as it is drawn: with the fallback fonts of the standard chain
         return missing ? TextRenderer.MeasureText(text, face, (float)font.Size).Width : width;
     }
 
@@ -295,7 +296,7 @@ internal sealed partial class TextLayout
         {
             sink?.Warn(
                 PlantUmlDiagnosticCodes.TextMissingGlyph,
-                "a character of the text has no glyph in the bundled font; it is drawn with a fallback font",
+                "a character of the text has no glyph in the font; it is drawn with a fallback font",
                 location);
         }
 

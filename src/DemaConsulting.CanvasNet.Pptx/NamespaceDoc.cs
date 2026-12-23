@@ -23,7 +23,7 @@ namespace DemaConsulting.CanvasNet.Pptx;
 ///         <c>DemaConsulting.CanvasNet.Canvas</c> types); Phase 1d (DrawingML text structural
 ///         parsing, an attribute-level run/paragraph property-inheritance resolver, word-wrap/
 ///         alignment/vertical-anchor/autofit text layout, and glyph-ink text rendering reusing the
-///         core <see cref="Fonts.TrueTypeFont"/>/<see cref="Fonts.SystemFontCatalog"/>
+///         core <see cref="Fonts.TrueTypeFont"/> and the standard font chain of DemaConsulting.Fonts
 ///         infrastructure); Phase 1e (<c>&lt;p:pic&gt;</c> picture-shape decoding/cropping/
 ///         compositing, <c>&lt;a:tbl&gt;</c> table structure/cell-rect/paint resolution, and
 ///         recursive, full <c>&lt;p:spTree&gt;</c> shape-tree parsing - including nested

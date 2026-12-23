@@ -308,7 +308,7 @@ public sealed partial class PptxDocument
     ///     behavior unconditionally.
     /// </param>
     /// <param name="colorMap">The effective color map consulted while measuring cell text - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
-    /// <param name="fallbackFontResolver">Resolves a <c>(bold, italic)</c> pair to a bundled fallback font while measuring cell text - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
+    /// <param name="fallbackFontResolver">Resolves a <c>(bold, italic)</c> pair to a fallback font while measuring cell text - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
     /// <param name="slideNumber">
     ///     The rendered slide's own 1-based slide number, consulted while measuring a cell's own
     ///     <c>&lt;a:fld type="slidenum"&gt;</c> field text so its required height reflects the
@@ -513,7 +513,7 @@ public sealed partial class PptxDocument
     /// <param name="theme">The resolved theme, consulted to measure each cell's own required wrapped-text height.</param>
     /// <param name="fontResolver">Resolves a <c>(familyName, bold, italic)</c> triple to a <see cref="TrueTypeFont"/> - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
     /// <param name="colorMap">The effective color map consulted while measuring cell text - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
-    /// <param name="fallbackFontResolver">Resolves a <c>(bold, italic)</c> pair to a bundled fallback font while measuring cell text - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
+    /// <param name="fallbackFontResolver">Resolves a <c>(bold, italic)</c> pair to a fallback font while measuring cell text - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
     /// <param name="slideNumber">
     ///     The rendered slide's own 1-based slide number, substituted into any cell's own
     ///     <c>&lt;a:fld type="slidenum"&gt;</c> field before measurement - see

@@ -9,7 +9,7 @@ and `LabelBuilder.MarkdownLexer.cs`, SVG labels in `LabelBuilder.Svg.cs`, and th
 #### Verification Approach
 
 The unit is verified at two levels. The vector tests take the label cases of the upstream vectors
-`Fixtures/upstream-vectors/shapes.json` (recorded from the pinned Mermaid in headless Chrome with the bundled Liberation
+`Fixtures/upstream-vectors/shapes.json` (recorded from the pinned Mermaid in headless Chrome with the Liberation
 Sans; the fixture is described in the *ShapeLibrary Unit Verification Design*) and assert that every HTML label breaks
 into Mermaid's lines with the same line tops and starts (within 0.02 pixel) and every SVG label into lines with the
 same text. The other tests are analytic: the markdown and plain-string functions are compared with the HTML and the
@@ -23,7 +23,7 @@ the same label with the two root sizes and against the label in the inherited si
 same way, with numbers derived from
 Mermaid's `utils.ts` and the font metrics and confirmed against the boxes of the reference's `getBBox` (a line of
 Liberation Sans at 16 pixels is 17 pixels high; `Async to itself` is 100.258 pixels wide). The builder is created with
-the font resolver of the painter (the bundled fonts), a
+the font resolver of the painter (the standard fonts), a
 report sink whose warnings are delivered to a list, and, for pictures, a `NodeImages` over a test resolver; no mocking
 of the unit's own collaborators is required, and the internal types are reached through the test assembly's
 `InternalsVisibleTo` access.
@@ -36,7 +36,7 @@ Unit tests reside in `LabelBuilderTests.cs` within the `DemaConsulting.CanvasNet
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: A test image resolver that returns pictures of a fixed size for the label picture
-- **Fonts**: The bundled Liberation fonts
+- **Fonts**: The Liberation fonts
 - **Files**: `Fixtures/upstream-vectors/shapes.json` of the test project (copied to the output folder)
 - **Isolation**: Each test creates its own builder and sink; the vectors are read once and not changed
 
@@ -110,10 +110,12 @@ decoded and measured as characters on one line of 24 pixels.
 
 ##### CanvasNetMermaid-Rendering-LabelBuilder-MissingGlyphs: Missing Glyphs Are Reported Once
 
-**Tests**: `LabelBuilderTests.LabelBuilder_Build_MissingGlyph_ReportsOnce`
+**Tests**: `LabelBuilderTests.LabelBuilder_Build_MissingGlyph_ReportsOnce`,
+`LabelBuilderTests.LabelBuilder_Face_NotoSansAndEmoji_UseTheStandardChain`
 
 Asserts that a label with a character from a private use plane, twice, is reported once as
-`mermaid-text-missing-glyph`, naming the code point and located at the label's line.
+`mermaid-text-missing-glyph`, naming the code point and located at the label's line; and that a family list that names
+Noto Sans measures with the real Noto Sans face while an emoji, which the standard chain covers, is not reported.
 
 ##### CanvasNetMermaid-Rendering-LabelBuilder-LabelImages: A Lone Label Picture Is Five Font Sizes Wide
 

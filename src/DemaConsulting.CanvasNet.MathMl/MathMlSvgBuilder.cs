@@ -27,17 +27,18 @@ namespace DemaConsulting.CanvasNet.MathMl;
 ///         the four sides of a border are <c>rect</c> elements.
 ///     </para>
 ///     <para>
-///         <b>Fonts.</b> The text names the bundled math font first (<see cref="BundledFontFamily"/>, Noto Sans Math), then
-///         the usual installed math fonts. The glyphs the bundled font lacks come from the bundled fallback chain (Noto Sans,
-///         then Noto Sans Symbols 2), as in the raster output; a consumer that does not have these fonts substitutes its
-///         own, and the positions of the glyphs stay as laid out. A consumer that resolves the family names to the bundled
-///         fonts (CanvasNet does when the fonts are registered with its renderer) reproduces the raster output.
+///         <b>Fonts.</b> The text names the math font of DemaConsulting.Fonts first (<see cref="BundledFontFamily"/>, Noto Sans
+///         Math), then
+///         the usual installed math fonts. The glyphs that font lacks come from the standard fallback chain (Liberation,
+///         Noto Sans, and so on), as in the raster output; a consumer that does not have these fonts substitutes its
+///         own, and the positions of the glyphs stay as laid out. A consumer that resolves the family names to the fonts
+///         of DemaConsulting.Fonts (CanvasNet does when the fonts are registered with its renderer) reproduces the raster output.
 ///     </para>
 ///     <para>The class is stateless and safe for concurrent use.</para>
 /// </remarks>
 internal static class MathMlSvgBuilder
 {
-    /// <summary>The family name of the bundled math font (Noto Sans Math), which the equation is laid out with.</summary>
+    /// <summary>The family name of the math font (Noto Sans Math of DemaConsulting.Fonts), which the equation is laid out with.</summary>
     public const string BundledFontFamily = "Noto Sans Math";
 
     /// <summary>The font weight of the text: normal (400); the math font has one weight.</summary>
@@ -47,7 +48,7 @@ internal static class MathMlSvgBuilder
     private const int FirstSupplementaryCodePoint = 0x10000;
 
     /// <summary>
-    ///     The font families written to every <c>text</c>, in order: the bundled math font the equation is laid out with,
+    ///     The font families written to every <c>text</c>, in order: the math font the equation is laid out with,
     ///     then the math fonts that ship with the common systems (STIX Two Math, Cambria Math, Latin Modern Math), then
     ///     the CSS generic family <c>math</c> (which a browser maps to a math font), and last <c>serif</c>.
     /// </summary>
@@ -181,7 +182,7 @@ internal static class MathMlSvgBuilder
 
     /// <summary>
     ///     Decides whether a glyph can be written as the text of its character: the character is known, XML can carry it,
-    ///     and the bundled math font with its fallback chain resolves the character to this very glyph, so any renderer
+    ///     and the math font of DemaConsulting.Fonts with the standard fallback chain resolves the character to this very glyph, so any renderer
     ///     that has these fonts draws the glyph that was laid out.
     /// </summary>
     /// <param name="glyph">The glyph item.</param>

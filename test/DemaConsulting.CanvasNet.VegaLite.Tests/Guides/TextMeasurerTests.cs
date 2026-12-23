@@ -3,6 +3,8 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.VegaLite.Guides;
 using DemaConsulting.CanvasNet.VegaLite.Scenegraph;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.NotoSans;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Tests.Guides;
 
@@ -11,7 +13,7 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Guides;
 /// </summary>
 public class TextMeasurerTests
 {
-    /// <summary>The code points that no bundled font covers, among those of the text with the private-use characters.</summary>
+    /// <summary>The code points that no font of the standard chain covers, among those of the text with the private-use characters.</summary>
     private static readonly int[] MissingCodePoints = [0x4E2D, 0xE000];
 
     /// <summary>The code point that the text without a limit is missing.</summary>
@@ -29,7 +31,7 @@ public class TextMeasurerTests
         // Arrange
         var measurer = new TextMeasurer();
         var font = new TextFont(null, 20);
-        var sans = measurer.Resolve(font).Font;
+        var sans = measurer.ResolveFont(font);
         var covered = new SceneText("mark-text", 0, 0, ["a \u221D b \u226B c"]);
         var uncovered = new SceneText("mark-text", 0, 0, ["a \uE000", "\u4E2D \uE000"]) { FontSize = 20 };
 
@@ -87,9 +89,9 @@ public class TextMeasurerTests
     public void TextMeasurer_Resolve_DefaultUsesBundledFonts()
     {
         // Arrange: the bundled fonts, and families that must map to each of them
-        var sans = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-        var serif = SystemFontCatalog.LoadBundledFallback(serif: true, fixedPitch: false, bold: false, italic: false);
-        var mono = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: true, bold: false, italic: false);
+        var sans = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
+        var serif = FontChain.LoadDefault(serif: true, fixedPitch: false, bold: false, italic: false);
+        var mono = FontChain.LoadDefault(serif: false, fixedPitch: true, bold: false, italic: false);
         string?[] sansFamilies =
         [
             null, string.Empty, "  ", "sans-serif", "system-ui", "Helvetica", "Arial", "Helvetica Neue", "Verdana", "ARIAL",
@@ -108,19 +110,19 @@ public class TextMeasurerTests
             {
                 Assert.Equal(FontSource.Bundled, resolved.Source);
                 Assert.Equal("Liberation Sans", resolved.Family);
-                Assert.Same(sans, resolved.Font);
+                Assert.Same(sans, FontChain.LoadResolved(resolved));
             }
 
             foreach (var resolved in serifFamilies.Select(family => measurer.Resolve(family, null, null)))
             {
                 Assert.Equal((FontSource.Bundled, "Liberation Serif"), (resolved.Source, resolved.Family));
-                Assert.Same(serif, resolved.Font);
+                Assert.Same(serif, FontChain.LoadResolved(resolved));
             }
 
             foreach (var resolved in monoFamilies.Select(family => measurer.Resolve(family, null, null)))
             {
                 Assert.Equal((FontSource.Bundled, "Liberation Mono"), (resolved.Source, resolved.Family));
-                Assert.Same(mono, resolved.Font);
+                Assert.Same(mono, FontChain.LoadResolved(resolved));
             }
         }
     }
@@ -145,14 +147,14 @@ public class TextMeasurerTests
         var boldItalicSerif = measurer.Resolve("serif", "bold", "italic");
 
         // Assert
-        Assert.Same(SystemFontCatalog.LoadBundledFallback(false, false, false, false), regular.Font);
-        Assert.Same(SystemFontCatalog.LoadBundledFallback(false, false, true, false), bold.Font);
-        Assert.Same(bold.Font, heavy.Font);
-        Assert.Same(bold.Font, semi.Font);
-        Assert.Same(regular.Font, medium.Font);
-        Assert.Same(SystemFontCatalog.LoadBundledFallback(false, false, false, true), italic.Font);
-        Assert.Same(italic.Font, oblique.Font);
-        Assert.Same(SystemFontCatalog.LoadBundledFallback(true, false, true, true), boldItalicSerif.Font);
+        Assert.Same(FontChain.LoadDefault(false, false, false, false), FontChain.LoadResolved(regular));
+        Assert.Same(FontChain.LoadDefault(false, false, true, false), FontChain.LoadResolved(bold));
+        Assert.Same(FontChain.LoadResolved(bold), FontChain.LoadResolved(heavy));
+        Assert.Same(FontChain.LoadResolved(bold), FontChain.LoadResolved(semi));
+        Assert.Same(FontChain.LoadResolved(regular), FontChain.LoadResolved(medium));
+        Assert.Same(FontChain.LoadDefault(false, false, false, true), FontChain.LoadResolved(italic));
+        Assert.Same(FontChain.LoadResolved(italic), FontChain.LoadResolved(oblique));
+        Assert.Same(FontChain.LoadDefault(true, false, true, true), FontChain.LoadResolved(boldItalicSerif));
         Assert.Equal((true, true), (boldItalicSerif.Bold, boldItalicSerif.Italic));
         Assert.True(TextMeasurer.IsBold("bolder"));
         Assert.False(TextMeasurer.IsBold("lighter"));
@@ -170,30 +172,30 @@ public class TextMeasurerTests
         // Arrange: a family that is installed on this machine, if any. The families the measurer maps itself are excluded (it
         // owns that list, which also holds names such as "Helvetica Neue" that macOS installs), as are names that a CSS family
         // list cannot carry unchanged and faces that cannot be loaded as fonts (the host may install formats the loader rejects).
-        var installed = SystemFontCatalog.Fonts.FirstOrDefault(f =>
-            !string.IsNullOrWhiteSpace(f.FamilyName)
-            && !TextMeasurer.IsMappedFamily(f.FamilyName)
-            && GenericFontFamilies.SplitFamilyList(f.FamilyName).SequenceEqual([f.FamilyName])
-            && CanLoad(f.FilePath, f.FaceIndex));
-        var bundledSans = SystemFontCatalog.LoadBundledFallback(false, false, false, false);
+        var installed = SystemFontCatalog.Faces.FirstOrDefault(f =>
+            !string.IsNullOrWhiteSpace(f.Family)
+            && !TextMeasurer.IsMappedFamily(f.Family)
+            && GenericFontFamilies.SplitFamilyList(f.Family).SequenceEqual([f.Family])
+            && CanLoad(f));
+        var bundledSans = FontChain.LoadDefault(false, false, false, false);
 
-        // Act / Assert: without options, a family that does not exist resolves to the bundled sans-serif font
-        Assert.Same(bundledSans, new TextMeasurer().Resolve("Surely Not Installed Family", null, null).Font);
-        Assert.Same(bundledSans, new TextMeasurer(new VegaLiteFontOptions { UseSystemFonts = true }).Resolve("Surely Not Installed Family", null, null).Font);
+        // Act / Assert: without options, a family that does not exist resolves to the sans-serif font of the standard chain
+        Assert.Same(bundledSans, new TextMeasurer().ResolveFont("Surely Not Installed Family", null, null));
+        Assert.Same(bundledSans, new TextMeasurer(new VegaLiteFontOptions { UseSystemFonts = true }).ResolveFont("Surely Not Installed Family", null, null));
 
-        if (installed.FamilyName is null)
+        if (installed is null)
         {
             Assert.Skip("No font that the measurer does not map itself is installed on this machine.");
         }
 
         // Assert: the installed family is ignored by default and by an explicit UseSystemFonts = false
-        var ignored = new TextMeasurer(new VegaLiteFontOptions { UseSystemFonts = false }).Resolve(installed.FamilyName, null, null);
+        var ignored = new TextMeasurer(new VegaLiteFontOptions { UseSystemFonts = false }).Resolve(installed.Family, null, null);
         Assert.Equal(FontSource.Bundled, ignored.Source);
-        Assert.Same(bundledSans, ignored.Font);
-        Assert.Same(bundledSans, new TextMeasurer().Resolve(installed.FamilyName, null, null).Font);
+        Assert.Same(bundledSans, FontChain.LoadResolved(ignored));
+        Assert.Same(bundledSans, new TextMeasurer().ResolveFont(installed.Family, null, null));
 
         // Assert: with UseSystemFonts the same family is loaded from the host (case-insensitive), and a missing first family falls through
-        var installedFamily = installed.FamilyName;
+        var installedFamily = installed.Family;
         var used = new TextMeasurer(new VegaLiteFontOptions { UseSystemFonts = true }).Resolve(installedFamily.ToUpperInvariant(), null, null);
         var fallthrough = new TextMeasurer(new VegaLiteFontOptions { UseSystemFonts = true }).Resolve("Surely Not Installed, '" + installedFamily + "'", null, null);
         Assert.Equal(FontSource.System, used.Source);
@@ -207,25 +209,19 @@ public class TextMeasurerTests
     [Fact]
     public void TextMeasurer_Resolve_AdditionalDirectoryFontIsFoundByFamilyName()
     {
-        // Arrange: a font file in a temporary directory (one of the bundled Noto fonts, whose family no generic name maps to),
-        // next to a file that is not a font
+        // Arrange: the Noto Sans font file in a temporary directory (a family that no generic name maps to), next to a file that
+        // is not a font
         var folder = Path.Join(Path.GetTempPath(), "vegalite-fonts-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
-            using (var resource = typeof(Surface).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoSans-Regular.ttf"))
-            {
-                Assert.NotNull(resource);
-                using var file = File.Create(Path.Join(folder, "NotoSans-Regular.ttf"));
-                resource.CopyTo(file);
-            }
-
+            File.WriteAllBytes(Path.Join(folder, "NotoSans-Regular.ttf"), NotoSansFonts.Regular.ReadAllBytes());
             File.WriteAllText(Path.Join(folder, "broken.ttf"), "this is not a font");
             File.WriteAllText(Path.Join(folder, "notes.txt"), "ignored");
-            var family = TrueTypeFont.Load(Path.Join(folder, "NotoSans-Regular.ttf")).GetNameInfo().FamilyName;
+            var family = NotoSansFonts.Regular.Family;
             Assert.NotNull(family);
             var options = new VegaLiteFontOptions { AdditionalDirectories = [Path.Join(folder, "missing"), folder] };
-            var bundledSans = SystemFontCatalog.LoadBundledFallback(false, false, false, false);
+            var bundledSans = FontChain.LoadDefault(false, false, false, false);
 
             // Act
             var measurer = new TextMeasurer(options);
@@ -241,10 +237,12 @@ public class TextMeasurerTests
             Assert.Equal(FontSource.AdditionalDirectory, upper.Source);
             Assert.Equal(FontSource.AdditionalDirectory, listed.Source);
 
-            // Assert: generic families never come from the directories, and without the option the family is not found
+            // Assert: generic families never come from the directories, and without the option the family is the one of the
+            // standard chain (it has the real Noto Sans), not the fallback sans-serif font
             Assert.Equal(FontSource.Bundled, generic.Source);
-            Assert.Equal(FontSource.Bundled, without.Source);
-            Assert.Same(bundledSans, without.Font);
+            Assert.Equal((FontSource.Bundled, family), (without.Source, without.Family));
+            Assert.Same(FontChain.Load(NotoSansFonts.Regular), FontChain.LoadResolved(without));
+            Assert.NotSame(bundledSans, FontChain.LoadResolved(without));
 
             // Assert: the directory font measures differently from the fallback, so the option really changes the layout
             var text = "Quarterly report";
@@ -260,7 +258,7 @@ public class TextMeasurerTests
     }
 
     /// <summary>
-    ///     Validates that the additional directories are scanned by the core scanner: recursively, to any depth (the
+    ///     Validates that the additional directories are scanned by the scanner of DemaConsulting.Fonts: recursively, to any depth (the
     ///     earlier scan stopped at a depth of 4), and with the files that are not fonts ignored.
     /// </summary>
     [Fact]
@@ -272,15 +270,9 @@ public class TextMeasurerTests
         Directory.CreateDirectory(deep);
         try
         {
-            using (var resource = typeof(Surface).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoSans-Regular.ttf"))
-            {
-                Assert.NotNull(resource);
-                using var file = File.Create(Path.Join(deep, "NotoSans-Regular.ttf"));
-                resource.CopyTo(file);
-            }
-
+            File.WriteAllBytes(Path.Join(deep, "NotoSans-Regular.ttf"), NotoSansFonts.Regular.ReadAllBytes());
             File.WriteAllText(Path.Join(deep, "notes.txt"), "ignored");
-            var family = TrueTypeFont.Load(Path.Join(deep, "NotoSans-Regular.ttf")).GetNameInfo().FamilyName;
+            var family = NotoSansFonts.Regular.Family;
             Assert.NotNull(family);
 
             // Act
@@ -299,14 +291,13 @@ public class TextMeasurerTests
     /// <summary>
     ///     Determines whether a face of an installed font file can be loaded.
     /// </summary>
-    /// <param name="path">The file.</param>
-    /// <param name="faceIndex">The face index.</param>
+    /// <param name="face">The face.</param>
     /// <returns>True when the face loads.</returns>
-    private static bool CanLoad(string path, int faceIndex)
+    private static bool CanLoad(FontFace face)
     {
         try
         {
-            return TrueTypeFont.Load(path, faceIndex) is not null;
+            return FontChain.Load(face) is not null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
             or NotSupportedException or OverflowException or FormatException or InvalidOperationException)
@@ -324,7 +315,7 @@ public class TextMeasurerTests
         // Arrange
         var measurer = new TextMeasurer();
         var sans = new TextFont("sans-serif", 10);
-        var bundled = SystemFontCatalog.LoadBundledFallback(false, false, false, false);
+        var bundled = FontChain.LoadDefault(false, false, false, false);
 
         // Act / Assert: lines split at line feeds, carriage returns and both
         Assert.Equal(["a", "b", "c", "d"], TextMeasurer.SplitLines("a\nb\r\nc\rd"));

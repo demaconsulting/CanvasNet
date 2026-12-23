@@ -3,7 +3,7 @@
 #
 # These requirements describe the design-level behavior of the LabelBuilder unit of the Rendering subsystem
 # (internal namespace DemaConsulting.CanvasNet.Mermaid.Rendering): the label text of Mermaid's createText - plain
-# and markdown strings, HTML labels, and SVG labels - laid out and measured with the bundled fonts, and the test for a
+# and markdown strings, HTML labels, and SVG labels - laid out and measured with the standard fonts, and the test for a
 # Font Awesome icon in a label.
 # See docs/verification/canvas-net-mermaid/rendering/label-builder.md for the test-evidence mapping.
 
@@ -86,13 +86,14 @@ sections:
 
               - id: CanvasNetMermaid-Rendering-LabelBuilder-MissingGlyphs
                 title: >-
-                  The LabelBuilder unit shall report a character that no bundled font can draw once for the label,
-                  located at the element the label belongs to.
+                  The LabelBuilder unit shall report a character that no font of the standard chain can draw once for
+                  the label, located at the element the label belongs to.
                 justification: |
-                  Only the bundled fonts are used, so a character they lack is drawn differently from a browser and
+                  Only the standard fonts are used, so a character they lack is drawn differently from a browser and
                   the user must be told.
                 tests:
                   - LabelBuilder_Build_MissingGlyph_ReportsOnce
+                  - LabelBuilder_Face_NotoSansAndEmoji_UseTheStandardChain
 
               - id: CanvasNetMermaid-Rendering-LabelBuilder-LabelImages
                 title: >-

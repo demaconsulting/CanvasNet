@@ -44,7 +44,7 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 ///     <para>
 ///         <b>Labels.</b> A label is a <c>text</c> element at the position, size (14 pixels), and color of the label of the
 ///         sheet of pixels, cut to the width of the cell by the same rule, centered with <c>text-anchor="middle"</c>, in the
-///         font family chain the diagram producers write (the bundled Liberation Sans, then Arial, Helvetica, and
+///         font family chain the diagram producers write (the Liberation Sans of DemaConsulting.Fonts, then Arial, Helvetica, and
 ///         <c>sans-serif</c>); the SVG writer escapes it, and a character XML cannot carry is replaced by U+FFFD. Every cell
 ///         also has the full label as the <c>title</c> of its group or picture, so a label that was cut stays readable.
 ///     </para>
@@ -78,7 +78,7 @@ public static partial class MontageBuilder
     private const int SpliceOverheadDepth = 3;
 
     /// <summary>
-    ///     The font families of a label: the bundled Liberation Sans, then the fonts with its metrics that ship with the
+    ///     The font families of a label: the Liberation Sans of DemaConsulting.Fonts, then the fonts with its metrics that ship with the
     ///     common systems, as the producers of diagrams write their sans-serif text.
     /// </summary>
     internal static readonly IReadOnlyList<string> LabelFamilies = ["Liberation Sans", "Arial", "Helvetica", "sans-serif"];

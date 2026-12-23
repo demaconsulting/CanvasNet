@@ -7,6 +7,7 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Tests.Scenegraph;
 
@@ -30,7 +31,7 @@ public class SceneSvgBuilderTests
     /// <summary>A transparent paint.</summary>
     private static readonly Rgba32 Transparent = new(0, 0, 0, 0);
 
-    /// <summary>The font resolver of the tests, which resolves to the bundled fonts as the diagrams do.</summary>
+    /// <summary>The font resolver of the tests, which resolves to the fonts of DemaConsulting.Fonts as the diagrams do.</summary>
     private static readonly FontResolver Fonts = ScenePainter.CreateFontResolver();
 
     /// <summary>
@@ -133,7 +134,7 @@ public class SceneSvgBuilderTests
     private static float Advance(SceneTextRun run)
     {
         var face = Fonts.Resolve(run.Font.Family, run.Font.Bold, run.Font.Italic, out _);
-        return TextRenderer.MeasureText(run.Text, face.Font, (float)run.Font.Size).Width;
+        return TextRenderer.MeasureText(run.Text, FontChain.LoadResolved(face), (float)run.Font.Size).Width;
     }
 
     /// <summary>
@@ -470,7 +471,7 @@ public class SceneSvgBuilderTests
     }
 
     /// <summary>
-    ///     Validates the font-family chain of each bundled face as written: the bundled Liberation family first, the usual
+    ///     Validates the font-family chain of each face as written: the Liberation family (or Noto Sans) first, the usual
     ///     installed equivalents, and a CSS generic family last, for the sans-serif, serif, and monospace faces, for the
     ///     font stack Mermaid uses by default, and for the generic names.
     /// </summary>
@@ -487,6 +488,7 @@ public class SceneSvgBuilderTests
             "Times New Roman",
             "monospace",
             "Courier New",
+            "Noto Sans",
         };
         var scene = SceneOf([.. families.Select((family, i) => Line(0, 20 + i, SceneTextAnchor.Start, new SceneTextRun("x", new SceneFont(family, 12, false, false), Black)))]);
 
@@ -503,6 +505,7 @@ public class SceneSvgBuilderTests
         Assert.Equal(SvgSceneFonts.Serif, chains[4]);
         Assert.Equal(SvgSceneFonts.Monospace, chains[5]);
         Assert.Equal(SvgSceneFonts.Monospace, chains[6]);
+        Assert.Equal(SvgSceneFonts.NotoSans, chains[7]);
         Assert.Contains("font-family=\"'Liberation Sans', Arial, Helvetica, sans-serif\"", written, StringComparison.Ordinal);
         Assert.Contains("font-family=\"'Liberation Serif', 'Times New Roman', Times, serif\"", written, StringComparison.Ordinal);
         Assert.Contains("font-family=\"'Liberation Mono', 'Courier New', Courier, monospace\"", written, StringComparison.Ordinal);
@@ -822,7 +825,7 @@ public class SceneSvgBuilderTests
             canceled.Token));
     }
 
-    /// <summary>The font-family chains of the three bundled faces, as the tests expect them.</summary>
+    /// <summary>The font-family chains of the faces, as the tests expect them.</summary>
     private static class SvgSceneFonts
     {
         /// <summary>The sans-serif chain.</summary>
@@ -833,5 +836,8 @@ public class SceneSvgBuilderTests
 
         /// <summary>The monospace chain.</summary>
         public static readonly string[] Monospace = ["Liberation Mono", "Courier New", "Courier", "monospace"];
+
+        /// <summary>The chain of a family list that names Noto Sans (which resolves to the real Noto Sans).</summary>
+        public static readonly string[] NotoSans = ["Noto Sans", "Liberation Sans", "Arial", "Helvetica", "sans-serif"];
     }
 }

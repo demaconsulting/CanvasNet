@@ -22,7 +22,7 @@ namespace DemaConsulting.CanvasNet.Mermaid;
 ///         afresh at the size <see cref="ImageSourceRequest.SizeFor(int, int, bool)"/> gives (each side at most
 ///         <see cref="DemaConsulting.CanvasNet.Canvas.Surface.MaxDimension"/>, the diagram scaled uniformly to fit and
 ///         centered), so it is as sharp as the placement allows, on a transparent background (as Mermaid's SVG). Rendering
-///         is deterministic: only the bundled fonts are used.
+///         is deterministic: only the fonts of DemaConsulting.Fonts are used.
 ///     </para>
 ///     <para>
 ///         <b>Notes.</b> Warnings are returned as <see cref="ImageSourceResult.Diagnostics"/> with the source <c>mermaid</c>,

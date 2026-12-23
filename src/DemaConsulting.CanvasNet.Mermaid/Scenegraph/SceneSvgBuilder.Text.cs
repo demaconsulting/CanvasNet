@@ -3,6 +3,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 
@@ -37,7 +38,7 @@ internal sealed partial class SceneSvgBuilder
             }
 
             var face = _fonts.Resolve(run.Font.Family, run.Font.Bold, run.Font.Italic, out _);
-            var metrics = TextRenderer.MeasureText(run.Text, face.Font, size);
+            var metrics = TextRenderer.MeasureText(run.Text, FontChain.LoadResolved(face), size);
             runs.Add((run, face, size, metrics.Width));
             total += metrics.Width;
             ascent = Math.Max(ascent, metrics.Ascent);

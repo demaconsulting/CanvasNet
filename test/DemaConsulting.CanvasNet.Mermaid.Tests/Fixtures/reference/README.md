@@ -56,7 +56,7 @@ need more:
 ## Exclusions
 
 - `38-unicode`: Liberation Sans has no CJK glyphs. Chrome draws `日本語` with a system font, so the golden would depend
-  on the machine. CanvasNet uses its bundled fallback and warns `mermaid-text-missing-glyph`. On the generating
+  on the machine. CanvasNet uses the standard fallback chain and warns `mermaid-text-missing-glyph`. On the generating
   machine the node is 12 px wider in Chrome.
 
 ## Regenerating

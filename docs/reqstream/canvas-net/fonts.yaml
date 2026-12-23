@@ -6,7 +6,10 @@
 # codepoints to glyph indices, extracting glyph outlines as DemaConsulting.CanvasNet.Geometry.Path
 # geometry, and reporting metrics/advance widths/kerning (the TrueTypeFont unit). It also covers
 # decoding CFF/OpenType (glyf-free, Type 2 charstring) outline data, and loading an individual face
-# out of a TrueType Collection (ttcf) container. Each requirement here links down to the unit
+# out of a TrueType Collection (ttcf) container. Font data and font selection come from the
+# DemaConsulting.Fonts Shared Package; the subsystem bridges to it with the FontFaceCache unit (the
+# bounded cache of parsed fonts) and the FontChain unit (the standard fallback chain, the default
+# fonts, the resolver, and the glyph fallback). Each requirement here links down to the unit
 # requirements that implement it.
 
 sections:
@@ -165,26 +168,19 @@ sections:
               - TrueTypeFont_RealTtcContainer_FaceZero_RendersGlyfGlyphOutlineAsVisibleInk
               - CanvasNet_SystemIntegration_LoadFaceFromTtcContainerByIndex_ReturnsExpectedFace
 
-          - id: CanvasNet-Fonts-NameStyleMetadata
+          - id: CanvasNet-Fonts-StyleMetadata
             title: >-
-              The Fonts subsystem shall expose each loaded font's name-table strings (family,
-              subfamily, full name, PostScript name) and derived bold/italic/fixed-pitch style
-              metadata, applying documented OpenType platform-preference and table-fallback
-              rules, and tolerating absent or malformed optional tables without throwing.
+              The Fonts subsystem shall expose each loaded font's derived bold/italic/fixed-pitch
+              style metadata, applying documented OpenType table-fallback rules and tolerating
+              absent or malformed optional tables without throwing.
             justification: |
-              Callers selecting or labeling a loaded font (for example choosing a system fallback
-              font, or displaying a font picker) need its human-readable name and basic style
-              classification, resolved consistently from whichever name/style tables a real-world
-              font actually supplies, without the caller re-implementing OpenType's own
-              platform-preference and table-fallback rules itself.
+              Callers selecting or classifying a loaded font (for example choosing the fallback
+              candidates of a font that was parsed by the caller) need its basic style
+              classification, resolved consistently from whichever style tables a real-world font
+              actually supplies, without the caller re-implementing OpenType's own table-fallback
+              rules itself. The family and style names of a font come from the FontFace of
+              DemaConsulting.Fonts, not from this subsystem.
             children:
-              - CanvasNet-Fonts-TrueTypeFont-GetNameInfoResolvesTypographicNames
-              - CanvasNet-Fonts-TrueTypeFont-GetNameInfoFallsBackToStandardNames
-              - CanvasNet-Fonts-TrueTypeFont-GetNameInfoPlatformPreference
-              - CanvasNet-Fonts-TrueTypeFont-GetNameInfoMacintoshFallback
-              - CanvasNet-Fonts-TrueTypeFont-GetNameInfoMissingRecordTolerant
-              - CanvasNet-Fonts-TrueTypeFont-GetNameInfoNoNameTableTolerant
-              - CanvasNet-Fonts-TrueTypeFont-GetNameInfoMalformedRecordTolerant
               - CanvasNet-Fonts-TrueTypeFont-StyleFromOs2FsSelection
               - CanvasNet-Fonts-TrueTypeFont-StyleFromOs2WeightClass
               - CanvasNet-Fonts-TrueTypeFont-StyleFromPostItalicAngle
@@ -192,9 +188,9 @@ sections:
               - CanvasNet-Fonts-TrueTypeFont-IsFixedPitchFromPostTable
               - CanvasNet-Fonts-TrueTypeFont-IsFixedPitchAbsentPostTableTolerant
             tests:
-              - TrueTypeFont_RealOpenSansFont_ExposesExpectedNameAndStyleMetadata
-              - TrueTypeFont_RealSourceSans3OtfFont_ExposesExpectedNameAndStyleMetadata
-              - TrueTypeFont_RealTtcContainer_BothFaces_ExposeExpectedNameAndStyleMetadataIndependently
+              - TrueTypeFont_RealOpenSansFont_ExposesExpectedStyleMetadata
+              - TrueTypeFont_RealSourceSans3OtfFont_ExposesExpectedStyleMetadata
+              - TrueTypeFont_RealTtcContainer_BothFaces_ExposeExpectedStyleMetadataIndependently
 
           - id: CanvasNet-Fonts-Type1OutlineDecoding
             title: >-
@@ -218,86 +214,82 @@ sections:
               - TrueTypeFont_Load_StandalonePfbFile_AutoDetectsAndRoundTrips
               - TrueTypeFont_Load_StandalonePfaFile_AutoDetectsAndRoundTrips
 
-          - id: CanvasNet-Fonts-SystemFontDiscovery
+          - id: CanvasNet-Fonts-FaceLoading
             title: >-
-              The Fonts subsystem shall provide directory-scan-only discovery of fonts installed
-              on the host operating system, best-effort family-name/style matching against that
-              catalog, and a bundled, always-available Liberation Sans/Serif/Mono last-resort
-              fallback font (the SystemFontCatalog unit), for use by a caller (today,
-              DemaConsulting.CanvasNet.Pdf's PdfDocument) substituting a non-embedded font.
+              The Fonts subsystem shall load the same usable font for equal font faces of
+              DemaConsulting.Fonts (the always-available Liberation and Noto fonts, and the faces
+              that a resolver finds in additional directories or, when a caller opts in, among the
+              installed fonts), keep the number of parsed fonts it retains below a fixed upper
+              bound however many distinct faces are requested, from any number of threads, and not
+              remember a face that failed to read.
             justification: |
-              A caller resolving a document's non-embedded font needs to know what fonts are
-              actually installed on the host machine, a best-effort way to match a requested
-              family/style against them, and a deterministic last resort when nothing matches -
-              all format-agnostic capabilities that belong in the Fonts subsystem alongside
-              TrueTypeFont, not duplicated per document-format consumer.
+              CanvasNet embeds no font; its font data comes from the DemaConsulting.Fonts packages as
+              faces. Every text path needs the usable font of a face, many times and from several
+              threads, and the faces can be as many as an untrusted document or the installed fonts
+              name, so the library must share fonts between equal faces and hold only a bounded
+              number of them, instead of the unbounded per-purpose caches the code had before. The
+              public entry point is TrueTypeFont.Load(FontFace); the cache behind it, its capacity,
+              and its eviction order are described in the design.
             children:
-              - CanvasNet-Fonts-SystemFontCatalog-DirectoryScanDiscovery
-              - CanvasNet-Fonts-SystemFontCatalog-HeaderOnlyScan
-              - CanvasNet-Fonts-SystemFontCatalog-LazyProcessLifetimeCache
-              - CanvasNet-Fonts-SystemFontCatalog-ToleratesMissingOrUnparseable
-              - CanvasNet-Fonts-SystemFontCatalog-FindBestMatchExactFamily
-              - CanvasNet-Fonts-SystemFontCatalog-FindBestMatchGenericBucket
-              - CanvasNet-Fonts-SystemFontCatalog-FindBestMatchNoMatch
-              - CanvasNet-Fonts-SystemFontCatalog-FindInFamily
-              - CanvasNet-Fonts-SystemFontCatalog-LoadCache
-              - CanvasNet-Fonts-SystemFontCatalog-LoadBundledFallback
-              - CanvasNet-Fonts-SystemFontCatalog-LoadBundledFallbackMissingResourceGuard
-              - CanvasNet-Fonts-FontDirectoryScanner-HeaderOnlyDiscovery
-              - CanvasNet-Fonts-FontDirectoryScanner-DeterministicOrder
-              - CanvasNet-Fonts-FontDirectoryScanner-BoundedScan
-              - CanvasNet-Fonts-FontDirectoryScanner-LinkPolicy
-              - CanvasNet-Fonts-FontDirectoryScanner-ToleratesUnusableInput
-              - CanvasNet-Fonts-FontDirectoryScanner-Cancellation
+              - CanvasNet-Fonts-TrueTypeFont-LoadFontFace
+              - CanvasNet-Fonts-FontFaceCache-Bounded
+              - CanvasNet-Fonts-FontFaceCache-LeastRecentlyUsed
+              - CanvasNet-Fonts-FontFaceCache-SharedInstance
+              - CanvasNet-Fonts-FontFaceCache-FailedParseNotCached
+              - CanvasNet-Fonts-FontFaceCache-ParseOnce
+              - CanvasNet-Fonts-FontFaceCache-FaceOfFont
+              - CanvasNet-Fonts-FontFaceCache-ArgumentValidation
             tests:
-              - SystemFontCatalog_RealFilesystem_ScanKnownOsDirectories_DiscoversFontsOrIsGracefullyEmpty
+              - CanvasNet_SystemIntegration_LoadFontFace_ReturnsSharedUsableFont
 
           - id: CanvasNet-Fonts-FontResolution
             title: >-
-              The Fonts subsystem shall resolve a CSS font-family list, a bold flag and an italic
-              flag to a loaded font without ever failing (the bundled Liberation Sans being the
-              last resort): a CSS generic family keyword, and optionally a well-known family
-              name, maps to the bundled Liberation font of its design, any other family is looked
-              up by exact name in caller-supplied font directories, then optionally in the
-              installed fonts, then among the bundled family names, and the reason for a fallback
-              is reported (the FontResolver and GenericFontFamilies units).
+              The Fonts subsystem shall give a usable font for any CSS font-family list, bold flag,
+              and italic flag, without failing: the default Liberation font of a design and style, a
+              resolver that, with its default options, maps a CSS generic family to the Liberation
+              font of its design and finds other families only among the fonts of the standard
+              fallback sequence (any installed font or additional directory being an explicit
+              opt-in of the caller), and the default font of the same weight and style in place of
+              a resolved font that cannot be read (the resolution policy itself is that of the
+              DemaConsulting.Fonts Shared Package).
             justification: |
               Every consumer that draws text from a CSS-style font specification (SVG, Vega-Lite,
-              OpenSCAD) needs the same fallback policy; keeping it in the Fonts subsystem next to
-              the scanner, the catalog and the bundled fonts avoids one divergent copy per
+              OpenSCAD) needs the same fallback policy over the same fonts and a usable font even when
+              no family can be met; keeping it in the Fonts subsystem avoids one divergent copy per
               consumer.
             children:
-              - CanvasNet-Fonts-GenericFontFamilies-Classification
-              - CanvasNet-Fonts-GenericFontFamilies-SplitFamilyList
-              - CanvasNet-Fonts-FontResolver-DefaultAndGeneric
-              - CanvasNet-Fonts-FontResolver-LookupOrder
-              - CanvasNet-Fonts-FontResolver-FailureReporting
-              - CanvasNet-Fonts-FontResolver-AdditionalDirectoryScan
-              - CanvasNet-Fonts-FontResolver-Options
+              - CanvasNet-Fonts-FontChain-StandardChain
+              - CanvasNet-Fonts-FontChain-LoadDefault
+              - CanvasNet-Fonts-FontChain-LoadResolved
+              - CanvasNet-Fonts-FontChain-CreateResolver
+              - CanvasNet-Fonts-FontChain-InstalledFonts
             tests:
-              - FontResolver_Resolve_NamedFamily_SearchesDirectoriesThenSystemThenBundledNames
+              - CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsChainFontsAndFailureReason
 
           - id: CanvasNet-Fonts-GlyphFallback
             title: >-
-              The Fonts subsystem shall provide a deterministic, machine-independent per-character
-              glyph fallback for a character that a chosen font has no glyph for: the character is
-              looked up, in order, in the bundled Noto Sans, Noto Sans Math, and Noto Sans Symbols 2
-              fonts (loaded only on the first miss), a character no bundled font covers keeps the
-              chosen font's missing glyph, and the characters of a text that are still missing can
-              be listed so that a caller can report them (the GlyphFallback unit).
+              Text that the chosen font lacks shall draw with a font that has the glyph,
+              deterministically, in the same order on every machine: each character the chosen font
+              has no glyph for is taken, in order, from the Liberation, Noto Sans, Noto Sans Math,
+              Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji fonts that cover it, a character
+              no font covers keeps the chosen font's missing glyph, white space and invisible
+              characters never fall back, and the characters of a text that are still missing can be
+              listed so that a caller can report them.
             justification: |
-              Mathematical operators, arrows, and symbols are absent from the bundled Liberation
-              fonts; without a fallback they are drawn as missing-glyph boxes with no diagnostic.
-              The bundled Noto fonts are already part of the package, so the fallback adds nothing
-              to its size, and using only them keeps every output reproducible on every machine.
+              Mathematical operators, arrows, symbols, and emoji are absent from the Liberation fonts;
+              without a fallback they are drawn as missing-glyph boxes with no diagnostic. The font
+              data packages are references of the library and using only them keeps every output
+              reproducible on every machine.
             children:
-              - CanvasNet-Fonts-GlyphFallback-Resolve
-              - CanvasNet-Fonts-GlyphFallback-NeedsGlyph
-              - CanvasNet-Fonts-GlyphFallback-IsIgnorable
-              - CanvasNet-Fonts-GlyphFallback-BundledFonts
-              - CanvasNet-Fonts-GlyphFallback-FindMissing
+              - CanvasNet-Fonts-FontChain-ResolvePrimary
+              - CanvasNet-Fonts-FontChain-ResolveFallback
+              - CanvasNet-Fonts-FontChain-ResolveUncovered
+              - CanvasNet-Fonts-FontChain-ResolveInvisible
+              - CanvasNet-Fonts-FontChain-ResolveCandidates
+              - CanvasNet-Fonts-FontChain-FindMissing
+              - CanvasNet-Fonts-FontChain-ArgumentValidation
             tests:
-              - GlyphFallback_Resolve_CharacterMissingInPrimary_UsesNotoSansMath
+              - FontChain_Resolve_LiberationPrimaryAndEmoji_ResolvesToNotoEmoji
 
           - id: CanvasNet-Fonts-MathTable
             title: >-
@@ -308,7 +300,7 @@ sections:
               without the table without throwing, and loading a font whose table is malformed as
               before while rejecting the table itself with InvalidDataException when it is read.
             justification: |
-              MathML layout needs the math data of a math font (the bundled Noto Sans Math); the
+              MathML layout needs the math data of a math font (Noto Sans Math from DemaConsulting.Fonts); the
               Fonts subsystem already owns SFNT parsing and the loaded font's data, so it reads the
               table once instead of each consumer re-parsing the font, and it must not let a broken
               math table make an otherwise usable font fail to load.

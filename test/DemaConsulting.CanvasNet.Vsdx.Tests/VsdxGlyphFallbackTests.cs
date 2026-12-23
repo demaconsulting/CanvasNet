@@ -137,7 +137,7 @@ public class VsdxGlyphFallbackTests
         Assert.Null(VsdxDocument.ResolveGlyphFallbackFont(0x10FFFF, false, false));
     }
 
-    /// <summary>A math sign that no installed font may cover is always found, at the latest in the bundled Noto chain.</summary>
+    /// <summary>A math sign that no installed font may cover is always found, at the latest in the standard chain of DemaConsulting.Fonts.</summary>
     [Fact]
     public void GlyphFallback_DefaultResolver_MathSignIsAlwaysCoveredByTheBundledChain()
     {

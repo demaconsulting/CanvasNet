@@ -11,7 +11,8 @@
 // out; at least one is needed). mermaid-cli's renderMermaid draws the SVG (what "mmdc -o x.svg" writes); the SVG is
 // then shown at its natural size (times --scale) in a page with the same fonts, which gives the picture and the
 // layout. The style sheet liberation.css (next to this script) is added to every page before Mermaid draws, so that
-// the browser measures and draws text with the Liberation Sans faces that CanvasNet bundles.
+// the browser measures and draws text with the Liberation Sans faces of DemaConsulting.Fonts (the files of
+// tools/visual-diff/fonts; see "The Font Files" in the README).
 //
 // The layout file holds, in the coordinates of the SVG's view box (rounded to 0.001):
 //   - viewBox: [x, y, width, height];

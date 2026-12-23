@@ -22,7 +22,7 @@ The expectations are stated in the tests as values worked out from Mermaid's doc
 against the pinned Mermaid release: the counts and participant types of a known text, the location of a database
 error, the codes and lines of the reports, and the participants of the scene of every fixture. The scenarios use no
 mocking or stubbing: the preprocessor, the detector, the configuration resolver, the style sheet, the text utilities,
-and the bundled fonts are real. The subsystem is internal, so its tests reach the model and the scene through the
+and the standard fonts are real. The subsystem is internal, so its tests reach the model and the scene through the
 test assembly's `InternalsVisibleTo` access (the helpers `SequenceFacts` and `SceneQuery`).
 
 ### Test Environment
@@ -31,7 +31,7 @@ test assembly's `InternalsVisibleTo` access (the helpers `SequenceFacts` and `Sc
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
 - **Fixtures**: The original diagrams in `test/DemaConsulting.CanvasNet.Mermaid.Tests/Fixtures/sequence/*.mmd`
-- **Fonts**: The bundled fonts for the scenarios that measure or lay out
+- **Fonts**: The standard fonts for the scenarios that measure or lay out
 - **Isolation**: Each test opens its own document; the fixtures are only read
 
 ### Acceptance Criteria

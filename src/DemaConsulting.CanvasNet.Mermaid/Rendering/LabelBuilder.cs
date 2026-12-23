@@ -5,6 +5,7 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 using DemaConsulting.CanvasNet.Mermaid.Syntax;
 using DemaConsulting.CanvasNet.Rendering;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Rendering;
 
@@ -214,8 +215,8 @@ internal sealed record LabelLayout(bool IsHtml, SceneRect Box, IReadOnlyList<Lab
 ///         first baseline to the rounded descent below the last.
 ///     </para>
 ///     <para>
-///         <b>Fonts.</b> Text is measured with the faces of the call's <see cref="FontResolver"/> (the bundled fonts),
-///         which the painter draws with too. A character no bundled font has is reported as
+///         <b>Fonts.</b> Text is measured with the faces of the call's <see cref="FontResolver"/> (the standard chain of
+///         DemaConsulting.Fonts), which the painter draws with too. A character no font of the chain has is reported as
 ///         <see cref="MermaidDiagnosticCodes.TextMissingGlyph"/>, once per label.
 ///     </para>
 ///     <para>
@@ -350,7 +351,8 @@ internal sealed partial class LabelBuilder
         var key = (family, bold, italic);
         if (!_faces.TryGetValue(key, out var face))
         {
-            face = _fonts.Resolve(family, bold, italic, out _).Font;
+            var resolved = _fonts.Resolve(family, bold, italic, out _);
+            face = FontChain.LoadResolved(resolved);
             _faces[key] = face;
         }
 
@@ -389,7 +391,7 @@ internal sealed partial class LabelBuilder
     }
 
     /// <summary>
-    ///     Reports the characters of a label that no bundled font has.
+    ///     Reports the characters of a label that no font of the standard fallback chain has.
     /// </summary>
     /// <param name="lines">The lines of the label.</param>
     /// <param name="location">The location of the element.</param>
@@ -403,7 +405,7 @@ internal sealed partial class LabelBuilder
         var missing = new SortedSet<int>();
         foreach (var run in lines.SelectMany(line => line.Runs))
         {
-            missing.UnionWith(GlyphFallback.FindMissing(Face(run.Font.Family, run.Font.Bold, run.Font.Italic), run.Text));
+            missing.UnionWith(FontChain.FindMissing(Face(run.Font.Family, run.Font.Bold, run.Font.Italic), run.Text));
         }
 
         if (missing.Count == 0)
@@ -415,8 +417,8 @@ internal sealed partial class LabelBuilder
         var more = missing.Count > MaxReportedGlyphs ? ", ..." : string.Empty;
         _sink.Warn(
             MermaidDiagnosticCodes.TextMissingGlyph,
-            $"no bundled font has a glyph for {list}{more}; the font's missing-glyph box is drawn instead.",
+            $"no font of the standard fallback chain has a glyph for {list}{more}; the font's missing-glyph box is drawn instead.",
             location,
-            "use characters of the Latin, Greek, Cyrillic or symbol ranges, which the bundled fonts cover");
+            "use characters of the Latin, Greek, Cyrillic, symbol or emoji ranges, which the standard fonts cover");
     }
 }

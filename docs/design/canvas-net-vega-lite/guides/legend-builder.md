@@ -254,9 +254,9 @@ An invalid `format` is a `VegaLiteSpecException` located at the `format` propert
 `MaxSceneItems` is a `VegaLiteRenderException` located at the legend and naming the limit. **Limits and charging**: the
 entry count is bounded before any label or item is created (domain and values by `MaxScaleDomainSize`, ticks by
 `MaxTicks`, kept entries by `symbolLimit`); each label's length is charged to a private expression evaluation
-(`MaxEvaluationSteps`) before it is measured; every scene item is charged to the budget before it is created, the
-labels of a gradient after the overlap removal (hidden labels cost nothing); the loops poll the cancellation token
-every 1,024 entries. **Determinism**: text is measured with the bundled fonts only; the gradient has at most about 30
+(`MaxEvaluationSteps`) before it is measured; every scene item is charged to the budget before it is created, the labels
+of a gradient after the overlap removal (hidden labels cost nothing); the loops poll the cancellation token every 1,024
+entries. **Determinism**: text is measured with the fonts of the standard chain only; the gradient has at most about 30
 stops; no dictionary enumeration order reaches the output. A time label is also bounded before it is made (the formatter
 stops at `MaxStringLength`, and all the labels of a legend together are limited to it), the time ticks by `MaxTicks`
 (located at the legend), and nothing reads the host clock, zone, or culture. A label expression that exceeds the step

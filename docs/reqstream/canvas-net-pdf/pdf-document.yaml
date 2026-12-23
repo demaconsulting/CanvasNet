@@ -2807,6 +2807,7 @@ sections:
               - PdfDocument_Fonts_Type1_DispatchesToSimpleFontResolution_PaintsGlyphInk
               - PdfDocument_Fonts_Type1_NoFontFile_ResolvesViaFallback
               - PdfDocument_Fonts_SimpleFont_NoFontDescriptorAtAll_ResolvesViaFallback
+              - PdfDocument_ResolveFallbackFont_InstalledFamily_UsesTheInstalledFaceFirst
 
           - id: CanvasNetPdf-PdfDocument-FontResolutionTolerance
             title: >-
@@ -3151,12 +3152,11 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FontFallback
             title: >-
-              The PdfDocument class shall, for a /Subtype /TrueType simple font lacking an
-              embedded /FontDescriptor/FontFile2 stream, draw its text with an installed or bundled
-              substitute font of the same flavor (serif or sans, fixed pitch, bold, italic and
-              family), taking the flavor of a recognized Standard-14 /BaseFont name from its
-              documented flavor and otherwise from /FontDescriptor/Flags, /FontWeight and
-              /ItalicAngle.
+              The PdfDocument class shall, for a /Subtype /TrueType simple font lacking an embedded
+              /FontDescriptor/FontFile2 stream, draw its text with an installed or DemaConsulting.Fonts (Liberation)
+              substitute font of the same flavor (serif or sans, fixed pitch, bold, italic and family), taking the
+              flavor of a recognized Standard-14 /BaseFont name from its documented flavor and otherwise from
+              /FontDescriptor/Flags, /FontWeight and /ItalicAngle.
             justification: |
               Every non-embedded simple font can be reasonably approximated by a same-flavor
               substitute, and refusing to render it is a worse outcome than a best-effort visual
@@ -3170,13 +3170,14 @@ sections:
           - id: CanvasNetPdf-PdfDocument-FontFallbackGlyphCoverage
             title: >-
               The PdfDocument class shall draw a character that a substitute font does not cover
-              from the bundled fallback fonts (Liberation, then Noto Sans, Noto Sans Math and Noto
-              Sans Symbols 2) instead of painting a missing-glyph box, leaving a fully covering
+              from the standard fallback chain of DemaConsulting.Fonts (Liberation, then Noto Sans,
+              Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji) instead of painting a
+              missing-glyph box, leaving a fully covering
               substitute font unaffected.
             justification: |
               A single substitute font can have incomplete glyph coverage (for example a narrow
               installed system font standing in for a /BaseFont hint it only partially matches);
-              falling through to the bundled fonts closes this residual missing-glyph gap at
+              falling through to the standard chain closes this residual missing-glyph gap at
               negligible cost, and the larger Noto fonts are only loaded when a character needs
               them.
             tests:
@@ -3189,7 +3190,7 @@ sections:
               The PdfDocument class shall not draw the text of a font without an embedded font
               program whose /FontDescriptor/Flags marks it Symbolic without also marking it
               Nonsymbolic, other than the Symbol and ZapfDingbats fonts that have their own
-              bundled substitutes, and shall note it as the unsupported feature
+              own Noto substitutes, and shall note it as the unsupported feature
               pdf-font-symbolic-not-embedded, rather than substituting an unrelated font or
               failing the render.
             justification: |
@@ -3204,8 +3205,8 @@ sections:
             title: >-
               The PdfDocument class shall, for a /Subtype /TrueType simple font whose /BaseFont is
               exactly Symbol and which lacks an embedded /FontDescriptor/FontFile2 stream, resolve
-              glyphs via the bundled Noto substitute font priority list NotoSans-Regular.ttf,
-              NotoSansMath-Regular.ttf, NotoSansSymbols2-Regular.ttf, NotoSansSymbols-Regular.ttf,
+              glyphs via the Noto substitute font priority list Noto Sans (Regular),
+              Noto Sans Math, Noto Sans Symbols 2, Noto Sans Symbols (from DemaConsulting.Fonts),
               trying each font's cmap in that order and using the first one whose glyph coverage
               includes the code's mapped codepoint (falling back to glyph 0/.notdef when none
               covers it).
@@ -3214,7 +3215,7 @@ sections:
               previously excluded from font-fallback substitution entirely (see
               CanvasNetPdf-PdfDocument-FontFallback) and were left out; real, redistributable,
               SIL OFL-licensed fonts whose glyph repertoire covers (most of) the Symbol Adobe/ISO
-              32000-1 Appendix D character set can instead be bundled and substituted directly,
+              32000-1 Appendix D character set can instead be substituted directly,
               without changing how every other symbolic font (which has
               no such available substitute) is treated (its text is left out and noted).
             tests:
@@ -3225,12 +3226,12 @@ sections:
             title: >-
               The PdfDocument class shall, for a /Subtype /TrueType simple font whose /BaseFont is
               exactly ZapfDingbats and which lacks an embedded /FontDescriptor/FontFile2 stream,
-              resolve glyphs via the bundled Noto substitute fonts NotoSansSymbols2-Regular.ttf
-              then NotoSansSymbols-Regular.ttf, so that every code of the ZapfDingbats encoding
+              resolve glyphs via the Noto substitute fonts Noto Sans Symbols 2
+              then Noto Sans Symbols (from DemaConsulting.Fonts), so that every code of the ZapfDingbats encoding
               resolves to a glyph.
             justification: |
               ZapfDingbats glyphs have no meaningful generic Latin-text-font equivalent; the
-              bundled Noto Sans Symbols 2 font covers most of the set and Noto Sans Symbols the
+              Noto Sans Symbols 2 font covers most of the set and Noto Sans Symbols the
               remainder, so no code renders as a missing-glyph box.
             tests:
               - PdfDocument_ZapfDingbats_Codes_DrawGlyphInk
@@ -3241,7 +3242,7 @@ sections:
             title: >-
               The PdfDocument class shall use the Symbol or ZapfDingbats built-in Appendix D
               encoding (rather than /WinAnsiEncoding) as the default /Encoding base table of a
-              Symbol or ZapfDingbats font resolved through the bundled Noto substitute fonts,
+              Symbol or ZapfDingbats font resolved through the Noto substitute fonts,
               unless an explicit /Encoding/Differences array overrides individual codes.
             justification: |
               The Symbol and ZapfDingbats codes do not follow a Latin text encoding, so decoding

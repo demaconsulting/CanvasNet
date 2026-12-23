@@ -37,7 +37,7 @@ links.
   and whose activity engine is the "ftile" composition of the new syntax) on Java 25.0.3 (OpenJDK, headless) on Windows;
   the class, object, state, use case, component, and deployment goldens on Java 25.0.5 (Eclipse Temurin, headless). Each
   file names the PlantUML version in its `<?plantuml ...?>` instruction.
-- **Fonts**: Java's logical `SansSerif` font on Windows is Arial, whose metrics CanvasNet's bundled Liberation Sans
+- **Fonts**: Java's logical `SansSerif` font on Windows is Arial, whose metrics CanvasNet's Liberation Sans
   shares, so the texts are measured alike.
 - **Ownership**: the pictures are PlantUML's output for inputs of this repository; they contain no PlantUML source.
 

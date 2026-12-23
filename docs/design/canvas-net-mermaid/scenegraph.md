@@ -20,7 +20,7 @@ the test assembly. It contains four units:
   (`scenegraph/scene-model.md`)
 - **ScenePainter** - the painter `ScenePainter` (a partial class in `ScenePainter.cs`, `ScenePainter.Shadow.cs`,
   `ScenePainter.Text.cs`, and `ScenePainter.Images.cs`), the placement `ScenePlacement`, and the picture-loader
-  contract `ISceneImageLoader`: fills, strokes and dashes, drop shadows, text in the bundled fonts (filled and, when
+  contract `ISceneImageLoader`: fills, strokes and dashes, drop shadows, text in the standard fonts (filled and, when
   it has a stroke, stroked, an underlined run with a bar under its baseline, and a rotated line turned about its
   pivot), pictures, the painted-pixel limit, and cancellation; see *ScenePainter Unit Design*
   (`scenegraph/scene-painter.md`)
@@ -66,8 +66,9 @@ MermaidReportSink, CancellationToken)` and `SceneSvgBuilder.Families`.
 document model of the Svg package (`SvgDocument`, its nodes, styles, and filters, through its public API); and the core
 `CanvasNet` public API: `Surface` and `Rgba32` (`Canvas`), `PathFiller`, `PathStroker`, `StrokeStyle`, `FillRule`,
 `LineCap`, and `LineJoin` (`Drawing`), `Path`, `PathBuilder`, `BezierFlattening`, and `SvgArcConverter` (`Geometry`),
-`FontResolver`, `FontResolverOptions`, and `TrueTypeFont` (`Fonts`), `TextRenderer` (`Rendering`), and `ImagePosition`,
-`PositionBox`, `PositionPoint`, and `PositionValue` (`Positions`).
+`TrueTypeFont` and the internal `FontChain` (`Fonts`), `TextRenderer` (`Rendering`), and `ImagePosition`,
+`PositionBox`, `PositionPoint`, and `PositionValue` (`Positions`); and the `FontResolver`, `FontResolverOptions`, and
+`ResolvedFont` of DemaConsulting.Fonts.
 
 **Consumers**: the units of the `Rendering` subsystem (`ShapeLibrary`, `EdgeBuilder`, `LabelBuilder`, and
 `ClusterLayout`) build the items of a scene, and `ClusterLayout.RenderDiagram` builds the whole scene of a flowchart, a
@@ -104,9 +105,9 @@ with the width and dashes scaled, so a diagram looks the same at every scale; a 
 it first, the silhouette moved by the scaled offset and blurred with three box blurs. Text is drawn with the face that
 the font resolver of the call resolves - the same resolver the layout measured the labels with, so measuring and
 painting agree - and the resolver maps the common family names (Mermaid's `"trebuchet ms", verdana, arial`) to the
-bundled Liberation families and never uses the fonts installed on the machine; a line with a stroke has its glyph
+Liberation families and never uses the fonts installed on the machine; a line with a stroke has its glyph
 outlines stroked over the fill, and an underlined run gets a bar under its baseline across its advance, in its color,
-at the underline position and thickness of the face's metrics (the `post` table of the bundled face); a line with a
+at the underline position and thickness of the face's metrics (the `post` table of the face); a line with a
 rotation is laid out as without it, then its glyph outlines and underline bars are turned about the device point of its
 pivot, and the box of its turned box is charged. Pictures are
 asked from the loader that the
@@ -137,5 +138,5 @@ the painter would use and builds an `SvgDocument` of the picture size, with the 
 inside one group whose `transform` is the placement, a `g` with a `translate` for each scene group, and the rules of the
 painter for what is drawn (shared through internal members of the painter), so the two outputs are one scene drawn
 twice. A shadow is an `feDropShadow` filter on its path, each run of a line of several runs is written at the start the
-measured advances give, and a picture is an embedded PNG; the font-family of the text names the bundled face that was
+measured advances give, and a picture is an embedded PNG; the font-family of the text names the face that was
 measured first.

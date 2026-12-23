@@ -194,7 +194,7 @@ public sealed partial class VsdxDocument
         foreach (var rune in text.EnumerateRunes())
         {
             // An invisible zero-width character (variation selector, joiner, bidirectional mark) has no glyph and no advance
-            if (GlyphFallback.IsIgnorable(rune.Value))
+            if (DemaConsulting.Fonts.GlyphFallback.IsIgnorable(rune.Value))
             {
                 continue;
             }
@@ -220,7 +220,7 @@ public sealed partial class VsdxDocument
         out int glyphIndex)
     {
         glyphIndex = primary.GetGlyphIndex(rune.Value);
-        if (glyphIndex != 0 || fallback is null || !GlyphFallback.NeedsGlyph(rune.Value))
+        if (glyphIndex != 0 || fallback is null || !DemaConsulting.Fonts.GlyphFallback.NeedsGlyph(rune.Value))
         {
             return primary;
         }
@@ -386,7 +386,7 @@ public sealed partial class VsdxDocument
         foreach (var rune in token.Text.EnumerateRunes())
         {
             // An invisible zero-width character (variation selector, joiner, bidirectional mark) draws no glyph and has no advance
-            if (GlyphFallback.IsIgnorable(rune.Value))
+            if (DemaConsulting.Fonts.GlyphFallback.IsIgnorable(rune.Value))
             {
                 continue;
             }

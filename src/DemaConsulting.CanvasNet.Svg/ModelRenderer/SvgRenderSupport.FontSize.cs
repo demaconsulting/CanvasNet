@@ -1,5 +1,6 @@
 using System.Globalization;
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 

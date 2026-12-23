@@ -484,7 +484,7 @@ public sealed class LabelBuilderTests
     }
 
     /// <summary>
-    ///     Checks that a character no bundled font has is reported once for the label, located.
+    ///     Checks that a character no font of the standard chain has is reported once for the label, located.
     /// </summary>
     [Fact]
     public void LabelBuilder_Build_MissingGlyph_ReportsOnce()
@@ -502,6 +502,28 @@ public sealed class LabelBuilderTests
         Assert.Equal(MermaidDiagnosticCodes.TextMissingGlyph, warning.Code);
         Assert.Contains("U+F0000", warning.Message, StringComparison.Ordinal);
         Assert.Equal(4, warning.Location.Line);
+    }
+
+    /// <summary>
+    ///     Checks that a family list that names Noto Sans measures with the real Noto Sans, not with Liberation Sans, and
+    ///     that an emoji, which the standard chain covers, is not reported as a missing glyph.
+    /// </summary>
+    [Fact]
+    public void LabelBuilder_Face_NotoSansAndEmoji_UseTheStandardChain()
+    {
+        // Arrange
+        var builder = NewBuilder(out var sink);
+        var warnings = new List<MermaidDiagnostic>();
+
+        // Act
+        var noto = builder.Face("Noto Sans", false, false);
+        var liberation = builder.Face("sans-serif", false, false);
+        builder.Build(new LabelRequest("a \U0001F600 b", Font));
+        sink.Deliver(warnings.Add, null);
+
+        // Assert
+        Assert.NotSame(liberation, noto);
+        Assert.Empty(warnings);
     }
 
     /// <summary>

@@ -397,7 +397,8 @@ subsystem design documents for the complete constructor, property, and exception
   (`Surface`, the result of `Render`, and `Rgba32`, the color of the options and of every painted pixel); the
   **`Geometry`** subsystem (`Path` and `PathBuilder`, for the symbol shapes and the rectangles and strokes that are
   filled); the **`Drawing`** subsystem (`PathFiller` and `PathStroker`, which fill and stroke every shape); the
-  **`Fonts`** subsystem (`TrueTypeFont`, `SystemFontCatalog`, and the bundled Liberation fonts, for font resolution);
+  **`Fonts`** subsystem (`TrueTypeFont` and the internal `FontChain`, with the `DemaConsulting.Fonts` packages and their
+  Liberation fonts, for font resolution);
   the **`Rendering`** subsystem (`TextRenderer`, for text measurement and drawing); and the **`Files`** subsystem
   (`FileReferenceResolver` with `FileReferenceOptions`, `FileReference`, `FileReferenceException`, and
   `FileAccessPolicy`, which the `DataFileResolver`
@@ -708,15 +709,15 @@ input:
   identifier; strict mode (`ThrowOnUnsupportedFeature`) turns the first one into an exception for builds that must never
   accept an approximate chart.
 - **Deterministic and culture-independent (the determinism rule of the calendar).** Numbers are parsed and formatted
-  with the invariant culture, text is
-  measured with the bundled fonts, and no wall clock or environment variable is consulted, so results do not depend on
-  the host's locale or installed fonts. **Time follows the same rule: the only zone is
-  `VegaLiteRenderOptions.TimeZone` (null is UTC), and no code of the package reads the host's zone, clock, or culture**
-  (`TimeZoneInfo.Local`, `DateTime.Now`, `UtcNow`, `ToLocalTime`, and `CurrentCulture` are not used by the time code, a
-  property that is checked by a search of the source; the two earlier `ToUniversalTime` conversions of caller-supplied
-  `DateTime` values remain). Month, day, and period names are the English d3 locale, digits are ASCII, a local wall
-  time is converted to an instant by one fixed rule (see *Deviations From Vega-Lite*), and an invalid date formats as
-  `Invalid Date`, so the output is the same on every host, in every culture and zone, on every thread.
+  with the invariant culture, text is measured with the fonts of the standard chain, and no wall clock or environment
+  variable is consulted, so results do not depend on the host's locale or installed fonts. **Time follows the same rule:
+  the only zone is `VegaLiteRenderOptions.TimeZone` (null is UTC), and no code of the package reads the host's zone,
+  clock, or culture** (`TimeZoneInfo.Local`, `DateTime.Now`, `UtcNow`, `ToLocalTime`, and `CurrentCulture` are not used
+  by the time code, a property that is checked by a search of the source; the two earlier `ToUniversalTime` conversions
+  of caller-supplied `DateTime` values remain). Month, day, and period names are the English d3 locale, digits are
+  ASCII, a local wall time is converted to an instant by one fixed rule (see *Deviations From Vega-Lite*), and an
+  invalid date formats as `Invalid Date`, so the output is the same on every host, in every culture and zone, on every
+  thread.
 
 ## Data Flow
 
@@ -919,7 +920,8 @@ Portability is achieved by restricting the implementation to Base Class Library 
 core package. No platform-specific native interop, OS-specific APIs, or framework-version-specific features are used.
 Locations count UTF-16 code units and treat `\n` as the only line terminator (a preceding `\r` belongs to the previous
 line), so results are identical on every platform regardless of the line-ending style of the checkout. Text uses the
-bundled Liberation fonts by default, so measurement and rendering do not depend on the fonts installed on the host.
+Liberation fonts of the standard `DemaConsulting.Fonts` chain by default, so measurement and rendering do not depend on
+the fonts installed on the host.
 
 ### Integration Patterns
 
@@ -1485,10 +1487,10 @@ Each area, what is supported, and what is reported (with its identifier) outside
     `dayofyear` parts of a predicate unit: `vl-predicate-timeunit-part`; `now`: `vl-expr-function-now`; a custom
     `formatType`; locales other than English; the `time` (animation) channel.
 - **Fonts**
-  - Supported: The bundled Liberation Sans, Serif, and Mono for generic and Arial-like families; named families through
-    `VegaLiteFontOptions` (`UseSystemFonts` is `false` by default).
-  - Reported (identifier) when outside the supported subset: N/A (an unresolvable family falls back to the bundled sans
-    font).
+  - Supported: The Liberation Sans, Serif, and Mono of the `DemaConsulting.Fonts` standard chain for generic and
+    Arial-like families; named families through `VegaLiteFontOptions` (`UseSystemFonts` is `false` by default); a family
+    named like a font of the chain (for example `Noto Sans`) is that font.
+  - Reported (identifier) when outside the supported subset: N/A (an unresolvable family falls back to Liberation Sans).
 
 The **stable report identifiers** are part of the public contract of the package and are listed in the XML
 documentation of the internal `FeatureCatalog` type. Identifiers are lower case, of the form `vl-<area>-<detail>`; a
@@ -1882,10 +1884,11 @@ The following decisions differ from, or are stricter than, the Vega-Lite referen
 2. **Configuration merge order**: the defaults are merged first, then the specification's `config`, then the caller's
    `Config` (the caller wins), as a true deep merge in which arrays are replaced. Vega-Lite's own embedding merges the
    specification over the option; the caller-wins order is the documented CanvasNet choice for applying a host theme.
-3. **Fonts**: text is measured with the bundled Liberation fonts, which are metric-compatible with Arial, Times, and
-   Courier but are not the fonts of a browser, so label widths can differ from Vega's by the difference of the
-   advance widths; the layout rules themselves do not depend on font metrics. `UseSystemFonts` is `false` by default
-   (unlike the core and Scad defaults) so that output does not depend on the host.
+3. **Fonts**: text is measured with the Liberation fonts of the standard `DemaConsulting.Fonts` chain, which are
+   metric-compatible with Arial, Times, and Courier but are not the fonts of a browser, so label widths can differ from
+   Vega's by the difference of the advance widths; the layout rules themselves do not depend on font metrics.
+   `UseSystemFonts` is `false` by default (unlike the core and Scad defaults) so that output does not depend on the
+   host.
 4. **Invalid data**: rows with a null, NaN, or non-numeric value on a continuous `x`, `y`, `size`, or `opacity`
    channel are dropped (the Vega-Lite 6 `filter` behavior for non-path marks) unless the mark's `invalid` is `"show"` or
    null (see 89); values outside an explicit discrete
@@ -2354,10 +2357,10 @@ The following decisions differ from, or are stricter than, the Vega-Lite referen
 67. **A facet body with its own data is not partitioned (P11-D3)**: Vega-Lite does not facet a `spec` with a `data` of
     its own either, so every cell draws that table; the cells are those of the facet's own table and the documentation
     says so.
-68. **Text sizes come from the bundled fonts (P11-D4)**: the widths and heights of the header labels and titles, of the
+68. **Text sizes come from the chain fonts (P11-D4)**: the widths and heights of the header labels and titles, of the
     legends, and of the axes, which decide the bounds of the cells and so the positions of the grid, are those of the
-    bundled fonts and not Vega's text estimator, so the picture of a composition differs from a browser's by the
-    difference of the text sizes (the structure and every number that does not depend on text agree).
+    fonts of the standard chain and not Vega's text estimator, so the picture of a composition differs from a browser's
+    by the difference of the text sizes (the structure and every number that does not depend on text agree).
 69. **Facet features that are reported, not drawn**: a custom `header.formatType`
     (`vl-format-type-custom`), and a
     `header.labelOrient` or `titleOrient` on a side that the header does not draw on (the default side is used;
@@ -2915,9 +2918,9 @@ threads at once, and each call gives the same result for the same options: a ren
 `Surface` is equal pixel for pixel; an *encoded PNG* is not byte-stable across .NET versions, because the deflate
 streams of .NET 8 and of .NET 9 and later differ for the same pixels, so determinism is never stated or tested for
 encoded bytes) for every degree of parallelism, on every .NET version the package targets, and in every culture, because
-the only fonts used are the bundled fonts unless the options say otherwise, the time zone defaults to UTC and is the
-only zone ever used (the host's zone, culture, and clock are never read; a source guard test forbids the calls), no
-environment variable is consulted, the caller's dictionaries are looked up by name and never enumerated, the
+the only fonts used are the fonts of the standard chain unless the options say otherwise, the time zone defaults to UTC
+and is the only zone ever used (the host's zone, culture, and clock are never read; a source guard test forbids the
+calls), no environment variable is consulted, the caller's dictionaries are looked up by name and never enumerated, the
 dictionaries of the library are enumerated in insertion order, and the floating-point arithmetic is specified by the
 ported algorithms. `Measure` always equals the size of the surface `Render` produces, because both run the same pure
 layout. Three things are not pure: a regular expression that needs the backtracking engine has a wall-clock timeout of

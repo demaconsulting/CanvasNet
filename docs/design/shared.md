@@ -20,6 +20,11 @@ requirement to downstream test stays complete.
 
   - **DemaConsulting.PdfKit.Core (PdfKit)** is shipped with the Pdf package as a transitive NuGet dependency and is
     used by PdfDocument for all PDF parsing and interpretation.
+  - **DemaConsulting.Fonts (Fonts)** (the core package plus the data packages `DemaConsulting.Fonts.Liberation`,
+    `.NotoSans`, `.NotoMath`, `.NotoSymbols` and `.NotoEmoji`) is shipped with the core package as transitive NuGet
+    dependencies and is used by the Fonts subsystem (the internal `FontChain` and `FontFaceCache` units and
+    `TrueTypeFont.Load(FontFace)`) and so by every package that draws text, for the font data, the font selection
+    and the glyph fallback.
 
 Each package's design document records its Purpose, Features Used and Integration Pattern. Shared Packages are
 verified through the downstream tests of the units that use them (see `docs/verification/shared.md`).

@@ -10,7 +10,7 @@ The `TextLayout` unit is the second software unit in the `Scenegraph` subsystem.
 
 `TextLayout` measures and lays out every text of a diagram so that the elements get the sizes PlantUML gives them.
 PlantUML measures text with Java's logical `SansSerif` font, which on Windows is Arial with the line of a composite
-font; the bundled Liberation Sans has the metrics of Arial, so measuring it the way Java does reproduces PlantUML's
+font; the Liberation Sans has the metrics of Arial, so measuring it the way Java does reproduces PlantUML's
 sizes on every machine. The unit's behavior is specified by the `CanvasNetPlantUml-Scenegraph-TextLayout-*`
 requirements in `docs/reqstream/canvas-net-plant-uml/scenegraph/text-layout.yaml`.
 
@@ -24,14 +24,16 @@ requirements in `docs/reqstream/canvas-net-plant-uml/scenegraph/text-layout.yaml
 
 #### Key Methods
 
-- `CreateFontResolver()` - a core `FontResolver` with the common aliases mapped to the bundled fonts and no system
-  fonts.
+- `CreateFontResolver()` - a `FontResolver` of the DemaConsulting.Fonts standard chain (`FontChain.CreateResolver`)
+  with the common aliases mapped to the Liberation fonts and no system fonts.
+- `Resolve(font)` - the parsed face (`FontChain.LoadResolved` of the resolver's answer) of the CSS family, weight, and
+  style, cached per layout.
 - `CssFamily(family)` - `Monospaced`, `Courier`, and `Consolas` are `monospace`; `Serif` and `Times` are
   `serif`; every other family is `sans-serif`.
 - `LineMetrics(font)` - the ascent and the descent of the face, raised to the logical-font minimums, plus the face's
   line gap, times the size: 17.609 high and 3.076 deep at 14 pixels for Liberation Sans.
 - `Width(text, font)` - the sum of the advances of the glyphs of the face, without kerning; a run with a character the
-  face lacks is measured with the core's `TextRenderer`, which uses the bundled fallback fonts.
+  face lacks is measured with the core's `TextRenderer`, which uses the standard fallback fonts.
 - `Layout(display, font, color, wrapWidth, sink, location)` - `SplitLines` breaks at `\n` (and PlantUML's `\r` and
   `\l`), at real line feeds, and turns `\\` into a backslash and `\t` into a tab; each line is parsed into pieces by the
   creole parser, wrapped greedily at spaces when a width is given, and measured (the line height and descent are the
@@ -54,7 +56,8 @@ reported as `plantuml-markup-unsupported`, and a missing glyph is drawn with a f
 
 #### Dependencies
 
-The core `Fonts` (`FontResolver`, `ResolvedFont`, `TrueTypeFont`) and `Rendering` (`TextRenderer`) subsystems, the
+The core `Fonts` (`TrueTypeFont` and the internal `FontChain`) and `Rendering` (`TextRenderer`) subsystems, the
+`FontResolver` and `ResolvedFont` of DemaConsulting.Fonts, the
 `SceneModel` unit, the Styling subsystem's `SkinParams.TryParseColor`, and the root namespace's report sink.
 
 #### Callers

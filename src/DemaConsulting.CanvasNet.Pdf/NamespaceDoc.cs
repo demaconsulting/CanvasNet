@@ -24,7 +24,7 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///     spaces), text shown with a resolved font - simple <c>/Subtype /TrueType</c>/<c>/Type1</c>
 ///     fonts, composite <c>/Subtype /Type0</c> fonts, and procedure-painted <c>/Subtype /Type3</c>
 ///     fonts are all supported, with embedded font programs used directly and non-embedded simple
-///     fonts automatically substituted with a matching system or bundled font (only
+///     fonts automatically substituted with a matching system font or a DemaConsulting.Fonts font (only
 ///     <c>/MMType1</c> is unsupported) - placed raster image XObjects (<c>DCTDecode</c>/
 ///     <c>CCITTFaxDecode</c> (Groups 3 and 4)/<c>JBIG2Decode</c> (generic, symbol dictionary, text and refinement segments)/<c>JPXDecode</c> (JPEG 2000, with <c>/SMask</c> and
 ///     <c>/SMaskInData</c> transparency)/raw samples through the full supported <c>/Filter</c>

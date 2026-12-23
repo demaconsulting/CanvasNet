@@ -450,7 +450,7 @@ own public entry point.
 Exercises end-to-end system behavior for the Phase 6 font-fallback substitution path: calls the
 public `Render` API against a synthetic, in-memory single-page document declaring a
 `/BaseFont /Helvetica` font resource with no embedded `/FontFile2`. Since the actual substitute
-font (a matching system font, or the bundled Liberation Sans fallback) genuinely varies across
+font (a matching system font, or the Liberation Sans fallback of DemaConsulting.Fonts) genuinely varies across
 the Windows/Linux/macOS CI matrix, asserts the strongest platform-independent property: at least
 one visibly-painted (non-transparent) pixel appears somewhere on the canvas, confirming the
 fallback path genuinely renders a substitute glyph rather than merely not throwing.
@@ -463,7 +463,7 @@ Exercises end-to-end system behavior for the Phase 6 font-fallback substitution 
 public `Render` API against a synthetic, in-memory single-page document declaring a
 `/BaseFont /Symbol` font resource with no embedded `/FontFile2` and no `/FontDescriptor` entries
 at all (PDF 32000-1 §9.6.2.2 permits an entirely absent/empty descriptor). Since Symbol/
-ZapfDingbats resolve via the bundled Noto substitute font
+ZapfDingbats resolve via the Noto substitute font
 union, asserts the same platform-independent property as the Standard-14 Helvetica fallback test
 above: at least one visibly-painted (non-transparent) pixel appears somewhere on the canvas,
 confirming the Noto substitute glyph was actually rendered through the system's own public entry
@@ -473,11 +473,10 @@ point.
 
 **Test**: `CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex`
 
-Proves, via the full production round-trip (`SystemFontCatalog.LoadBundledFallback`'s
-embedded-resource-loading path, loading `NotoSans-Regular.ttf` the same way
-`PdfDocument.FontFallback.cs`'s `ResolveSymbolicNotoFallback` does for the `Symbol` substitute's
+Proves, via the full production round-trip (`FontChain.Load` of `NotoSansFonts.Regular`, the same way
+`PdfDocument.FontFallback.cs`'s `ResolveSymbolicNotoFallback` loads it for the `Symbol` substitute's
 primary font) that Symbol code `0x61` ('alpha', per PDF 32000-1 Appendix D's Symbol encoding,
-mapped to Unicode U+03B1) resolves to a nonzero, valid glyph index, confirming the bundled
+mapped to Unicode U+03B1) resolves to a nonzero, valid glyph index, confirming the
 substitute font genuinely carries a real Greek alpha glyph, not merely that the pipeline
 declines to throw.
 

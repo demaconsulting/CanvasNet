@@ -98,7 +98,7 @@
   <!-- Third-party license notices: BSD-3-Clause (Vega, Vega-Lite), ISC (d3), and Apache-2.0 (ColorBrewer, Turbo) and the
        notice of cividis require the notices to be reproduced in binary distributions, so they ship as plain files in
        the package's licenses\ folder
-       (the same approach as the Liberation fonts' OFL.txt in the core package). -->
+       (the same approach as the license texts that the DemaConsulting.Fonts packages ship). -->
   <ItemGroup>
     <None Include="third-party/LICENSE-*.txt" Pack="true" PackagePath="licenses/" />
   </ItemGroup>

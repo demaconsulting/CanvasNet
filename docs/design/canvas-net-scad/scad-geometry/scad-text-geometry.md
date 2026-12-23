@@ -9,8 +9,10 @@ in the `DemaConsulting.CanvasNet.Scad` namespace:
 - `ScadTextGeometry.Flattening.cs` — the reference height of a font, and the iterative flattening of glyph outlines
   into polygon contours
 - `ScadFontResolver.cs` — `ScadFontResolver`: parsing of the `font` argument and the translation of a request
-  into a call of the core `FontResolver` (owned by the build context, one per build, built with the cancellation
-  token of the build), with `ScadFontSpec` and `ScadResolvedFont` (whose source is the core `FontSource`)
+  into a call of the `FontResolver` of DemaConsulting.Fonts (created over the standard chain by
+  `FontChain.CreateResolver`; owned by the build context, one per build, built with the cancellation
+  token of the build), with `ScadFontSpec` and `ScadResolvedFont` (whose source is the `FontSource` of
+  DemaConsulting.Fonts)
 - `ScadFontResolutionOptions.cs` (namespace `DemaConsulting.CanvasNet.Scad`) — the public options type that
   `ScadRenderOptions.FontResolution` carries
 
@@ -40,13 +42,15 @@ parity with any other implementation's text metrics is claimed. The behavior is 
   alignment (−1 left, 0 center, 1 right), the vertical alignment (−1 bottom, 0 center, 1 top, 2 baseline), the
   `Direction` (`LeftToRight`, `RightToLeft`, `TopToBottom`, `BottomToTop`), and the `ScadFontSpec`.
 - **`ScadFontSpec`** — a family name (empty for the default font) and the requested bold and italic flags.
-- **`ScadResolvedFont`** — the `TrueTypeFont`, its core `FontSource` (`Bundled`, `AdditionalDirectory`, `System`),
-  and the warning to report, if any.
-- **`ScadFontResolver`** — per build: one core `FontResolver` built from `ScadFontResolutionOptions`
-  (`UseSystemFonts`, `AdditionalDirectories`, `MapCommonAliasesToBundled: false`), the cancellation token of the
-  build and the scan bounds (the core `FontScanLimits`, defaults unless a test passes others). The core resolver
-  keeps the resolutions already made, scans the additional directories at most once (header-only: no parsed font
-  is retained by the scan) and loads a face only when it is selected.
+- **`ScadResolvedFont`** — the `TrueTypeFont`, its `FontSource` of DemaConsulting.Fonts (`Bundled`,
+  `AdditionalDirectory`, `System`), and the warning to report, if any.
+- **`ScadFontResolver`** — per build: one `FontResolver` of DemaConsulting.Fonts built from
+  `ScadFontResolutionOptions` (`UseSystemFonts`, `AdditionalDirectories`, `MapCommonAliasesToBundled: false`), the
+  cancellation token of the build and the scan bounds (the `FontScanLimits` of DemaConsulting.Fonts, defaults unless
+  a test passes others). The resolver keeps the resolutions already made (in a bounded cache), scans the
+  additional directories at most once (header-only: no parsed font is retained by the scan) and selects a face
+  without opening it; this unit loads the selected face (`FontChain.Load`, the bounded process-wide face cache)
+  when it is selected.
 - **`Placed`** — one glyph placed on the line: its flattened contours in model units, before alignment.
 - The result is an ordinary `ScadGeo`: a single `PolygonRegion` leaf, or a `ScadShape2DKind.Csg` union of leaves
   (one per glyph component) with the tight bounds of all vertices.
@@ -95,19 +99,19 @@ Glyphs are placed one Unicode scalar at a time (`string.EnumerateRunes`; an unpa
 is no shaping, no ligature, no combining-mark handling, and no bidirectional or Arabic shaping.
 
 - **Characters.** A control character (`Rune.IsControl`) and an invisible zero-width character
-  (`GlyphFallback.IsIgnorable`: a variation selector, a zero-width joiner, a bidirectional mark) is skipped
-  silently, before the previous glyph is touched, so it takes no advance, adds no warning entry, and does not
-  separate a kerning pair. Every other scalar goes through
-  `GlyphFallback.Resolve(font, scalar)`: a scalar that the font's `cmap` maps keeps the font and its glyph; one it
-  does not map is taken from the first bundled Noto font (Noto Sans, Noto Sans Math, Noto Sans Symbols 2) that maps
-  it, silently. A glyph of a fallback font is scaled by the em size of that font (`scale * primaryUnitsPerEm /
-  glyphUnitsPerEm`, the flattening tolerance likewise), so the `size` rule is unchanged, advances use that font, and
-  kerning applies only between glyphs of the same font. A scalar that no font maps is glyph 0, `.notdef`, of the
-  font itself, which is drawn like any glyph (a box in the bundled fonts); if `.notdef` has no outline, the
-  character is skipped (it does not advance the pen). In both cases one warning at the instance lists the first
-  eight missing scalars as `U+XXXX`, says that no glyph exists in the font or the bundled fallback fonts, and says
-  whether the missing-glyph box is drawn or the characters are skipped. A glyph with no outline (a
-  space) advances the pen without drawing.
+  (`DemaConsulting.Fonts.GlyphFallback.IsIgnorable`: a variation selector, a zero-width joiner, a bidirectional mark) is
+  skipped silently, before the previous glyph is touched, so it takes no advance, adds no warning entry, and does not
+  separate a kerning pair. Every other scalar goes through `FontChain.Resolve(font, scalar)`: a scalar that the font's
+  `cmap` maps keeps the font and its glyph; one it does not map is taken from the first font of the standard chain of
+  DemaConsulting.Fonts (the candidates of the font's face: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and
+  Symbols 2, Noto Emoji) that maps it, silently. A glyph of a fallback font is scaled by the em size of that font
+  (`scale * primaryUnitsPerEm / glyphUnitsPerEm`, the flattening tolerance likewise), so the `size` rule is unchanged,
+  advances use that font, and kerning applies only between glyphs of the same font. A scalar that no font maps is glyph
+  0, `.notdef`, of the font itself, which is drawn like any glyph (a box in the Liberation fonts); if `.notdef` has no
+  outline, the character is skipped (it does not advance the pen). In both cases one warning at the instance lists the
+  first eight missing scalars as `U+XXXX`, says that no glyph exists in the font or the bundled fallback fonts, and says
+  whether the missing-glyph box is drawn or the characters are skipped. A glyph with no outline (a space) advances the
+  pen without drawing.
 - **`ltr`.** The pen starts at 0. For each glyph after the first, the pen first moves by
   `kerning(previous, current) * scale` (the font's `kern` table; no kerning without a table), the glyph is placed
   with its origin at the pen, and the pen then moves by `advance(current) * scale * spacing`. Kerning is a font
@@ -195,52 +199,54 @@ closed mesh per glyph component.
 `ParseSpec` splits the `font` argument at colons: the trimmed text before the first colon is the family; in the
 following `key=value` fields, `style` (any case) with the words `Bold`, `Italic`, and `Oblique` (any case, split at
 white space and commas) sets the flags; everything else is ignored. `Resolve` spells the OpenSCAD family names `sans`
-and `mono` as the generic keywords `sans-serif` and `monospace` and hands the family and the flags to the core
-`FontResolver` (see *FontResolver Unit Design*), which follows a fixed order and never fails; the resolver here owns
-only the translation and the warning text:
+and `mono` as the generic keywords `sans-serif` and `monospace` and hands the family and the flags to the `FontResolver`
+of DemaConsulting.Fonts, which follows a fixed order and never fails; the resolver here owns only the translation and
+the warning text:
 
-1. **No family** (no `font` argument, or an empty family): the bundled Liberation Sans in the requested style,
+1. **No family** (no `font` argument, or an empty family): the Liberation Sans in the requested style,
    whatever fonts the host has, silently. This is what makes text without a `font` reproducible.
 2. **The generic names** (`sans-serif`, `sans`, `serif`, `monospace`, `mono`, and the other CSS generic keywords):
-   the bundled Liberation font of that design, silently. They are matched **before** the additional directories and
+   the Liberation font of that design, silently. They are matched **before** the additional directories and
    the installed fonts (CSS reserves these names), so a font family literally named `sans`, `serif`, or the like in a
    font directory is never used; this is a deliberate change from the earlier resolver, which searched the
    directories first. The well-known names of other systems (`Arial`,
    `Times New Roman`, ...) are **not** mapped (`MapCommonAliasesToBundled` is `false`): they are looked up like any
    other family, and an unknown one is reported.
-3. **The additional directories** (`ScadFontResolutionOptions.AdditionalDirectories`), scanned once per build, only
-   when a family is named, by the core `FontDirectoryScanner`: each directory in the order given is searched
-   recursively for `.ttf`, `.otf`, `.ttc`, and `.otc` files (a directory's own font files, in alphabetical order,
-   before its subdirectories), reading only the font headers, so the result never depends on the order the file
-   system lists files in and no parsed font is retained by the scan. A selected face is loaded when it is selected
-   (a face of an additional directory is loaded when it is selected and kept by the resolver of the build only, so a
-   file removed after the scan falls back to the bundled
-   sans font with the warning. A missing, malformed, or unreadable directory, a file that does not parse, and a face
-   that does not parse are skipped without a diagnostic. The scan is **safe and bounded**: a link (reparse point)
-   is never followed, whether it is a root, a subdirectory, or a font file (a root that is a link is not scanned, and
-   a linked font file is not read); path, metadata, enumeration, and access failures skip that path or directory
-   only; and the default `FontScanLimits` (10,000 directories, 200,000 entries, 5,000 font files, and 20,000 faces,
-   all far above a real font collection) stop the scan at the first bound reached, keeping the faces found before
-   it. The scan polls the cancellation token of the build (the resolver is constructed by `ScadGeometryContext` with
-   it), so a canceled build stops with `OperationCanceledException` instead of completing the scan.
-4. **The installed fonts** when `UseSystemFonts` is `true` (the default): the exact family among
-   `SystemFontCatalog.Fonts`, which scans the host's font directories at most once per process and only when a
-   model asks for a font that step 3 did not find. This lookup is **not cancelable** (`SystemFontCatalog` takes no
-   cancellation token), and the first lookup in the process builds the process-wide catalog, so that first call can
-   take noticeable time even for a build that is canceled meanwhile; later lookups, in any build, reuse the catalog.
-5. **The bundled family names**: `Liberation Sans`, `Liberation Serif`, and `Liberation Mono`, in the requested style.
-6. **Fallback**: the bundled sans font in the requested style, with the warning that the font is not available.
+3. **The additional directories** (`ScadFontResolutionOptions.AdditionalDirectories`), scanned once per build, only when
+   a family is named, by the directory scanner of DemaConsulting.Fonts: each directory in the order given is searched
+   recursively for `.ttf`, `.otf`, `.ttc`, and `.otc` files (a directory's own font files, in alphabetical order, before
+   its subdirectories), reading only the font headers, so the result never depends on the order the file system lists
+   files in and no parsed font is retained by the scan. A selected face is loaded when it is selected (a face of an
+   additional directory is loaded when it is selected and kept only by the bounded face cache of the core, so a file
+   removed after the scan falls back to the default sans font with the warning. A missing, malformed, or unreadable
+   directory, a file that does not parse, and a face that does not parse are skipped without a diagnostic. The scan is
+   **safe and bounded**: a link (reparse point) is never followed, whether it is a root, a subdirectory, or a font file
+   (a root that is a link is not scanned, and a linked font file is not read); path, metadata, enumeration, and access
+   failures skip that path or directory only; and the default `FontScanLimits` (10,000 directories, 200,000 entries,
+   5,000 font files, and 20,000 faces, all far above a real font collection) stop the scan at the first bound reached,
+   keeping the faces found before it. The scan polls the cancellation token of the build (the resolver is constructed by
+   `ScadGeometryContext` with it), so a canceled build stops with `OperationCanceledException` instead of completing the
+   scan.
+4. **The installed fonts** when `UseSystemFonts` is `true` (the default): the exact family among the installed fonts
+   that DemaConsulting.Fonts scans (the host's font directories, at most once per process and only when a model asks for
+   a font that step 3 did not find). This lookup is **not cancelable** (the system scan takes no cancellation token),
+   and the first lookup in the process builds the process-wide catalog, so that first call can take noticeable time even
+   for a build that is canceled meanwhile; later lookups, in any build, reuse the catalog.
+5. **The families of the standard chain**: `Liberation Sans`, `Liberation Serif`, `Liberation Mono`, `Noto Sans`,
+   and so on, in the requested style.
+6. **Fallback**: the default sans font in the requested style, with the warning that the font is not available.
 
 Steps 3 and 4 accept **only an exact family match** (ignoring case): the generic-bucket substitution of the
-catalog's `FindBestMatch` is not used, because it would make the result depend on what the host has installed. The
+system font lookup is not used, because it would make the result depend on what the host has installed. The
 style is the closest match by the bold and italic flags (the number of differing flags is the score); the first
 face found wins a tie, so earlier directories and earlier paths win. A face that is found but cannot be loaded
 resolves to the fallback with a warning that names the file (a family that was found spends its turn: the installed
-fonts and the bundled names are not tried for it). The warning text is this unit's own: `The font '<family>' is not
+fonts and the names of the chain are not tried for it). The warning text is this unit's own: `The font '<family>' is not
 available (<reason>); using the bundled Liberation Sans font`, where the reason (`no such font family was found`, or
-`the font file '<path>' could not be loaded`) is the `failure` the core resolver reports. Installed fonts vary from
+`the font file '<path>' could not be loaded`) is the `failure` the resolver reports, or this unit's own reason when
+the selected face cannot be opened (the resolver selects a face without opening it). Installed fonts vary from
 host to host, so a model that must render identically everywhere names no font, or sets `UseSystemFonts = false`.
-The family text is read as a CSS family list by the core resolver, so a comma-separated list is tried in order and
+The family text is read as a CSS family list by the resolver, so a comma-separated list is tried in order and
 quotes around a name are dropped.
 
 ##### ScadFontResolutionOptions
@@ -256,8 +262,8 @@ so a model without `text` pays nothing.
 
 - **Warnings** (instance empty): the invalid arguments above, a text that is too large, and (instance kept) an
   unknown argument, a surplus argument, a repeated argument, and a child object; also the font warning (the
-  bundled sans font is used) and the missing-glyph warning (a box is drawn or the characters are skipped, for
-  characters that neither the font nor the bundled fallback fonts cover).
+  fallback font is used) and the missing-glyph warning (a box is drawn or the characters are skipped, for
+  characters that neither the font nor the fallback fonts of the standard chain cover).
 - **Unsupported features** (the whole `text` omitted): `scad-text-invalid-outline` (a damaged outline, or a mapped
   glyph whose subpaths all lack an area) and
   `scad-text-overlapping-contours`; in strict mode the first of them throws `ScadUnsupportedFeatureException`.
@@ -280,12 +286,15 @@ Unit Design*); they are not part of this unit.
 `ScadGeo` and `ScadShape2D` (the result), `ScadGeometryContext` (reporting, budget, cancellation, and the
 resolver), and `ScadFeatureIds`; on the evaluation subsystem for `ScadInstance` and `ScadValue`; on
 `CanvasNetRender3D` for `PolygonRegion`, `Vector2D`, `CsgOperation`, and `BoundingBox3D`; and on the core
-`CanvasNet` system, through its public API only (no `InternalsVisibleTo` and no core API was added for it), for:
+`CanvasNet` system and on the DemaConsulting.Fonts packages, for:
 
-- the **`Fonts` subsystem**: `FontResolver` and `FontResolverOptions` (the lookup of the font that a `font`
+- the **`Fonts` subsystem** of the core: the internal `FontChain` (`CreateResolver`, `Load`, `LoadDefault`,
+  `Resolve`; reached through `InternalsVisibleTo`) over the standard chain of DemaConsulting.Fonts,
+  and `TrueTypeFont` (`GetGlyphIndex`, `GetGlyphOutline`, `GetAdvanceWidth`, `GetKerning`, `UnitsPerEm`, `Ascender`,
+  `IsBold`, `IsItalic`);
+- **DemaConsulting.Fonts**: `FontResolver` and `FontResolverOptions` (the lookup of the font that a `font`
   argument names, with its `ResolvedFont`, `FontSource` and failure reason), `FontScanLimits` (the scan bounds),
-  `TrueTypeFont` (`GetGlyphIndex`, `GetGlyphOutline`, `GetAdvanceWidth`, `GetKerning`, `UnitsPerEm`, `Ascender`,
-  `IsBold`, `IsItalic`) and `SystemFontCatalog` (`LoadBundledFallback`); and
+  and `GlyphFallback.IsIgnorable`; and
 - the **`Geometry` subsystem**: `Path`, the outline that `GetGlyphOutline` returns and that the flattening reads.
 
 It uses no platform UI API and no native font library.
@@ -298,7 +307,7 @@ leaf: its children are never visited). The result is consumed by every 2D consum
 
 #### Determinism
 
-For the same text, options, and fonts the vertices are identical on every call, thread, and platform: the
-flattening order is fixed, nothing depends on time, randomness, or culture (`string.Create` with
-`CultureInfo.InvariantCulture` is used for the messages), and the default font is the bundled one. Only an
-explicitly named font that is found among the installed fonts depends on the host.
+For the same text, options, and fonts the vertices are identical on every call, thread, and platform: the flattening
+order is fixed, nothing depends on time, randomness, or culture (`string.Create` with `CultureInfo.InvariantCulture` is
+used for the messages), and the default font is the Liberation Sans of DemaConsulting.Fonts. Only an explicitly named
+font that is found among the installed fonts depends on the host.

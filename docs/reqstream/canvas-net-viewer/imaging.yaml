@@ -191,9 +191,9 @@ sections:
 
       - id: CanvasNetViewer-Imaging-Montage
         title: >-
-          The Imaging subsystem shall compose loaded sources of several kinds into one contact sheet, one
-          source at a time, in cells whose layout is calculated from the number of sources and the options,
-          with labels drawn in the bundled font, and shall refuse a sheet larger than the maximum image size
+          The Imaging subsystem shall compose loaded sources of several kinds into one contact sheet, one source at a
+          time, in cells whose layout is calculated from the number of sources and the options, with labels drawn in the
+          Liberation Sans font of DemaConsulting.Fonts, and shall refuse a sheet larger than the maximum image size
           before any source is loaded.
         justification: |
           A contact sheet is built from whatever the loader can open; composing one source at a time keeps the

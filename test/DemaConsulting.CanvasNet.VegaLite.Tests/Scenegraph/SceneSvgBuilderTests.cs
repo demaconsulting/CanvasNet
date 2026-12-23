@@ -7,6 +7,7 @@ using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.VegaLite.Guides;
 using DemaConsulting.CanvasNet.VegaLite.Scenegraph;
+using DemaConsulting.Fonts;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Tests.Scenegraph;
@@ -534,15 +535,17 @@ public class SceneSvgBuilderTests
     public void VegaLiteSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric()
     {
         // Arrange
-        var resolver = new FontResolver();
+        var resolver = FontChain.CreateResolver(cancellationToken: TestContext.Current.CancellationToken);
         var sans = resolver.Resolve("sans-serif", false, false, out _);
         var serif = resolver.Resolve("serif", false, false, out _);
         var mono = resolver.Resolve("monospace", false, false, out _);
 
         // Act
-        var other = SceneSvgBuilder.Families(new ResolvedFont(sans.Font, "Fira Sans", FontSource.AdditionalDirectory, false, false));
+        var other = SceneSvgBuilder.Families(new ResolvedFont(sans.Face, "Fira Sans", FontSource.AdditionalDirectory, false, false));
+        var noto = SceneSvgBuilder.Families(resolver.Resolve("Noto Sans", false, false, out _));
 
         // Assert
+        Assert.Equal(["Noto Sans", "Liberation Sans", "Arial", "Helvetica", "sans-serif"], noto);
         Assert.Equal(["Liberation Sans", "Arial", "Helvetica", "sans-serif"], SceneSvgBuilder.Families(sans));
         Assert.Equal(["Liberation Serif", "Times New Roman", "Times", "serif"], SceneSvgBuilder.Families(serif));
         Assert.Equal(["Liberation Mono", "Courier New", "Courier", "monospace"], SceneSvgBuilder.Families(mono));

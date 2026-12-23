@@ -26,7 +26,7 @@ namespace DemaConsulting.CanvasNet.MathMl;
 ///         <c>image</c>, a picture of a diagram), with the fragment <c>#display=block</c> or <c>#display=inline</c>.
 ///     </para>
 ///     <para>
-///         The layout follows MathML Core over the OpenType MATH table of the bundled Noto Sans Math font, so a rendering is
+///         The layout follows MathML Core over the OpenType MATH table of the Noto Sans Math font of DemaConsulting.Fonts, so a rendering is
 ///         the same on every machine. The library never uses the network. The package is not affiliated with the W3C; its
 ///         tables of named character references and of the italic mappings are derived from W3C documents, and its
 ///         <c>mathvariant</c> tables from the Unicode Character Database (see the package's third-party notices).

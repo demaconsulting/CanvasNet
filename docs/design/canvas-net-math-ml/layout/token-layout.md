@@ -90,7 +90,8 @@ token.
 
 The `MathFont`, `MathBox`, `StyleResolver`, `OperatorDictionary`, and `StretchyGlyphs` units, the `MathTree` and
 `AttributeValues` units of the Syntax subsystem, the root namespace's `MathMlReportSink`, `MathMlLimits`, and
-`MathMlDiagnosticCodes`, and the core `Fonts` subsystem (`TrueTypeFont`, `GlyphFallback`).
+`MathMlDiagnosticCodes`, and the core `Fonts` subsystem (`TrueTypeFont`, and `DemaConsulting.Fonts.GlyphFallback` for
+`IsIgnorable` and `NeedsGlyph`).
 
 #### Callers
 

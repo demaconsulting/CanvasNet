@@ -27,7 +27,7 @@ below.
 ## Typography
 
 - Use the generic families `sans-serif`, `serif`, and `monospace`: they are
-  drawn with the bundled Liberation fonts, so the text looks the same on every
+  drawn with the Liberation fonts, so the text looks the same on every
   machine. An installed family is used when the machine has it, so text in
   such a family can differ between machines.
 - Keep the type in classes:

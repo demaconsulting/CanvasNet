@@ -36,8 +36,8 @@ constituent software items, specifically:
   `SvgArcConverter`, and `CornerRoundEffect`
 - **Drawing (Subsystem)** — Vector rasterization and stroke conversion: `PathFiller`,
   `PathStroker`, `GradientPaint`, and `TilePaint`
-- **Fonts (Subsystem)** — TrueType (`glyf`-based) SFNT font loading and glyph-outline extraction:
-  `TrueTypeFont` and `SystemFontCatalog`
+- **Fonts (Subsystem)** — TrueType (`glyf`-based) SFNT font loading and glyph-outline extraction, and the bridge to the
+  DemaConsulting.Fonts Shared Package: `TrueTypeFont`, `FontFaceCache` and `FontChain`
 - **Files (Subsystem)** — Access to referenced files: the `FileReferenceResolver`, `FileAccessPolicy`, and `RealPath`
   units and their supporting types
 - **ImageSources (Subsystem)** — Linked-picture support: the `ImageSourceContract`, `FolderImageResolver`, and
@@ -136,7 +136,8 @@ constituent software items, specifically:
 - **CanvasNetMathMl (System)** — A separate software system providing a MathML Core equation renderer that parses MathML
   text with the full W3C set of named character references, draws the token elements, the rows, the operators (spaced
   by the operator dictionary, stretched, and large), fractions, radicals, scripts, under- and overscripts, and tables
-  (with the MathML 3 table attributes as Firefox draws them) with the bundled Noto Sans Math font and its OpenType
+  (with the MathML 3 table attributes as Firefox draws them) with the Noto Sans Math font
+  (DemaConsulting.Fonts.NotoMath) and its OpenType
   `MATH` table, draws linked `.mml` files through its image source, and lays out every element outside MathML Core as a
   row with a report,
   containing two
@@ -175,6 +176,9 @@ The following OTS items are also covered (see *OTS Verification Evidence* (`ots.
 - Shared Packages, produced by other repositories of the same program (see *Shared Package Verification Evidence*
   (`shared.md`)):
   - **PdfKit** (`DemaConsulting.PdfKit.Core`) — the PDF reading library the Pdf package uses as its only PDF parser
+  - **Fonts** (`DemaConsulting.Fonts` and the data packages `.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`
+    and `.NotoEmoji`) — the fonts, the font selection and the glyph fallback that the core package uses for every
+    text path
 - OTS tools, parts of the Toolchain (never shipped):
   - **BuildMark** — build-notes documentation tool
   - **FileAssert** — document assertion tool

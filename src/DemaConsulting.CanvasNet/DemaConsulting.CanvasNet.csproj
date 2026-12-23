@@ -37,10 +37,8 @@
     <AnalysisLevel>latest</AnalysisLevel>
 
     <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack'; the
-         shared SbomMark properties are in ..\Directory.Build.props. SbomMarkDecorationFile names the file that
-         records the third-party content bundled in this package (the Liberation and Noto fonts) and concludes the
-         license of the package as a whole. -->
-    <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
+         shared SbomMark properties are in ..\Directory.Build.props. The package bundles no third-party content (the
+         fonts are the DemaConsulting.Fonts packages, which the restore graph lists), so it needs no decoration file. -->
 
     <!-- API Documentation Configuration -->
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
@@ -67,6 +65,18 @@
          output writes used by the library's own tools. It is dependency-free and stable (0.2.0, API frozen); see
          docs/design/ots/file-scope.md. -->
     <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
+
+    <!-- Provides the fonts and the font selection: DemaConsulting.Fonts holds FontFace, FontFallbackChain,
+         GlyphFallback and FontResolver (and contains no font data), and the five data packages embed the Liberation
+         and Noto fonts that make up the default fallback chain (FontChain.Standard). CanvasNet only renders text; it
+         neither bundles fonts nor selects them itself. The packages carry their own SIL Open Font License texts and
+         SBOM entries, so they flow to every consumer as ordinary package dependencies; see docs/design/shared/fonts.md. -->
+    <PackageReference Include="DemaConsulting.Fonts" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.1.0" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->
@@ -107,16 +117,25 @@
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.PlantUml.Tests" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.VegaLite.Tests" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer.Tests" />
-    <!-- Grants DemaConsulting.CanvasNet.Pdf access to Fonts.SystemFontCatalog's internal
-         LoadBundledFallbackCore, reused (not duplicated) by its Symbol/ZapfDingbats bundled Noto
-         substitute-font resolution path - see PdfDocument.FontFallback.cs's
-         ResolveSymbolicNotoFallback. -->
+    <!-- Grants every library that draws text access to the internal font bridge: FontChain (the default fallback
+         chain of DemaConsulting.Fonts, the glyph resolution for a TrueTypeFont primary, and the cached face-to-font
+         loading) and FontFaceCache. Reused (not duplicated) by each text path, so that no package loads a font or builds
+         a fallback chain of its own; see docs/design/canvas-net/fonts/font-chain.md. -->
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Pdf" />
-    <!-- Grants DemaConsulting.CanvasNet.Pdf.Tests test-only access to Fonts.SystemFontCatalog's
-         internal LoadBundledFallbackCore, so that a test can recognize the bundled Noto fonts by
-         identity (the catalog caches them by file name) without forcing the process-wide fallback
-         chain (GlyphFallback.BundledFonts) to be created. -->
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Scad" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.PlantUml" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Vsdx" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Charts" />
+    <!-- Grants DemaConsulting.CanvasNet.Pdf.Tests test-only access to the font bridge, so that a test can recognize
+         the Noto fonts that the Symbol/ZapfDingbats substitution loads by identity (the cache keeps one TrueTypeFont for
+         each face). -->
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Pdf.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Svg.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Mermaid.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.MathMl.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Pptx.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Vsdx.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Charts.Tests" />
     <!-- Grants DemaConsulting.CanvasNet.Pptx access to the internal SurfaceResampler engine, reused
          (not duplicated) by PptxDocument.Images.cs's PaintPicture image-compositing loop for smooth
          raster image resampling (the per-pixel Porter-Duff Rgba32.CompositeOver it also uses is
@@ -141,40 +160,13 @@
     <!-- Grants DemaConsulting.CanvasNet.MathMl access to Fonts.TrueTypeFont.TryGetMathTable and the
          internal MathTable reader (the OpenType MATH constants, glyph information, and variants that
          MathML layout needs, parsed once by the core that owns SFNT parsing instead of a second parser
-         in the package) and to SystemFontCatalog.LoadBundledFallbackCore (the shared cached bundled
-         Noto Sans Math). -->
+         in the package). -->
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.MathMl" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
-  </ItemGroup>
-
-  <!-- Bundled Fallback Fonts (Fonts.SystemFontCatalog.LoadBundledFallback) -->
-  <ItemGroup>
-    <!-- Embedded as runtime-loadable resources (Assembly.GetManifestResourceStream) so the
-         bundled Liberation Sans/Serif/Mono fallback fonts are always available regardless of a
-         consuming application's working directory or deployment shape (single-file publish
-         included). See Fonts/BundledFonts/README.md for sourcing/licensing provenance. -->
-    <EmbeddedResource Include="Fonts\BundledFonts\*.ttf"
-                       LogicalName="DemaConsulting.CanvasNet.Fonts.BundledFonts.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Fonts\BundledFonts\OFL.txt"
-                       LogicalName="DemaConsulting.CanvasNet.Fonts.BundledFonts.OFL.txt" />
-    <!-- Also packed as a plain, human-readable file at the NuGet package's licenses\ folder,
-         satisfying the SIL OFL's "license text must accompany the font" requirement for anyone
-         inspecting the .nupkg directly, independent of the embedded-resource copy used at
-         runtime. -->
-    <None Include="Fonts/BundledFonts/OFL.txt" Pack="true" PackagePath="licenses/LiberationFonts-OFL.txt" />
-    <!-- The 4 bundled Noto substitute fonts (Noto Sans, Noto Sans Math, Noto Sans Symbols 2, and
-         Noto Sans Symbols, the last covering ZapfDingbats/Symbol code points missing from Noto
-         Sans Symbols 2) used for Symbol/ZapfDingbats fallback (see
-         PdfDocument.FontFallback.cs's ResolveSymbolicNotoFallback) are already covered by the
-         *.ttf glob above; their own OFL license text needs its own EmbeddedResource/Pack entries
-         since it is a differently-named file (NotoFonts-OFL.txt, not OFL.txt). -->
-    <EmbeddedResource Include="Fonts\BundledFonts\NotoFonts-OFL.txt"
-                       LogicalName="DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoFonts-OFL.txt" />
-    <None Include="Fonts/BundledFonts/NotoFonts-OFL.txt" Pack="true" PackagePath="licenses/NotoFonts-OFL.txt" />
   </ItemGroup>
 
 </Project>

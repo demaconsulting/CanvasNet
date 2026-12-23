@@ -22,7 +22,7 @@ The expectations are stated in the tests as values worked out from Mermaid's doc
 against the pinned Mermaid release: the node and edge ids of the scene, the counts and texts of a document, the
 reports and their lines, and the codes and locations of invalid texts. The scenarios use no mocking or stubbing: the
 preprocessor, the detector, the configuration resolver, the mindmap style sheet, the shared shapes and edges, the
-`Cose` layout, the text metrics, and the bundled fonts are real. The subsystem is internal, so its tests reach the
+`Cose` layout, the text metrics, and the standard fonts are real. The subsystem is internal, so its tests reach the
 diagram and the scene through the test assembly's `InternalsVisibleTo` access (the helper `SceneQuery`).
 
 ### Test Environment
@@ -30,7 +30,7 @@ diagram and the scene through the test assembly's `InternalsVisibleTo` access (t
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled fonts for the scenarios that lay out
+- **Fonts**: The standard fonts for the scenarios that lay out
 - **Isolation**: Each test opens its own document from inline text; no files are read
 
 ### Acceptance Criteria

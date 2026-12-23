@@ -132,7 +132,7 @@ public class ScenePainterTests
     }
 
     /// <summary>
-    ///     Validates that text is drawn in the bundled font, anchored at its middle.
+    ///     Validates that text is drawn in the Liberation font, anchored at its middle.
     /// </summary>
     [Fact]
     public void ScenePainter_Paint_MiddleAnchoredText_IsCentered()
@@ -217,7 +217,7 @@ public class ScenePainterTests
     }
 
     /// <summary>
-    ///     Validates the underline bar of each bundled face: the position and thickness of its <c>post</c> table, under
+    ///     Validates the underline bar of each Liberation face: the position and thickness of its <c>post</c> table, under
     ///     the whole advance.
     /// </summary>
     /// <param name="family">The family.</param>

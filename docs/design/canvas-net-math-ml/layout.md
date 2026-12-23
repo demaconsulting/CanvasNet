@@ -68,7 +68,7 @@ and `UnicodeAssembly`.
 **Consumed**: the `MathTree` and `AttributeValues` units of the Syntax subsystem; the public `MathMlLimits`
 (`MaxNestingDepth`, `MaxLayoutWork`, `MaxAssemblyParts`, `MaxTableCells`), `MathMlLocation`, `MathMlRenderException`,
 `MathMlDiagnosticCodes`, and the internal `MathMlReportSink` of the root namespace; the core `Fonts` subsystem
-(`TrueTypeFont` with its internal `TryGetMathTable`, `SystemFontCatalog.LoadBundledFallbackCore`, and `GlyphFallback`),
+(`TrueTypeFont` with its internal `TryGetMathTable`, and the internal `FontChain` with `Load` and `Resolve`),
 `Geometry` (the outlines whose bounds are the ink), and `Canvas` (`Rgba32`).
 
 **Consumers**: `MathMlDocument` creates one engine per measure or render call, resolves the style of the `math`

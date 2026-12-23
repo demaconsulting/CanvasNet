@@ -57,7 +57,7 @@ examples:
   $vpd, and $vpf variables) over a transparent background; an embedded chart
   keeps its own background (white unless it names another).
 - text, best effort, with weight and style: an installed family is used; the
-  generic and unknown families use the bundled Liberation Sans, Serif, and Mono.
+  generic and unknown families use the Liberation Sans, Serif, and Mono.
 - tspan and a in text, as in browsers: a style per run, x, y, dx, and dy lists,
   a new chunk at an absolute x or y, text-anchor per chunk, baseline-shift,
   letter-spacing and word-spacing, and collapsed white space (xml:space=
@@ -100,9 +100,9 @@ examples:
   `CanvasNetViewer.Render` uses one, and `SvgCodec.Load` opts in with
   SvgLoadOptions.ImageResolver.
 - Text is best effort without shaping. An installed family is used, so text can
-  differ between machines; generic and unknown families use the bundled
+  differ between machines; generic and unknown families use the
   Liberation fonts. A character those lack (such as U+221D) is taken from the
-  bundled Noto fonts; a character nothing covers draws the missing-glyph box
+  Noto fonts; a character nothing covers draws the missing-glyph box
   and is reported as svg-text-unsupported.
 - The drawing is rendered sharply at the target size, not rasterized first and
   scaled afterwards.

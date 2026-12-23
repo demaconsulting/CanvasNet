@@ -40,11 +40,8 @@ includes:
   - docs/reqstream/canvas-net/drawing/tile-paint.yaml
   - docs/reqstream/canvas-net/fonts.yaml
   - docs/reqstream/canvas-net/fonts/true-type-font.yaml
-  - docs/reqstream/canvas-net/fonts/system-font-catalog.yaml
-  - docs/reqstream/canvas-net/fonts/font-directory-scanner.yaml
-  - docs/reqstream/canvas-net/fonts/generic-font-families.yaml
-  - docs/reqstream/canvas-net/fonts/font-resolver.yaml
-  - docs/reqstream/canvas-net/fonts/glyph-fallback.yaml
+  - docs/reqstream/canvas-net/fonts/font-face-cache.yaml
+  - docs/reqstream/canvas-net/fonts/font-chain.yaml
   - docs/reqstream/canvas-net/files.yaml
   - docs/reqstream/canvas-net/files/file-reference-resolver.yaml
   - docs/reqstream/canvas-net/files/file-access-policy.yaml
@@ -396,5 +393,6 @@ includes:
   - docs/reqstream/ots/system-numerics-tensors.yaml
   - docs/reqstream/ots/file-scope.yaml
   - docs/reqstream/shared/pdf-kit.yaml
+  - docs/reqstream/shared/fonts.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/help-cards.yaml

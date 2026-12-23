@@ -5,11 +5,13 @@ using DemaConsulting.CanvasNet.Scad.Evaluation;
 using DemaConsulting.CanvasNet.Scad.Geometry;
 using DemaConsulting.CanvasNet.Scad.Tests.Evaluation;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Liberation;
 using static DemaConsulting.CanvasNet.Scad.Tests.Geometry.ScadGeometryTestSupport;
 using PathCommandType = DemaConsulting.CanvasNet.Geometry.PathCommandType;
 
-// The Scad resolver reports the core FontSource; the alias keeps the assertions' historic spelling
-using ScadFontSource = DemaConsulting.CanvasNet.Fonts.FontSource;
+// The Scad resolver reports the FontSource of DemaConsulting.Fonts; the alias keeps the assertions' historic spelling
+using ScadFontSource = DemaConsulting.Fonts.FontSource;
 
 namespace DemaConsulting.CanvasNet.Scad.Tests.Geometry;
 
@@ -104,7 +106,7 @@ public class ScadTextGeometryTests
     public void ScadTextGeometry_Build_SizeUsesSelectedFontCapHeight()
     {
         // Arrange: the serif font has different proportions than the sans font
-        var serif = SystemFontCatalog.LoadBundledFallback(serif: true, fixedPitch: false, bold: false, italic: false);
+        var serif = FontChain.LoadDefault(serif: true, fixedPitch: false, bold: false, italic: false);
         var serifInk = InkOf(serif, 'H');
 
         // Act
@@ -144,7 +146,7 @@ public class ScadTextGeometryTests
         Assert.Equal(new ScadFontSpec(string.Empty, false, false), none);
 
         // And the style reaches the outline: the bold bold-italic faces are wider than the regular H
-        var boldFont = SystemFontCatalog.LoadBundledFallback(false, false, bold: true, italic: false);
+        var boldFont = FontChain.LoadDefault(false, false, bold: true, italic: false);
         var boldInk = InkOf(boldFont, 'H');
         var boldResult = Run("text(\"H\", font = \"Liberation Sans:style=Bold\");", NoSystemFonts);
         var scale = 10.0 / (boldInk.MaxY - boldInk.MinY);
@@ -164,12 +166,7 @@ public class ScadTextGeometryTests
         var directory = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "canvasnet-test-scad-fonts-" + Guid.NewGuid())).FullName;
         try
         {
-            var assembly = typeof(SystemFontCatalog).Assembly;
-            using (var source = assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.LiberationSerif-Bold.ttf")!)
-            using (var target = File.Create(Path.Join(directory, "SerifBold.ttf")))
-            {
-                source.CopyTo(target);
-            }
+            File.WriteAllBytes(Path.Join(directory, "SerifBold.ttf"), LiberationFonts.SerifBold.ReadAllBytes());
 
             // Act
             var missing = Run("\n  text(\"H\", font = \"No Such Family\");", NoSystemFonts);
@@ -185,7 +182,7 @@ public class ScadTextGeometryTests
             Assert.Contains("No Such Family", warning.Message, StringComparison.Ordinal);
             AssertBox(missing.Bounds, 0, WidthOf('H', 10), 0, 10);
             Assert.Empty(generic.Warnings);
-            var serifInk = InkOf(SystemFontCatalog.LoadBundledFallback(true, false, false, false), 'H');
+            var serifInk = InkOf(FontChain.LoadDefault(true, false, false, false), 'H');
             AssertBox(generic.Bounds, 0, (serifInk.MaxX - serifInk.MinX) * 10.0 / (serifInk.MaxY - serifInk.MinY), 0, 10);
 
             // The additional directory won for the family it holds (closest style, found by case-insensitive name)
@@ -321,16 +318,15 @@ public class ScadTextGeometryTests
     }
 
     /// <summary>
-    ///     Copies one of the bundled fonts of the core package to a file, creating its directory.
+    ///     Copies one of the Liberation fonts of DemaConsulting.Fonts to a file, creating its directory.
     /// </summary>
-    /// <param name="bundledName">The bundled file name, for example <c>LiberationSerif-Bold.ttf</c>.</param>
+    /// <param name="bundledName">The original file name of the font, for example <c>LiberationSerif-Bold.ttf</c>.</param>
     /// <param name="target">The path of the copy.</param>
     private static void CopyBundledFont(string bundledName, string target)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        using var source = typeof(SystemFontCatalog).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts." + bundledName)!;
-        using var file = File.Create(target);
-        source.CopyTo(file);
+        var face = LiberationFonts.Collection.Faces.Single(f => f.FileName == bundledName);
+        File.WriteAllBytes(target, face.ReadAllBytes());
     }
 
     /// <summary>
@@ -496,7 +492,7 @@ public class ScadTextGeometryTests
     {
         // Arrange: a CJK ideograph that no bundled font maps, so it is drawn as .notdef
         Assert.Equal(0, Font.GetGlyphIndex(0x4E2D));
-        Assert.Equal(0, GlyphFallback.Resolve(Font, 0x4E2D).GlyphIndex);
+        Assert.Equal(0, FontChain.Resolve(Font, 0x4E2D).GlyphIndex);
         var notdef = Font.GetGlyphOutline(0);
         Assert.NotEmpty(notdef.Subpaths);
 
@@ -551,7 +547,7 @@ public class ScadTextGeometryTests
     {
         // Arrange: U+221D is mapped by Noto Sans Math (1000 units per em), not by Liberation (2048)
         Assert.Equal(0, Font.GetGlyphIndex(0x221D));
-        var (math, glyph) = GlyphFallback.Resolve(Font, 0x221D);
+        var (math, glyph) = FontChain.Resolve(Font, 0x221D);
         Assert.NotEqual(0, glyph);
 
         // Act
@@ -830,7 +826,7 @@ public class ScadTextGeometryTests
                 {
                     foreach (var italic in new[] { false, true })
                     {
-                        var font = SystemFontCatalog.LoadBundledFallback(serif, fixedPitch, bold, italic);
+                        var font = FontChain.LoadDefault(serif, fixedPitch, bold, italic);
                         var outline = font.GetGlyphOutline(font.GetGlyphIndex('H'));
                         Assert.NotEmpty(outline.Subpaths);
                         Assert.All(
@@ -1137,12 +1133,47 @@ public class ScadTextGeometryTests
     }
 
     /// <summary>
+    ///     Proves that a scanned face that is no longer in its file (a collection replaced by one with fewer faces after the
+    ///     scan, so the old face index is out of range) falls back to the default font with the warning, never throwing.
+    /// </summary>
+    [Fact]
+    public void ScadTextGeometry_FontResolver_AdditionalDirectory_CollectionReplacedByFewerFacesFallsBackWithWarning()
+    {
+        // Arrange: a two-face collection in the directory; the scan sees both faces
+        using var directory = new ScadTempDirectory();
+        var collection = directory.Combine("c.ttc");
+        File.WriteAllBytes(
+            collection,
+            SyntheticFontBuilder.Ttc([SyntheticFontBytes("Synthetic Stale First"), SyntheticFontBytes("Synthetic Stale Second")]));
+        var options = new ScadFontResolutionOptions { UseSystemFonts = false, AdditionalDirectories = [directory.Path] };
+        var resolver = new ScadFontResolver(options);
+        var resolvedFirst = resolver.Resolve(new ScadFontSpec("Synthetic Stale First", false, false));
+
+        // Act: the file becomes a single-face font, then the face that is gone is requested
+        File.WriteAllBytes(collection, SyntheticFontBytes("Synthetic Stale First"));
+        var resolvedSecond = resolver.Resolve(new ScadFontSpec("Synthetic Stale Second", false, false));
+
+        // Assert
+        Assert.Equal(ScadFontSource.AdditionalDirectory, resolvedFirst.Source);
+        Assert.Equal(ScadFontSource.Bundled, resolvedSecond.Source);
+        Assert.Contains("could not be loaded", resolvedSecond.Warning);
+    }
+
+    /// <summary>
     ///     Writes a small, clean-room TrueType font to a file: a box <c>H</c> (600 by 700 units, advance 700), a
     ///     mapped <c>D</c> whose only contour is collinear (no area, advance 700) and an unmapped, empty .notdef.
     /// </summary>
     /// <param name="path">The path of the file.</param>
     /// <param name="family">The family name of the font.</param>
-    private static void WriteSyntheticFont(string path, string family)
+    private static void WriteSyntheticFont(string path, string family) =>
+        File.WriteAllBytes(path, SyntheticFontBytes(family));
+
+    /// <summary>
+    ///     Builds the bytes of the small, clean-room TrueType font of <see cref="WriteSyntheticFont"/>.
+    /// </summary>
+    /// <param name="family">The family name of the font.</param>
+    /// <returns>The font data.</returns>
+    private static byte[] SyntheticFontBytes(string family)
     {
         var notdef = SyntheticFontBuilder.SimpleGlyph();
         var box = SyntheticFontBuilder.SimpleGlyph([(0, 0, true), (600, 0, true), (600, 700, true), (0, 700, true)]);
@@ -1155,9 +1186,49 @@ public class ScadTextGeometryTests
             .AddTable("loca", SyntheticFontBuilder.Loca([notdef.Length, box.Length, line.Length], longFormat: false))
             .AddTable("glyf", [.. notdef, .. box, .. line])
             .AddTable("cmap", SyntheticFontBuilder.CmapFormat4(3, 1, [('H', 1), ('D', 2)]))
-            .AddTable("name", SyntheticFontBuilder.Name([new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 1, family), new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 2, "Regular")]))
+            .AddTable("name", NameTable(family))
             .Build();
-        File.WriteAllBytes(path, data);
+        return data;
+    }
+
+    /// <summary>
+    ///     Builds a format-0 <c>name</c> table with the Windows (platform 3, encoding 1, language 0x0409) records of the
+    ///     family name (name id 1) and the subfamily name <c>Regular</c> (name id 2), as big-endian UTF-16.
+    /// </summary>
+    /// <param name="family">The family name.</param>
+    /// <returns>The table.</returns>
+    private static byte[] NameTable(string family)
+    {
+        var strings = new[] { (Id: 1, Value: family), (Id: 2, Value: "Regular") };
+        var encoded = strings.Select(s => System.Text.Encoding.BigEndianUnicode.GetBytes(s.Value)).ToArray();
+        var table = new List<byte>();
+        void UInt16(int value)
+        {
+            table.Add((byte)(value >> 8));
+            table.Add((byte)(value & 0xFF));
+        }
+
+        UInt16(0);
+        UInt16(strings.Length);
+        UInt16(6 + (strings.Length * 12));
+        var offset = 0;
+        for (var i = 0; i < strings.Length; i++)
+        {
+            UInt16(3);
+            UInt16(1);
+            UInt16(0x0409);
+            UInt16(strings[i].Id);
+            UInt16(encoded[i].Length);
+            UInt16(offset);
+            offset += encoded[i].Length;
+        }
+
+        foreach (var bytes in encoded)
+        {
+            table.AddRange(bytes);
+        }
+
+        return [.. table];
     }
 
     /// <summary>
@@ -1214,7 +1285,7 @@ public class ScadTextGeometryTests
     /// <summary>
     ///     Gets the bundled Liberation Sans Regular font that the tests measure against.
     /// </summary>
-    private static TrueTypeFont Font => SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+    private static TrueTypeFont Font => FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
 
     /// <summary>
     ///     Builds the first top-level instance of a program with the geometry builder of <c>text()</c>.

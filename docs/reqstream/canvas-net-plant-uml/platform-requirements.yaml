@@ -18,7 +18,7 @@
 #   net10.0@TestName  - proves the test passed under the .NET 10 runtime
 #   net11.0@TestName  - proves the test passed under the .NET 11 runtime
 #
-# The representative test reads, lays out, and paints a sequence diagram with the bundled fonts and checks its
+# The representative test reads, lays out, and paints a sequence diagram with the standard fonts and checks its
 # pixels, so it exercises the reader, the parser, the layout, the text measurement, and the painter on every platform
 # and runtime.
 
