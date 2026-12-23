@@ -78,8 +78,8 @@ sections:
               reference relative to the location of the file that holds it and answers a refusal with a decision that
               names the fault, in memory (MemoryResources), over a confined scope (Scope.Contained with the link modes
               Within and Block, refusing a reference outside the roots and a link that leaves them without opening the
-              file) and layered (Overlay, Filter, WithLimits, Recording), and shall report the identity of every resource
-              it opens.
+              file) and layered (Overlay, Filter, WithLimits, Recording), and shall report the identity of every
+              resource it opens.
             justification: |
               Rendering from memory reads every referenced file through a resolver the host chooses; the confinement, the
               miss and the refusal have to come from the resolver, not from a path of the file system, so that a host can

@@ -196,8 +196,8 @@ judges the real path of the file it opened, which is covered at the core unit
 (requirement `CanvasNetVegaLite-Data-DataFileResolver-Resources`)
 
 Over FileScope's `MemoryResources` a data file is read relative to the folder of the specification (a sub-folder and a
-`..` target included), a repeated read is one cached instance and a missing file is a located error; a `..` above the root
-and a remote URL are located errors whose inner exception has the faults `Escapes` and `RemoteRefused` with no allowed
-access recorded; over a `Scope.Contained` in both link modes a file inside the root is read, one outside and a rooted
-path to a sentinel file are denied and no access to the sentinel is allowed; each other mode combined with `Resources`
-is an `ArgumentException`.
+`..` target included), a repeated read is one cached instance and a missing file is a located error; a `..` above the
+root and a remote URL are located errors whose inner exception has the faults `Escapes` and `RemoteRefused` with no
+allowed access recorded; over a `Scope.Contained` in both link modes a file inside the root is read, one outside and a
+rooted path to a sentinel file are denied and no access to the sentinel is allowed; each other mode combined with
+`Resources` is an `ArgumentException`.

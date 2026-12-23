@@ -480,13 +480,14 @@ so no XML tree is edited anywhere in the viewer.
 
 **Tests**: `CanvasNetViewer_RenderPicture_SvgCompositionOfEveryKind_IsVectorWithMixedPictures`,
 `CanvasNetViewer_RenderPicture_NestedSvg_ResolvesLinksRelativeToItself`,
-`CanvasNetViewer_RenderPicture_SvgCompositionOverScope_RefusesLinksOutsideTheRoots` (`CanvasNetViewerPictureCompositionTests.cs`),
+`CanvasNetViewer_RenderPicture_SvgCompositionOverScope_RefusesLinksOutsideTheRoots`
+(`CanvasNetViewerPictureCompositionTests.cs`),
 `SvgFlattener_Execute_SelfContainedNestedSvgLinkingPng_SplicedWithPngEmbedded`,
 `SvgFlattener_Execute_SelfContainedSvgCycle_StopsWithWarning` (`SvgFlattenerSelfContainedTests.cs`)
 
-A drawing given as bytes with a location is flattened through a `MemoryResources` (with `Recording`): every link of every
-level is asked for relative to the location of the file that holds it, the vector kinds are spliced and the others
+A drawing given as bytes with a location is flattened through a `MemoryResources` (with `Recording`): every link of
+every level is asked for relative to the location of the file that holds it, the vector kinds are spliced and the others
 embedded, a link outside a confined scope is a note and is never opened, and no file system path appears in the result.
-The tests of the flatten of a file, which run the same code with no `MemoryRun`, are unchanged and pass, which is the proof
-that the file route is not altered: a drawing that links a drawing that links a PNG is spliced with the PNG embedded, and
-a drawing that links itself stops with a warning.
+The tests of the flatten of a file, which run the same code with no `MemoryRun`, are unchanged and pass, which is the
+proof that the file route is not altered: a drawing that links a drawing that links a PNG is spliced with the PNG
+embedded, and a drawing that links itself stops with a warning.

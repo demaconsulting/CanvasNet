@@ -38,9 +38,9 @@ object, and the `topics` subject). Its content is embedded in the tool assembly.
 
 **TopicNames**: the root card identifiers in the order they are listed: the library roots of `CanvasNetHelp.RootIds`
 (`scad`, `vega-lite`, `mermaid`, `plantuml`, `mathml`, `svg`, `pdf`, `pptx`, `vsdx`, `raster`, `style`, `composition`,
-`positions`, `errors`, `limits`, `files`, `shares`, and `memory`), then the tool's `json` and `pandoc`. HelpCards orders the roots
-of each source separately, so the tool's roots follow the library's. **FormatTopicNames** is the first ten, the topics
-that describe one format.
+`positions`, `errors`, `limits`, `files`, `shares`, and `memory`), then the tool's `json` and `pandoc`. HelpCards orders
+the roots of each source separately, so the tool's roots follow the library's. **FormatTopicNames** is the first ten,
+the topics that describe one format.
 
 **Tokens**: the tool's own `{{name}}` tokens: `schemaVersion` (`ResultWriter.SchemaVersion`). Every other token (the
 limits, `maxDpi`, the qualities) belongs to the library source, which fills it in from the constants of the code; the

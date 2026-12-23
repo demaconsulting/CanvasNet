@@ -390,7 +390,8 @@ sections:
           written: the drawing, every file it links (relative to the location of the file that holds the link) and every
           nested drawing shall be read through the resolver, a link shall be rebased never, the identity of a resolved
           file shall be the cycle key, and the notes, the limits (64 pictures, 4 levels, the pixel budget, the output
-          limit) and the strict policy shall be those of the flatten of a file; the flatten of a file shall be unchanged.
+          limit) and the strict policy shall be those of the flatten of a file; the flatten of a file shall be
+          unchanged.
         justification: |
           A host that holds its documents in memory needs the composition of a drawing without a folder, and the one
           implementation of the flatten must serve both so that their output cannot drift apart.

@@ -130,9 +130,10 @@ sections:
                   The Preprocessor unit shall, when PlantUmlOpenOptions.Resources is set, read every include file
                   through that FileScope resolver, relative to the folder of the file that contains the directive (the
                   Referrer option for the diagram), include the diagram's own file once, locate a missing file or a
-                  refusal at the directive with the code IncludeFailed and the FileReferenceException (with the FileScope
-                  fault) as the inner exception, never open a file outside the roots of a confined scope in either link
-                  mode, and reject the combination with a base directory or a file-access policy with ArgumentException.
+                  refusal at the directive with the code IncludeFailed and the FileReferenceException (with the
+                  FileScope fault) as the inner exception, never open a file outside the roots of a confined scope in
+                  either link mode, and reject the combination with a base directory or a file-access policy with
+                  ArgumentException.
                 justification: |
                   A host that renders diagrams from memory, or confines includes to a scope, needs the include
                   directives to go through the one resolver, with the same located errors as for a file system.

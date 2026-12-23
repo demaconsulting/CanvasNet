@@ -2780,31 +2780,32 @@ What changed:
 Version 0.4.1 adds a third way to read the files a document references, beside a base directory with a
 `FileAccessPolicy` and a `FileResolver` callback: a FileScope `IResourceResolver` (`DemaConsulting.FileScope`, which the
 core package already depends on). The resolver is the source of the bytes and the whole policy; a reference is resolved
-relative to the location of the file that holds it, and a miss, a refusal, a remote reference and a size limit are decided
-by the resolver, never by a path of the file system. It is purely additive and nothing is marked obsolete:
+relative to the location of the file that holds it, and a miss, a refusal, a remote reference and a size limit are
+decided by the resolver, never by a path of the file system. It is purely additive and nothing is marked obsolete:
 
 - `FileReferenceOptions.Resources` and `Referrer` (the logical location of the top-level document) select resolver mode
   for `FileReferenceResolver`; they cannot be combined with `BaseDirectory`, `SearchPaths`, `FileResolver` or a
-  `FileAccess` other than the default (`ArgumentException`). `FileReference.Location` and `Identity` say where a file was
-  found (the identity, the real path of a file on disk, is the key of a cycle or an include-once check), and
+  `FileAccess` other than the default (`ArgumentException`). `FileReference.Location` and `Identity` say where a file
+  was found (the identity, the real path of a file on disk, is the key of a cycle or an include-once check), and
   `FileReferenceException.Fault` carries the FileScope `PathFault` of a refusal. The failure kinds and the reasons are
   CanvasNet's own, so a refusal reads as before (`AccessDenied`, `NetworkPath`, `InvalidPath`, `TooLarge`, ...).
-- `new FolderImageResolver(resources, referrer, sources, options)` and `ImageSourceRequest.Resources` / `Referrer` do the
-  same for linked images; a source that reads files itself (`ScadOpenOptions.Resources`, `VegaLiteOpenOptions.Resources`,
-  `PlantUmlOpenOptions.Resources`, each with a `Referrer`) reads them through the request's resolver. Setting `Resources`
-  together with `BaseDirectory`, `LibraryPaths`, `DataPaths`, `FileResolver` or a `FileAccess` other than the default is
-  an `ArgumentException`, and the `FileAccess` of `FolderImageResolverOptions` is ignored in resolver mode.
+- `new FolderImageResolver(resources, referrer, sources, options)` and `ImageSourceRequest.Resources` / `Referrer` do
+  the same for linked images; a source that reads files itself (`ScadOpenOptions.Resources`,
+  `VegaLiteOpenOptions.Resources`, `PlantUmlOpenOptions.Resources`, each with a `Referrer`) reads them through the
+  request's resolver. Setting `Resources` together with `BaseDirectory`, `LibraryPaths`, `DataPaths`, `FileResolver` or
+  a `FileAccess` other than the default is an `ArgumentException`, and the `FileAccess` of `FolderImageResolverOptions`
+  is ignored in resolver mode.
 - `FileAccessPolicy.ToResolver(baseDirectory)` returns a `PolicyResourceResolver` (it owns the scope it created, so
-  dispose it) that applies a policy you already have: `AllowAll` is a trusted scope over the folder, `UnderRoots` a contained
-  scope in `LinkMode.Within`, `NoSymlinks` a contained scope in `LinkMode.Block`, `Combine` blocks links when any part does,
-  and a delegate policy is a filter. It is an approximation where a policy depends on the file that is read
-  (`NoSymlinks` anchors each file at its own folder) and is meant for moving code over; a host with a `Scope` passes it
-  as `Resources`.
+  dispose it) that applies a policy you already have: `AllowAll` is a trusted scope over the folder, `UnderRoots` a
+  contained scope in `LinkMode.Within`, `NoSymlinks` a contained scope in `LinkMode.Block`, `Combine` blocks links when
+  any part does, and a delegate policy is a filter. It is an approximation where a policy depends on the file that is
+  read (`NoSymlinks` anchors each file at its own folder) and is meant for moving code over; a host with a `Scope`
+  passes it as `Resources`.
 - `FileAccessPolicy`, `FileReferenceOptions.FileAccess`, `BaseDirectory`, `SearchPaths` and `FileResolver`, the
-  `FileResolver` callbacks of `ScadOpenOptions` and `VegaLiteOpenOptions`, `ViewerRenderOptions.Folder` and `FileAccess`,
-  and `SourceOptions.FileAccess` are **superseded** by the resolver: they keep working exactly as before and are not
-  `[Obsolete]`. The Viewer package builds on this to render from memory (`CanvasNetViewer.RenderPicture`; see its guide,
-  *Rendering from memory* and *Moving from `FileAccessPolicy` to a resolver*).
+  `FileResolver` callbacks of `ScadOpenOptions` and `VegaLiteOpenOptions`, `ViewerRenderOptions.Folder` and
+  `FileAccess`, and `SourceOptions.FileAccess` are **superseded** by the resolver: they keep working exactly as before
+  and are not `[Obsolete]`. The Viewer package builds on this to render from memory (`CanvasNetViewer.RenderPicture`;
+  see its guide, *Rendering from memory* and *Moving from `FileAccessPolicy` to a resolver*).
 
 ## Migrating from 0.3
 

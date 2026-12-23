@@ -155,10 +155,10 @@ sections:
                   (ToResolver), mapping the default policy to a trusted scope, a roots policy to a contained scope over
                   its roots that follows a link only while it stays inside them, the no-symlinks policy to a contained
                   scope that blocks every link below the base directory, a combination to the roots of its roots policy
-                  with blocked links when any part blocks, and every other policy to a check that is asked after the open
-                  with the real path of the open file; shall treat a policy that throws or answers nothing, and a roots
-                  policy without an existing root, as a denial; and shall give the same allowed and denied outcome as the
-                  file mode of the resolver for the built-in policies over one tree, except that the no-symlinks
+                  with blocked links when any part blocks, and every other policy to a check that is asked after the
+                  open with the real path of the open file; shall treat a policy that throws or answers nothing, and a
+                  roots policy without an existing root, as a denial; and shall give the same allowed and denied outcome
+                  as the file mode of the resolver for the built-in policies over one tree, except that the no-symlinks
                   resolver is anchored at the base directory.
                 justification: |
                   A host that holds a policy must be able to hand the same rule to every format library that now takes a

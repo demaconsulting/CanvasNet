@@ -384,39 +384,40 @@ foreach (var note in chart.Diagnostics)
   can rely on it. `Width` and `Height` equal what `Render` gives for the same options, `Format`, `Page`, `PageCount`,
   `Diagnostics` and `Echo` are as for `ViewerImage`. The bytes of the stream are bounded to 16 MiB before they are
   parsed.
-- **`RenderSvg`** is the same for the vector formats only and returns a `ViewerSvg` (the text, the size, the format and the
-  notes); a format that is pixels is a `ViewerException` with the code `unsupported-format`. **`Render(Stream,
-  ContentLocation, ...)`** is the same stream and location rendered always as pixels, with a `ViewerImage`.
+- **`RenderSvg`** is the same for the vector formats only and returns a `ViewerSvg` (the text, the size, the format and
+  the notes); a format that is pixels is a `ViewerException` with the code `unsupported-format`.
+  **`Render(Stream, ContentLocation, ...)`** is the same stream and location rendered always as pixels, with a
+  `ViewerImage`.
 - **The location** is the name of the file in memory, not a path of the file system: its extension chooses the format
   (the content is not sniffed), its path names the file in every message and in `ViewerException.Location`, and its
   folder is where the links of the file start (`../` and rooted references are resolved by the resolver, which may
   refuse them). Without `Resources` every link is a miss and nothing is read; `Resources` cannot be combined with
   `Folder` or a `FileAccess` other than the default (`ArgumentException`).
-- **`Fragment`** is the text after the hash of a link (`page=2`, `slide=3`, `view=front`, `theme=dark`, `param.goal=180`)
-  or the Pandoc attribute form in braces (`{page=2 view=front define-width=20}`). **`Attributes`** are the attributes of a
-  picture in a Markdown document, already split into pairs: `page`, `slide`, `dpi`, `view`, `azimuth`, `elevation`,
-  `projection`, `theme`, `display`, `scale`, `size` (`WxH`), `background`, `define-NAME` and `param-NAME`; a host that
-  writes Pandoc attributes (the old `canvasnet.lua` filter understood exactly these) maps them onto these pairs, and the
-  names of other attributes of the host (`width`, `height`, `alt`, ...) are the host's own. The typed options of
-  `ViewerRenderOptions` come first, then `Attributes`, then `Fragment`: the last one that names a choice wins, and a hash
-  fragment always wins. Every value is read with the grammar and the codes of a link (case-insensitive names, `%XX`
-  decoded after the split, the last duplicate wins with a warning, `image-fragment-unknown-parameter`,
-  `image-fragment-invalid`, `page-out-of-range`), and `size` together with `scale` is a `usage-error`.
-  `ViewerRenderOptions.Scale` is the factor on the natural size that the `--scale` option of the tool is, `Mermaid` and
-  `MathMl` are the typed options of a diagram and of an equation, and `RasterScale` (1 by default) is how sharp the
-  pictures that stay pixels are drawn inside a vector result, as a factor of their placement.
-- **An SVG drawing is flattened in memory.** Every `<image href>` is read through `Resources` relative to the location of
-  the file that holds it (a nested drawing relative to itself, at most four levels deep, with its own fragment): a linked
-  Mermaid, PlantUML, Vega-Lite, MathML or SVG file is spliced in as vector graphics (its text stays text, its ids are
-  prefixed `cnv1-`, `cnv2-`, ... so nothing collides), and a PDF page, a slide, a Visio page, an OpenSCAD model and a
-  raster file are embedded as a PNG picture at the size of the placement times `RasterScale` (a PNG, JPEG or GIF file as
-  its own bytes), so the result is one picture that needs no other file. A link the resolver does not have, or refuses,
-  stays as written and is a note with the wording of the file route (`svg-image-unresolved`, `image-access-denied`); with
-  `ThrowOnUnsupportedFeature` it is an error. A drawing that links no file is returned as it is. The text keeps the
-  natural size of the drawing: `Scale`, `Width`, `Height` and `Background` apply to the pixels of `Render`, not to the SVG
-  text of a drawing, and the limits of the options (`MermaidLimits`, `MaxDecodedPixels`, ...) apply to every file it
-  links. The flatten of a file with `SvgFlattener` is unchanged, and the in-memory flatten is the same code with a
-  resolver in place of the file system.
+- **`Fragment`** is the text after the hash of a link (`page=2`, `slide=3`, `view=front`, `theme=dark`,
+  `param.goal=180`) or the Pandoc attribute form in braces (`{page=2 view=front define-width=20}`). **`Attributes`** are
+  the attributes of a picture in a Markdown document, already split into pairs: `page`, `slide`, `dpi`, `view`,
+  `azimuth`, `elevation`, `projection`, `theme`, `display`, `scale`, `size` (`WxH`), `background`, `define-NAME` and
+  `param-NAME`; a host that writes Pandoc attributes (the old `canvasnet.lua` filter understood exactly these) maps them
+  onto these pairs, and the names of other attributes of the host (`width`, `height`, `alt`, ...) are the host's own.
+  The typed options of `ViewerRenderOptions` come first, then `Attributes`, then `Fragment`: the last one that names a
+  choice wins, and a hash fragment always wins. Every value is read with the grammar and the codes of a link
+  (case-insensitive names, `%XX` decoded after the split, the last duplicate wins with a warning,
+  `image-fragment-unknown-parameter`, `image-fragment-invalid`, `page-out-of-range`), and `size` together with `scale`
+  is a `usage-error`. `ViewerRenderOptions.Scale` is the factor on the natural size that the `--scale` option of the
+  tool is, `Mermaid` and `MathMl` are the typed options of a diagram and of an equation, and `RasterScale` (1 by
+  default) is how sharp the pictures that stay pixels are drawn inside a vector result, as a factor of their placement.
+- **An SVG drawing is flattened in memory.** Every `<image href>` is read through `Resources` relative to the location
+  of the file that holds it (a nested drawing relative to itself, at most four levels deep, with its own fragment): a
+  linked Mermaid, PlantUML, Vega-Lite, MathML or SVG file is spliced in as vector graphics (its text stays text, its ids
+  are prefixed `cnv1-`, `cnv2-`, ... so nothing collides), and a PDF page, a slide, a Visio page, an OpenSCAD model and
+  a raster file are embedded as a PNG picture at the size of the placement times `RasterScale` (a PNG, JPEG or GIF file
+  as its own bytes), so the result is one picture that needs no other file. A link the resolver does not have, or
+  refuses, stays as written and is a note with the wording of the file route (`svg-image-unresolved`,
+  `image-access-denied`); with `ThrowOnUnsupportedFeature` it is an error. A drawing that links no file is returned as
+  it is. The text keeps the natural size of the drawing: `Scale`, `Width`, `Height` and `Background` apply to the pixels
+  of `Render`, not to the SVG text of a drawing, and the limits of the options (`MermaidLimits`, `MaxDecodedPixels`,
+  ...) apply to every file it links. The flatten of a file with `SvgFlattener` is unchanged, and the in-memory flatten
+  is the same code with a resolver in place of the file system.
 - **Confinement.** The resolver is the whole policy. `Scope.Contained(root, [folders], LinkMode.Within)` reads only
   files under the folders and follows a link only when its target is inside them, `LinkMode.Block` refuses every link,
   a reference outside the roots, a rooted path, a remote URL (`https:`) and a network path (`//server/share`) are never
@@ -466,10 +467,10 @@ nothing is marked obsolete in this version. New code gives the render a resolver
 | a folder of the file system and a stream | `RenderPicture(stream, location, Resources = ...)` |
 
 `FileAccessPolicy.ToResolver(baseDirectory)` returns a resolver (a `PolicyResourceResolver`, which owns the scope it
-created: dispose it) that applies a policy you already have, for the policies above; it is an approximation where a policy
-depends on the file that is read (`NoSymlinks` anchors each file at its own folder), so prefer a `Scope` for a new host.
-The resolver is also available to the lower layers: `CanvasNetViewer.CreateImageResolver(resources, referrer)` is the
-image resolver of a drawing that you render yourself (the folder overloads are unchanged), and
+created: dispose it) that applies a policy you already have, for the policies above; it is an approximation where a
+policy depends on the file that is read (`NoSymlinks` anchors each file at its own folder), so prefer a `Scope` for a
+new host. The resolver is also available to the lower layers: `CanvasNetViewer.CreateImageResolver(resources, referrer)`
+is the image resolver of a drawing that you render yourself (the folder overloads are unchanged), and
 `ScadOpenOptions.Resources`, `VegaLiteOpenOptions.Resources` and `PlantUmlOpenOptions.Resources` (with a `Referrer`) are
 the same seam for the format packages. The tool and the Pandoc filter stay file to file and keep `--file-access`.
 
@@ -1861,8 +1862,8 @@ image sources); the `canvasnet` tool follows them.
    resolver and documented as such, but not removed or marked obsolete (see *Moving from `FileAccessPolicy` to a
    resolver*).
 6. **New: SVG drawings are vector from memory.** `RenderPicture` of an `.svg` location returns a vector picture: the
-   linked files are flattened in (a diagram, a chart, an equation or a drawing as vector graphics, every other picture as
-   a PNG at its placement), which the pixel render of a drawing never was. The flatten of a file is unchanged.
+   linked files are flattened in (a diagram, a chart, an equation or a drawing as vector graphics, every other picture
+   as a PNG at its placement), which the pixel render of a drawing never was. The flatten of a file is unchanged.
 7. **New: `.vsdm`.** The macro-enabled Visio extension is read as `.vsdx` by the loader, the image source, the `formats`
    command and the Pandoc filter; its macros are never read.
 

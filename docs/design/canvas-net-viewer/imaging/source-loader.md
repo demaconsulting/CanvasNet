@@ -974,18 +974,18 @@ position handler cannot occur, because the handler only offers the position to t
 #### Rendering From Memory (SourceLoader.Picture.cs)
 
 `SourceInput.FromResources(content, name, resources, referrer)` is the input of a source whose own references are read
-through a FileScope resolver: `Resources` and `Referrer` replace `Directory` (null) and the file-access policy (the default,
-so `RequireProbePolicy` still compares the same instance) at the three open sites that read files (`OpenScad`,
+through a FileScope resolver: `Resources` and `Referrer` replace `Directory` (null) and the file-access policy (the
+default, so `RequireProbePolicy` still compares the same instance) at the three open sites that read files (`OpenScad`,
 `OpenVegaLite`, `OpenPlantUml`); the pictures a diagram or a drawing links go through the scoped resolver of the render
 (`LoadContext.UseScopedResolver`). `InputSelection.Create(fragmentText, path, text, info)` is the core of
-`Create(InputReference, SourceInfo)` and serves both. `ResolvePictureSettings` maps the attributes and the brace fragment
-of a caller (`ViewerRenderOptions`) onto typed options and the text of a fragment, and `RenderVectorFromMemory` renders a
-Mermaid, PlantUML, Vega-Lite or MathML source to SVG: open the source (`OpenInput`), read the fragment against its facts,
-re-probe an equation in the display mode the fragment names, check the page, and call `LoadSvgOutput` with the scoped
-resolver. `ReprobeMathMl` takes the input and the limits so that it also serves a source in memory.
+`Create(InputReference, SourceInfo)` and serves both. `ResolvePictureSettings` maps the attributes and the brace
+fragment of a caller (`ViewerRenderOptions`) onto typed options and the text of a fragment, and `RenderVectorFromMemory`
+renders a Mermaid, PlantUML, Vega-Lite or MathML source to SVG: open the source (`OpenInput`), read the fragment against
+its facts, re-probe an equation in the display mode the fragment names, check the page, and call `LoadSvgOutput` with
+the scoped resolver. `ReprobeMathMl` takes the input and the limits so that it also serves a source in memory.
 
 `RenderCompositionFromMemory` is the same for an SVG drawing: it probes the drawing and reads its fragment against the
-facts, then calls `SvgFlattener.FlattenInMemory` (see the design of `SvgFlattener`) and returns the text, the natural size
-and the notes. The extension `.vsdm`, the macro-enabled Visio package, is an alias of `.vsdx` in `ExtensionKinds` (the
-content of a package is told apart by its entries, which are the same, so a file is detected whatever its name); the
-claims of `VsdxImageSource` and the `formats` command list it with `.vsdx`.
+facts, then calls `SvgFlattener.FlattenInMemory` (see the design of `SvgFlattener`) and returns the text, the natural
+size and the notes. The extension `.vsdm`, the macro-enabled Visio package, is an alias of `.vsdx` in `ExtensionKinds`
+(the content of a package is told apart by its entries, which are the same, so a file is detected whatever its name);
+the claims of `VsdxImageSource` and the `formats` command list it with `.vsdx`.

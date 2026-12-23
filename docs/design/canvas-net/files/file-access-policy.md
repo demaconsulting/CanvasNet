@@ -203,16 +203,17 @@ factories or subclass the type and pass them as the `FileAccess` option of `Fold
 
 #### Resolver Adapter
 
-`ToResolver(baseDirectory)` is the bridge from a policy to a FileScope `IResourceResolver`, for a host that holds a policy
-and wants every format library to read through a resolver. A policy is split by `Collect` (a virtual method; the
+`ToResolver(baseDirectory)` is the bridge from a policy to a FileScope `IResourceResolver`, for a host that holds a
+policy and wants every format library to read through a resolver. A policy is split by `Collect` (a virtual method; the
 combined policy forwards to its parts) into the confinement plans a scope enforces on the open (`PlanFor(base, base)`:
 roots and link mode) and the policies that are asked after the open. The default policy yields a trusted scope; a roots
 policy a contained scope over its existing roots (`LinkMode.Within`, with the host's naming of a root as consent to
-reduced guarantees); no-symlinks a contained scope over the base directory (`LinkMode.Block`); a combination the roots of
-its first roots policy with `Block` when any part blocks; a further roots policy, a function policy and any derived class
-are applied with `Filter` after the open, with a `FileAccessRequest` whose real path is the identity of the open resource
-(the real path of the file). A policy that throws or answers nothing denies; a roots policy without an existing root
-yields a trusted scope behind a deny-all filter. The result, `PolicyResourceResolver`, owns the scope and disposes it.
+reduced guarantees); no-symlinks a contained scope over the base directory (`LinkMode.Block`); a combination the roots
+of its first roots policy with `Block` when any part blocks; a further roots policy, a function policy and any derived
+class are applied with `Filter` after the open, with a `FileAccessRequest` whose real path is the identity of the open
+resource (the real path of the file). A policy that throws or answers nothing denies; a roots policy without an existing
+root yields a trusted scope behind a deny-all filter. The result, `PolicyResourceResolver`, owns the scope and disposes
+it.
 
 The mapping is an approximation, documented in the migration notes: no-symlinks is anchored at the base directory once
 (the file mode anchors it per file at the folder it shares with the chain's origin, so a `..` above the base directory

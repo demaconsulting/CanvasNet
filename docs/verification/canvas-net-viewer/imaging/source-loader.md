@@ -1142,11 +1142,11 @@ clean with `svg` notes of severity `unsupported`, and a PNG is refused with `uns
 `SourceLoader_ResolvePictureSettings_HashFragmentWinsAndIsNotReinterpreted` (`CanvasNetViewerPictureFragmentTests.cs`)
 
 A chart's data file, a diagram's include and a model's include are each read from `MemoryResources` through the
-`SourceInput` of resolver mode (the recording of the resolver lists the references relative to the folder of the location),
-and every format reads the fragment of the render through `InputSelection.Create(fragmentText, ...)`. The mapper is asserted
-directly: the brace form wins over the attribute list, a class and an identifier are skipped, `define-` and `param-` become
-`def.` and `param.`, values are percent-encoded, `scale` replaces a typed size, and a `#` fragment follows the attributes
-as written and drops the attribute names it sets itself.
+`SourceInput` of resolver mode (the recording of the resolver lists the references relative to the folder of the
+location), and every format reads the fragment of the render through `InputSelection.Create(fragmentText, ...)`. The
+mapper is asserted directly: the brace form wins over the attribute list, a class and an identifier are skipped,
+`define-` and `param-` become `def.` and `param.`, values are percent-encoded, `scale` replaces a typed size, and a `#`
+fragment follows the attributes as written and drops the attribute names it sets itself.
 
 ##### CanvasNetViewer-Imaging-SourceLoader-VsdmAlias: The Macro-Enabled Visio Extension
 
@@ -1156,5 +1156,5 @@ as written and drops the attribute names it sets itself.
 
 `.vsdm` (in any case) is in `SourceLoader.ExtensionKinds` and `CanvasNetViewer.Extensions` beside `.vsdx`; a Visio
 package on disk named `.vsdm` is detected as `Vsdx` and renders with the format `vsdx` and the size of the same bytes
-named `.vsdx`; the same bytes named `.vsdm` render from memory as `Pixels` of the format `vsdx`; and a drawing that links
-`plan.vsdm#page=1` embeds the page as a PNG picture with no note.
+named `.vsdx`; the same bytes named `.vsdm` render from memory as `Pixels` of the format `vsdx`; and a drawing that
+links `plan.vsdm#page=1` embeds the page as a PNG picture with no note.

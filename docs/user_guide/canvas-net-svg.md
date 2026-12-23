@@ -466,32 +466,28 @@ embedded through the resolver). This is an explicit opt-in: **the codec still pe
 the only I/O is whatever your resolver does**, so what it may reach (a folder, a file-access policy, an
 allow-list) is your decision.
 
-`FolderImageResolver` of the core package (see the core user guide, *Linked Images*) resolves each link relative to
-the document under `FolderImageResolverOptions.FileAccess`: the default reads every regular local file and never the
+`FolderImageResolver` of the core package (see the core user guide, *Linked Images*) resolves each link relative to the
+document under `FolderImageResolverOptions.FileAccess`: the default reads every regular local file and never the
 network. For an untrusted document use
-`FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(folder), FileAccessPolicy.NoSymlinks)` (see the core user
-guide, *Migrating from the Folder Sandbox*). It hands the file to the image source
-that claims its extension (or the link to the source that claims its URI scheme), and bounds the depth,
-the cycles, the number of images, and the pixels they may use in total (a picture over that budget is refused before
-it is decoded, with the warning `svg-image-too-large`). A query after a file name (`logo.png?v=2`) is
-ignored, and a fragment (`report.pdf#page=3`) is read as `name=value` parameters: `#page=N` chooses the page of a
-PDF or VSDX document, `#slide=N` (or `#page=N`) the slide of a presentation, and `#view=front` the view of a model
-(and `#azimuth=`/`#elevation=` its angles, `#projection=` its projection)
-(viewer package); `#def.width=20` sets a variable of a linked model (like `-D width=20`) and `#param.threshold=5` a
-parameter of a
-linked chart (like `--param threshold=5`; the warning `vl-param-unknown` for a name the chart does not declare); without
-a fragment
-page 1 is drawn. A parameter the linked file does not use is the warning
+`FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(folder), FileAccessPolicy.NoSymlinks)` (see the core user guide,
+*Migrating from the Folder Sandbox*). It hands the file to the image source that claims its extension (or the link to
+the source that claims its URI scheme), and bounds the depth, the cycles, the number of images, and the pixels they may
+use in total (a picture over that budget is refused before it is decoded, with the warning `svg-image-too-large`). A
+query after a file name (`logo.png?v=2`) is ignored, and a fragment (`report.pdf#page=3`) is read as `name=value`
+parameters: `#page=N` chooses the page of a PDF or VSDX document, `#slide=N` (or `#page=N`) the slide of a presentation,
+and `#view=front` the view of a model (and `#azimuth=`/`#elevation=` its angles, `#projection=` its projection) (viewer
+package); `#def.width=20` sets a variable of a linked model (like `-D width=20`) and `#param.threshold=5` a parameter of
+a linked chart (like `--param threshold=5`; the warning `vl-param-unknown` for a name the chart does not declare);
+without a fragment page 1 is drawn. A parameter the linked file does not use is the warning
 `image-fragment-unknown-parameter` (the picture is still drawn - this includes `logo.png#anything`, which used to be
 ignored silently), a value that is not allowed or a page that does not exist is `image-fragment-invalid` or
 `image-page-out-of-range` (nothing is drawn), and the same parameter with two values is
 `image-fragment-duplicate-parameter` (the last wins). Inside an XML attribute write `&amp;` between parameters. The
 Viewer user guide has the grammar and the table of parameters. A host that renders from memory can read all of these
 links through a FileScope resolver, and gets an SVG drawing flattened into one vector picture
-(`CanvasNetViewer.RenderPicture`; see the Viewer user guide, *Rendering from memory*). The core package has a raster source; the `Svg` package
-has
-`SvgImageSource` for `.svg` files; and the `Scad`, `VegaLite`, `Mermaid`, `PlantUml`, `MathMl`, `Pdf`, `Pptx` and
-`Vsdx` packages have one each. The `DemaConsulting.CanvasNet.Viewer` package lists them all.
+(`CanvasNetViewer.RenderPicture`; see the Viewer user guide, *Rendering from memory*). The core package has a raster
+source; the `Svg` package has `SvgImageSource` for `.svg` files; and the `Scad`, `VegaLite`, `Mermaid`, `PlantUml`,
+`MathMl`, `Pdf`, `Pptx` and `Vsdx` packages have one each. The `DemaConsulting.CanvasNet.Viewer` package lists them all.
 The Mermaid user guide, *Example 56*, shows an SVG that embeds Mermaid diagrams next to a model and a chart, the
 PlantUML user guide, *Example 71*, an SVG that embeds two PlantUML diagrams (`.puml`), and the MathML user guide,
 *Example 80*, an SVG figure that embeds an equation (`.mml`, with `#display=inline` or `block`).

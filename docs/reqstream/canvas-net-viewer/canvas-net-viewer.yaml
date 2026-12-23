@@ -363,14 +363,14 @@ sections:
 
           - id: CanvasNetViewer-CanvasNetViewer-RenderPicture
             title: >-
-              CanvasNetViewer shall render a source given as a stream and a logical location, with RenderPicture, for every
-              format without reading the file system: a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, a MathML
-              equation and an SVG drawing (flattened in memory, see CanvasNetViewer-CanvasNetViewer-RenderComposition) as
-              vector SVG text with the text kept as text, and a PDF page, a slide, a Visio page, an OpenSCAD model and a
-              raster file as pixels; the kind shall follow the format alone,
-              the size shall be that of the pixel render of the same options, the location shall name the source in
-              messages, a PDF shall be parsed once, and the text and the pixels shall be the same on every render and from
-              concurrent calls.
+              CanvasNetViewer shall render a source given as a stream and a logical location, with RenderPicture, for
+              every format without reading the file system: a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, a
+              MathML equation and an SVG drawing (flattened in memory, see
+              CanvasNetViewer-CanvasNetViewer-RenderComposition) as vector SVG text with the text kept as text, and a
+              PDF page, a slide, a Visio page, an OpenSCAD model and a raster file as pixels; the kind shall follow the
+              format alone, the size shall be that of the pixel render of the same options, the location shall name the
+              source in messages, a PDF shall be parsed once, and the text and the pixels shall be the same on every
+              render and from concurrent calls.
             justification: |
               A host that renders documents from memory needs one entry that returns vector where it exists and pixels
               otherwise, with a layout that does not depend on the route and results it can cache.
@@ -386,8 +386,8 @@ sections:
             title: >-
               CanvasNetViewer shall render a vector source from a stream and a location as SVG text with RenderSvg (a
               Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, a MathML equation or an SVG drawing flattened in
-              memory), giving the text, the size, the format and the notes, and shall refuse a source that is pixels with
-              the code unsupported-format.
+              memory), giving the text, the size, the format and the notes, and shall refuse a source that is pixels
+              with the code unsupported-format.
             justification: |
               A host that only wants vector output must be able to ask for it and get a coded refusal, not a raster.
             tests:
@@ -396,13 +396,13 @@ sections:
 
           - id: CanvasNetViewer-CanvasNetViewer-Resources
             title: >-
-              CanvasNetViewer shall read the files a rendered source names itself (the pictures of a drawing, an include of
-              a model or a diagram, the data of a chart) only through ViewerRenderOptions.Resources, relative to the folder
-              of the location of the source, with an empty set of resources when none is given; shall never open a file
-              outside the roots of a confined scope in either link mode, never read a remote URL or a network path, and
-              ignore the file system and the current directory; shall hand the same resolver to CreateImageResolver; and
-              shall reject Resources combined with a folder or a file-access policy, a scale outside its range, a scale
-              with a size, and a stream that cannot be read.
+              CanvasNetViewer shall read the files a rendered source names itself (the pictures of a drawing, an include
+              of a model or a diagram, the data of a chart) only through ViewerRenderOptions.Resources, relative to the
+              folder of the location of the source, with an empty set of resources when none is given; shall never open
+              a file outside the roots of a confined scope in either link mode, never read a remote URL or a network
+              path, and ignore the file system and the current directory; shall hand the same resolver to
+              CreateImageResolver; and shall reject Resources combined with a folder or a file-access policy, a scale
+              outside its range, a scale with a size, and a stream that cannot be read.
             justification: |
               Rendering from memory is only as safe as the one resolver it reads through, and the options that name another
               source of files would contradict it.
@@ -417,13 +417,13 @@ sections:
           - id: CanvasNetViewer-CanvasNetViewer-PictureFragments
             title: >-
               CanvasNetViewer shall choose the page, slide, view, azimuth, elevation, projection, theme, display mode,
-              model variables and chart parameters of a render in memory by ViewerRenderOptions.Fragment (the text after a
-              hash, or the Pandoc form in braces), by ViewerRenderOptions.Attributes (page, slide, dpi, view, theme,
-              display, define-NAME, param-NAME, scale, size, background) and by the typed options, with the precedence typed
-              options, then attributes, then fragment; shall read every hash parameter with the grammar and the codes of a
-              link (case-insensitive names, percent-decoding after the split, last duplicate wins with a warning, unknown
-              parameter warning, image-fragment-invalid, page-out-of-range); and shall report size together with scale and
-              an unusable attribute value as usage-error.
+              model variables and chart parameters of a render in memory by ViewerRenderOptions.Fragment (the text after
+              a hash, or the Pandoc form in braces), by ViewerRenderOptions.Attributes (page, slide, dpi, view, theme,
+              display, define-NAME, param-NAME, scale, size, background) and by the typed options, with the precedence
+              typed options, then attributes, then fragment; shall read every hash parameter with the grammar and the
+              codes of a link (case-insensitive names, percent-decoding after the split, last duplicate wins with a
+              warning, unknown parameter warning, image-fragment-invalid, page-out-of-range); and shall report size
+              together with scale and an unusable attribute value as usage-error.
             justification: |
               The pictures of a Markdown document are chosen by the same attributes a link has; the host must not translate
               them, and each source of a choice must be one grammar.
@@ -442,16 +442,16 @@ sections:
             title: >-
               CanvasNetViewer shall flatten an SVG drawing that is rendered from memory with RenderPicture or RenderSvg
               into one self-contained vector SVG text: every image element shall be read through
-              ViewerRenderOptions.Resources relative to the location of the file that holds it (a nested drawing relative
-              to itself, at most four levels deep), a linked Mermaid, PlantUML, Vega-Lite, MathML or SVG file shall be
-              spliced in as vector graphics with its text kept as text and its ids prefixed, a PDF page, a slide, a Visio
-              page, an OpenSCAD model and a raster file shall be embedded as a PNG picture at the size of the placement
-              times ViewerRenderOptions.RasterScale, a drawing without links shall be returned at its own size, a link
-              that the resolver does not have shall stay as written with the warning svg-image-unresolved (an error with
-              ThrowOnUnsupportedFeature), a linked file that is broken shall fail with the code of its format naming both
-              files, the resource limits of the options shall apply to the linked diagrams and charts, an unknown fragment
-              parameter shall be reported, and the text shall be the same on every render, whatever the current directory,
-              and from concurrent calls.
+              ViewerRenderOptions.Resources relative to the location of the file that holds it (a nested drawing
+              relative to itself, at most four levels deep), a linked Mermaid, PlantUML, Vega-Lite, MathML or SVG file
+              shall be spliced in as vector graphics with its text kept as text and its ids prefixed, a PDF page, a
+              slide, a Visio page, an OpenSCAD model and a raster file shall be embedded as a PNG picture at the size of
+              the placement times ViewerRenderOptions.RasterScale, a drawing without links shall be returned at its own
+              size, a link that the resolver does not have shall stay as written with the warning svg-image-unresolved
+              (an error with ThrowOnUnsupportedFeature), a linked file that is broken shall fail with the code of its
+              format naming both files, the resource limits of the options shall apply to the linked diagrams and
+              charts, an unknown fragment parameter shall be reported, and the text shall be the same on every render,
+              whatever the current directory, and from concurrent calls.
             justification: |
               A host that places a drawing in a document needs the drawing with its linked pictures as one vector
               picture, with the same notes as the file route, and nothing read except through the resolver it chose.
@@ -473,10 +473,10 @@ sections:
               CanvasNetViewer shall read the links of an SVG drawing that is flattened from memory only through the
               resolver it is given, and over a confined scope in both link modes shall embed a link inside the roots and
               leave a link outside the roots, a rooted path, a remote reference and a network path as written with the
-              warning image-access-denied of the file route, without opening a file outside the roots; and shall follow a
-              directory link (a symbolic link, or a junction) under a root with the link mode Within and refuse it with
-              the link mode Block, refusing a link out of the roots in both, for a drawing's picture, a model's include and
-              a chart's data file.
+              warning image-access-denied of the file route, without opening a file outside the roots; and shall follow
+              a directory link (a symbolic link, or a junction) under a root with the link mode Within and refuse it
+              with the link mode Block, refusing a link out of the roots in both, for a drawing's picture, a model's
+              include and a chart's data file.
             justification: |
               A composition is the widest door to the file system of the render, so its confinement is tested for the
               forms of a reference an author can write and for every link mode of the scope.
