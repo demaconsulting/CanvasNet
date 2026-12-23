@@ -1,4 +1,6 @@
 #nullable enable
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.RenderSvg(DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture!
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.RenderSvg(int width, int height, DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture!
 DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture
 DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Ascent.get -> int
 DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Baseline.get -> int
@@ -13,5 +15,6 @@ DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Size.get -> DemaConsulting.Canv
 DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.ToSvgText() -> string!
 DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Width.get -> int
 DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Width.init -> void
-DemaConsulting.CanvasNet.MathMl.MathMlDocument.RenderSvg(DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture!
-DemaConsulting.CanvasNet.MathMl.MathMlDocument.RenderSvg(int width, int height, DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.TexCommandUnsupported = "mathml-tex-command-unsupported" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.TexSyntaxError = "mathml-tex-syntax-error" -> string!
+static DemaConsulting.CanvasNet.MathMl.MathMlDocument.ParseTex(string! tex, DemaConsulting.CanvasNet.MathMl.MathMlDisplay display = DemaConsulting.CanvasNet.MathMl.MathMlDisplay.Inline, DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions? options = null) -> DemaConsulting.CanvasNet.MathMl.MathMlDocument!
