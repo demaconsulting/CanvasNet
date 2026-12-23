@@ -4,7 +4,8 @@ schema: sbommark-decoration/1
 # (listed before this one in SbomMarkDecorationFile) record the third-party content that each library embeds or ports,
 # so the SBOM of the tool describes the content that ships inside it as well. This file concludes the license of the
 # tool as a whole: the AND of the MIT license of the code and the licenses of everything that the bundled libraries
-# embed or port (the fonts, the Mermaid, Vega-Lite and d3 code, the color maps and the Unicode and W3C data). The
+# embed, port or depend on (the fonts of the DemaConsulting.Fonts packages, the Mermaid, Vega-Lite and d3 code, the
+# color maps and the Unicode and W3C data). The
 # declared license in its nuspec stays MIT, which is what the gallery accepts. The override of Polyfill credits the
 # author of the source-only package that the DEMA Consulting packages of the tool (HelpCards and TestResults) compile
 # into their assemblies and list in their own SBOMs; its nuspec names only the package as its author.

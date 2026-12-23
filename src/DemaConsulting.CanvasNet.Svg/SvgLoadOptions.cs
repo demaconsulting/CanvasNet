@@ -16,16 +16,16 @@ public sealed record SvgLoadOptions
 {
     /// <summary>
     ///     Gets a value indicating whether <c>text</c> rendering may use fonts installed on the
-    ///     host operating system (found via
-    ///     <see cref="DemaConsulting.CanvasNet.Fonts.SystemFontCatalog"/>) when a
+    ///     host operating system (found by <c>DemaConsulting.Fonts</c>) when a
     ///     <c>font-family</c> name is not satisfied by a caller-registered font.
     /// </summary>
     /// <remarks>
     ///     Defaults to <see langword="true"/>. Installed fonts differ from host to host, so the same
     ///     document can rasterize differently on different machines. Set this to
     ///     <see langword="false"/> for reproducible output: every <c>text</c> element that no
-    ///     caller-registered font satisfies is then drawn with the bundled Liberation Sans/Serif/
-    ///     Mono fonts (embedded in <c>DemaConsulting.CanvasNet</c>), and the host's installed fonts
+    ///     caller-registered font satisfies is then drawn with the standard <c>DemaConsulting.Fonts</c>
+    ///     chain (Liberation Sans/Serif/Mono, with Noto Sans and the other Noto packages as the glyph
+    ///     fallback), and the host's installed fonts
     ///     are never consulted.
     /// </remarks>
     public bool UseSystemFonts { get; init; } = true;

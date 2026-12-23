@@ -1,8 +1,8 @@
 using System.Numerics;
 using DemaConsulting.CanvasNet.Canvas;
-using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.VegaLite.Guides;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 

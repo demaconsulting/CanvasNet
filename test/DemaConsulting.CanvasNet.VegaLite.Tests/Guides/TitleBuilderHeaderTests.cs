@@ -60,7 +60,7 @@ public class TitleBuilderHeaderTests
     /// <param name="bold">Whether the bold face is used.</param>
     /// <returns>The advance width.</returns>
     private static double Width(string text, float size, bool bold) =>
-        TextRenderer.MeasureText(text, SystemFontCatalog.LoadBundledFallback(false, false, bold, false), size).Width;
+        TextRenderer.MeasureText(text, FontChain.LoadDefault(false, false, bold, false), size).Width;
 
     /// <summary>
     ///     Validates that a label is a 10 pixel <c>guide-label</c> text, centered on top of the cell, 10 pixels from it, framed by the group.

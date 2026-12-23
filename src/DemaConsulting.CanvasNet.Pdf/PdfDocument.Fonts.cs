@@ -5,7 +5,8 @@ namespace DemaConsulting.CanvasNet.Pdf;
 public sealed partial class PdfDocument
 {
     /// <summary>
-    ///     The substitute fonts of a font that embeds no font program: the closest system or bundled font
+    ///     The substitute fonts of a font that embeds no font program: the closest system font or the font of the standard chain
+    ///     (DemaConsulting.Fonts)
     ///     (see <c>PdfDocument.FontFallback.cs</c>), looked up by the Unicode value PdfKit resolves for each
     ///     character code.
     /// </summary>
@@ -21,7 +22,7 @@ public sealed partial class PdfDocument
 
         /// <summary>
         ///     Gets a value indicating whether a code point that none of <see cref="Fonts"/> covers is then
-        ///     looked up in the bundled Noto chain of <see cref="GlyphFallback"/>. Set only for an ordinary
+        ///     looked up in the standard chain (<see cref="FontChain.Resolve(TrueTypeFont, int)"/>). Set only for an ordinary
         ///     non-embedded font (the <c>Symbol</c>/<c>ZapfDingbats</c> lists already carry the Noto fonts).
         ///     The chain is consulted lazily, on a miss only, so a page whose text every listed font covers
         ///     never loads it.
@@ -31,8 +32,8 @@ public sealed partial class PdfDocument
         /// <summary>
         ///     Resolves a Unicode code point to a font and glyph index: the first candidate whose
         ///     <see cref="TrueTypeFont.GetGlyphIndex"/> returns a non-zero glyph index wins; when none covers
-        ///     the code point and it is expected to draw (<see cref="GlyphFallback.NeedsGlyph"/>), the bundled
-        ///     Noto chain is consulted; a total miss yields the first font's <c>.notdef</c> (glyph <c>0</c>).
+        ///     the code point and it is expected to draw (<see cref="DemaConsulting.Fonts.GlyphFallback.NeedsGlyph"/>), the
+        ///     standard chain is consulted; a total miss yields the first font's <c>.notdef</c> (glyph <c>0</c>).
         /// </summary>
         /// <param name="codepoint">The Unicode code point (<c>0</c> when the character code has no Unicode value).</param>
         /// <returns>The resolved font and the glyph index within it.</returns>
@@ -52,11 +53,11 @@ public sealed partial class PdfDocument
             }
 
             // Lazy chain: only a code point every listed font missed (and that is expected to draw) touches
-            // the bundled Noto chain. Fonts[^1] is the plain Liberation Sans, already a miss, so this
-            // yields the first Noto font that covers it; a total miss keeps the first font's .notdef.
-            if (glyphIndex == 0 && UseGlyphFallbackChain && GlyphFallback.NeedsGlyph(codepoint))
+            // the standard chain. Fonts[^1] is the plain Liberation Sans, already a miss, so this
+            // yields the first chain font that covers it; a total miss keeps the first font's .notdef.
+            if (glyphIndex == 0 && UseGlyphFallbackChain && DemaConsulting.Fonts.GlyphFallback.NeedsGlyph(codepoint))
             {
-                var (chainFont, chainGlyphIndex) = GlyphFallback.Resolve(Fonts[^1], codepoint);
+                var (chainFont, chainGlyphIndex) = FontChain.Resolve(Fonts[^1], codepoint);
                 if (chainGlyphIndex != 0)
                 {
                     winningFont = chainFont;

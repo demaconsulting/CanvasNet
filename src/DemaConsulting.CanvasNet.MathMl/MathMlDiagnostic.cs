@@ -2,7 +2,7 @@ namespace DemaConsulting.CanvasNet.MathMl;
 
 /// <summary>
 ///     A warning produced while reading or rendering a MathML equation: something questionable that does not stop
-///     rendering, such as an attribute value that is not valid or a character that no bundled font can draw.
+///     rendering, such as an attribute value that is not valid or a character that no font of the fallback chain can draw.
 /// </summary>
 /// <remarks>
 ///     <para>

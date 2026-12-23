@@ -1,6 +1,7 @@
 using System.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 
@@ -290,8 +291,8 @@ public class SvgLengthUnitTests
     public void SvgCodec_Load_ExAndChWithRealFont_MeasureTheFont()
     {
         // Arrange: measure the bundled sans-serif font directly, as the codec's resolver does
-        var resolver = new FontResolver(new FontResolverOptions { UseSystemFonts = false });
-        var font = resolver.Resolve("sans-serif", bold: false, italic: false, out _).Font;
+        var resolver = FontChain.CreateResolver(new FontResolverOptions { UseSystemFonts = false }, TestContext.Current.CancellationToken);
+        var font = FontChain.LoadResolved(resolver.Resolve("sans-serif", bold: false, italic: false, out _));
         var xHeight = font.GetGlyphOutline(font.GetGlyphIndex('x')).GetBounds(1f).Height / (double)font.UnitsPerEm;
         var zeroAdvance = font.GetAdvanceWidth(font.GetGlyphIndex('0')) / (double)font.UnitsPerEm;
 

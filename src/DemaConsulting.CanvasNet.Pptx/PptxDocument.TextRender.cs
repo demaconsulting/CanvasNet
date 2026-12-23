@@ -3,6 +3,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.Fonts;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Pptx;
@@ -10,10 +11,10 @@ namespace DemaConsulting.CanvasNet.Pptx;
 /// <summary>
 ///     Implements the <see cref="PptxDocument"/> text-painting primitive (Phase 1d): paints a
 ///     resolved <see cref="PptxTextLayout"/>'s glyph ink onto a <see cref="Surface"/>, and the
-///     DrawingML-specific system/bundled font-resolution helper <see cref="ResolveTextFont"/> this
+///     DrawingML-specific system/standard-chain font-resolution helper <see cref="ResolveTextFont"/> this
 ///     phase's default <c>fontResolver</c> delegate is driven with (see
 ///     <see cref="ResolveTextLayout"/>). Mirrors <c>PdfDocument.Text.cs</c>'s own glyph-painting
-///     pattern and <c>PdfDocument.FontFallback.cs</c>'s own system/bundled fallback pattern -
+///     pattern and <c>PdfDocument.FontFallback.cs</c>'s own system/standard-chain fallback pattern -
 ///     see those files' remarks for the established precedent this phase reuses rather than
 ///     duplicating design rationale for.
 /// </summary>
@@ -169,12 +170,12 @@ public sealed partial class PptxDocument
     /// <summary>
     ///     Resolves a DrawingML <c>&lt;a:latin typeface="..."/&gt;</c> family name hint to a run's
     ///     single <em>primary</em> <see cref="TrueTypeFont"/> only: searches the host operating
-    ///     system's installed fonts via <see cref="SystemFontCatalog.FindBestMatch"/> (DrawingML
+    ///     system's installed fonts through a <see cref="FontResolver"/> over the standard chain (DrawingML
     ///     never signals serif/fixed-pitch classification the way PDF's Standard-14/
-    ///     FontDescriptor flags do, so both are always passed as <see langword="false"/>), falling
-    ///     back to a bundled Liberation Sans/Serif font (<see cref="SystemFontCatalog.LoadBundledFallback"/>,
-    ///     also always <c>serif: false, fixedPitch: false</c>) when no system font matches or the
-    ///     matched font file cannot be loaded (<see cref="SystemFontCatalog.Load"/>). This
+    ///     FontDescriptor flags do, so the design is always sans-serif), falling
+    ///     back to a Liberation Sans face (<see cref="FontChain.LoadDefault"/>,
+    ///     also always <c>serif: false, fixedPitch: false</c>) when no installed font matches or the
+    ///     matched font file cannot be loaded (<see cref="FontChain.LoadResolved"/>). This
     ///     is the default <c>fontResolver</c> delegate production callers drive
     ///     <see cref="ResolveTextLayout"/> with; a test may inject its own delegate instead for
     ///     deterministic, machine-independent pixel assertions (see <see cref="ResolveTextLayout"/>'s
@@ -190,8 +191,16 @@ public sealed partial class PptxDocument
     /// <returns>The resolved <see cref="TrueTypeFont"/>.</returns>
     internal static TrueTypeFont ResolveTextFont(string familyNameHint, bool bold, bool italic)
     {
-        var match = SystemFontCatalog.FindBestMatch(familyNameHint, bold, italic, serif: false, fixedPitch: false);
-        return (match is { } found ? SystemFontCatalog.Load(found) : null)
-            ?? SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold, italic);
+        // The hint as a quoted name, then the sans-serif keyword: a family that is not installed gives Liberation Sans
+        var quoted = familyNameHint.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
+        var resolved = SystemFontResolver.Resolve($"\"{quoted}\", sans-serif", bold, italic, out _);
+        return FontChain.LoadResolved(resolved);
     }
+
+    /// <summary>
+    ///     The resolver of <see cref="ResolveTextFont"/>: the operating system's installed fonts are always
+    ///     consulted, then the standard chain. Its request cache is bounded.
+    /// </summary>
+    private static readonly FontResolver SystemFontResolver =
+        FontChain.CreateResolver(new FontResolverOptions { UseSystemFonts = true });
 }

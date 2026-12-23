@@ -51,7 +51,8 @@ see-also:
 - `vl-composition-property-ignored`: Warning: a width, height, padding, config,
   or similar property of a composition that only the top-level view decides.
 - `vl-text-missing-glyph`: Warning: text with characters that neither the font
-  nor the bundled fallback fonts have a glyph for (for example a private-use or
+  nor the fonts of the standard chain have a glyph for (for example a
+  private-use or
   CJK character); the font's missing-glyph box is drawn. Reported at the text
   mark, or with no location for axis labels, legends, and titles.
 - Warnings have the code vega-lite-warning and carry the vl-* identifier at the

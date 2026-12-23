@@ -51,10 +51,9 @@ public sealed class ChartRenderOptions
     /// <summary>
     ///     An explicit font used for every piece of text <see cref="ChartRenderer"/> paints
     ///     (title, axis labels, legend labels, data labels), or <see langword="null"/> (the
-    ///     default) to use the bundled Liberation Sans Regular fallback font
-    ///     (<see cref="SystemFontCatalog.LoadBundledFallback"/>) - the same zero-OS-dependency,
-    ///     process-lifetime-cached font family core <c>CanvasNet</c> document renderers already
-    ///     fall back to when no more specific font is available, chosen here as the deliberate
+    ///     default) to use the Liberation Sans Regular face of the standard
+    ///     <c>DemaConsulting.Fonts</c> chain - the same zero-OS-dependency font core <c>CanvasNet</c>
+    ///     document renderers already fall back to when no more specific font is available, chosen here as the deliberate
     ///     default (rather than requiring every caller to supply a font) because a chart has no
     ///     document-level font resource to inherit from the way a PPTX/PDF page does.
     /// </summary>

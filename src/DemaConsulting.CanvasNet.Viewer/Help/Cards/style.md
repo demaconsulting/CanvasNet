@@ -41,8 +41,9 @@ the rendered picture. The style card of each format shows the syntax:
   with it: place it near its natural size (the size it is drawn at when no size
   is asked for) so its text matches the text around it.
 - Mermaid, PlantUML, MathML, and Vega-Lite text is always drawn with the
-  bundled fonts; in SVG use the generic families (`sans-serif`, `serif`,
-  `monospace`), which are bundled too, because an installed family differs
+  standard fonts; in SVG use the generic families (`sans-serif`, `serif`,
+  `monospace`), which are standard fonts too, because an installed family
+  differs
   between machines.
 
 ## Spacing

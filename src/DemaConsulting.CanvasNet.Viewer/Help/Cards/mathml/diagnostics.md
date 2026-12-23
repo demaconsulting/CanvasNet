@@ -34,7 +34,7 @@ A render continues after a warning, also in strict mode.
   requires (an `mfrac` or `mroot` without exactly two); it is drawn as a row of
   its children.
 - `mathml-text-missing-glyph`: Warning: a character that neither the math font
-  nor the bundled fallback fonts have; it is drawn as a box.
+  nor the fallback fonts of the standard chain have; it is drawn as a box.
 - `mathml-stretch-unavailable`: Warning: an operator that must stretch, but that
   neither the font nor a fallback can stretch; it keeps its normal size.
 - `mathml-diagnostics-suppressed`: Warning: more reports than the diagnostics

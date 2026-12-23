@@ -305,7 +305,7 @@ public class SceneSvgBuilderTests
     }
 
     /// <summary>
-    ///     Validates the font-family chain of each bundled face as written: the bundled Liberation family first, the usual
+    ///     Validates the font-family chain of each face as written: the Liberation family first, the usual
     ///     installed equivalents, and a CSS generic family last, for the sans-serif, serif, and monospace faces and for the
     ///     PlantUML names that map to them.
     /// </summary>
@@ -464,7 +464,7 @@ public class SceneSvgBuilderTests
             canceled.Token));
     }
 
-    /// <summary>The font-family chains of the three bundled faces, as the tests expect them.</summary>
+    /// <summary>The font-family chains of the three Liberation faces, as the tests expect them.</summary>
     private static class SvgSceneFonts
     {
         /// <summary>The sans-serif chain.</summary>

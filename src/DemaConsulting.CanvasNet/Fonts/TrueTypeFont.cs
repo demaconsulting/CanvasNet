@@ -1,50 +1,23 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.Fonts;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Fonts;
 
 /// <summary>
-///     A font's resolved <c>name</c>-table strings: the typographic (or, if absent, standard)
-///     family and subfamily names, the full name, and the PostScript name.
-/// </summary>
-/// <remarks>
-///     Every field is <see langword="null"/> when the underlying font has no <c>name</c> table,
-///     or no record for that specific name identifier, in any of the platform/encoding
-///     combinations this type resolves (see <see cref="TrueTypeFont.GetNameInfo"/>) - this never
-///     throws, mirroring <see cref="TrueTypeFont.GetKerning"/>'s "absent optional table => benign
-///     default" contract rather than a required-table throwing contract.
-/// </remarks>
-/// <param name="FamilyName">
-///     The typographic family name (<c>nameID</c> 16) if present; otherwise the standard family
-///     name (<c>nameID</c> 1); otherwise <see langword="null"/>.
-/// </param>
-/// <param name="SubfamilyName">
-///     The typographic subfamily name (<c>nameID</c> 17) if present; otherwise the standard
-///     subfamily name (<c>nameID</c> 2); otherwise <see langword="null"/>.
-/// </param>
-/// <param name="FullName">The full font name (<c>nameID</c> 4), or <see langword="null"/>.</param>
-/// <param name="PostScriptName">
-///     The PostScript name (<c>nameID</c> 6), or <see langword="null"/>.
-/// </param>
-public readonly record struct FontNameInfo(
-    string? FamilyName,
-    string? SubfamilyName,
-    string? FullName,
-    string? PostScriptName);
-
-/// <summary>
 ///     Provides hand-rolled, dependency-free loading and querying of TrueType (<c>glyf</c>-based)
 ///     and CFF/OpenType (<c>CFF </c>-based) SFNT font files, including TrueType Collection
 ///     (<c>ttcf</c>) containers: metrics, character-to-glyph mapping, glyph outline extraction,
-///     advance widths, basic pairwise kerning, and <c>name</c>-table/style metadata.
+///     advance widths, basic pairwise kerning, and style metadata.
 /// </summary>
 /// <remarks>
 ///     <para>
-///     <c>TrueTypeFont</c> is one of two public units in the <see cref="Fonts"/> namespace
-///     (alongside <see cref="SystemFontCatalog"/>, which locates installed system font files
-///     rather than parsing font data); it fronts several internal, independently-parsed helpers
+///     <c>TrueTypeFont</c> is the one public unit of the <see cref="Fonts"/> namespace: CanvasNet only renders text, and
+///     it does not choose fonts (the DemaConsulting.Fonts packages find, select, and supply them; a
+///     <see cref="DemaConsulting.Fonts.FontFace"/> becomes a <c>TrueTypeFont</c> through <see cref="Load(FontFace)"/>).
+///     It fronts several internal, independently-parsed helpers
 ///     (<see cref="SfntContainer"/>,
 ///     <see cref="CmapTable"/>, <see cref="GlyfLocaReader"/>, <see cref="CffTable"/>,
 ///     <see cref="CffCharstringInterpreter"/>, <see cref="HmtxHheaReader"/>, <see cref="KernTable"/>,
@@ -106,15 +79,13 @@ public readonly record struct FontNameInfo(
 ///     malformed input instead.
 ///     </para>
 ///     <para>
-///     <see cref="GetNameInfo"/> resolves the font's <c>name</c>-table family/subfamily/full/
-///     PostScript name strings, and <see cref="IsBold"/>/<see cref="IsItalic"/>/
-///     <see cref="IsFixedPitch"/> derive bold/italic/fixed-pitch style metadata from the optional
-///     <c>OS/2</c> and <c>post</c> tables and the required <c>head.macStyle</c> field. Both are
-///     resolved per-face for a <c>ttcf</c> container, exactly as every other table this class
-///     reads. <c>name</c> and <c>OS/2</c>/<c>post</c> are all optional; their absence, or the
-///     absence of any specific record/field within them, never throws - see
-///     <see cref="NameTable"/>/<see cref="StyleTable"/> for the exact resolution and fallback
-///     rules.
+///     <see cref="IsBold"/>/<see cref="IsItalic"/>/<see cref="IsFixedPitch"/> derive bold/italic/fixed-pitch
+///     style metadata from the optional <c>OS/2</c> and <c>post</c> tables and the required
+///     <c>head.macStyle</c> field, resolved per-face for a <c>ttcf</c> container, exactly as every other
+///     table this class reads. <c>OS/2</c> and <c>post</c> are optional; their absence, or the
+///     absence of any specific field within them, never throws - see <see cref="StyleTable"/> for
+///     the exact resolution and fallback rules. The family and style names of a font are not read here:
+///     they belong to the <see cref="DemaConsulting.Fonts.FontFace"/> that DemaConsulting.Fonts reads.
 ///     </para>
 ///     <para>
 ///     <see cref="GetGlyphOutline"/> returns a <see cref="Path"/> in raw font design units
@@ -129,7 +100,6 @@ public sealed class TrueTypeFont
     private readonly IGlyphOutlineSource _glyphs;
     private readonly CmapTable _cmap;
     private readonly KernTable _kern;
-    private readonly NameTable _name;
 
     /// <summary>
     ///     The font's <c>MATH</c> table, parsed on first access by <see cref="TryGetMathTable"/>, or
@@ -224,7 +194,6 @@ public sealed class TrueTypeFont
     /// <param name="Glyphs">The glyph outline source.</param>
     /// <param name="Cmap">The character map.</param>
     /// <param name="Kern">The kerning table.</param>
-    /// <param name="Name">The name table.</param>
     /// <param name="Math">
     ///     The deferred <c>MATH</c> table parse, or <see langword="null"/> when the font has no
     ///     <c>MATH</c> table (always for Type 1 and bare CFF programs).
@@ -236,12 +205,11 @@ public sealed class TrueTypeFont
         IGlyphOutlineSource Glyphs,
         CmapTable Cmap,
         KernTable Kern,
-        NameTable Name,
         Lazy<MathTable>? Math = null);
 
     private TrueTypeFont(FontComponents parts, bool isBold, bool isItalic, bool isFixedPitch)
     {
-        var (unitsPerEm, glyphCount, metrics, glyphs, cmap, kern, name, math) = parts;
+        var (unitsPerEm, glyphCount, metrics, glyphs, cmap, kern, math) = parts;
         UnitsPerEm = unitsPerEm;
         GlyphCount = glyphCount;
         Ascender = metrics.Ascender;
@@ -254,7 +222,6 @@ public sealed class TrueTypeFont
         _glyphs = glyphs;
         _cmap = cmap;
         _kern = kern;
-        _name = name;
         _math = math;
     }
 
@@ -349,6 +316,26 @@ public sealed class TrueTypeFont
 
         return LoadFromBytesWithFaceIndex(ReadAllBytes(stream), faceIndex);
     }
+
+    /// <summary>
+    ///     Gets the parsed font of a <see cref="FontFace"/> from DemaConsulting.Fonts (a font of the Liberation or
+    ///     Noto packages, an installed system font, or one that a caller read from a file or from bytes).
+    /// </summary>
+    /// <param name="face">The face to load. Must not be null.</param>
+    /// <returns>
+    ///     The parsed font. The fonts are cached (the cache holds the most recently used 48 faces and evicts the least
+    ///     recently used), so equal faces (see <see cref="FontFace"/>) give the same instance while they stay cached; a
+    ///     font is immutable and safe to share between threads.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="face"/> is null.</exception>
+    /// <exception cref="InvalidDataException">Thrown for the same conditions as <see cref="Load(Stream, int)"/>.</exception>
+    /// <exception cref="IOException">Thrown when the data of the face cannot be read.</exception>
+    /// <example>
+    ///     <code>
+    ///     var font = TrueTypeFont.Load(LiberationFonts.SansBold);
+    ///     </code>
+    /// </example>
+    public static TrueTypeFont Load(FontFace face) => FontFaceCache.Shared.Load(face);
 
     /// <summary>
     ///     Loads a specific face of a font file at the specified path, exactly as
@@ -666,19 +653,6 @@ public sealed class TrueTypeFont
     }
 
     /// <summary>
-    ///     Resolves this font's family/subfamily/full/PostScript name strings from its <c>name</c>
-    ///     table, preferring the typographic (16/17) family/subfamily names over the standard
-    ///     (1/2) ones when both are present, and preferring a Windows/Unicode-BMP platform record
-    ///     over a Macintosh platform record when both are present for the same name identifier.
-    /// </summary>
-    /// <returns>
-    ///     A <see cref="FontNameInfo"/> with every resolvable field populated, and any field the
-    ///     font's <c>name</c> table (or the font as a whole) does not provide left
-    ///     <see langword="null"/>. Never throws.
-    /// </returns>
-    public FontNameInfo GetNameInfo() => new(_name.FamilyName, _name.SubfamilyName, _name.FullName, _name.PostScriptName);
-
-    /// <summary>
     ///     Gets this font's parsed OpenType <c>MATH</c> table - the layout constants, glyph
     ///     information, and size variants with glyph assemblies that math layout needs.
     /// </summary>
@@ -811,7 +785,7 @@ public sealed class TrueTypeFont
     ///     declare <c>unitsPerEm</c> at all, so this is a fixed assumption, not a parsed value).
     ///     Bold/italic/fixed-pitch flags and kerning/naming data have no Type 1 equivalent
     ///     consulted here (a documented Non-Goal for this phase), so they are fixed to
-    ///     <see langword="false"/>/<see cref="KernTable.Empty"/>/<see cref="NameTable.Empty"/>.
+    ///     <see langword="false"/>/<see cref="KernTable.Empty"/>.
     /// </remarks>
     private static TrueTypeFont BuildFromType1Table(Type1Table table, IReadOnlyDictionary<int, string> codepointToGlyphName)
     {
@@ -836,7 +810,7 @@ public sealed class TrueTypeFont
         var cmap = CmapTable.FromMap(codepointToGlyphIndex);
 
         return new TrueTypeFont(
-            new FontComponents(type1UnitsPerEm, table.GlyphCount, metrics, table, cmap, KernTable.Empty, NameTable.Empty),
+            new FontComponents(type1UnitsPerEm, table.GlyphCount, metrics, table, cmap, KernTable.Empty),
             isBold: false, isItalic: false, isFixedPitch: false);
     }
 
@@ -879,7 +853,7 @@ public sealed class TrueTypeFont
         var cmap = CmapTable.FromMap(codepointToGlyphIndex);
 
         return new TrueTypeFont(
-            new FontComponents(cffUnitsPerEm, table.GlyphCount, metrics, table, cmap, KernTable.Empty, NameTable.Empty),
+            new FontComponents(cffUnitsPerEm, table.GlyphCount, metrics, table, cmap, KernTable.Empty),
             isBold: false, isItalic: false, isFixedPitch: false);
     }
 
@@ -933,10 +907,6 @@ public sealed class TrueTypeFont
 
         var macStyle = SfntContainer.ReadUInt16(data, head.Offset + 44);
 
-        var name = container.TryGetTable("name", out var nameRange)
-            ? NameTable.Parse(data, nameRange.Offset, nameRange.Length)
-            : NameTable.Empty;
-
         var os2 = container.TryGetTable("OS/2", out var os2Range) ? os2Range : ((int, int)?)null;
         var post = container.TryGetTable("post", out var postRange) ? postRange : ((int, int)?)null;
         var style = StyleTable.Parse(data, macStyle, os2, post);
@@ -950,7 +920,7 @@ public sealed class TrueTypeFont
             : null;
 
         return new TrueTypeFont(
-            new FontComponents(unitsPerEm, numGlyphs, metrics, glyphs, cmap, kern, name, math),
+            new FontComponents(unitsPerEm, numGlyphs, metrics, glyphs, cmap, kern, math),
             style.IsBold, style.IsItalic, style.IsFixedPitch);
     }
 

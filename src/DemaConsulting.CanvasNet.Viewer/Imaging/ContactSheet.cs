@@ -55,7 +55,7 @@ public sealed record SheetOptions
     /// <remarks>
     ///     <see cref="MontageBuilder"/> labels a cell with the file name of its input (without the folder), followed by
     ///     <c> p</c> and the 1-based page number for a page of a document (<c>deck.pptx p3</c>); the label is also reported
-    ///     as <see cref="MontageCell.Label"/>. It is drawn centered below the cell in the bundled Liberation Sans at
+    ///     as <see cref="MontageCell.Label"/>. It is drawn centered below the cell in the Liberation Sans of DemaConsulting.Fonts at
     ///     <see cref="ContactSheet.LabelFontSize"/> pixels, black on a light background and white on a dark one, and cut with
     ///     <c>...</c> when it is wider than the cell. With <see cref="ContactSheet"/> directly, the label is whatever
     ///     text you pass to <see cref="ContactSheet.Add(Surface, string?)"/>.
@@ -129,7 +129,7 @@ public readonly record struct SheetLayout(
 ///         loads the next.
 ///     </para>
 ///     <para>
-///         Labels are drawn with the Rendering text renderer and the bundled Liberation Sans font (never a system
+///         Labels are drawn with the Rendering text renderer and the Liberation Sans font of DemaConsulting.Fonts (never a system
 ///         font), so the same inputs give the same pixels on every machine.
 ///     </para>
 ///     <para>
@@ -344,7 +344,7 @@ public sealed class ContactSheet : IDisposable
     internal readonly record struct LabelPlacement(string Text, float X, float Baseline, Rgba32 Color);
 
     /// <summary>
-    ///     Decides where and how the label of a cell is drawn, in the bundled Liberation Sans at
+    ///     Decides where and how the label of a cell is drawn, in the Liberation Sans of DemaConsulting.Fonts at
     ///     <see cref="LabelFontSize"/> pixels, centered in the strip below the cell image.
     /// </summary>
     /// <param name="label">The label.</param>
@@ -355,7 +355,7 @@ public sealed class ContactSheet : IDisposable
     /// <returns>The placement.</returns>
     internal static LabelPlacement PlaceLabel(string label, int cellX, int stripTop, int cellWidth, Rgba32 background)
     {
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         var text = FitLabel(label, cellWidth, font, LabelFontSize);
         var metrics = TextRenderer.MeasureText(text, font, LabelFontSize);
         var luma = ((77 * background.R) + (150 * background.G) + (29 * background.B) + 128) >> 8;
@@ -432,7 +432,7 @@ public sealed class ContactSheet : IDisposable
     /// <param name="label">The label.</param>
     private void DrawLabel(Surface sheet, int x, int stripTop, string label)
     {
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         var placement = PlaceLabel(label, x, stripTop, _layout.CellWidth, _options.Background);
         new DrawingContext(sheet).DrawText(placement.Text, placement.X, placement.Baseline, TextAlign.Center, font, LabelFontSize, placement.Color);
     }

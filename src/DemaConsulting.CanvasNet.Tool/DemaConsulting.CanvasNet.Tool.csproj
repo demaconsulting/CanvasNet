@@ -42,11 +42,12 @@
 
     <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack'; the
          shared SbomMark properties are in ..\Directory.Build.props. The tool bundles every library, so
-         SbomMarkDecorationFile names the decoration of each library that records third-party content (the fonts,
-         the ported code and the derived data), in the order of the libraries, followed by the decoration of the
-         tool itself, which concludes the license of the package as a whole. A relative path is relative to the
-         project folder. -->
-    <SbomMarkDecorationFile>../DemaConsulting.CanvasNet/sbom-decoration.yaml;../DemaConsulting.CanvasNet.Layout/sbom-decoration.yaml;../sbom-decoration-d3.yaml;../DemaConsulting.CanvasNet.Mermaid/sbom-decoration.yaml;../DemaConsulting.CanvasNet.PlantUml/sbom-decoration.yaml;../DemaConsulting.CanvasNet.MathMl/sbom-decoration.yaml;../DemaConsulting.CanvasNet.VegaLite/sbom-decoration.yaml;sbom-decoration.yaml</SbomMarkDecorationFile>
+         SbomMarkDecorationFile names the decoration of each library that records third-party content (the ported code
+         and the derived data), in the order of the libraries, followed by the decoration of the tool itself, which
+         concludes the license of the package as a whole. The core library has no decoration: its fonts are the
+         DemaConsulting.Fonts packages, which the restore graph lists and whose license conclusions are in
+         ..\Directory.Build.props. A relative path is relative to the project folder. -->
+    <SbomMarkDecorationFile>../DemaConsulting.CanvasNet.Layout/sbom-decoration.yaml;../sbom-decoration-d3.yaml;../DemaConsulting.CanvasNet.Mermaid/sbom-decoration.yaml;../DemaConsulting.CanvasNet.PlantUml/sbom-decoration.yaml;../DemaConsulting.CanvasNet.MathMl/sbom-decoration.yaml;../DemaConsulting.CanvasNet.VegaLite/sbom-decoration.yaml;sbom-decoration.yaml</SbomMarkDecorationFile>
   </PropertyGroup>
 
   <!-- Runtime Dependencies -->
@@ -184,7 +185,9 @@
        dictionary, the italic and alphanumeric mapping tables, and the entity names of MathML Core and the W3C entity
        set) and the Unicode License v3 (the Unicode data it derives from) require the notices to be reproduced in binary
        distributions, so they ship in the same licenses\ folder (no other notice has these names), with the provenance
-       README under a MathMl prefix. The bundled Noto Sans Math font ships with the core, under its own notice. -->
+       README under a MathMl prefix. The Noto Sans Math font comes with the DemaConsulting.Fonts.NotoMath package, which
+       the tool bundles (restored through the core library) and which carries the notice of the font in its assembly
+       (FontCollection.LicenseText) and its own SBOM. -->
   <ItemGroup>
     <None Include="../DemaConsulting.CanvasNet.MathMl/third-party/LICENSE-w3c.txt" Pack="true" PackagePath="licenses/" />
     <None Include="../DemaConsulting.CanvasNet.MathMl/third-party/LICENSE-unicode.txt" Pack="true" PackagePath="licenses/" />

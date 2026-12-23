@@ -14,7 +14,7 @@ The differences of one diagram type are on its card, for example
 
 ## Known differences
 
-- Text is measured and drawn with the bundled Liberation fonts (PlantUML's
+- Text is measured and drawn with the Liberation fonts (PlantUML's
   default sans-serif is Arial, whose advances Liberation Sans shares), never an
   installed font, so the result does not depend on the machine; the reference
   diagrams agree with PlantUML's SVG within 1.5 pixels.

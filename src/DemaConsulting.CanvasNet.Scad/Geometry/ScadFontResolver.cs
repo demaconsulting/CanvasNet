@@ -1,4 +1,5 @@
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Scad.Geometry;
 
@@ -23,7 +24,8 @@ internal readonly record struct ScadFontSpec(string Family, bool Bold, bool Ital
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <b>Why a thin layer.</b> Finding a font is the job of the core <see cref="FontResolver"/>; this unit owns
+///         <b>Why a thin layer.</b> Finding a font is the job of the <see cref="FontResolver"/> of DemaConsulting.Fonts
+///         (created over the standard chain by <see cref="FontChain.CreateResolver"/>); this unit owns
 ///         what is specific to OpenSCAD: it parses the <c>font</c> argument (<see cref="ParseSpec"/>), spells the
 ///         OpenSCAD family aliases <c>sans</c> and <c>mono</c> as the generic keywords the resolver knows, turns a
 ///         failed lookup into the warning text shown to the model author, and maps the build's cancellation token and
@@ -31,36 +33,36 @@ internal readonly record struct ScadFontSpec(string Family, bool Bold, bool Ital
 ///         additional directories at most once and answers repeated requests from memory.
 ///     </para>
 ///     <para>
-///         <b>Order.</b> No font argument (or one with no family) is the bundled Liberation Sans Regular (or the
-///         requested style of it) whatever the host has, which keeps default text reproducible. A generic name
-///         (<c>sans-serif</c>, <c>serif</c>, <c>monospace</c> and the other keywords of
-///         <see cref="GenericFontFamilies"/>, with <c>sans</c> and <c>mono</c>) always resolves to its bundled Liberation
+///         <b>Order.</b> No font argument (or one with no family) is the Liberation Sans Regular (or the
+///         requested style of it) of the standard chain whatever the host has, which keeps default text reproducible. A
+///         generic name (<c>sans-serif</c>, <c>serif</c>, <c>monospace</c> and the other keywords of
+///         <see cref="GenericFontFamilies"/>, with <c>sans</c> and <c>mono</c>) always resolves to its Liberation
 ///         family first. Any other named family is looked up in the additional directories, then (when enabled) the
-///         installed fonts, and then among the bundled families (<c>Liberation Sans</c>, <c>Liberation Serif</c>,
-///         <c>Liberation Mono</c>). Only an exact
-///         family match counts (ignoring case): the generic substitution of the catalog is deliberately not used,
+///         installed fonts, and then among the families of the standard chain (<c>Liberation Sans</c>,
+///         <c>Liberation Serif</c>, <c>Liberation Mono</c>, <c>Noto Sans</c>, and so on). Only an exact
+///         family match counts (ignoring case): the generic substitution of the host is deliberately not used,
 ///         because it would make the result depend on what the host has installed, and the common aliases of other
 ///         systems (<c>Arial</c>, <c>Times New Roman</c>, ...) are not mapped, so an unknown name is reported. Within
 ///         a family the face whose bold and italic flags differ least from the request wins, and the first one found
-///         wins a tie. A family that is found nowhere resolves to the bundled sans font with a warning; so does a
+///         wins a tie. A family that is found nowhere resolves to the default sans font with a warning; so does a
 ///         face that was found but cannot be loaded.
 ///     </para>
 ///     <para>
-///         <b>Additional directories.</b> They are scanned as <see cref="FontDirectoryScanner"/> scans (recursively,
+///         <b>Additional directories.</b> They are scanned by the resolver of DemaConsulting.Fonts (recursively,
 ///         never following a link, in a deterministic order, bounded by <see cref="FontScanLimits"/>, header-only); a
 ///         missing, malformed or unreadable directory, and a file or face that does not parse, are skipped without a
 ///         diagnostic. The scan polls the cancellation token of the build, so a canceled build stops it with
 ///         <see cref="OperationCanceledException"/>. A selected face is loaded when it is selected, so a face whose
-///         file is removed after the scan resolves to the bundled sans font with a warning.
+///         file is removed after the scan resolves to the default sans font with a warning.
 ///     </para>
 ///     <para>
-///         The resolver is used by one build on one thread and holds no state that outlives it (but for the
-///         process-wide font load cache of <see cref="SystemFontCatalog.Load"/> for installed faces).
+///         The resolver is used by one build on one thread and holds no state that outlives it (but for the bounded,
+///         process-wide face cache of the core, <see cref="FontFaceCache"/>).
 ///     </para>
 /// </remarks>
 internal sealed class ScadFontResolver
 {
-    /// <summary>The core resolver that finds the font.</summary>
+    /// <summary>The resolver of DemaConsulting.Fonts that finds the font.</summary>
     private readonly FontResolver _resolver;
 
     /// <summary>
@@ -82,7 +84,7 @@ internal sealed class ScadFontResolver
     public ScadFontResolver(ScadFontResolutionOptions? options, CancellationToken cancellation, FontScanLimits? limits)
     {
         options ??= new ScadFontResolutionOptions();
-        _resolver = new FontResolver(
+        _resolver = FontChain.CreateResolver(
             new FontResolverOptions
             {
                 AdditionalDirectories = options.AdditionalDirectories,
@@ -131,7 +133,7 @@ internal sealed class ScadFontResolver
     ///     Resolves a request to a font.
     /// </summary>
     /// <remarks>
-    ///     Never throws for a font that is missing or damaged: that resolves to the bundled sans font and a warning
+    ///     Never throws for a font that is missing or damaged: that resolves to the default sans font and a warning
     ///     for the caller to report. The result is the same every time for the same request within one build.
     /// </remarks>
     /// <param name="spec">The request; an empty family means the default font.</param>
@@ -151,9 +153,22 @@ internal sealed class ScadFontResolver
         }
 
         var resolved = _resolver.Resolve(family, spec.Bold, spec.Italic, out var failure);
-        var warning = failure is null
-            ? null
-            : $"The font '{spec.Family}' is not available ({failure}); using the bundled Liberation Sans font";
-        return new ScadResolvedFont(resolved.Font, resolved.Source, warning);
+        if (failure is null)
+        {
+            // The resolver selects a face without opening it: a font file that vanished or is damaged after the scan is
+            // reported here, as a family that is not found, and the default sans font answers
+            try
+            {
+                return new ScadResolvedFont(FontChain.Load(resolved.Face), resolved.Source, null);
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                failure = $"the font file '{resolved.Face.FilePath ?? resolved.Face.FileName}' could not be loaded";
+                resolved = _resolver.Resolve(string.Empty, spec.Bold, spec.Italic, out _);
+            }
+        }
+
+        var warning = $"The font '{spec.Family}' is not available ({failure}); using the bundled Liberation Sans font";
+        return new ScadResolvedFont(FontChain.LoadResolved(resolved), resolved.Source, warning);
     }
 }

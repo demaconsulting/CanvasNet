@@ -11,8 +11,7 @@ namespace DemaConsulting.CanvasNet.Fuzz.Targets;
 ///     <para>
 ///         The input is loaded with <see cref="TrueTypeFont.Load(Stream)"/> (a TrueType or OpenType SFNT file, or the
 ///         first face of a collection). A font that loads is used the way a renderer uses it: a fixed string is
-///         measured and drawn, which looks up every glyph, reads its outline lazily, and fills it, and the font name
-///         is read.
+///         measured and drawn, which looks up every glyph, reads its outline lazily, and fills it.
 ///     </para>
 ///     <para>
 ///         Handled by design: <see cref="InvalidDataException"/>, which the loader documents for a malformed font and
@@ -35,7 +34,6 @@ internal static class FontsTarget
             using var stream = new MemoryStream(data.ToArray(), false);
             var font = TrueTypeFont.Load(stream);
 
-            _ = font.GetNameInfo();
             _ = TextRenderer.MeasureText(Text, font, 24f);
 
             using var surface = new Surface(256, 48);

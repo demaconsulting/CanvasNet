@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.ImageSources;
+using DemaConsulting.Fonts.NotoSans;
 
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
 
@@ -1359,22 +1360,19 @@ public class PdfSystemIntegrationTests
     }
 
     /// <summary>
-    ///     Proves, via the full production round-trip (<see cref="SystemFontCatalog.LoadBundledFallback"/>'s
-    ///     embedded-resource-loading path, loading <c>NotoSans-Regular.ttf</c> the same way
-    ///     <c>PdfDocument.FontFallback.cs</c>'s <c>ResolveSymbolicNotoFallback</c> does for the
+    ///     Proves, via the full production round-trip (<see cref="FontChain.Load"/> of
+    ///     <c>NotoSansFonts.Regular</c>, the same way
+    ///     <c>PdfDocument.FontFallback.cs</c>'s <c>ResolveSymbolicNotoFallback</c> loads it for the
     ///     <c>Symbol</c> substitute's primary font) that Symbol code <c>0x61</c> ('alpha', per
     ///     PDF 32000-1 Appendix D's Symbol encoding, mapped to Unicode U+03B1) resolves to a
-    ///     nonzero, valid glyph index - proving the bundled substitute font genuinely carries a
+    ///     nonzero, valid glyph index - proving the substitute font genuinely carries a
     ///     real Greek alpha glyph, not merely that the pipeline declines to throw.
     /// </summary>
     [Fact]
     public void CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex()
     {
-        // Arrange: load the exact same embedded resource the Symbol fallback path loads
-        using var stream = typeof(SystemFontCatalog).Assembly.GetManifestResourceStream(
-            "DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoSans-Regular.ttf");
-        Assert.NotNull(stream);
-        var font = TrueTypeFont.Load(stream);
+        // Arrange: load the exact same face the Symbol fallback path loads
+        var font = FontChain.Load(NotoSansFonts.Regular);
 
         // Act: Symbol code 0x61 ('alpha') maps to Unicode U+03B1 per the Symbol encoding table
         var glyphIndex = font.GetGlyphIndex(0x03B1);

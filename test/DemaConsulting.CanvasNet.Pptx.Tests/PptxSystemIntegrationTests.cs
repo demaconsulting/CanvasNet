@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.CanvasNet.Fonts;
 
 namespace DemaConsulting.CanvasNet.Pptx.Tests;
 
@@ -776,7 +777,7 @@ public class PptxSystemIntegrationTests
         // for why FindBestMatch is not reliable for cross-machine test determinism).
         var textLayout = PptxDocument.ResolveTextLayout(
             textBody, placeholderProperties, theme, slidePlaceholder.Type, 2000000f, 500000f,
-            (_, bold, italic) => DemaConsulting.CanvasNet.Fonts.SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold, italic));
+            (_, bold, italic) => FontChain.LoadDefault(serif: false, fixedPitch: false, bold, italic));
 
         using var surface = new Surface(200, 200);
         var shapeTransform = System.Numerics.Matrix3x2.CreateScale(200f / 2000000f, 200f / 500000f);

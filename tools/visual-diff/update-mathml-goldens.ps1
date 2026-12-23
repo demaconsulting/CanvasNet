@@ -6,7 +6,7 @@
 
 .DESCRIPTION
     Not part of the build, the tests, or CI. It runs render-mathml.mjs (MathML Core in headless Chrome, through the
-    puppeteer of the repository's pinned mermaid-cli, with the bundled Noto Sans Math font) on every fixture
+    puppeteer of the repository's pinned mermaid-cli, with the Noto Sans Math font of DemaConsulting.Fonts) on every fixture
     Fixtures/reference/*.mml at a font size of 100 CSS pixels and writes the layout files that
     MathMlReferenceLayoutTests compares CanvasNet's layout with. Fixtures/reference/README.md records the Chrome
     version the goldens were made with and every known difference. A golden change in a pull request is reviewed like

@@ -2,6 +2,7 @@
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.VegaLite.Scenegraph;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Guides;
 
@@ -36,12 +37,12 @@ internal readonly record struct FontMetrics(double Ascent, double Descent);
 /// <remarks>
 ///     <para>
 ///         <b>Why.</b> Chart layout depends on the width of labels, so measuring must give the same numbers on every
-///         machine. By default every request resolves to one of the Liberation fonts that are bundled with the core
-///         library, whatever fonts are installed.
+///         machine. By default every request resolves to one of the Liberation fonts of the standard
+///         <c>DemaConsulting.Fonts</c> chain (<c>FontChain.Standard</c>), whatever fonts are installed.
 ///     </para>
 ///     <para>
-///         <b>Resolution.</b> The core <see cref="FontResolver"/> does it, with the common aliases mapped to the
-///         bundled fonts first (<see cref="FontResolverOptions.MapCommonAliasesToBundled"/>): the family list is read
+///         <b>Resolution.</b> The <see cref="FontResolver"/> of DemaConsulting.Fonts does it, with the common aliases
+///         mapped to the bundled designs first (<see cref="FontResolverOptions.MapCommonAliasesToBundled"/>): the family list is read
 ///         from left to right and the first family that resolves wins. <c>sans-serif</c>, <c>system-ui</c> and the
 ///         common sans families (Helvetica, Arial, Helvetica Neue, Verdana, Tahoma, Segoe UI, ...) resolve to Liberation
 ///         Sans; <c>serif</c>, Times, Times New Roman, Georgia and similar to Liberation Serif; <c>monospace</c>,
@@ -76,13 +77,13 @@ internal sealed class TextMeasurer
     /// <summary>
     ///     Initializes a measurer.
     /// </summary>
-    /// <param name="options">The font options, or null for the defaults (bundled fonts only).</param>
+    /// <param name="options">The font options, or null for the defaults (the standard chain only).</param>
     public TextMeasurer(VegaLiteFontOptions? options = null)
     {
         options ??= new VegaLiteFontOptions();
 
-        // The common aliases map to the bundled fonts first, so those names measure alike on every machine
-        _resolver = new FontResolver(new FontResolverOptions
+        // The common aliases map to the bundled designs first, so those names measure alike on every machine
+        _resolver = FontChain.CreateResolver(new FontResolverOptions
         {
             AdditionalDirectories = options.AdditionalDirectories,
             UseSystemFonts = options.UseSystemFonts,
@@ -171,7 +172,7 @@ internal sealed class TextMeasurer
     ///     Resolves a font request to a face.
     /// </summary>
     /// <param name="font">The request; the size is not used.</param>
-    /// <returns>The face; never null, because the bundled Liberation Sans is the last resort.</returns>
+    /// <returns>The face; never null, because the Liberation Sans of the standard chain is the last resort.</returns>
     public ResolvedFont Resolve(TextFont font) => Resolve(font.Family, font.Weight, font.Style);
 
     /// <summary>
@@ -180,9 +181,26 @@ internal sealed class TextMeasurer
     /// <param name="family">The CSS family list, or null for <c>sans-serif</c>.</param>
     /// <param name="weight">The weight, or null for normal.</param>
     /// <param name="style">The style, or null for normal.</param>
-    /// <returns>The face; never null, because the bundled Liberation Sans is the last resort.</returns>
+    /// <returns>The face; never null, because the Liberation Sans of the standard chain is the last resort.</returns>
     public ResolvedFont Resolve(string? family, string? weight, string? style) =>
         _resolver.Resolve(family, IsBold(weight), IsItalic(style), out _);
+
+    /// <summary>
+    ///     Resolves a font request to the parsed font.
+    /// </summary>
+    /// <param name="font">The request; the size is not used.</param>
+    /// <returns>The parsed font, shared through the font cache of the core library; never null.</returns>
+    public TrueTypeFont ResolveFont(TextFont font) => FontChain.LoadResolved(Resolve(font));
+
+    /// <summary>
+    ///     Resolves a family list, weight and style to the parsed font.
+    /// </summary>
+    /// <param name="family">The CSS family list, or null for <c>sans-serif</c>.</param>
+    /// <param name="weight">The weight, or null for normal.</param>
+    /// <param name="style">The style, or null for normal.</param>
+    /// <returns>The parsed font, shared through the font cache of the core library; never null.</returns>
+    public TrueTypeFont ResolveFont(string? family, string? weight, string? style) =>
+        FontChain.LoadResolved(Resolve(family, weight, style));
 
     /// <summary>
     ///     Measures the advance width of one line of text, without trimming or truncating it.
@@ -197,7 +215,7 @@ internal sealed class TextMeasurer
             return 0;
         }
 
-        return TextRenderer.MeasureText(text, Resolve(font).Font, size).Width;
+        return TextRenderer.MeasureText(text, ResolveFont(font), size).Width;
     }
 
     /// <summary>
@@ -212,7 +230,7 @@ internal sealed class TextMeasurer
             return new FontMetrics(0, 0);
         }
 
-        var metrics = TextRenderer.MeasureText(" ", Resolve(font).Font, size);
+        var metrics = TextRenderer.MeasureText(" ", ResolveFont(font), size);
         return new FontMetrics(metrics.Ascent, metrics.Descent);
     }
 
@@ -365,7 +383,7 @@ internal sealed class TextMeasurer
 
     /// <summary>
     ///     Finds the characters of the text that is drawn for a text item (each line trimmed and truncated at the
-    ///     limit, with its ellipsis) that neither its font nor the bundled fallback fonts cover, so that they are
+    ///     limit, with its ellipsis) that neither its font nor the fallback fonts of the standard chain cover, so that they are
     ///     drawn as the font's missing-glyph box.
     /// </summary>
     /// <param name="text">The text item.</param>
@@ -382,8 +400,8 @@ internal sealed class TextMeasurer
         var textFont = new TextFont(text.FontFamily, text.FontSize, text.FontWeight, text.FontStyle);
         var limit = Math.Min(text.Limit, ScenePainter.MaxMagnitude);
         var drawn = string.Concat(text.Lines.Select(l => TextValue(l, textFont, limit, text.Ellipsis)));
-        var font = Resolve(text.FontFamily, text.FontWeight, text.FontStyle).Font;
-        return GlyphFallback.FindMissing(font, drawn);
+        var font = ResolveFont(text.FontFamily, text.FontWeight, text.FontStyle);
+        return FontChain.FindMissing(font, drawn);
     }
 
     /// <summary>

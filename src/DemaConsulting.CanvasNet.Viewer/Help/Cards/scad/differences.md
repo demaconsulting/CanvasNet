@@ -39,12 +39,13 @@ see-also:
   fractional index is truncated.
 - text() is laid out one character at a time without shaping or ligatures;
   language and script are ignored; size is the height of the glyph H. A generic
-  name (sans, serif, mono, sans-serif, monospace, ...) is a bundled Liberation
+  name (sans, serif, mono, sans-serif, monospace, ...) is a Liberation
   font; any other family is looked up in the installed fonts (so it can differ
-  between machines), then among the bundled Liberation families, and a family
-  found nowhere is drawn with the bundled Liberation Sans and a warning. For
-  each character the chosen font lacks, the glyph comes from the bundled Noto
-  Sans, Noto Sans Math, or Noto Sans Symbols 2 (never an installed font), with
+  between machines), then among the families of the standard font chain, and a
+  family found nowhere is drawn with Liberation Sans and a warning. For
+  each character the chosen font lacks, the glyph comes from the standard
+  fallback chain (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto
+  Emoji; never an installed font), with
   no kerning across fonts; characters nothing covers are listed in one warning
   per text().
 - The semantics of the # highlight and the % ghost are this package's documented

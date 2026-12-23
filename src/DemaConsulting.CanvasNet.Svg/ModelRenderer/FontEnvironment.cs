@@ -1,11 +1,13 @@
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts;
 using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 /// <summary>
 ///     The fonts of one render: the faces a caller registered and the default resolution (installed fonts, the generic
-///     families, and the bundled Liberation fonts) that applies when no registered face fits.
+///     families, and the standard DemaConsulting.Fonts chain of <c>FontChain</c>) that applies when no registered face
+///     fits.
 /// </summary>
 /// <remarks>
 ///     It resolves through the shared <c>SvgRenderSupport</c> helper. The default resolver
@@ -26,7 +28,7 @@ internal sealed class FontEnvironment(IReadOnlyDictionary<string, IReadOnlyList<
     public TrueTypeFont Resolve(string? fontFamily, int weight, SvgFontStyle style) =>
         ResolveFontCore(
             registered,
-            _defaults ??= new FontResolver(new FontResolverOptions { UseSystemFonts = useSystemFonts }),
+            _defaults ??= FontChain.CreateResolver(new FontResolverOptions { UseSystemFonts = useSystemFonts }),
             fontFamily,
             weight,
             style);

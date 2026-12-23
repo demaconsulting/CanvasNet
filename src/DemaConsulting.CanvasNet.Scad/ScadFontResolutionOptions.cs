@@ -5,15 +5,15 @@ namespace DemaConsulting.CanvasNet.Scad;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Without a <c>font</c> argument <c>text()</c> always uses the Liberation Sans Regular font bundled with
-///         the core package, whatever these options say, so a model that does not name a font renders identically on
-///         every machine. These options only matter for an explicit <c>font = "Family"</c> or
+///         Without a <c>font</c> argument <c>text()</c> always uses the Liberation Sans Regular font of the standard
+///         font chain (DemaConsulting.Fonts), whatever these options say, so a model that does not name a font renders
+///         identically on every machine. These options only matter for an explicit <c>font = "Family"</c> or
 ///         <c>font = "Family:style=Bold Italic"</c>: the family is searched in <see cref="AdditionalDirectories"/>
 ///         first, then (when <see cref="UseSystemFonts"/> is <see langword="true"/>) in the fonts installed on the host,
-///         and finally among the bundled Liberation Sans, Serif and Mono families. Set
-///         <see cref="UseSystemFonts"/> to <see langword="false"/> to make explicit font requests independent of the
-///         host (the bundled fonts and the additional directories are then the only candidates), which is what a
-///         build that must be reproducible should do.
+///         and finally among the families of the standard chain (Liberation Sans, Serif and Mono, Noto Sans, and so on).
+///         Set <see cref="UseSystemFonts"/> to <see langword="false"/> to make explicit font requests independent of the
+///         host (the fonts of the standard chain and the additional directories are then the only candidates), which is
+///         what a build that must be reproducible should do.
 ///     </para>
 ///     <para>
 ///         The instance is immutable after initialization (the directory list is copied when it is set, so later

@@ -1,16 +1,18 @@
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.MathMl.Layout;
+using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.NotoSans;
 
 namespace DemaConsulting.CanvasNet.MathMl.Tests.Layout;
 
 /// <summary>
-///     Unit tests for <see cref="MathFont"/>: the constants of the bundled Noto Sans Math, their scaling, the glyph
+///     Unit tests for <see cref="MathFont"/>: the constants of the Noto Sans Math of DemaConsulting.Fonts, their scaling, the glyph
 ///     fallback, the ink bounds, the italic correction, the top accent attachment and the stretch constructions.
 /// </summary>
 public class MathFontTests
 {
     /// <summary>
-    ///     Validates the constants of the MATH table of the bundled font, raw and scaled.
+    ///     Validates the constants of the MATH table of the Noto Sans Math font, raw and scaled.
     /// </summary>
     [Fact]
     public void MathFont_Default_HasMathConstants()
@@ -141,8 +143,8 @@ public class MathFontTests
     }
 
     /// <summary>
-    ///     Validates the fallback: a character of the math font, an accented letter from Noto Sans, and a character no
-    ///     bundled font has.
+    ///     Validates the fallback: a character of the math font, an accented letter from the standard chain, and a
+    ///     character no font of the chain has.
     /// </summary>
     [Fact]
     public void MathFont_Resolve_FallsBackDeterministically()
@@ -155,10 +157,12 @@ public class MathFontTests
         var accented = font.Resolve('\u00E9');
         var missing = font.Resolve(0xE000);
 
-        // Assert
+        // Assert: the accented letter comes from the first font of the standard chain that has it
         Assert.Same(font.Primary, x.Font);
         Assert.NotSame(font.Primary, accented.Font);
-        Assert.Equal("Noto Sans", accented.Font.GetNameInfo().FamilyName);
+        Assert.True(FontFaceCache.Shared.TryGetFace(accented.Font, out var face));
+        Assert.Equal("Liberation Sans", face.Family);
+        Assert.Same(FontChain.Load(LiberationFonts.SansRegular), accented.Font);
         Assert.NotEqual(0, accented.Glyph);
         Assert.Equal((font.Primary, 0), missing);
     }
@@ -218,7 +222,7 @@ public class MathFontTests
     public void MathFont_Constructor_FontWithoutMathTable_ThrowsInvalidDataException()
     {
         // Arrange
-        var notoSans = GlyphFallback.BundledFonts[0];
+        var notoSans = FontChain.Load(NotoSansFonts.Regular);
 
         // Act / Assert
         Assert.Throws<InvalidDataException>(() => new MathFont(notoSans));

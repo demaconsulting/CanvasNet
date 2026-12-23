@@ -52,9 +52,9 @@ internal readonly record struct ScenePlacement(double Scale, double OffsetX, dou
 ///         nothing.
 ///     </para>
 ///     <para>
-///         <b>Text.</b> Every run is drawn with the bundled face that the text layout resolves for its family, weight and
+///         <b>Text.</b> Every run is drawn with the face that the text layout resolves for its family, weight and
 ///         style, at the scaled size, starting where the run before it ended (at its measured advance), with a bar for an
-///         underlined or struck run. Characters missing from the face come from the core's bundled fallback fonts.
+///         underlined or struck run. Characters missing from the face come from the standard fallback chain of DemaConsulting.Fonts.
 ///     </para>
 ///     <para>
 ///         <b>Bounds.</b> Every coordinate is checked before it is drawn: an item with a value that is not finite or whose

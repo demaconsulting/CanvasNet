@@ -20,31 +20,32 @@ namespace DemaConsulting.CanvasNet.Fonts;
 ///     metrics, and has no notion of pixels, surfaces, or rasterization - callers combine its
 ///     output with their own point size and orientation before feeding it to
 ///     <see cref="DemaConsulting.CanvasNet.Drawing.PathFiller"/> or
-///     <see cref="DemaConsulting.CanvasNet.Drawing.PathStroker"/>. Font discovery and selection are
-///     provided by <see cref="SystemFontCatalog"/> (installed fonts, bundled Liberation fallback),
-///     <see cref="FontDirectoryScanner"/> (a deterministic, bounded scan of font directories) and
-///     <see cref="FontResolver"/> (a CSS <c>font-family</c> list to a loaded font, with
-///     <see cref="GenericFontFamilies"/> as its generic-family policy). For math layout, the
-///     internal <see cref="MathTable"/> reader parses a font's OpenType <c>MATH</c> table lazily,
-///     through the internal <see cref="TrueTypeFont.TryGetMathTable"/>, for the MathML package.
+///     <see cref="DemaConsulting.CanvasNet.Drawing.PathStroker"/>. CanvasNet only renders text: it does not
+///     discover, select, or bundle fonts. Font files, font selection by CSS <c>font-family</c> list, installed-font
+///     discovery, and the per-character fallback chain are provided by the DemaConsulting.Fonts packages
+///     (<c>FontFace</c>, <c>FontFallbackChain</c>, <c>GlyphFallback</c>, <c>FontResolver</c>, and the Liberation and
+///     Noto data packages), and <see cref="TrueTypeFont.Load(DemaConsulting.Fonts.FontFace)"/> turns one of their
+///     faces into a <see cref="TrueTypeFont"/>. For math layout, the internal <see cref="MathTable"/> reader parses a
+///     font's OpenType <c>MATH</c> table lazily, through the internal <see cref="TrueTypeFont.TryGetMathTable"/>, for
+///     the MathML package.
 /// </summary>
 /// <remarks>
-///     See <see cref="SystemFontCatalog"/> to find and load an installed font or the bundled fallback,
-///     <see cref="FontResolver"/> to resolve a CSS <c>font-family</c> list, and <see cref="TrueTypeFont"/> for glyph
-///     outlines and metrics. To draw text, see <see cref="DemaConsulting.CanvasNet.Rendering.TextRenderer"/> (it measures
-///     and draws with a <see cref="TrueTypeFont"/>) or fill <see cref="TrueTypeFont.GetGlyphOutline(int)"/> yourself with
-///     <see cref="DemaConsulting.CanvasNet.Drawing.PathFiller"/>. A <see cref="TrueTypeFont"/> is not disposable, and the
-///     bundled fallback is one shared instance for the life of the process.
+///     See <see cref="TrueTypeFont"/> for glyph outlines and metrics. To draw text, see
+///     <see cref="DemaConsulting.CanvasNet.Rendering.TextRenderer"/> (it measures and draws with a
+///     <see cref="TrueTypeFont"/>, taking a character the font lacks from the standard fallback chain of
+///     DemaConsulting.Fonts) or fill <see cref="TrueTypeFont.GetGlyphOutline(int)"/> yourself with
+///     <see cref="DemaConsulting.CanvasNet.Drawing.PathFiller"/>. A <see cref="TrueTypeFont"/> is not disposable and is
+///     immutable; <see cref="TrueTypeFont.Load(DemaConsulting.Fonts.FontFace)"/> returns a shared instance while the
+///     face stays in its bounded cache.
 /// </remarks>
 /// <example>
-///     Find an installed font by family name and fall back to the bundled Liberation Sans:
+///     Load one of the Liberation faces of DemaConsulting.Fonts.Liberation:
 ///     <code language="csharp">
 ///     using DemaConsulting.CanvasNet.Fonts;
+///     using DemaConsulting.Fonts.Liberation;
 ///
-///     var match = SystemFontCatalog.FindBestMatch("Helvetica", bold: false, italic: false, serif: false, fixedPitch: false);
-///     var font = (match is { } info ? SystemFontCatalog.Load(info) : null)
-///         ?? SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-///     Console.WriteLine(font.GetNameInfo().FamilyName);
+///     var font = TrueTypeFont.Load(LiberationFonts.SansBold);
+///     Console.WriteLine(font.IsBold);
 ///     </code>
 /// </example>
 internal static class NamespaceDoc

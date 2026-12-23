@@ -12,8 +12,8 @@ namespace DemaConsulting.CanvasNet.MathMl.Layout;
 ///         <b>Characters.</b> Each character is transformed first: by the <c>mathvariant</c> in effect, or, for an
 ///         <c>mi</c> of a single character with no <c>mathvariant</c>, to its mathematical italic (MathML Core
 ///         <c>text-transform: math-auto</c>); see <see cref="MathVariants"/>. It is then drawn with the glyph of the math
-///         font or of the first bundled fallback font that has one. An invisible character (a format character such as
-///         the invisible operators U+2061 to U+2064) takes no space and draws nothing; a character that no bundled font
+///         font or of the first font of the standard fallback chain that has one. An invisible character (a format character such as
+///         the invisible operators U+2061 to U+2064) takes no space and draws nothing; a character that no font of the chain
 ///         can draw is drawn as the missing-glyph box and reported (<see cref="MathMlDiagnosticCodes.TextMissingGlyph"/>).
 ///         Glyphs are placed by their advances, without kerning or glyph substitution.
 ///     </para>
@@ -173,13 +173,13 @@ internal sealed class TokenLayout
         foreach (var codePoint in codePoints)
         {
             // An invisible character takes no space and draws nothing
-            if (GlyphFallback.IsIgnorable(codePoint))
+            if (DemaConsulting.Fonts.GlyphFallback.IsIgnorable(codePoint))
             {
                 continue;
             }
 
             var (font, glyph) = _font.Resolve(codePoint);
-            if (!GlyphFallback.NeedsGlyph(codePoint))
+            if (!DemaConsulting.Fonts.GlyphFallback.NeedsGlyph(codePoint))
             {
                 // White space advances by the space of the math font (its glyph, when it has one) and draws nothing
                 pen += SpaceAdvance(font, glyph, style.FontSize);

@@ -9,8 +9,8 @@
 //     node render-mathml.mjs [--browser chrome|firefox] [--font-size N] [--png-dir DIR] [--layout-dir DIR] <equation.mml>...
 //
 // For each <name>.mml it writes <name>.layout.json into --layout-dir and <name>.png into --png-dir (either may be left
-// out; at least one is needed). The page uses the Noto Sans Math font that CanvasNet bundles (an @font-face of the file
-// in src/DemaConsulting.CanvasNet/Fonts/BundledFonts, inlined as a data URL) for the whole equation, at --font-size CSS
+// out; at least one is needed). The page uses the Noto Sans Math font of DemaConsulting.Fonts (an @font-face of the file
+// in tools/visual-diff/fonts, inlined as a data URL; see "The Font Files" in the README) for the whole equation, at --font-size CSS
 // pixels (100 by default, to dilute the integer rounding of the browser). The equation is shown inline (display: inline
 // math; a block equation keeps its math-style: normal), so that a zero-size inline-block probe after it gives the
 // baseline.
@@ -29,7 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..');
-const fontPath = join(repoRoot, 'src', 'DemaConsulting.CanvasNet', 'Fonts', 'BundledFonts', 'NotoSansMath-Regular.ttf');
+const fontPath = join(here, 'fonts', 'NotoSansMath-Regular.ttf');
 
 // --- Arguments ---------------------------------------------------------------------------------------------------
 const args = process.argv.slice(2);
@@ -82,7 +82,7 @@ try {
     const name = basename(file).replace(/\.mml$/, '');
     const markup = readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/<\?xml[^>]*\?>/, '');
 
-    // The page: the bundled math font for the whole equation, shown inline with a baseline probe after it
+    // The page: the math font of DemaConsulting.Fonts for the whole equation, shown inline with a baseline probe after it
     const page = await browser.newPage();
     await page.setViewport({ width: 4000, height: 2000 });
     await page.setContent(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>

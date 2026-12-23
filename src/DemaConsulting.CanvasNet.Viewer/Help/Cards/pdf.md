@@ -35,8 +35,8 @@ support. Only that image, shading, pattern fill, or run of text is left out.
 - Text with embedded or substituted fonts: simple TrueType and Type 1 (including
   Type 1C), composite Type0 (Identity-H) with CIDFontType2 or CIDFontType0
   descendants, and Type 3. An embedded font is used; a simple font that is not
-  embedded is substituted silently by an installed font, else by the bundled
-  Liberation fonts (Symbol and ZapfDingbats use bundled Noto fonts).
+  embedded is substituted silently by an installed font, else by the Liberation
+  fonts (Symbol and ZapfDingbats use Noto fonts).
 - Transparency groups: a Form XObject with a transparency `/Group` is composited
   as one object with the opacity and blend mode in effect where it is drawn
   (isolated and non-knockout); the `/BBox` of every Form XObject clips its

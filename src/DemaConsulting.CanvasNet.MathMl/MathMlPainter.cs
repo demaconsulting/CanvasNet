@@ -30,7 +30,8 @@ internal readonly record struct MathPlacement(double Scale, double OriginX, doub
 ///     </para>
 ///     <para>
 ///         <b>Glyphs.</b> A glyph is its outline from the font (design units, y up), scaled to the font size and the
-///         placement, flipped, moved to its pen position and filled with the nonzero rule. Only the bundled fonts are used,
+///         placement, flipped, moved to its pen position and filled with the nonzero rule. Only the fonts of
+///         DemaConsulting.Fonts are used,
 ///         so the pixels are the same on every machine.
 ///     </para>
 ///     <para>

@@ -4,6 +4,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.Fonts;
 using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
@@ -326,7 +327,7 @@ internal static partial class SvgModelRenderer
     /// <param name="runText">The run's characters.</param>
     private static void ReportMissingGlyphs(ModelTextContent content, TrueTypeFont font, string runText)
     {
-        foreach (var codePoint in GlyphFallback.FindMissing(font, runText))
+        foreach (var codePoint in FontChain.FindMissing(font, runText))
         {
             content.Report(
                 SvgUnsupportedFeature.TextUnsupportedCode,

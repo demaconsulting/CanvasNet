@@ -50,7 +50,8 @@ see-also:
 - A link that is not drawn (a missing file, a network URL) is the warning
   svg-image-unresolved with the reason, a link the file-access mode denies is
   image-access-denied, and strict mode makes either a failure.
-- `mermaid-text-missing-glyph`: Warning: a character that no bundled font has
+- `mermaid-text-missing-glyph`: Warning: a character that no font of the
+  standard chain has
   (for example CJK); it is drawn as the missing-glyph box.
 - `mermaid-gantt-today-unavailable`: Warning: a gantt chart needs today (a
   `todayMarker` style, an `after` or `until` id that no task has, or a date

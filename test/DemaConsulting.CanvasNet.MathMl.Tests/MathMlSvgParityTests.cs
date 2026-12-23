@@ -21,10 +21,10 @@ namespace DemaConsulting.CanvasNet.MathMl.Tests;
 ///         fraction of the pixels: <see cref="ChannelTolerance"/> and <see cref="MaxDifferingFraction"/>.
 ///     </para>
 ///     <para>
-///         <b>Fonts.</b> The SVG names the bundled math font <c>Noto Sans Math</c>. The renderer does not know that name
-///         (it resolves the Liberation families), so the harness registers the bundled math font under it, the way a
-///         caller of <see cref="SvgCodec"/> supplies a font; the fallback glyphs come from the same bundled chain in both
-///         renderers (<see cref="GlyphFallback"/>).
+///         <b>Fonts.</b> The SVG names the math font <c>Noto Sans Math</c>. The renderer does not know that name
+///         (it resolves the Liberation families), so the harness registers the math font under it, the way a
+///         caller of <see cref="SvgCodec"/> supplies a font; the fallback glyphs come from the same standard chain in both
+///         renderers (<see cref="DemaConsulting.CanvasNet.Fonts.FontChain"/>).
 ///     </para>
 ///     <para>
 ///         The pictures are composited over white before they are compared, so a pixel that is nearly transparent does not

@@ -13,7 +13,7 @@ public class ScenePainterTests
     private static readonly Rgba32 Red = new(255, 0, 0, 255);
 
     /// <summary>
-    ///     Creates a painter over the bundled fonts.
+    ///     Creates a painter over the fonts of DemaConsulting.Fonts.
     /// </summary>
     /// <param name="maxPixels">The painted-pixel budget.</param>
     /// <returns>The painter.</returns>

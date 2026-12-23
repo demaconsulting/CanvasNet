@@ -24,8 +24,8 @@ namespace DemaConsulting.CanvasNet.MathMl;
 ///         <see cref="ImageSourceRequest.SizeFor(int, int, bool)"/> gives (each side at most
 ///         <see cref="DemaConsulting.CanvasNet.Canvas.Surface.MaxDimension"/>, the equation scaled uniformly to fit and
 ///         centered), so it is as sharp as the placement allows, on a transparent background. The surface is checked
-///         against the pixel budget of the request before it is allocated. Rendering is deterministic: only the bundled
-///         fonts are used.
+///         against the pixel budget of the request before it is allocated. Rendering is deterministic: only the fonts of
+///         DemaConsulting.Fonts are used.
 ///     </para>
 ///     <para>
 ///         <b>Notes.</b> Warnings are returned as <see cref="ImageSourceResult.Diagnostics"/> with the source <c>mathml</c>,

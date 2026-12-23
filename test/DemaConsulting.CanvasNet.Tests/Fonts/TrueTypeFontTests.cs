@@ -851,13 +851,13 @@ public class TrueTypeFontTests
 
     /// <summary>
     ///     Builds a well-formed synthetic font (as <see cref="BuildWellFormedFont"/>) that also
-    ///     carries the given optional <c>name</c>/<c>OS/2</c>/<c>post</c> tables and
-    ///     <c>head.macStyle</c> value, for exercising <see cref="TrueTypeFont.GetNameInfo"/> and
-    ///     the <see cref="TrueTypeFont.IsBold"/>/<see cref="TrueTypeFont.IsItalic"/>/
-    ///     <see cref="TrueTypeFont.IsFixedPitch"/> properties end to end.
+    ///     carries the given optional <c>OS/2</c>/<c>post</c> tables and
+    ///     <c>head.macStyle</c> value, for exercising the <see cref="TrueTypeFont.IsBold"/>/
+    ///     <see cref="TrueTypeFont.IsItalic"/>/<see cref="TrueTypeFont.IsFixedPitch"/>
+    ///     properties end to end.
     /// </summary>
     private static byte[] BuildFontWithNameAndStyle(
-        byte[]? name = null, byte[]? os2 = null, byte[]? post = null, int macStyle = 0)
+        byte[]? os2 = null, byte[]? post = null, int macStyle = 0)
     {
         var glyph = SyntheticFontBuilder.SimpleGlyph(
         [
@@ -872,11 +872,6 @@ public class TrueTypeFontTests
             .AddTable("loca", SyntheticFontBuilder.Loca([glyph.Length], longFormat: false))
             .AddTable("glyf", glyph);
 
-        if (name != null)
-        {
-            builder.AddTable("name", name);
-        }
-
         if (os2 != null)
         {
             builder.AddTable("OS/2", os2);
@@ -888,188 +883,6 @@ public class TrueTypeFontTests
         }
 
         return builder.Build();
-    }
-
-    /// <summary>
-    ///     Proves that TrueTypeFont GetNameInfo TypographicNamesPresent PrefersNameId16And17.
-    /// </summary>
-    [Fact]
-    public void TrueTypeFont_GetNameInfo_TypographicNamesPresent_PrefersNameId16And17()
-    {
-        // Arrange: a font whose name table has both standard (1/2) and typographic (16/17) names
-        var name = SyntheticFontBuilder.Name(
-        [
-            new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 1, "Standard Family"),
-            new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 2, "Standard Subfamily"),
-            new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 16, "Typographic Family"),
-            new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 17, "Typographic Subfamily"),
-        ]);
-        var data = BuildFontWithNameAndStyle(name: name);
-
-        // Act: load the font and resolve its name info
-        using var ms = new MemoryStream(data);
-        var font = TrueTypeFont.Load(ms);
-        var info = font.GetNameInfo();
-
-        // Assert: the typographic names are preferred over the standard names
-        Assert.Equal("Typographic Family", info.FamilyName);
-        Assert.Equal("Typographic Subfamily", info.SubfamilyName);
-    }
-
-    /// <summary>
-    ///     Proves that TrueTypeFont GetNameInfo TypographicNamesAbsent FallsBackToNameId1And2.
-    /// </summary>
-    [Fact]
-    public void TrueTypeFont_GetNameInfo_TypographicNamesAbsent_FallsBackToNameId1And2()
-    {
-        // Arrange: a font whose name table has only standard (1/2) names
-        var name = SyntheticFontBuilder.Name(
-        [
-            new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 1, "Standard Family"),
-            new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 2, "Standard Subfamily"),
-        ]);
-        var data = BuildFontWithNameAndStyle(name: name);
-
-        // Act: load the font and resolve its name info
-        using var ms = new MemoryStream(data);
-        var font = TrueTypeFont.Load(ms);
-        var info = font.GetNameInfo();
-
-        // Assert: the standard names are resolved
-        Assert.Equal("Standard Family", info.FamilyName);
-        Assert.Equal("Standard Subfamily", info.SubfamilyName);
-    }
-
-    /// <summary>
-    ///     Proves that TrueTypeFont GetNameInfo WindowsAndMacintoshRecordsPresent PrefersWindowsRecord.
-    /// </summary>
-    [Fact]
-    public void TrueTypeFont_GetNameInfo_WindowsAndMacintoshRecordsPresent_PrefersWindowsRecord()
-    {
-        // Arrange: a font whose name table has both a Windows and a Macintosh record for nameID 1
-        var name = SyntheticFontBuilder.Name(
-        [
-            new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 1, "Windows Family"),
-            new SyntheticFontBuilder.NameRecord(1, 0, 0, 1, "Macintosh Family"),
-        ]);
-        var data = BuildFontWithNameAndStyle(name: name);
-
-        // Act: load the font and resolve its name info
-        using var ms = new MemoryStream(data);
-        var font = TrueTypeFont.Load(ms);
-        var info = font.GetNameInfo();
-
-        // Assert: the Windows record is preferred
-        Assert.Equal("Windows Family", info.FamilyName);
-    }
-
-    /// <summary>
-    ///     Proves that TrueTypeFont GetNameInfo OnlyMacintoshRecordPresent ResolvesFromMacintoshRecord.
-    /// </summary>
-    [Fact]
-    public void TrueTypeFont_GetNameInfo_OnlyMacintoshRecordPresent_ResolvesFromMacintoshRecord()
-    {
-        // Arrange: a font whose name table has only a Macintosh record for nameID 1
-        var name = SyntheticFontBuilder.Name(
-        [
-            new SyntheticFontBuilder.NameRecord(1, 0, 0, 1, "Macintosh Only Family"),
-        ]);
-        var data = BuildFontWithNameAndStyle(name: name);
-
-        // Act: load the font and resolve its name info
-        using var ms = new MemoryStream(data);
-        var font = TrueTypeFont.Load(ms);
-        var info = font.GetNameInfo();
-
-        // Assert: the Macintosh record resolves as a fallback
-        Assert.Equal("Macintosh Only Family", info.FamilyName);
-    }
-
-    /// <summary>
-    ///     Proves that TrueTypeFont GetNameInfo PostScriptNameRecordMissing ReturnsNullPostScriptName.
-    /// </summary>
-    [Fact]
-    public void TrueTypeFont_GetNameInfo_PostScriptNameRecordMissing_ReturnsNullPostScriptName()
-    {
-        // Arrange: a font whose name table has a family name but no PostScript name (nameID 6)
-        var name = SyntheticFontBuilder.Name(
-        [
-            new SyntheticFontBuilder.NameRecord(3, 1, 0x0409, 1, "Some Family"),
-        ]);
-        var data = BuildFontWithNameAndStyle(name: name);
-
-        // Act: load the font and resolve its name info
-        using var ms = new MemoryStream(data);
-        var font = TrueTypeFont.Load(ms);
-        var info = font.GetNameInfo();
-
-        // Assert: the present field resolves, and the missing field is null
-        Assert.Equal("Some Family", info.FamilyName);
-        Assert.Null(info.PostScriptName);
-    }
-
-    /// <summary>
-    ///     Proves that TrueTypeFont GetNameInfo NoNameTable ReturnsAllNullFontNameInfo.
-    /// </summary>
-    [Fact]
-    public void TrueTypeFont_GetNameInfo_NoNameTable_ReturnsAllNullFontNameInfo()
-    {
-        // Arrange: a well-formed font with no name table at all
-        var data = BuildFontWithNameAndStyle();
-
-        // Act: load the font and resolve its name info
-        using var ms = new MemoryStream(data);
-        var font = TrueTypeFont.Load(ms);
-        var info = font.GetNameInfo();
-
-        // Assert: every field is null
-        Assert.Equal(default, info);
-        Assert.Null(info.FamilyName);
-        Assert.Null(info.SubfamilyName);
-        Assert.Null(info.FullName);
-        Assert.Null(info.PostScriptName);
-    }
-
-    /// <summary>
-    ///     Proves that TrueTypeFont GetNameInfo MalformedNameRecord IgnoresRecordWithoutThrowing.
-    /// </summary>
-    [Fact]
-    public void TrueTypeFont_GetNameInfo_MalformedNameRecord_IgnoresRecordWithoutThrowing()
-    {
-        // Arrange: hand-build a name table with one well-formed record and one record whose
-        // string bytes fall outside the table's bounds
-        var buf = new List<byte>();
-        SyntheticFontBuilder.WriteUInt16(buf, 0); // format
-        SyntheticFontBuilder.WriteUInt16(buf, 2); // count
-        SyntheticFontBuilder.WriteUInt16(buf, 6 + 2 * 12); // stringOffset
-
-        SyntheticFontBuilder.WriteUInt16(buf, 3); // platformID
-        SyntheticFontBuilder.WriteUInt16(buf, 1); // encodingID
-        SyntheticFontBuilder.WriteUInt16(buf, 0x0409); // languageID
-        SyntheticFontBuilder.WriteUInt16(buf, 1); // nameID
-        SyntheticFontBuilder.WriteUInt16(buf, 4); // length
-        SyntheticFontBuilder.WriteUInt16(buf, 0); // offset
-
-        SyntheticFontBuilder.WriteUInt16(buf, 3); // platformID
-        SyntheticFontBuilder.WriteUInt16(buf, 1); // encodingID
-        SyntheticFontBuilder.WriteUInt16(buf, 0x0409); // languageID
-        SyntheticFontBuilder.WriteUInt16(buf, 4); // nameID (full name)
-        SyntheticFontBuilder.WriteUInt16(buf, 0xFFFF); // length: absurdly large
-        SyntheticFontBuilder.WriteUInt16(buf, 0xFFFF); // offset: absurdly large
-
-        buf.AddRange(System.Text.Encoding.BigEndianUnicode.GetBytes("OK"));
-        var name = buf.ToArray();
-        var data = BuildFontWithNameAndStyle(name: name);
-
-        // Act: load the font and resolve its name info - never throws despite the malformed
-        // second record
-        using var ms = new MemoryStream(data);
-        var font = TrueTypeFont.Load(ms);
-        var info = font.GetNameInfo();
-
-        // Assert: the well-formed record still resolves, and the malformed record is ignored
-        Assert.Equal("OK", info.FamilyName);
-        Assert.Null(info.FullName);
     }
 
     /// <summary>

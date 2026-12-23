@@ -98,7 +98,7 @@
 
   <!-- Third-party license notices: the MIT licenses of the projects whose algorithms and defaults are ported require
        the notices to be reproduced in binary distributions, so they ship as plain files in the package's licenses\
-       folder (the same approach as the Liberation fonts' OFL.txt in the core package). -->
+       folder (the same approach as the license texts that the DemaConsulting.Fonts packages ship). -->
   <ItemGroup>
     <None Include="third-party/LICENSE-*.txt" Pack="true" PackagePath="licenses/" />
   </ItemGroup>

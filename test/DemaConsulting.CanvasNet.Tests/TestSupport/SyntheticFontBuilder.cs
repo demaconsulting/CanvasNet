@@ -964,11 +964,6 @@ internal sealed class SyntheticFontBuilder
     }
 
     /// <summary>
-    ///     Describes one <c>name</c> table record to be built by <see cref="Name"/>.
-    /// </summary>
-    public readonly record struct NameRecord(int PlatformId, int EncodingId, int LanguageId, int NameId, string Value);
-
-    /// <summary>
     ///     Builds an OpenType Coverage table covering <paramref name="glyphs"/> (sorted and
     ///     de-duplicated first), in format 1 (a glyph array) or format 2 (ranges of consecutive
     ///     glyphs, each with the coverage index of its first glyph).
@@ -1343,47 +1338,6 @@ internal sealed class SyntheticFontBuilder
     {
         buf[index] = (byte)((value >> 8) & 0xFF);
         buf[index + 1] = (byte)(value & 0xFF);
-    }
-
-    /// <summary>
-    ///     Builds a format-0 <c>name</c> table from an ordered list of records, encoding each
-    ///     record's string as big-endian UTF-16 for a Windows platform record
-    ///     (<see cref="NameRecord.PlatformId"/> <c>3</c>) or as ASCII for a Macintosh platform
-    ///     record (<see cref="NameRecord.PlatformId"/> <c>1</c>) - sufficient for every test in
-    ///     this suite, since no synthetic fixture needs a genuinely non-ASCII Mac Roman string.
-    /// </summary>
-    public static byte[] Name(IReadOnlyList<NameRecord> records)
-    {
-        var stringData = new List<byte>();
-        var entries = new List<(int Offset, int Length)>();
-        foreach (var record in records)
-        {
-            var encoded = record.PlatformId == 1
-                ? System.Text.Encoding.ASCII.GetBytes(record.Value)
-                : System.Text.Encoding.BigEndianUnicode.GetBytes(record.Value);
-            entries.Add((stringData.Count, encoded.Length));
-            stringData.AddRange(encoded);
-        }
-
-        var buf = new List<byte>();
-        WriteUInt16(buf, 0); // format
-        WriteUInt16(buf, records.Count);
-        WriteUInt16(buf, 6 + records.Count * 12); // stringOffset
-
-        for (var i = 0; i < records.Count; i++)
-        {
-            var record = records[i];
-            var (offset, length) = entries[i];
-            WriteUInt16(buf, record.PlatformId);
-            WriteUInt16(buf, record.EncodingId);
-            WriteUInt16(buf, record.LanguageId);
-            WriteUInt16(buf, record.NameId);
-            WriteUInt16(buf, length);
-            WriteUInt16(buf, offset);
-        }
-
-        buf.AddRange(stringData);
-        return [.. buf];
     }
 
     /// <summary>

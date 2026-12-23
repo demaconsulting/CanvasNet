@@ -1,10 +1,22 @@
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.NotoMath;
+using DemaConsulting.Fonts.NotoSans;
+using DemaConsulting.Fonts.NotoSymbols;
 
 namespace DemaConsulting.CanvasNet.Pdf;
 
 public sealed partial class PdfDocument
 {
+    /// <summary>
+    ///     The resolver that matches the family name of a font without an embedded font program against the
+    ///     operating system's installed fonts and then the standard chain. System fonts are consulted
+    ///     always, as before. It holds a bounded request cache only (its size is limited by the resolver).
+    /// </summary>
+    private static readonly FontResolver SystemFontResolver =
+        FontChain.CreateResolver(new FontResolverOptions { UseSystemFonts = true });
+
     /// <summary>
     ///     Maps every Standard-14 PDF font name to its fixed (Serif, FixedPitch, Bold, Italic)
     ///     style tuple, used by <see cref="ResolveFallbackFlavor"/> in preference to (and
@@ -44,13 +56,12 @@ public sealed partial class PdfDocument
     ///     no meaningful generic-family equivalent; otherwise classifies the font's serif/
     ///     fixed-pitch/bold/italic flavor (via the Standard-14 table, or else
     ///     <c>/FontDescriptor</c> flags/weight/angle/name heuristics), searches the host
-    ///     operating system's installed fonts via <see cref="SystemFontCatalog.FindBestMatch"/>
-    ///     (falling back to a style-matched bundled Liberation Sans/Serif/Mono font via
-    ///     <see cref="SystemFontCatalog.LoadBundledFallback"/> when no system font matches, or
-    ///     the matched one cannot be loaded by <see cref="SystemFontCatalog.Load"/>), and
+    ///     operating system's installed fonts and the standard font chain of DemaConsulting.Fonts through
+    ///     a <see cref="FontResolver"/> (falling back to a style-matched Liberation Sans/Serif/Mono font
+    ///     when no installed font matches, or the matched one cannot be loaded), and
     ///     appends a second, always-present, plain (non-serif, non-fixed-pitch, non-bold,
-    ///     non-italic) bundled Liberation Sans candidate. The bundled Noto chain of
-    ///     <see cref="GlyphFallback"/> - a per-character glyph-coverage fallback - is deliberately not
+    ///     non-italic) Liberation Sans candidate. The rest of the standard chain
+    ///     (<see cref="FontChain.Resolve(TrueTypeFont, int)"/>) - a per-character glyph-coverage fallback - is deliberately not
     ///     listed here: <see cref="SubstituteFont.Resolve"/> consults it lazily, only for a
     ///     codepoint that neither listed font covers (see
     ///     <see cref="SubstituteFont.UseGlyphFallbackChain"/>), so a document whose text the two
@@ -95,38 +106,56 @@ public sealed partial class PdfDocument
         var (serif, fixedPitch, bold, italic) = ResolveFallbackFlavor(baseFontName, descriptor);
         var familyNameHint = StripFontNameDecoration(baseFontName);
 
-        var match = SystemFontCatalog.FindBestMatch(familyNameHint, bold, italic, serif, fixedPitch);
-        var primary = (match is { } found ? SystemFontCatalog.Load(found) : null)
-            ?? SystemFontCatalog.LoadBundledFallback(serif, fixedPitch, bold, italic);
+        // The family hint, then the generic design of the flavor, so that a family which is not installed
+        // resolves to the Liberation Sans/Serif/Mono face of the requested style
+        var resolved = SystemFontResolver.Resolve(BuildFamilyList(familyNameHint, serif, fixedPitch), bold, italic, out _);
+        var primary = FontChain.LoadResolved(resolved);
 
         // Per-character glyph-coverage fallback: the primary match above (a system font, or the
-        // style-matched bundled Liberation substitute) is still just one font, picked purely from
+        // style-matched Liberation substitute) is still just one font, picked purely from
         // the family/flavor classification above, before any character is inspected - it may lack
-        // a specific codepoint a wider-coverage bundled font does cover. A plain
-        // (serif: false, fixedPitch: false, bold: false, italic: false) bundled Liberation Sans is
+        // a specific codepoint a wider-coverage font does cover. A plain
+        // (serif: false, fixedPitch: false, bold: false, italic: false) Liberation Sans is
         // appended as a second, always-present candidate; ResolvedSimpleFont.Resolve (see
         // PdfDocument.Fonts.cs) already implements the stateless, first-non-zero-glyph-wins search
         // across a candidate list this returns to - the same mechanism that already backs the
         // Symbol/ZapfDingbats branch above. Listing the primary match first preserves existing
-        // behavior for every font whose primary match already has full coverage: the bundled
+        // behavior for every font whose primary match already has full coverage: the
         // fallback is only ever consulted on an actual glyph-0 miss.
-        // The bundled Noto chain of GlyphFallback is NOT appended: ResolvedSimpleFont.Resolve consults
-        // it lazily, for a character neither font covers (a math operator, an arrow), so a fully
-        // covered document never loads the Noto fonts.
-        var genericFallback = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        // The rest of the standard chain is NOT appended: ResolvedSimpleFont.Resolve consults
+        // it lazily (FontChain.Resolve), for a character neither font covers (a math operator, an arrow), so a
+        // fully covered document never loads the Noto fonts.
+        var genericFallback = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         return [primary, genericFallback];
     }
 
     /// <summary>
-    ///     The bundled Noto substitute font(s) (see <c>Fonts/BundledFonts/README.md</c> for
-    ///     sourcing/licensing provenance), in a fixed glyph-lookup priority order, used in place
+    ///     Builds the CSS family list for a family-name hint and a design: the hint as a quoted name, then
+    ///     the generic keyword of the design (<c>monospace</c> wins over <c>serif</c>), so that a family that
+    ///     is not found resolves to the Liberation face of the design.
+    /// </summary>
+    /// <param name="familyNameHint">The plain family name.</param>
+    /// <param name="serif">Whether the design is serif.</param>
+    /// <param name="fixedPitch">Whether the design is fixed pitch.</param>
+    /// <returns>The family list.</returns>
+    private static string BuildFamilyList(string familyNameHint, bool serif, bool fixedPitch)
+    {
+        var proportional = serif ? "serif" : "sans-serif";
+        var generic = fixedPitch ? "monospace" : proportional;
+        var quoted = familyNameHint.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
+        return $"\"{quoted}\", {generic}";
+    }
+
+    /// <summary>
+    ///     The substitute font(s) of the <c>DemaConsulting.Fonts</c> Noto packages, in a fixed glyph-lookup
+    ///     priority order, used in place
     ///     of the fail-closed policy every other symbolic font still gets: a <c>Symbol</c>
-    ///     <c>/BaseFont</c> tries <c>NotoSans-Regular.ttf</c> (its Greek-letter and general-symbol
-    ///     glyphs) first, then <c>NotoSansMath-Regular.ttf</c> (mathematical operators), then
-    ///     <c>NotoSansSymbols2-Regular.ttf</c> (Private-Use-Area-adjacent/rare symbols), then
-    ///     <c>NotoSansSymbols-Regular.ttf</c> (the base Symbols family, which covers the angle
+    ///     <c>/BaseFont</c> tries Noto Sans (its Greek-letter and general-symbol
+    ///     glyphs) first, then Noto Sans Math (mathematical operators), then
+    ///     Noto Sans Symbols 2 (Private-Use-Area-adjacent/rare symbols), then
+    ///     Noto Sans Symbols (the base Symbols family, which covers the angle
     ///     brackets U+2329/U+232A); a <c>ZapfDingbats</c> <c>/BaseFont</c> tries
-    ///     <c>NotoSansSymbols2-Regular.ttf</c> first, then <c>NotoSansSymbols-Regular.ttf</c> (which
+    ///     Noto Sans Symbols 2 first, then Noto Sans Symbols (which
     ///     covers the arrows, circled digits, and crosses Symbols 2 lacks). See
     ///     <see cref="SubstituteFont.Resolve"/> for how a multi-font list is searched (first
     ///     non-zero <see cref="Fonts.TrueTypeFont.GetGlyphIndex"/> wins).
@@ -138,15 +167,15 @@ public sealed partial class PdfDocument
         return baseFontName == "Symbol"
             ?
             [
-                SystemFontCatalog.LoadBundledFallbackCore("NotoSans-Regular.ttf"),
-                SystemFontCatalog.LoadBundledFallbackCore("NotoSansMath-Regular.ttf"),
-                SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols2-Regular.ttf"),
-                SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols-Regular.ttf"),
+                FontChain.Load(NotoSansFonts.Regular),
+                FontChain.Load(NotoMathFonts.Math),
+                FontChain.Load(NotoSymbolsFonts.Symbols2),
+                FontChain.Load(NotoSymbolsFonts.Symbols),
             ]
             :
             [
-                SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols2-Regular.ttf"),
-                SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols-Regular.ttf"),
+                FontChain.Load(NotoSymbolsFonts.Symbols2),
+                FontChain.Load(NotoSymbolsFonts.Symbols),
             ];
     }
 
@@ -226,8 +255,8 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Strips a PDF subset tag (six uppercase letters followed by <c>+</c>) and any trailing
     ///     style-name suffix (<see cref="FontNameStyleSuffixes"/>) from a <c>/BaseFont</c> name,
-    ///     leaving a plain family-name hint suitable for <see cref="SystemFontCatalog.FindBestMatch"/>
-    ///     - <see cref="SystemFontCatalog"/> itself has no knowledge of PDF-specific naming
+    ///     leaving a plain family-name hint suitable for the <see cref="FontResolver"/>
+    ///     - the resolver itself has no knowledge of PDF-specific naming
     ///     conventions.
     /// </summary>
     private static string StripFontNameDecoration(string baseFontName)

@@ -114,7 +114,7 @@ internal sealed record SceneStroke(Rgba32 Color, double Width)
 /// <summary>
 ///     The font of a <see cref="SceneTextRun"/>: a PlantUML family name, a size and a style.
 /// </summary>
-/// <param name="Family">The family name as PlantUML writes it (mapped to a bundled font by the text layout).</param>
+/// <param name="Family">The family name as PlantUML writes it (mapped to a Liberation font by the text layout).</param>
 /// <param name="Size">The font size in scene units.</param>
 /// <param name="Bold">Whether the run is bold.</param>
 /// <param name="Italic">Whether the run is italic.</param>

@@ -3,6 +3,7 @@ using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Rendering;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 
@@ -13,9 +14,9 @@ namespace DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 internal sealed partial class ScenePainter
 {
     /// <summary>
-    ///     The underline position and thickness of the bundled faces in font units, from their <c>post</c> tables (the
+    ///     The underline position and thickness of the Liberation faces in font units, from their <c>post</c> tables (the
     ///     position is the top of the bar, negative below the baseline), by family and weight. The core font reader does
-    ///     not expose the <c>post</c> table, so the values of the bundled files are held here.
+    ///     not expose the <c>post</c> table, so the values of the Liberation files are held here.
     /// </summary>
     private static readonly Dictionary<(string Family, bool Bold), (double Position, double Thickness)> UnderlineMetrics = new()
     {
@@ -48,7 +49,7 @@ internal sealed partial class ScenePainter
             }
 
             var face = _fonts.Resolve(run.Font.Family, run.Font.Bold, run.Font.Italic, out _);
-            var metrics = TextRenderer.MeasureText(run.Text, face.Font, (float)size);
+            var metrics = TextRenderer.MeasureText(run.Text, FontChain.LoadResolved(face), (float)size);
             runs.Add((run, face, (float)size, metrics.Width));
             total += metrics.Width;
             ascent = Math.Max(ascent, metrics.Ascent);
@@ -103,7 +104,7 @@ internal sealed partial class ScenePainter
         Charge(surface, left, top, right, bottom, item);
         foreach (var (run, face, size, width) in runs)
         {
-            var path = Turn(TextRenderer.CreateTextPath(run.Text, face.Font, size, (float)x, (float)baseline), rotation);
+            var path = Turn(TextRenderer.CreateTextPath(run.Text, FontChain.LoadResolved(face), size, (float)x, (float)baseline), rotation);
             if (run.Color.A > 0)
             {
                 PathFiller.Fill(surface, path, run.Color, FillRule.NonZero, FlattenTolerance);
@@ -170,7 +171,7 @@ internal sealed partial class ScenePainter
         var (position, thickness) = UnderlineMetrics.TryGetValue((face.Family, face.Bold), out var metrics)
             ? metrics
             : UnderlineMetrics[("Liberation Sans", false)];
-        var scale = size / (double)face.Font.UnitsPerEm;
+        var scale = size / (double)FontChain.LoadResolved(face).UnitsPerEm;
         var top = baseline - (position * scale);
         var bottom = top + (thickness * scale);
         return new PathBuilder()

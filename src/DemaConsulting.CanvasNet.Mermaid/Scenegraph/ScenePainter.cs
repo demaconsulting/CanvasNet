@@ -2,6 +2,7 @@ using System.Globalization;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 
@@ -70,9 +71,9 @@ internal interface ISceneImageLoader
 ///     </para>
 ///     <para>
 ///         <b>Text.</b> Every run is drawn with the face that <see cref="CreateFontResolver"/> resolves for its family, weight
-///         and style (Mermaid's default stack resolves to the bundled Liberation Sans), at the scaled size, placed after the
-///         runs before it and anchored as the line says. Characters missing from the face come from the core's bundled
-///         fallback fonts.
+///         and style (Mermaid's default stack resolves to Liberation Sans), at the scaled size, placed after the
+///         runs before it and anchored as the line says. Characters missing from the face come from the standard fallback
+///         chain of DemaConsulting.Fonts.
 ///     </para>
 ///     <para>
 ///         <b>Bounds.</b> Every coordinate is checked before it is drawn: an item with a value that is not finite or whose
@@ -141,13 +142,13 @@ internal sealed partial class ScenePainter
     }
 
     /// <summary>
-    ///     Creates the font resolver of a rendering: bundled fonts only, with the common aliases (Mermaid's
-    ///     <c>"trebuchet ms", verdana, arial</c>) mapped to the bundled Liberation families, so text never depends on the
-    ///     fonts installed on the machine.
+    ///     Creates the font resolver of a rendering: the standard chain of DemaConsulting.Fonts (<see cref="FontChain"/>)
+    ///     only, with the common aliases (Mermaid's <c>"trebuchet ms", verdana, arial</c>) mapped to the Liberation
+    ///     families, so text never depends on the fonts installed on the machine.
     /// </summary>
     /// <returns>A new resolver for one rendering.</returns>
     public static FontResolver CreateFontResolver() =>
-        new(new FontResolverOptions { MapCommonAliasesToBundled = true, UseSystemFonts = false });
+        FontChain.CreateResolver(new FontResolverOptions { MapCommonAliasesToBundled = true });
 
     /// <summary>
     ///     Draws a scene onto a new surface.

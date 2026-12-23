@@ -344,7 +344,7 @@ public class MathMlSvgBuilderTests
     }
 
     /// <summary>
-    ///     Validates the font-family chain of every text: the bundled math font first, the math fonts of the common
+    ///     Validates the font-family chain of every text: the math font of DemaConsulting.Fonts first, the math fonts of the common
     ///     systems, the CSS generic family <c>math</c>, and <c>serif</c> last, as written in the SVG.
     /// </summary>
     [Fact]
@@ -365,8 +365,10 @@ public class MathMlSvgBuilderTests
     }
 
     /// <summary>
-    ///     Validates that the SVG depends on the named fonts: drawn by the SVG renderer without the bundled math font
-    ///     registered, the text does not have the pixels of the raster render (the renderer resolves its own families).
+    ///     Validates that the SVG depends on the named fonts: drawn by the SVG renderer with the family name of the math
+    ///     font replaced by a family that no font has, the text does not have the pixels of the raster render (the
+    ///     renderer resolves the other families of the list). The name <c>Noto Sans Math</c> itself resolves to the real
+    ///     font in the standard chain of DemaConsulting.Fonts, so it needs no registration.
     /// </summary>
     [Fact]
     public void CanvasNetMathMl_SvgBuilder_WithoutTheNamedFont_DrawsOtherGlyphs()
@@ -375,7 +377,8 @@ public class MathMlSvgBuilderTests
         var document = MathMlDocument.Parse(MathMlTestHelpers.Math("<mn>1234</mn>"));
         using var raster = document.Render(new MathMlRenderOptions(), TestContext.Current.CancellationToken);
         var picture = document.RenderSvg(new MathMlRenderOptions(), TestContext.Current.CancellationToken);
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(picture.ToSvgText()));
+        var svg = picture.ToSvgText().Replace(MathMlSvgBuilder.BundledFontFamily, "No Such Math Font", StringComparison.Ordinal);
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(svg));
 
         // Act
         using var unregistered = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(stream, picture.Width, picture.Height, null, MathMlSvgParityTests.BundledFontsOnly);

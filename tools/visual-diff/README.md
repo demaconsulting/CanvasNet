@@ -5,6 +5,32 @@ and once with the reference implementation, and report how much the two pictures
 feature, to find the places where CanvasNet's picture is not the picture that the reference draws. The Mermaid scripts
 also produce the layout goldens and the upstream vectors that the Mermaid tests use.
 
+## The Font Files
+
+The Mermaid and MathML scripts draw the reference with the same fonts that CanvasNet uses, the Liberation Sans faces and
+the Noto Sans Math face of the **DemaConsulting.Fonts** packages (`DemaConsulting.Fonts.Liberation` and
+`DemaConsulting.Fonts.NotoMath`). The repository holds no font files: the packages embed them in their assemblies, and
+the scripts read them from the folder `tools/visual-diff/fonts` (not committed; create it once, and do not add it to
+git). Fill it from the restored packages (they are in the NuGet cache after a restore of the solution):
+
+```powershell
+$fonts = New-Item -ItemType Directory -Force tools/visual-diff/fonts
+$packages = Join-Path $HOME '.nuget/packages'
+[Reflection.Assembly]::LoadFrom("$packages/demaconsulting.fonts/0.1.0/lib/netstandard2.0/DemaConsulting.Fonts.dll") | Out-Null
+foreach ($name in 'Liberation', 'NotoMath') {
+    $assembly = [Reflection.Assembly]::LoadFrom("$packages/demaconsulting.fonts.$($name.ToLower())/0.1.0/lib/netstandard2.0/DemaConsulting.Fonts.$name.dll")
+    $type = $assembly.GetType("DemaConsulting.Fonts.$name.${name}Fonts")
+    foreach ($face in $type.GetProperty('Collection').GetValue($null).Faces) {
+        [IO.File]::WriteAllBytes((Join-Path $fonts $face.FileName), $face.ReadAllBytes())
+    }
+}
+```
+
+The same files are in the `thirdparty` folders of the source of the packages
+(<https://github.com/demaconsulting/Fonts>, `src/DemaConsulting.Fonts.*/thirdparty`). The licenses of the fonts (the SIL
+Open Font License 1.1) come with the packages: `LiberationFonts.Collection.LicenseText` and
+`NotoMathFonts.Collection.LicenseText`.
+
 ## Vega and Vega-Lite
 
 `compare-with-vega.ps1` draws a Vega-Lite specification with CanvasNet and with Vega and Vega-Lite running in Node.
@@ -99,10 +125,10 @@ node tools/visual-diff/render-mermaid.mjs [--scale N] [--png-dir DIR] [--layout-
 
 For each `<name>.mmd` it writes `<name>.png` and `<name>.layout.json`. Two details make the reference comparable:
 
-- **Fonts**: `liberation.css` is added to every page before Mermaid draws. It declares the bundled Liberation Sans
-  faces (`src/DemaConsulting.CanvasNet/Fonts/BundledFonts`) under the names of Mermaid's font stacks. The browser then
-  measures labels with the same font as CanvasNet. `mmdc --cssFile` would not do: mermaid-cli adds that style sheet
-  only after Mermaid has measured the labels.
+- **Fonts**: `liberation.css` is added to every page before Mermaid draws. It declares the Liberation Sans faces of
+  DemaConsulting.Fonts (the files of `tools/visual-diff/fonts`, see *The Font Files*) under the names of Mermaid's font
+  stacks. The browser then measures labels with the same font as CanvasNet. `mmdc --cssFile` would not do: mermaid-cli
+  adds that style sheet only after Mermaid has measured the labels.
 - **Picture**: the PNG is taken from mermaid-cli's SVG at its natural size: the view box rounded up to whole pixels,
   times the scale. This is the size CanvasNet draws at. `mmdc`'s own PNG shrinks the diagram by the page margin: it
   narrows the page to the picture after the SVG (width 100 %) has been laid out.
@@ -298,13 +324,14 @@ pwsh tools/visual-diff/update-mathml-goldens.ps1 [-Fixture <name>...] [-PngDirec
 It runs `render-mathml.mjs` on every original fixture (`*.mml`) of the folder
 `test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/reference/`, or only on the named ones. The script lays each
 equation out with MathML Core in headless Chrome, through the puppeteer that the pinned mermaid-cli brings (no
-`package.json` change), with the Noto Sans Math font that CanvasNet bundles at 100 CSS pixels, and writes
-`<name>.layout.json` next to the fixture: the Chrome version, the width, height, and baseline of the `math` element, and
-the box of every element inside it, relative to the `math` element. `-PngDirectory` also writes Chrome's picture of each
-fixture for a comparison by eye (not committed); render the same fixture with `canvasnet` and compare them with
-`canvasnet compare`. It needs Node.js 20 or later and `npm install` in the repository root.
-`Fixtures/reference/README.md` records the Chrome version of the committed goldens, the tolerance, the Chrome behaviors
-CanvasNet matches, and the known differences; a golden change in a pull request is reviewed like code.
+`package.json` change), with the Noto Sans Math font of DemaConsulting.Fonts (`tools/visual-diff/fonts`, see *The Font
+Files*) at 100 CSS pixels, and writes `<name>.layout.json` next to the fixture: the Chrome version, the width, height,
+and baseline of the `math` element, and the box of every element inside it, relative to the `math` element.
+`-PngDirectory` also writes Chrome's picture of each fixture for a comparison by eye (not committed); render the same
+fixture with `canvasnet` and compare them with `canvasnet compare`. It needs Node.js 20 or later and `npm install` in
+the repository root. `Fixtures/reference/README.md` records the Chrome version of the committed goldens, the tolerance,
+the Chrome behaviors CanvasNet matches, and the known differences; a golden change in a pull request is reviewed like
+code.
 
 `-Browser Firefox` lays out the fixtures of `Fixtures/reference-firefox/` in headless Firefox instead (through the same
 puppeteer, `render-mathml.mjs --browser firefox`), writing goldens whose version key is `firefox`. Firefox is the

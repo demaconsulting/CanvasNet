@@ -1,4 +1,3 @@
-using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Mermaid.Class;
 using DemaConsulting.CanvasNet.Mermaid.Configuration;
 using DemaConsulting.CanvasNet.Mermaid.Er;
@@ -12,6 +11,7 @@ using DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 using DemaConsulting.CanvasNet.Mermaid.Sequence;
 using DemaConsulting.CanvasNet.Mermaid.State;
 using DemaConsulting.CanvasNet.Mermaid.Syntax;
+using DemaConsulting.Fonts;
 
 namespace DemaConsulting.CanvasNet.Mermaid;
 

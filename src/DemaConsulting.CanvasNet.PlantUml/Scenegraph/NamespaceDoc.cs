@@ -8,7 +8,7 @@ namespace DemaConsulting.CanvasNet.PlantUml.Scenegraph;
 ///     <para>
 ///         <c>SceneModel</c> holds the immutable items (filled and stroked paths of lines, rectangles, rounded rectangles,
 ///         ellipses and polygons, with optional dashes, and lines of styled text runs) and the view box;
-///         <c>TextLayout</c> measures text with the bundled fonts as PlantUML measures it with Java's logical fonts and
+///         <c>TextLayout</c> measures text with the fonts of DemaConsulting.Fonts as PlantUML measures it with Java's logical fonts and
 ///         reads the creole markup subset; <c>ScenePainter</c> paints a scene onto a core <c>Surface</c> with bounds
 ///         checks, the painted-pixel budget and cancellation.
 ///     </para>

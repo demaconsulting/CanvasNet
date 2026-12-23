@@ -81,7 +81,7 @@ internal sealed partial class RenderCommand : ICommand
         + "-D sets its variables. Its include and use directives are read relative to the file that names them, and one" + Environment.NewLine
         + "that names a missing file is an error." + Environment.NewLine
         + "A Vega-Lite chart is drawn at the size its specification lays out (--scale, --width, and --height resize it" + Environment.NewLine
-        + "sharply) over its own background, white by default, with UTC dates and the bundled fonts. Its local data" + Environment.NewLine
+        + "sharply) over its own background, white by default, with UTC dates and the fonts of DemaConsulting.Fonts. Its local data" + Environment.NewLine
         + "files (CSV, TSV, DSV with format.delimiter, or JSON named by a url) are read relative to" + Environment.NewLine
         + "the folder of the specification, and one that is missing is an error; there is" + Environment.NewLine
         + "no data-folder option, and nothing is read from the network. Delimited text is not type-inferred" + Environment.NewLine
@@ -89,16 +89,16 @@ internal sealed partial class RenderCommand : ICommand
         + "or a JSON array or object such as brush={\"x\":[2,6]}; repeatable). A feature that is not supported yet is reported" + Environment.NewLine
         + "(an error with --strict)." + Environment.NewLine
         + "A Mermaid diagram (flowchart, sequence, class, state, or entity relationship diagram, pie chart, gantt chart," + Environment.NewLine
-        + "mindmap, packet diagram, or git graph) is drawn at the size Mermaid lays it out at, with the bundled fonts; --theme" + Environment.NewLine
+        + "mindmap, packet diagram, or git graph) is drawn at the size Mermaid lays it out at, with the fonts of DemaConsulting.Fonts; --theme" + Environment.NewLine
         + "sets its theme (default, base, dark, forest, or neutral) unless the text sets one. A gantt chart has no today line" + Environment.NewLine
         + "(the tool sets no clock). A diagram type that is not drawn (journey, timeline, and so on) is an empty picture with" + Environment.NewLine
         + "the note mermaid-diagram-unsupported; run 'canvasnet help mermaid' for what is supported." + Environment.NewLine
         + "A PlantUML sequence, activity, class, object, state, use case, component, or deployment diagram is drawn at the size PlantUML lays it out at," + Environment.NewLine
-        + "with its default look and the bundled fonts; its !include files are read relative to the file that names them. Another" + Environment.NewLine
+        + "with its default look and the fonts of DemaConsulting.Fonts; its !include files are read relative to the file that names them. Another" + Environment.NewLine
         + "diagram type (timing, a mindmap, and so on) is an empty picture with the note plantuml-diagram-unsupported; --theme and --positions do" + Environment.NewLine
         + "not apply; run 'canvasnet help plantuml' for what is supported." + Environment.NewLine
         + "A MathML equation (.mml, MathML Core) is drawn at its natural size at a 16 px font size (--scale, --width, and" + Environment.NewLine
-        + "--height draw it sharply at another size) over white, with the bundled math font; eq.mml#display=inline lays it" + Environment.NewLine
+        + "--height draw it sharply at another size) over white, with the Noto Sans Math font of DemaConsulting.Fonts; eq.mml#display=inline lays it" + Environment.NewLine
         + "out inline instead of in its own display. --theme and --positions do not apply; run 'canvasnet help mathml'." + Environment.NewLine
         + "An output that ends in .svg writes SVG instead of pixels, for a MathML equation (drawn as text, paths, and rectangles at the size" + Environment.NewLine
         + "its picture would have, transparent unless --background is given), for a Mermaid diagram (drawn as paths, text, and its pictures at" + Environment.NewLine

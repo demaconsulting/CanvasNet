@@ -383,7 +383,7 @@ public class ContactSheetTests
     public void ContactSheet_FitLabel_LongText_IsTruncatedWithAsciiEllipsisToFit()
     {
         // Arrange: the font the labels use, and a long text
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         var text = "a-very-long-file-name-that-cannot-fit-in-a-small-cell.png";
 
         // Act
@@ -412,7 +412,7 @@ public class ContactSheetTests
     {
         // Arrange: the label font, a text of astral characters (two UTF-16 units each), and a strict encoder that rejects
         // a lone surrogate
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         var text = string.Concat(Enumerable.Repeat("a\U0001F600", 12));
         var strict = new UTF8Encoding(false, true);
 
@@ -443,7 +443,7 @@ public class ContactSheetTests
     public void ContactSheet_FitLabel_EmptyText_ReturnsEmpty()
     {
         // Arrange: the label font
-        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var font = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
 
         // Act
         var narrow = ContactSheet.FitLabel(string.Empty, ContactSheet.MinCell, font, ContactSheet.LabelFontSize);

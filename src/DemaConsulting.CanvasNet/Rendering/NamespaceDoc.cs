@@ -26,12 +26,13 @@ namespace DemaConsulting.CanvasNet.Rendering;
 ///     using DemaConsulting.CanvasNet.Codecs;
 ///     using DemaConsulting.CanvasNet.Fonts;
 ///     using DemaConsulting.CanvasNet.Rendering;
+///     using DemaConsulting.Fonts.Liberation;
 ///
 ///     using var surface = new Surface(200, 100);
 ///     var context = new DrawingContext(surface);
 ///     context.Clear(new Rgba32(255, 255, 255, 255));
 ///     context.FillRoundRect(10, 10, 180, 80, 12, new Rgba32(0, 102, 204, 255));
-///     var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: true, italic: false);
+///     var font = TrueTypeFont.Load(LiberationFonts.SansBold);
 ///     context.DrawText("CanvasNet", 100, 58, TextAlign.Center, font, 24f, new Rgba32(255, 255, 255, 255));
 ///     PngCodec.Save(surface, "badge.png");
 ///     </code>

@@ -50,7 +50,7 @@ public class ViewLayoutTests
     /// <param name="text">The title.</param>
     /// <returns>The width.</returns>
     private static double TitleWidth(string text) =>
-        TextRenderer.MeasureText(text, SystemFontCatalog.LoadBundledFallback(false, false, true, false), 13).Width;
+        TextRenderer.MeasureText(text, FontChain.LoadDefault(false, false, true, false), 13).Width;
 
     /// <summary>
     ///     Validates the defaults of an empty view, then padding, a title band and autosize against hand-derived numbers.

@@ -1,6 +1,10 @@
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
+using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.NotoMath;
+using DemaConsulting.Fonts.NotoSans;
+using DemaConsulting.Fonts.NotoSymbols;
 
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
 
@@ -772,23 +776,13 @@ public class PdfDocumentTests
     }
 
     /// <summary>
-    ///     Reads the raw bytes of a bundled embedded-resource font file (for example
-    ///     <c>"LiberationSans-Regular.ttf"</c>) straight from <c>DemaConsulting.CanvasNet</c>'s own
-    ///     assembly, for use as a test fixture's own real <c>/FontFile2</c> payload - letting a
-    ///     test embed the exact same font bytes <see cref="SystemFontCatalog.LoadBundledFallback"/>
-    ///     would otherwise load, so the test's expectations never depend on which fonts happen to
-    ///     be installed on the host running it.
+    ///     Reads the raw bytes of a font of the <c>DemaConsulting.Fonts</c> packages (for example
+    ///     <c>LiberationFonts.SansRegular</c>), for use as a test fixture's own real <c>/FontFile2</c>
+    ///     payload - letting a test embed the exact same font bytes the substitution would otherwise load,
+    ///     so the test's expectations never depend on which fonts happen to be installed on the host running it.
     /// </summary>
-    /// <param name="bundledFileName">The bundled font file's name, for example <c>"LiberationSans-Regular.ttf"</c>.</param>
-    private static byte[] ReadBundledFontBytes(string bundledFileName)
-    {
-        var logicalName = $"DemaConsulting.CanvasNet.Fonts.BundledFonts.{bundledFileName}";
-        using var stream = typeof(SystemFontCatalog).Assembly.GetManifestResourceStream(logicalName)
-            ?? throw new InvalidOperationException($"Embedded resource '{logicalName}' not found.");
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        return memory.ToArray();
-    }
+    /// <param name="face">The font face.</param>
+    private static byte[] ReadFontBytes(DemaConsulting.Fonts.FontFace face) => face.ReadAllBytes();
 
     /// <summary>
     ///     Builds a single glyph's Type 2 charstring bytecode: a filled square outline spanning
@@ -8751,7 +8745,7 @@ public class PdfDocumentTests
 
     /// <summary>
     ///     Proves that a Standard-14 simple <c>/Subtype /TrueType</c> font (<c>/BaseFont /Helvetica</c>)
-    ///     with no embedded <c>/FontFile2</c> resolves via <see cref="Fonts.SystemFontCatalog"/>
+    ///     with no embedded <c>/FontFile2</c> resolves via the font resolver of <c>PdfDocument</c>
     ///     (a matching system font, or the bundled Liberation Sans fallback) rather than throwing,
     ///     and paints real visible glyph ink.
     /// </summary>
@@ -8791,7 +8785,7 @@ public class PdfDocumentTests
     ///     Proves that a non-Standard-14 simple <c>/Subtype /TrueType</c> font with no embedded
     ///     <c>/FontFile2</c>, no <c>/FontDescriptor</c> flags, and a <c>/BaseFont</c> family name
     ///     unlikely to be installed on any host resolves via the bundled Liberation Sans fallback
-    ///     (<see cref="Fonts.SystemFontCatalog.LoadBundledFallback"/>) rather than throwing.
+    ///     (<see cref="FontChain.LoadDefault"/>) rather than throwing.
     /// </summary>
     [Fact]
     public void PdfDocument_BuildResolvedFont_NonStandard14FlagsOnlyUnmatchedFamily_ResolvesViaBundledFallback()
@@ -8829,7 +8823,7 @@ public class PdfDocumentTests
         var bytes = BuildSinglePagePdfWithResources(100, 100, content, "/Font << /F1 5 0 R >>", [FontDict("uni221D"), descriptorObj]);
         var boxBytes = BuildSinglePagePdfWithResources(100, 100, content, "/Font << /F1 5 0 R >>", [FontDict("uniE000"), descriptorObj]);
         var (referenceResourcesBody, referenceExtraObjects) = BuildSimpleTrueTypeFontResources(
-            ReadBundledFontBytes("NotoSansMath-Regular.ttf"),
+            ReadFontBytes(NotoMathFonts.Math),
             fontDictExtra: "/FirstChar 1 /LastChar 1 /Widths [600] /Encoding << /Differences [1 /uni221D] >>");
         var referenceBytes = BuildSinglePagePdfWithResources(100, 100, content, referenceResourcesBody, referenceExtraObjects);
 
@@ -8873,21 +8867,21 @@ public class PdfDocumentTests
         // Arrange
         using var stream = new MemoryStream(BuildSinglePagePdf(100, 100, "BT ET"));
         using var document = PdfDocument.Open(stream);
-        var generic = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-        string[] notoFileNames =
+        var generic = TrueTypeFont.Load(LiberationFonts.SansRegular);
+        DemaConsulting.Fonts.FontFace[] notoFaces =
         [
-            "NotoSans-Regular.ttf", "NotoSansMath-Regular.ttf", "NotoSansSymbols2-Regular.ttf", "NotoSansSymbols-Regular.ttf",
+            NotoSansFonts.Regular, NotoMathFonts.Math, NotoSymbolsFonts.Symbols2, NotoSymbolsFonts.Symbols,
         ];
 
         // Act
         var fonts = document.ResolveFallbackFont("TotallyUnlikelyFontFamilyXyzzyMono", PdfDocument.PdfObject.NullValue);
 
-        // Assert: [primary, plain Liberation Sans] only, and none is a bundled Noto font (by identity)
+        // Assert: [primary, plain Liberation Sans] only, and none is a Noto font (by identity)
         Assert.Equal(2, fonts.Count);
         Assert.Same(generic, fonts[1]);
-        foreach (var notoFileName in notoFileNames)
+        foreach (var notoFace in notoFaces)
         {
-            var noto = SystemFontCatalog.LoadBundledFallbackCore(notoFileName);
+            var noto = TrueTypeFont.Load(notoFace);
             Assert.DoesNotContain(fonts, font => ReferenceEquals(font, noto));
         }
     }
@@ -8937,7 +8931,7 @@ public class PdfDocumentTests
         // LiberationSans-Regular.ttf's own bytes embedded directly as /FontFile2, so its render is
         // guaranteed (independent of ResolveFallbackFont/the host's installed fonts) to be exactly
         // bundled LiberationSans-Regular's own U+0237 glyph outline.
-        var liberationSansBytes = ReadBundledFontBytes("LiberationSans-Regular.ttf");
+        var liberationSansBytes = ReadFontBytes(LiberationFonts.SansRegular);
         var (referenceResourcesBody, referenceExtraObjects) = BuildSimpleTrueTypeFontResources(
             liberationSansBytes,
             fontDictExtra: "/FirstChar 1 /LastChar 1 /Widths [600] /Encoding << /Differences [1 /uni0237] >>");

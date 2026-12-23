@@ -20,7 +20,7 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 ///     <para>
 ///         A render is static and offline: the specification is the only thing read from the file system apart from
 ///         the data files the library itself resolves beside it, no network is used, dates are in UTC, and only the
-///         fonts bundled with the library are used, so the same chart gives the same pixels on every machine. A
+///         fonts of DemaConsulting.Fonts are used, so the same chart gives the same pixels on every machine. A
 ///         construct the library does not draw (yet) is returned as a diagnostic (<c>vega-lite</c>, <c>unsupported</c>,
 ///         with its stable <c>vl-*</c> identifier as the code); with <see cref="SourceOptions.Strict"/> it is an
 ///         <c>unsupported-feature</c> error instead. A field without a <c>type</c> is drawn with the type Vega-Lite infers
@@ -178,7 +178,7 @@ public static partial class SourceLoader
     }
 
     /// <summary>
-    ///     Creates the options of one measure or render of a chart: the fixed, deterministic ones (UTC, bundled fonts
+    ///     Creates the options of one measure or render of a chart: the fixed, deterministic ones (UTC, the fonts of DemaConsulting.Fonts
     ///     only) and the ones the tool options say (background, strictness).
     /// </summary>
     /// <param name="options">The loading options.</param>

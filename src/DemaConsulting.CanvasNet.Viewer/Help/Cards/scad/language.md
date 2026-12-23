@@ -64,10 +64,10 @@ construct in Unsupported is left out and reported, or fails in strict mode.
   link, def.name=value in the fragment does the same (def.$vpt=[0,0,20]), and so
   does the fragment of an input path (part.scad#def.width=20; see
   [[svg]]).
-- text() uses the bundled Liberation Sans unless the model names another font; a
-  character the font lacks (such as U+221D) is taken from the bundled Noto
-  fonts, and one that no font covers draws the missing-glyph box and gives one
-  warning.
+- text() uses the Liberation Sans unless the model names another font; a
+  character the font lacks (such as U+221D) is taken from the standard
+  fallback fonts, and one that no font covers draws the missing-glyph box and
+  gives one warning.
 
 ## Unsupported
 

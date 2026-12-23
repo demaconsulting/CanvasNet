@@ -2,6 +2,7 @@ using System.Numerics;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.Fonts;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Rendering;
@@ -15,14 +16,17 @@ namespace DemaConsulting.CanvasNet.Rendering;
 /// <remarks>
 ///     <para>
 ///     A character the chosen font has no glyph for (for example U+221D or U+226B in a Liberation font)
-///     is taken from the bundled Noto fonts of <see cref="GlyphFallback"/>, per character, scaled by its own
+///     is taken from the standard fallback chain of DemaConsulting.Fonts (Liberation, Noto Sans, Noto Sans Math,
+///     Noto Sans Symbols and Symbols 2, and Noto Emoji), per character, scaled by its own
 ///     font's em size; <see cref="MeasureText"/>, <see cref="DrawText"/>, <see cref="CreateTextPath"/>, and
 ///     <see cref="TruncateToWidth"/> all use the same placement, so they always agree. The fallback is
-///     deterministic: it never consults an installed font, it is regular style only, kerning is applied
+///     deterministic: it never consults an installed font, it follows the style of the chosen font where the
+///     chain has that style, kerning is applied
 ///     only between glyphs of the same font, and ascent and descent stay those of the chosen font. A
-///     character that no bundled font covers draws the chosen font's missing-glyph box (the renderer has
-///     no diagnostics channel; callers report it with <see cref="GlyphFallback.FindMissing"/>). An
-///     invisible character (<see cref="GlyphFallback.IsIgnorable"/>: variation selector, zero-width
+///     character that no chain font covers draws the chosen font's missing-glyph box (the renderer has
+///     no diagnostics channel; callers report it with the <c>FindMissing</c> of the DemaConsulting.Fonts
+///     <c>GlyphFallback</c>). An
+///     invisible character (the <c>GlyphFallback.IsIgnorable</c> of DemaConsulting.Fonts: variation selector, zero-width
 ///     joiner, bidirectional mark) is skipped: it takes no glyph and no advance and does not break
 ///     kerning between its neighbors. Text the chosen font covers completely is laid out exactly as it
 ///     was without the fallback.
@@ -279,8 +283,8 @@ public static class TextRenderer
     /// </summary>
     /// <param name="text">The text to walk.</param>
     /// <param name="font">
-    ///     The primary font. A character it has no glyph for is looked up in the bundled fallback fonts
-    ///     (<see cref="GlyphFallback"/>); a character no font covers uses the primary font's missing glyph.
+    ///     The primary font. A character it has no glyph for is looked up in the fallback chain of
+    ///     DemaConsulting.Fonts (<see cref="FontChain"/>); a character no font covers uses the primary font's missing glyph.
     /// </param>
     /// <param name="size">The text size in pixels.</param>
     /// <param name="startPen">The pen x-position before the first glyph.</param>
@@ -308,7 +312,7 @@ public static class TextRenderer
         // on either side of it intact.
         foreach (var codePoint in text.EnumerateRunes().Select(rune => rune.Value).Where(value => !GlyphFallback.IsIgnorable(value)))
         {
-            var (glyphFont, glyphIndex) = GlyphFallback.Resolve(font, codePoint);
+            var (glyphFont, glyphIndex) = FontChain.Resolve(font, codePoint);
             var scale = size / glyphFont.UnitsPerEm;
             if (ReferenceEquals(previousFont, glyphFont))
             {

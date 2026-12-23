@@ -33,7 +33,7 @@ see-also:
 A Mermaid flowchart, sequence diagram, class diagram, state diagram, entity
 relationship diagram, pie chart, gantt chart, mindmap, packet diagram, or git
 graph is laid out like Mermaid 11 and drawn as one still picture with the
-bundled fonts. Every other diagram type is recognized and reported (see
+standard fonts. Every other diagram type is recognized and reported (see
 [[mermaid/unsupported]]).
 
 Read the card of your diagram type, for example [[mermaid/gantt]];

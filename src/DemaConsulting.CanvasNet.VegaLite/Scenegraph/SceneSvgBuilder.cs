@@ -2,9 +2,9 @@
 using System.Numerics;
 using System.Xml;
 using DemaConsulting.CanvasNet.Canvas;
-using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.VegaLite.Guides;
+using DemaConsulting.Fonts;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
@@ -155,8 +155,9 @@ internal sealed partial class SceneSvgBuilder
     }
 
     /// <summary>
-    ///     Gets the font families written for a resolved face: those of the bundled face and its installed equivalents; for a face
-    ///     that is not a bundled one (a font of a directory the caller named, or an installed font) its own family first.
+    ///     Gets the font families written for a resolved face: those of the Liberation face of the standard chain and its installed
+    ///     equivalents; for any other face (a font of a directory the caller named, an installed font, or a Noto face of the chain
+    ///     that the specification names) its own family first.
     /// </summary>
     /// <param name="face">The face the font request resolved to.</param>
     /// <returns>The families in order of preference, ending with a CSS generic family.</returns>
@@ -171,7 +172,8 @@ internal sealed partial class SceneSvgBuilder
         {
             "Liberation Mono" => MonospaceFamilies,
             "Liberation Serif" => SerifFamilies,
-            _ => SansFamilies,
+            "Liberation Sans" => SansFamilies,
+            _ => [face.Family, .. SansFamilies],
         };
     }
 

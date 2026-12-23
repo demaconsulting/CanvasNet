@@ -47,9 +47,10 @@ namespace DemaConsulting.CanvasNet.Scad.Geometry;
 ///     <para>
 ///         <b>Failure policy.</b> Invalid arguments are warnings and yield nothing; an empty string yields nothing
 ///         silently; control characters are skipped silently; a character the font does not map is taken from the
-///         bundled fallback fonts (<see cref="GlyphFallback"/>: Noto Sans, Noto Sans Math, Noto Sans Symbols 2; scaled by
+///         fallback chain (<see cref="FontChain.Resolve(TrueTypeFont, int)"/>: the standard chain of DemaConsulting.Fonts,
+///         Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji; scaled by
 ///         the em size of the font that supplies the glyph, so the <c>size</c> rule above is unchanged, with no kerning
-///         between glyphs of different fonts); a character that no bundled font maps either is drawn with the
+///         between glyphs of different fonts); a character that no font of the chain maps either is drawn with the
 ///         font's <c>.notdef</c> glyph, or skipped when that glyph has no outline, and in both cases one warning per
 ///         instance lists the (up to eight) code points; a damaged glyph,
 ///         a mapped glyph whose subpaths are all degenerate (no area, so it is not an empty glyph like a space),
@@ -323,14 +324,14 @@ internal static partial class ScadTextGeometry
             // Control characters (line feeds, tabs, ...) have no shape in a single line of text; invisible
             // zero-width characters (variation selectors, joiners, bidirectional marks) take no glyph and no advance,
             // and skipping them before the previous-glyph state is touched keeps the kerning pair intact
-            if (GlyphFallback.IsIgnorable(scalar) || Rune.IsControl(new Rune(scalar)))
+            if (DemaConsulting.Fonts.GlyphFallback.IsIgnorable(scalar) || Rune.IsControl(new Rune(scalar)))
             {
                 continue;
             }
 
-            // A character the font does not map is taken from the bundled fallback fonts (which have another em size,
-            // so their glyph scale and flattening tolerance follow the size of the model unit per font unit)
-            var (glyphFont, glyph) = GlyphFallback.Resolve(font, scalar);
+            // A character the font does not map is taken from the standard fallback chain (whose fonts have another em
+            // size, so their glyph scale and flattening tolerance follow the size of the model unit per font unit)
+            var (glyphFont, glyph) = FontChain.Resolve(font, scalar);
             var fromPrimary = ReferenceEquals(glyphFont, font);
             var glyphScale = fromPrimary ? scale : scale * font.UnitsPerEm / glyphFont.UnitsPerEm;
             var glyphTolerance = fromPrimary ? tolerance : tolerance * glyphFont.UnitsPerEm / font.UnitsPerEm;

@@ -51,10 +51,10 @@ public sealed partial class PptxDocument
         public PptxColorMap? ColorMap { get; init; }
 
         /// <summary>
-        ///     Gets the resolver mapping a <c>(bold, italic)</c> pair to a bundled fallback
+        ///     Gets the resolver mapping a <c>(bold, italic)</c> pair to a fallback
         ///     <see cref="TrueTypeFont"/>, consulted only when a character is missing from its
         ///     run's own primary font (per-character glyph-coverage fallback). <see langword="null"/>
-        ///     selects <see cref="SystemFontCatalog.LoadBundledFallback"/> with the same
+        ///     selects <see cref="FontChain.LoadDefault"/> with the same
         ///     <c>serif: false, fixedPitch: false</c> convention <see cref="ResolveTextFont"/> uses;
         ///     tests may inject a deterministic synthetic fallback font instead.
         /// </summary>
@@ -129,7 +129,7 @@ public sealed partial class PptxDocument
     ///     Resolves a <c>(familyName, bold, italic)</c> triple to a <see cref="TrueTypeFont"/> -
     ///     production callers supply <see cref="ResolveTextFont"/>; tests may inject a delegate
     ///     that bypasses installed-font discovery entirely (for example calling
-    ///     <see cref="SystemFontCatalog.LoadBundledFallback"/> directly) for deterministic,
+    ///     <c>TrueTypeFont.Load(LiberationFonts.SansRegular)</c> directly) for deterministic,
     ///     machine-independent pixel assertions.
     /// </param>
     /// <returns>The resolved <see cref="PptxTextLayout"/>.</returns>
@@ -210,7 +210,7 @@ public sealed partial class PptxDocument
         var fontResolver = request.FontResolver;
         var colorMap = request.ColorMap;
         var fallbackFontResolver = request.FallbackFontResolver;
-        fallbackFontResolver ??= static (bold, italic) => SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold, italic);
+        fallbackFontResolver ??= static (bold, italic) => FontChain.LoadDefault(serif: false, fixedPitch: false, bold, italic);
         var bodyProperties = textBody.Properties;
         var insetLeft = bodyProperties.InsetLeftEmu;
         var insetRight = bodyProperties.InsetRightEmu;
@@ -248,7 +248,7 @@ public sealed partial class PptxDocument
         // Per-character glyph-coverage fallback - the tofu-box feature gap. A run is resolved
         // to exactly one primary font above, but that font may not cover every character the
         // run's text actually contains. ResolveGlyph below tries the primary font first and,
-        // only on an actual notdef miss for a non-whitespace character, consults a bundled
+        // only on an actual notdef miss for a non-whitespace character, consults a
         // fallback font, memoized per bold/italic pair the same way as fontCache above. When
         // the fallback font covers the character, its own font and glyph index win for that one
         // character only; otherwise the primary font's own notdef glyph is kept, the same "no
@@ -283,9 +283,9 @@ public sealed partial class PptxDocument
                 return (fallbackFont, fallbackGlyphIndex);
             }
 
-            // Last step: the bundled Noto chain (math operators, arrows, symbols). A character none
+            // Last step: the standard chain (math operators, arrows, symbols). A character none
             // of the fonts covers keeps the primary font's own notdef glyph.
-            var (chainFont, chainGlyphIndex) = GlyphFallback.Resolve(fallbackFont, codepoint);
+            var (chainFont, chainGlyphIndex) = FontChain.Resolve(fallbackFont, codepoint);
             return chainGlyphIndex != 0 ? (chainFont, chainGlyphIndex) : (primaryFont, glyphIndex);
         }
 
@@ -344,7 +344,7 @@ public sealed partial class PptxDocument
     /// <param name="widthEmu">The cell's own resolved width, in EMU, text wraps within.</param>
     /// <param name="fontResolver">Resolves a <c>(familyName, bold, italic)</c> triple to a <see cref="TrueTypeFont"/> - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
     /// <param name="colorMap">The effective color map - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
-    /// <param name="fallbackFontResolver">Resolves a <c>(bold, italic)</c> pair to a bundled fallback font - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
+    /// <param name="fallbackFontResolver">Resolves a <c>(bold, italic)</c> pair to a fallback font - see <see cref="ResolveTextLayout"/>'s matching parameter.</param>
     /// <returns>
     ///     The text body's own natural required height, in EMU: the sum of its own top/bottom
     ///     insets plus every wrapped line's own <see cref="LineBox.LineHeightEmu"/> and
@@ -587,7 +587,7 @@ public sealed partial class PptxDocument
     /// <summary>
     ///     Computes a resolved token's natural advance width, in EMU, summing each Unicode scalar
     ///     value (code point)'s font-metric advance - via <paramref name="resolveGlyph"/>, so a
-    ///     code point the token's own primary <paramref name="font"/> lacks (and that a bundled
+    ///     code point the token's own primary <paramref name="font"/> lacks (and that a
     ///     fallback font covers) measures using the fallback font's own advance width, not the
     ///     primary font's glyph-0 advance, keeping word-wrap width measurement consistent with
     ///     what <see cref="BuildLines"/>'s own per-code-point loop actually paints. Enumerating
@@ -605,7 +605,7 @@ public sealed partial class PptxDocument
     {
         var total = 0f;
         // An invisible zero-width character (variation selector, joiner, bidirectional mark) has no glyph and no advance
-        foreach (var codePoint in text.EnumerateRunes().Select(rune => rune.Value).Where(value => !GlyphFallback.IsIgnorable(value)))
+        foreach (var codePoint in text.EnumerateRunes().Select(rune => rune.Value).Where(value => !DemaConsulting.Fonts.GlyphFallback.IsIgnorable(value)))
         {
             var (resolvedFont, glyphIndex) = resolveGlyph(font, codePoint, bold, italic);
             total += resolvedFont.GetAdvanceWidth(glyphIndex) / (float)resolvedFont.UnitsPerEm * sizeEmu;
@@ -889,7 +889,7 @@ public sealed partial class PptxDocument
         // is measured/placed as one logical glyph unit instead of being split
         // into two mis-measured surrogate halves.
         // An invisible zero-width character (variation selector, joiner, bidirectional mark) draws no glyph and has no advance
-        foreach (var codePoint in token.Text.EnumerateRunes().Select(rune => rune.Value).Where(value => !GlyphFallback.IsIgnorable(value)))
+        foreach (var codePoint in token.Text.EnumerateRunes().Select(rune => rune.Value).Where(value => !DemaConsulting.Fonts.GlyphFallback.IsIgnorable(value)))
         {
             var (resolvedFont, glyphIndex) = resolveGlyph(token.Font, codePoint, token.RunProperties.Bold, token.RunProperties.Italic);
             var advance = resolvedFont.GetAdvanceWidth(glyphIndex) / (float)resolvedFont.UnitsPerEm * token.RunProperties.SizeEmu;
@@ -1108,7 +1108,7 @@ public sealed partial class PptxDocument
         // bullet character (e.g. an <a:buChar char="..."/> emoji) is measured/placed as one
         // logical glyph unit instead of two mis-measured surrogate halves.
         // An invisible zero-width character (variation selector, joiner, bidirectional mark) draws no glyph and has no advance
-        foreach (var codePoint in bulletText.EnumerateRunes().Select(rune => rune.Value).Where(value => !GlyphFallback.IsIgnorable(value)))
+        foreach (var codePoint in bulletText.EnumerateRunes().Select(rune => rune.Value).Where(value => !DemaConsulting.Fonts.GlyphFallback.IsIgnorable(value)))
         {
             // Bullets are never bold/italic (see this method's own remarks), so the fallback
             // lookup is always keyed (false, false), matching resolveFont's own call above.
