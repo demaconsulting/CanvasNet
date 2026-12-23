@@ -387,8 +387,9 @@ Not read or not drawn at all:
 The equation can also be written as **SVG** instead of pixels: `canvasnet render eq.mml -o eq.svg` (the extension
 selects it; see *Writing SVG* in the tool guide). The package draws the same layout into the public SVG document model
 of the `DemaConsulting.CanvasNet.Svg` package (see *SVG document model* in the SVG package guide), which this package
-now references, and writes it with `SvgDocument.ToSvgString`; the export itself is `internal`, so the tool is the way
-to reach it today.
+now references, and writes it with `SvgDocument.ToSvgString`; the export is public API: `MathMlDocument.RenderSvg`
+returns a `MathMlSvgPicture` with the SVG document, its width and height in pixels, and the baseline row (`Ascent` and
+`Descent`), and `ToSvgText()` writes the SVG text.
 
 - **Text, paths, and rectangles.** The glyph of a character is a `text` element at the pen position of the glyph on its
   baseline (`x`, `y`), with `font-family` (the **Noto Sans Math** of DemaConsulting.Fonts first, then STIX Two Math,

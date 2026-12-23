@@ -19,15 +19,17 @@ This document describes the system-level verification strategy for CanvasNetMath
   `MathMlReferenceLayoutTests` (the layout of the original fixtures compared with the reference layouts that headless
   Chrome computes for them, and the MathML 3 table attributes compared with headless Firefox), and
   `MathMlHardeningTests` (table, span, stretch, nesting, and length limits with deterministic work measures, and a
-  seeded mutation fuzzer), and `MathMlGalleryTests` (the equations of the user guide and README galleries, rendered in
-  strict mode).
+  seeded mutation fuzzer), `MathMlGalleryTests` (the equations of the user guide and README galleries, rendered in
+  strict mode), and `MathMlTexTests` and `MathMlTexHardeningTests` (the TeX front end through the public API: the golden
+  corpus against hand-written MathML, sizes and baselines, diagnostics, limits, determinism, and seeded robustness).
 - **Subsystem tests** exercise each internal subsystem through its own entry points (see *Syntax Subsystem
-  Verification Design* and *Layout Subsystem Verification Design*).
+  Verification Design*, *Tex Subsystem Verification Design*, and *Layout Subsystem Verification Design*).
 - **Unit tests** exercise each unit in isolation (see the unit verification documents).
 
-The system test methods are prefixed `CanvasNetMathMl_`, the subsystem test methods `Syntax_` and `Layout_`, and the
-unit test methods with the name of their unit (`CharacterReferences_...`, `TokenLayout_...`). No other system of the
-repository has test methods with these names, so the requirements trace never mixes the evidence of two systems.
+The system test methods are prefixed `CanvasNetMathMl_`, the subsystem test methods `Syntax_` and `Layout_` (the Tex
+subsystem is verified by the `MathMlTex_` and `MathMlTexHardening_` methods through the public API), and the unit test
+methods with the name of their unit (`CharacterReferences_...`, `TokenLayout_...`). No other system of the repository
+has test methods with these names, so the requirements trace never mixes the evidence of two systems.
 
 The **Chrome reference layouts** are made offline by the developer script `tools/visual-diff/update-mathml-goldens.ps1`
 (headless Chrome through the puppeteer of the repository's pinned mermaid-cli, with the bundled Noto Sans Math font, at

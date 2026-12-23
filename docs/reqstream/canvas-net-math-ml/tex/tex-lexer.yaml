@@ -1,0 +1,66 @@
+---
+# Software Unit Requirements for TexLexer
+#
+# These requirements describe the design-level behavior of the TexLexer unit of the Tex subsystem (internal namespace
+# DemaConsulting.CanvasNet.MathMl.Tex): the tokens of TeX math text with their positions. See
+# docs/verification/canvas-net-math-ml/tex/tex-lexer.md for the test-evidence mapping.
+
+sections:
+  - title: CanvasNetMathMl Requirements
+    sections:
+      - title: Tex Requirements
+        sections:
+          - title: TexLexer Requirements
+            requirements:
+              - id: CanvasNetMathMl-Tex-TexLexer-Tokens
+                title: >-
+                  The TexLexer unit shall split TeX math text into control words (letters only) and control symbols
+                  (one character), groups, scripts, primes, the cell and row separators, the tilde, the dollar sign,
+                  numbers (digits with one decimal part), letters and other characters (a surrogate pair kept whole),
+                  skip white space and comments, mark a character that cannot be part of an equation as an invalid
+                  token, and let the parser look at the next token without consuming it.
+                justification: |
+                  The parser decides what a token means; the lexer must give it exactly the tokens TeX sees.
+                tests:
+                  - TexLexer_Next_BasicTokens_HaveKindsAndTexts
+                  - TexLexer_Next_ControlSequences_SplitAtTheFirstNonLetter
+                  - TexLexer_Next_Numbers_TakeOneDecimalPart
+                  - TexLexer_Next_WhiteSpaceAndComments_AreSkipped
+                  - TexLexer_Next_SurrogatePairs_AreOneToken
+                  - TexLexer_Next_InvalidCharacters_AreInvalidTokens
+                  - TexLexer_Peek_DoesNotConsumeAndEndRepeats
+
+              - id: CanvasNetMathMl-Tex-TexLexer-Positions
+                title: >-
+                  The TexLexer unit shall give every token the index, the one-based line, and the one-based column in
+                  UTF-16 code units of the original text, counting a line end at a line feed, a carriage return and
+                  line feed, or a lone carriage return, and a tab as one column, also for a lexer over a range of the
+                  text that starts at a given position.
+                justification: |
+                  Every diagnostic of the TeX text points at the character the author wrote, with the same counting as
+                  the locations of MathML.
+                tests:
+                  - TexLexer_Next_Positions_CountLinesAndColumns
+                  - TexLexer_Range_ReadsOnlyTheRangeWithItsPosition
+                  - TexLexer_Rewind_KeepsTheFirstCharactersConsumed
+
+              - id: CanvasNetMathMl-Tex-TexLexer-RawText
+                title: >-
+                  The TexLexer unit shall read the content of a group and of an optional bracket argument as raw text
+                  with nesting and escapes, report one that is not closed without failing, and consume nothing when
+                  the next character does not open one.
+                justification: |
+                  The arguments of the text commands and of the environments are text, not tokens.
+                tests:
+                  - TexLexer_ReadRawGroup_ReadsNestedContentVerbatim
+                  - TexLexer_ReadRawGroup_MissingOrUnclosed_IsReported
+                  - TexLexer_ReadOptionalBracket_SkipsBracketsInsideGroups
+
+              - id: CanvasNetMathMl-Tex-TexLexer-NeverThrows
+                title: >-
+                  The TexLexer unit shall never throw and never recurse, whatever the text, and shall return tokens with
+                  strictly increasing indexes inside the text.
+                justification: |
+                  A hostile text must not be able to fail or exhaust the lexer; the parser reports what it cannot use.
+                tests:
+                  - TexLexer_Next_AnyCharacter_NeverThrows

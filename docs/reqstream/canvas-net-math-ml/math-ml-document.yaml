@@ -57,6 +57,41 @@ sections:
               - MathMlDocument_Measure_OverhangingGlyph_IsRoundedOutWithBaselineRow
               - MathMlDocument_Render_TallStretchedInk_IsNeverCutAtTheEdges
 
+          - id: CanvasNetMathMl-MathMlDocument-ParseTex
+            title: >-
+              The MathMlDocument unit shall parse TeX math text with a display mode (inline by default) and optional
+              open options (the source name and the limits) into a document whose display mode, source name, element
+              count, and annotation of the TeX text it describes as any document, shall reject a null text with an
+              ArgumentNullException and a text longer than the size limit with an InvalidDataException, and shall
+              measure, render, and export the document as it does a document read from MathML.
+            justification: |
+              TeX is a second front end of the same document; every other feature must apply to it unchanged.
+            tests:
+              - MathMlTex_ParseTex_NullText_ThrowsArgumentNullException
+              - MathMlTex_ParseTex_Description_HasDisplaySourceAnnotationAndCount
+              - MathMlTex_ParseTex_TextOverTheLimit_ThrowsInvalidData
+              - MathMlTex_ParseTex_EmptyText_IsOnePixel
+              - MathMlTex_Measure_BlockVersusInline_ChangesTheLimitsAndTheOptionOverrides
+
+          - id: CanvasNetMathMl-MathMlDocument-VectorOutput
+            title: >-
+              The MathMlDocument unit shall provide the vector output as public API: RenderSvg at the natural size
+              (times the scale) and fitted to an exact size, returning a MathMlSvgPicture with the typed SVG document,
+              the width, the height, and the baseline row (the ascent above it and the descent below it, which add up to
+              the height) that Measure and Render give for the same options, the size as a MathMlSize, and the SVG text
+              without an XML declaration, the same for the same equation and options, rejecting a size outside the
+              surface limits before any work and honoring a canceled token.
+            justification: |
+              A host places the vector picture of an equation in a line of text by its baseline exactly as it places the
+              raster picture, so the size and the baseline of the two must be the same.
+            tests:
+              - MathMlSvgPicture_RenderSvg_Natural_SizeAndBaselineEqualMeasure
+              - MathMlSvgPicture_RenderSvg_Fitted_HasRequestedSizeAndBaselineInside
+              - MathMlSvgPicture_ToSvgText_IsDeterministicWithoutDeclaration
+              - MathMlSvgPicture_RenderSvg_InvalidSize_ThrowsArgumentOutOfRange
+              - MathMlSvgPicture_RenderSvg_CanceledToken_Throws
+              - MathMlTex_RenderSvg_CanceledToken_Throws
+              - MathMlTex_RenderSvg_Background_IsARectangle
           - id: CanvasNetMathMl-MathMlDocument-RenderOptions
             title: >-
               The MathMlDocument unit shall provide render options with the browser defaults (a font size of 16 pixels,

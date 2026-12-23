@@ -420,29 +420,28 @@ software items, specifically:
   through their public API and on the `CanvasNetLayout` system's `Graphlib` and `Dagre` subsystems (the graph layout of
   the diagrams that PlantUML lays out with Graphviz) through internal friend access, and on the `CanvasNetSvg` system's
   public document model (`SvgDocument`, its nodes and styles) for the SVG export
-- **CanvasNetMathMl (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.MathMl`)
-  providing a static, offline, deterministic renderer of MathML Core equations with the Noto Sans Math font (from the
-  DemaConsulting.Fonts.NotoMath package) and
-  its OpenType `MATH` table (five data tables are derived with attribution from W3C and Unicode data; their license
-  texts ship in the package). It contains three direct units, `MathMlDocument` (the public `Parse`/`Open`, describe,
-  `Measure`, and `Render` API with `MathMlDisplay`, `MathMlAnnotation`, `MathMlOpenOptions`, `MathMlRenderOptions`,
-  `MathMlLimits`, `MathMlLocation`, `MathMlDiagnostic`, `MathMlUnsupportedFeature`, `MathMlSize`,
-  `MathMlDiagnosticCodes`, `MathMlSyntaxException`, `MathMlRenderException`, `MathMlUnsupportedFeatureException`, and
-  the internal report sink, and the image source `MathMlImageSource` for `.mml` links, and the internal SVG export
-  `RenderSvg`), `MathMlPainter` (the painter of the laid-out boxes), and `MathMlSvgBuilder` (the producer of the typed
-  SVG document of the same boxes, the first producer of the internal model of `CanvasNetSvg`), and the internal
-  subsystems `Syntax` (`MathMlReader`, `CharacterReferences`, `MathTree`, and
-  `AttributeValues`) and `Layout` (`LayoutEngine`, `StyleResolver`, `MathFont`, `MathBox`, `TokenLayout`, `RowLayout`,
+- **CanvasNetMathMl (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.MathMl`) providing a
+  static, offline, deterministic renderer of MathML Core equations with the Noto Sans Math font (from the
+  DemaConsulting.Fonts.NotoMath package) and its OpenType `MATH` table (five data tables are derived with attribution
+  from W3C and Unicode data; their license texts ship in the package). It contains three direct units, `MathMlDocument`
+  (the public `Parse`/`Open`, describe, `Measure`, and `Render` API with `MathMlDisplay`, `MathMlAnnotation`,
+  `MathMlOpenOptions`, `MathMlRenderOptions`, `MathMlLimits`, `MathMlLocation`, `MathMlDiagnostic`,
+  `MathMlUnsupportedFeature`, `MathMlSize`, `MathMlDiagnosticCodes`, `MathMlSyntaxException`, `MathMlRenderException`,
+  `MathMlUnsupportedFeatureException`, and the internal report sink, and the image source `MathMlImageSource` for `.mml`
+  links, the public vector output `RenderSvg` with `MathMlSvgPicture`, and the TeX entry point `ParseTex`),
+  `MathMlPainter` (the painter of the laid-out boxes), and `MathMlSvgBuilder` (the producer of the typed SVG document of
+  the same boxes, the first producer of the internal model of `CanvasNetSvg`), and the internal subsystems `Syntax`
+  (`MathMlReader`, `CharacterReferences`, `MathTree`, and `AttributeValues`), `Tex` (`TexLexer`, `TexSymbols`, and
+  `TexParser`), and `Layout` (`LayoutEngine`, `StyleResolver`, `MathFont`, `MathBox`, `TokenLayout`, `RowLayout`,
   `FractionLayout`, `RadicalLayout`, `ScriptLayout`, `UnderOverLayout`, `TableLayout`, `OperatorDictionary`, and
   `StretchyGlyphs`). Every element of MathML Core is drawn (the token elements, the rows, the operator dictionary,
   stretchy and large operators, fractions, radicals, scripts, under- and overscripts, and tables, with the MathML 3
   table attributes as Firefox draws them); every other element is laid out as a row of its children and reported as
   unsupported — see *CanvasNetMathMl System Design* (`canvas-net-math-ml.md`) for the known differences from browsers
   and its Phase Plan. `CanvasNetMathMl` depends on the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`,
-  `Packaging`, and `ImageSources` subsystems through
-  their public API and, for the `MATH` table reader and the cached Noto Sans Math font, through internal friend
-  access, and on
-  the `CanvasNetSvg` system's public document model (`SvgDocument`, its nodes and styles) for the SVG export
+  `Packaging`, and `ImageSources` subsystems through their public API and, for the `MATH` table reader and the cached
+  Noto Sans Math font, through internal friend access, and on the `CanvasNetSvg` system's public document model
+  (`SvgDocument`, its nodes and styles) for the SVG export
 - **CanvasNetTool (System)** — A separate software system, shipped as the `DemaConsulting.CanvasNet.Tool` dotnet
   tool package (command `canvasnet`), that lets people, scripts, and AI agents inspect, render, transform, compare,
   and compose
@@ -1962,7 +1961,9 @@ src/DemaConsulting.CanvasNet.MathMl/
 ├── NamespaceDoc.cs                — MathMlDocument: namespace-level XML documentation
 ├── MathMlDocument.cs              — MathMlDocument: Parse/Open entry points and the description properties
 ├── MathMlDocument.Render.cs       — MathMlDocument: Measure, Render, the picture frame, and report delivery
-├── MathMlDocument.Svg.cs          — MathMlDocument: the internal SVG export RenderSvg and the MathMlSvgPicture record
+├── MathMlDocument.Svg.cs          — MathMlDocument: the public SVG export RenderSvg
+├── MathMlDocument.Tex.cs          — MathMlDocument: the TeX entry point ParseTex
+├── MathMlSvgPicture.cs            — MathMlDocument: the public vector picture (document, size, and baseline)
 ├── MathMlDisplay.cs               — MathMlDocument: the display mode
 ├── MathMlAnnotation.cs            — MathMlDocument: an annotation and its encoding
 ├── MathMlOpenOptions.cs           — MathMlDocument: validated open options
@@ -1988,6 +1989,13 @@ src/DemaConsulting.CanvasNet.MathMl/
 │   ├── MathTree.cs                — MathTree: the equation model
 │   ├── AttributeValues.cs         — AttributeValues: lengths, booleans, integers, script levels, and colors
 │   └── StyleDeclarations.cs       — AttributeValues: the supported subset of the inline style attribute
+├── Tex/                           — Tex subsystem
+│   ├── TexLexer.cs                — TexLexer: the tokens of TeX math text with line and column
+│   ├── TexSymbols.cs              — TexSymbols: the lookups of the commands, accents, spaces, fonts, delimiters, and environments
+│   ├── TexSymbols.Data.cs         — TexSymbols: the data of the tables (code points of the Noto Sans Math font)
+│   ├── TexParser.cs               — TexParser: the grammar (rows, atoms, scripts, arguments, limits, errors)
+│   ├── TexParser.Commands.cs      — TexParser: the commands (symbols, fractions, radicals, delimiters, fonts, text)
+│   └── TexParser.Environments.cs  — TexParser: the environments and their tables
 └── Layout/                        — Layout subsystem
     ├── LayoutEngine.cs            — LayoutEngine: the walk, the dispatch, the reports, and the bounds
     ├── LayoutEngine.Elements.cs   — LayoutEngine: fractions, radicals, scripts, tables, in-flow children, child counts

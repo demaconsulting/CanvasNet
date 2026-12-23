@@ -1,0 +1,58 @@
+---
+# Software Unit Requirements for TexSymbols
+#
+# These requirements describe the design-level behavior of the TexSymbols unit of the Tex subsystem (internal namespace
+# DemaConsulting.CanvasNet.MathMl.Tex): the immutable tables of the commands of TeX math and the characters they stand
+# for. See docs/verification/canvas-net-math-ml/tex/tex-symbols.md for the test-evidence mapping.
+
+sections:
+  - title: CanvasNetMathMl Requirements
+    sections:
+      - title: Tex Requirements
+        sections:
+          - title: TexSymbols Requirements
+            requirements:
+              - id: CanvasNetMathMl-Tex-TexSymbols-Tables
+                title: >-
+                  The TexSymbols unit shall hold immutable tables of the symbols (the lower- and upper-case Greek
+                  letters with the upper-case ones upright, the ordinary symbols, binary operators, relations, arrows,
+                  dots, delimiters, large operators with limits, integrals, and named functions with and without
+                  limits), the accents and braces, the spaces, the font commands and switches, the text commands, the
+                  delimiter sizes, the negations, and the environments, with every command that the feature promises
+                  present, no empty text, and no name in two tables that the parser looks up in order.
+                justification: |
+                  The parser decides what a command means; the tables must be complete, well formed, and free of
+                  entries that another table could hide.
+                tests:
+                  - TexSymbols_TryGetSymbol_Greek_IsComplete
+                  - TexSymbols_TryGetSymbol_PromisedCommands_ArePresent
+                  - TexSymbols_TryGetSymbol_Classes_AreAsTexSetsThem
+                  - TexSymbols_TryGetSymbol_Functions_AreTheirNames
+                  - TexSymbols_Tables_AreWellFormedAndDisjoint
+
+              - id: CanvasNetMathMl-Tex-TexSymbols-GlyphCoverage
+                title: >-
+                  The TexSymbols unit shall map every command only to characters that the Noto Sans Math font itself
+                  draws (not a fallback font), and an equation of every command shall draw without a missing-glyph
+                  report.
+                justification: |
+                  The package draws with one math font; a character that only a fallback draws is a different style or a
+                  box.
+                tests:
+                  - TexSymbols_CodePoints_AllHaveAGlyphInTheMathFont
+                  - TexSymbols_AllCommands_DrawWithoutMissingGlyphs
+
+              - id: CanvasNetMathMl-Tex-TexSymbols-Lookups
+                title: >-
+                  The TexSymbols unit shall recognize the delimiter sizes with their sides, the delimiters (a character,
+                  a command, and the null delimiter), the wide and under flags of the accents and braces, the fences and
+                  shapes of the environments, the tight characters, and the negations, and shall answer a name that is
+                  not in a table with false.
+                justification: |
+                  The parser asks one question per construct and must get a definite answer.
+                tests:
+                  - TexSymbols_TryGetSize_Sizes_AreRecognized
+                  - TexSymbols_TryGetDelimiter_RecognizesDelimitersOnly
+                  - TexSymbols_TryGetAccent_WideAndUnderFlags_AreSet
+                  - TexSymbols_TryGetEnvironment_FencesAndKinds_AreSet
+                  - TexSymbols_TightCharactersAndNegations_AreRecognized
