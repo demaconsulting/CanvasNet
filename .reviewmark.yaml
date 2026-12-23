@@ -31,6 +31,9 @@ needs-review:
   - "docs/user_guide/examples/*.mmd"   # User guide gallery diagram sources (Mermaid)
   - "docs/user_guide/examples/*.puml"  # User guide gallery diagram sources (PlantUML)
   - "docs/user_guide/examples/embedding/*"  # Example sources of the chapter "Embedding Pictures in Markdown"
+  - "src/Directory.Build.props"   # Shared build, SBOM, and reviewed license-conclusion settings of every package
+  - "src/**/sbom-decoration*.yaml"  # SBOM decorations (third-party content that a package bundles or ports)
+  - ".fileassert.yaml"            # FileAssert document and package assertions
   - "src/DemaConsulting.CanvasNet.Viewer/Help/Cards/**/*"  # Library help cards and their example sources (embedded)
   - "src/DemaConsulting.CanvasNet.Tool/Commands/Help/**/*.md"  # Tool help cards and card overlays (embedded)
   - "src/**/PublicAPI.*.txt"      # Public API baselines (what each package promises; enforced by the build)
@@ -7383,6 +7386,22 @@ reviews:
       - "docs/design/shared/fonts.md"                                      # Shared Package integration design
       - "docs/verification/shared/fonts.md"                                # Shared Package verification
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontsPackageTests.cs"   # Shared Package downstream tests
+
+  # CanvasNet-Licensing Review (licensing, SBOM, and package assertions of every package)
+  - id: CanvasNet-Licensing
+    title: Review that the Licensing, SBOM, and Package Assertions Are Correct
+    paths:
+      - "src/Directory.Build.props"                                        # reviewed license conclusions
+      - "src/sbom-decoration-d3.yaml"                                      # shared D3 decoration
+      - "src/DemaConsulting.CanvasNet.Layout/sbom-decoration.yaml"         # Layout decoration
+      - "src/DemaConsulting.CanvasNet.MathMl/sbom-decoration.yaml"         # MathMl decoration
+      - "src/DemaConsulting.CanvasNet.Mermaid/sbom-decoration.yaml"        # Mermaid decoration
+      - "src/DemaConsulting.CanvasNet.PlantUml/sbom-decoration.yaml"       # PlantUml decoration
+      - "src/DemaConsulting.CanvasNet.Tool/sbom-decoration.yaml"           # Tool decoration
+      - "src/DemaConsulting.CanvasNet.VegaLite/sbom-decoration.yaml"       # VegaLite decoration
+      - "src/DemaConsulting.CanvasNet.Viewer/sbom-decoration.yaml"         # Viewer decoration
+      - ".fileassert.yaml"                                                 # package and document assertions
+      - "docs/design/shared/fonts.md"                                      # license notice mechanism of the fonts
 
   # OTS-TestResults Review (one per OTS item)
   - id: OTS-TestResults

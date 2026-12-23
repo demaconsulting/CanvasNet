@@ -14,28 +14,38 @@ text layout.
 
 ### Features Used
 
-- **Font selection** (`CanvasNet-Shared-Fonts-FontSelection`, `-FontSelectionGenericFamilies`,
-  `-FontSelectionCommonAliases`, `-FontSelectionUnknownFamily`, `-FontSelectionSystemFonts`): `FontResolver.Resolve`
+- **Font selection** (`CanvasNet-Shared-Fonts-FontSelectionFirstFamily`, `-FontSelectionStyle`,
+  `-FontSelectionGenericFamilies`, `-FontSelectionCommonAliasesEnabled`, `-FontSelectionCommonAliasesDisabled`,
+  `-FontSelectionUnknownFamilyFailure`, `-FontSelectionUnknownFamilyDefaultFace`, `-FontSelectionEmptyFamilyList`,
+  `-FontSelectionSystemFontsOptIn`, `-FontSelectionSystemFontsByFamily`): `FontResolver.Resolve`
   turns a CSS family list and the bold and italic flags into a `ResolvedFont` (the face, the family, its `FontSource`
   and the style): the first family that resolves wins; the generic keywords and, when
   `FontResolverOptions.MapCommonAliasesToBundled` is set, common names such as Arial or Times New Roman map to the
   Liberation faces; a family found nowhere gives the default face and a failure text; the installed fonts are
   consulted only when `FontResolverOptions.UseSystemFonts` is set.
-- **The default fallback chain** (`CanvasNet-Shared-Fonts-ChainOrder`, `-DefaultFace`, `-CandidatesForFace`,
+- **The default fallback chain** (`CanvasNet-Shared-Fonts-ChainFamilyOrder`, `-ChainArgumentOrderIndependent`,
+  `-ChainEarlierStageWins`, `-DefaultFace`, `-CandidatesForFaceBestPerStage`, `-CandidatesFollowPrimaryStyle`,
   `-CandidatesForDesign`): `FontFallbackChain.CreateStandard` over the five collections gives Liberation, Noto Sans,
   Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2 and Noto Emoji, in that order; `FindDefault` gives the
   Liberation face of each of the 16 design and style combinations; `GetCandidates(FontFace)` and
   `GetCandidates(serif, fixedPitch, bold, italic)` give the best face of each stage for a face or for the flags of a
   font that has no face.
-- **Glyph fallback** (`CanvasNet-Shared-Fonts-GlyphFallbackResolve`, `-GlyphFallbackSplitRuns`,
-  `-GlyphFallbackFindMissing`, `-GlyphClassification`): `GlyphFallback.Resolve`, `SplitRuns`, `FindMissing`,
-  `NeedsGlyph` and `IsIgnorable`, with the rules of ignorable and joined characters.
-- **Coverage** (`CanvasNet-Shared-Fonts-Coverage`): `FontFace.Covers` reads the character map of a face without
-  parsing the whole font.
-- **Face identity and data** (`CanvasNet-Shared-Fonts-FaceIdentity`, `-FaceData`): the value equality of
+- **Glyph fallback** (`CanvasNet-Shared-Fonts-GlyphFallbackKeepsPrimary`, `-GlyphFallbackUsesChainFace`,
+  `-GlyphFallbackUncovered`, `-GlyphFallbackRunsContiguous`, `-GlyphFallbackRunFaces`,
+  `-GlyphFallbackRunSurrogatePair`, `-GlyphFallbackRunCombiningMark`, `-GlyphFallbackRunJoiner`,
+  `-GlyphFallbackRunWhiteSpace`, `-GlyphFallbackRunsEmptyText`, `-GlyphFallbackFindMissingUncovered`,
+  `-GlyphFallbackFindMissingInvisible`, `-GlyphClassificationIgnorable`, `-GlyphClassificationWhiteSpace`,
+  `-GlyphClassificationVisible`, `-GlyphIgnorableNotReplaced`, `-GlyphIgnorableNoAdvance`):
+  `GlyphFallback.Resolve`, `SplitRuns`, `FindMissing`, `NeedsGlyph` and `IsIgnorable`, with the rules of ignorable and
+  joined characters.
+- **Coverage** (`CanvasNet-Shared-Fonts-CoverageAgreesWithGlyphMapping`, `-CoverageDesignedRanges`):
+  `FontFace.Covers` reads the character map of a face without parsing the whole font.
+- **Face identity and data** (`CanvasNet-Shared-Fonts-FaceEquality`, `-FaceInequality`, `-FaceDataParses`,
+  `-FaceDataIndexAndLength`, `-FaceDataFileName`, `-FaceDataChecksum`): the value equality of
   `FontFace`, and `Open()`, `FaceIndex`, `Length`, `FileName` and `Sha256`.
-- **License text** (`CanvasNet-Shared-Fonts-LicenseText`, `-LicenseIdentifier`): `FontCollection.LicenseText` and
-  `Provenance` of each data package, and the SPDX identifier in `FontFace.License`.
+- **License text** (`CanvasNet-Shared-Fonts-LicenseText`, `-Provenance`, `-LicenseIdentifierLiberation`,
+  `-LicenseIdentifierNoto`): `FontCollection.LicenseText` and `Provenance` of each data package, and the SPDX
+  identifier in `FontFace.License`.
 
 ### Integration Pattern
 
@@ -44,6 +54,20 @@ The six packages are ordinary `PackageReference`s of `DemaConsulting.CanvasNet` 
 dependencies; the core package embeds no font. The package that carries the fonts is the one that carries their
 license: each data package ships the license text, the provenance document and its own SBOM, so the core package
 needs no decoration file and no notice of its own for the fonts.
+
+**License notices.** The notice mechanism for the fonts is complete without a copy in a CanvasNet package: each data
+package's `licenses/` folder and its `FontCollection.LicenseText` carry the SIL Open Font License text, and the SBOM
+embedded in each CanvasNet package lists the six Fonts packages as components with the reviewed concluded licenses
+(`SbomMarkConclude` in `src/Directory.Build.props`: `MIT` for the core, `MIT AND OFL-1.1-RFN` for Liberation and
+`MIT AND OFL-1.1-no-RFN` for the Noto packages). `.fileassert.yaml` asserts that every package carries both SBOM
+formats and that the build notes list the font components; the license text itself is verified by the requirements
+`CanvasNet-Shared-Fonts-LicenseText` and `-LicenseIdentifierLiberation`/`-LicenseIdentifierNoto`. These files
+(`src/Directory.Build.props`, the `sbom-decoration*.yaml` files and `.fileassert.yaml`) are reviewed in the
+`CanvasNet-Licensing` ReviewMark set.
+
+The Pdf, Pptx, and Vsdx packages also match the name of a font that a document names but does not embed against the
+installed fonts through `SystemFontCatalog` of Fonts (`FindBestMatch` and `Faces`), as in 0.3.0; Fonts discovers the
+fonts, CanvasNet only loads the matched face.
 
 The Fonts types are internal to CanvasNet except in one place: `TrueTypeFont.Load(FontFace)` (public) takes a Fonts
 `FontFace` and returns the parsed font. The internal `FontChain` unit is the only place where CanvasNet builds the

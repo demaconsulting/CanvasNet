@@ -662,14 +662,15 @@ package guide), which this package now references, and writes it with `SvgDocume
   or beyond 32,768 pixels) is not written either.
 - **Text.** A line of text is a `text` element at the start of the line on its baseline with `xml:space="preserve"`; a
   line of several runs has one `tspan` per run with an explicit `x` (the start the text layout measured), the font, and
-  the color of the run, so the consumer's kerning and shaping cannot move a run. The `font-family` is the bundled
-  Liberation face the text was measured with, then its usual installed equivalents, then a CSS generic family:
-  `'Liberation Sans', Arial, Helvetica, sans-serif` (PlantUML's `SansSerif`, `Arial`, and any other name), `'Liberation
-  Serif', 'Times New Roman', Times, serif` (`Serif` and `Times`), or `'Liberation Mono', 'Courier New', Courier,
-  monospace` (`Monospaced` and `Courier`), with `font-size`, `font-weight` (700 for bold), `font-style`, and `fill`. An
-  underline or a strike is a thin `rect` of the geometry the painter draws, not a `text-decoration`, whose position is
-  the consumer's choice. A character that XML cannot carry (a control character or an unpaired surrogate), in a line of
-  text or in the title, is written as U+FFFD and reported as `plantuml-text-missing-glyph`.
+  the color of the run, so the consumer's kerning and shaping cannot move a run. The `font-family` is the Liberation
+  face of the DemaConsulting.Fonts packages that the text was measured with, then its usual installed equivalents, then
+  a CSS generic family: `'Liberation Sans', Arial, Helvetica, sans-serif` (PlantUML's `SansSerif`, `Arial`, and any
+  other name), `'Liberation Serif', 'Times New Roman', Times, serif` (`Serif` and `Times`), or
+  `'Liberation Mono', 'Courier New', Courier, monospace` (`Monospaced` and `Courier`), with `font-size`, `font-weight`
+  (700 for bold), `font-style`, and `fill`. An underline or a strike is a thin `rect` of the geometry the painter draws,
+  not a `text-decoration`, whose position is the consumer's choice. A character that XML cannot carry (a control
+  character or an unpaired surrogate), in a line of text or in the title, is written as U+FFFD and reported as
+  `plantuml-text-missing-glyph`.
 - **Document.** The root is `width` by `height` pixels with a matching `viewBox`, the size `Render` gives the surface
   for the same options (`Scale`, the `scale` statement of the diagram, or an exact size). The diagram's coordinates are
   kept inside one `g` whose `transform` is the placement of the picture (omitted when it is the identity). The

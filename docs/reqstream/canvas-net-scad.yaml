@@ -520,7 +520,7 @@ sections:
       - id: CanvasNetScad-Text
         title: >-
           The library shall build the text module into flat 2D shapes of glyph outlines, deterministically
-          with the bundled Liberation Sans font unless a font is named, sized so that an upper case H is
+          with the Liberation Sans font of DemaConsulting.Fonts unless a font is named, sized so that an upper case H is
           the requested size tall, aligned by the measured ink extents, laid out left to right, right to
           left, top to bottom, or bottom to top without shaping, with the holes of the glyphs kept, so
           that text renders flat, extrudes, and takes part in 2D booleans and hulls like any 2D shape,

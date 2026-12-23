@@ -102,6 +102,11 @@ Asserts the exception type and parameter name for a capacity of zero, a `null` p
 
 #### Requirements Coverage
 
-The seven unit requirements are verified by the scenarios above; the subsystem requirement
+The requirements state the behavior that a user or a sibling package sees (a bound on the number of retained
+parsed fonts, the font that is given for equal faces, what happens to a face that cannot be read); the exact
+values that the tests above assert are stated here and in the unit design: the shared cache retains at most 48
+parsed fonts (`DefaultCapacity`), which holds all 17 faces of the standard chain at once; the face that was used
+least recently is given up first; and the reader runs once per face, outside the lock. The seven unit requirements
+are verified by the scenarios above; the subsystem requirement
 `CanvasNet-Fonts-FaceLoading` is verified through them and through the system-integration test of
 `TrueTypeFont.Load(FontFace)`.

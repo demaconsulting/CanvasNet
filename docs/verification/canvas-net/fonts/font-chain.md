@@ -142,7 +142,13 @@ result.
 
 #### Requirements Coverage
 
-The eleven unit requirements are verified by the scenarios above; the subsystem requirements
+The requirements state the behavior that a user or a sibling package sees (the same fallback fonts in the same
+fixed order on every machine, a usable font for every design and style, text that is still drawn when a face cannot
+be read, text the chosen font lacks drawn with a font that has the glyph); the exact values that the tests above
+assert are stated in the scenarios and in the unit design: the standard chain has 17 faces in the order Liberation
+Sans, Serif, Mono (twelve faces), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji;
+the default fonts cover 16 combinations of serif, fixed-pitch, bold, and italic; and the candidates are tried in
+chain order. The eleven unit requirements are verified by the scenarios above; the subsystem requirements
 `CanvasNet-Fonts-FontResolution` and `CanvasNet-Fonts-GlyphFallback` are verified through them and through the
 `TextRenderer` scenarios (`CanvasNet-Rendering-TextRenderer-GlyphFallback`,
 `CanvasNet-Rendering-TextRenderer-IgnorableCharacters`) that use the chain.

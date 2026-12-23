@@ -107,8 +107,8 @@ sections:
         title: >-
           The MontageBuilder class shall write the label of a cell of an SVG sheet as a text element at the position,
           size, color, and cut of the label of the sheet of pixels, in the font family chain the diagram producers write
-          (the bundled Liberation Sans first), with its characters escaped, and shall give the cell its full label as
-          its title.
+          (the Liberation Sans of DemaConsulting.Fonts first), with its characters escaped, and shall give the cell its
+          full label as its title.
         justification: |
           A label that is text can be selected and searched, and one that sits where the pixel label sits keeps the two
           sheets the same; the escape keeps a file name with markup characters from breaking the SVG.

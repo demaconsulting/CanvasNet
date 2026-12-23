@@ -46,11 +46,11 @@ other files that CanvasNet draws at the size of their boxes.
 - The bottom right panel links the Mermaid sequence diagram `showcase/release.mmd` with the dark theme chosen by its
   link (`release.mmd#theme=dark`).
 
-The text of the page uses only the generic font families `sans-serif` and `monospace`, which are always the bundled
-Liberation fonts, and Mermaid and Vega-Lite always use the bundled fonts, so the picture is the same on every machine.
-`composition.svg`, `pipeline.mmd`, `output.vl.json`, and `release.mmd` are **original to this repository** (MIT), and
-so are the reused `hull.scad` and `explode.scad`. `render-images.ps1` draws it with `--strict` as a panel of
-`showcase.png`, so a link that stops working fails the script.
+The text of the page uses only the generic font families `sans-serif` and `monospace`, which are always the Liberation
+fonts of the DemaConsulting.Fonts packages, and Mermaid and Vega-Lite always use those fonts, so the picture is the same
+on every machine. `composition.svg`, `pipeline.mmd`, `output.vl.json`, and `release.mmd` are **original to this
+repository** (MIT), and so are the reused `hull.scad` and `explode.scad`. `render-images.ps1` draws it with `--strict`
+as a panel of `showcase.png`, so a link that stops working fails the script.
 
 ## gearbox.png
 

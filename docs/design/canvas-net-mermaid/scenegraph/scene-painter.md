@@ -163,9 +163,10 @@ graph). The tests in
 
 #### Known Differences From Mermaid
 
-- **Bundled fonts only.** A browser draws Mermaid's text with the installed fonts that the CSS family list names; the
-  painter maps the common names to the Liberation families and never uses installed fonts, so the pixels are
-  the same on every machine but the glyphs differ from those of a browser where the browser finds another font.
+- **Package-provided fonts only.** A browser draws Mermaid's text with the installed fonts that the CSS family list
+  names; the painter maps the common names to the Liberation families of the DemaConsulting.Fonts packages and never
+  uses installed fonts, so the pixels are the same on every machine but the glyphs differ from those of a browser where
+  the browser finds another font.
 - **Invalid and extreme dash patterns.** A pattern that SVG rejects is drawn solid, as browsers do; in addition, a
   pattern finer than a quarter of a pixel, one with a dash longer than 32,768 device pixels, or one that would make
   more than 50,000 dashes is drawn solid, where a browser would draw the dashes.

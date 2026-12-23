@@ -216,18 +216,20 @@ sections:
 
           - id: CanvasNet-Fonts-FaceLoading
             title: >-
-              The Fonts subsystem shall provide the parsed font of a face of DemaConsulting.Fonts
-              (the always-available Liberation and Noto fonts, and the faces that a resolver finds in
-              additional directories or, when a caller opts in, among the installed fonts) from one
-              bounded, thread-safe, process-wide cache that shares one parsed font between equal
-              faces and never keeps a face that failed to parse (the TrueTypeFont.Load(FontFace)
-              entry point and the FontFaceCache unit).
+              The Fonts subsystem shall load the same usable font for equal font faces of
+              DemaConsulting.Fonts (the always-available Liberation and Noto fonts, and the faces
+              that a resolver finds in additional directories or, when a caller opts in, among the
+              installed fonts), keep the number of parsed fonts it retains below a fixed upper
+              bound however many distinct faces are requested, from any number of threads, and not
+              remember a face that failed to read.
             justification: |
               CanvasNet embeds no font; its font data comes from the DemaConsulting.Fonts packages as
-              faces. Every text path needs the parsed font of a face, many times and from several
+              faces. Every text path needs the usable font of a face, many times and from several
               threads, and the faces can be as many as an untrusted document or the installed fonts
-              name, so one shared, bounded cache replaces the unbounded per-purpose caches the code had
-              before.
+              name, so the library must share fonts between equal faces and hold only a bounded
+              number of them, instead of the unbounded per-purpose caches the code had before. The
+              public entry point is TrueTypeFont.Load(FontFace); the cache behind it, its capacity,
+              and its eviction order are described in the design.
             children:
               - CanvasNet-Fonts-TrueTypeFont-LoadFontFace
               - CanvasNet-Fonts-FontFaceCache-Bounded
@@ -242,19 +244,19 @@ sections:
 
           - id: CanvasNet-Fonts-FontResolution
             title: >-
-              The Fonts subsystem shall provide the default fonts and the CSS font-family resolver
-              over the standard fallback chain: the default Liberation font of a design and style, a
+              The Fonts subsystem shall give a usable font for any CSS font-family list, bold flag,
+              and italic flag, without failing: the default Liberation font of a design and style, a
               resolver that, with its default options, maps a CSS generic family to the Liberation
-              font of its design and finds other families only among the faces of the chain (any
-              installed font or additional directory being an explicit opt-in of the caller), and the
-              parsed font of a resolver result, replaced by the default font of the same weight and
-              style when its face cannot be read (the FontChain unit; the resolution policy itself is
-              that of the DemaConsulting.Fonts Shared Package).
+              font of its design and finds other families only among the fonts of the standard
+              fallback sequence (any installed font or additional directory being an explicit
+              opt-in of the caller), and the default font of the same weight and style in place of
+              a resolved font that cannot be read (the resolution policy itself is that of the
+              DemaConsulting.Fonts Shared Package).
             justification: |
               Every consumer that draws text from a CSS-style font specification (SVG, Vega-Lite,
               OpenSCAD) needs the same fallback policy over the same fonts and a usable font even when
-              no family can be met; keeping the chain and the bridge in the Fonts subsystem avoids one
-              divergent copy per consumer.
+              no family can be met; keeping it in the Fonts subsystem avoids one divergent copy per
+              consumer.
             children:
               - CanvasNet-Fonts-FontChain-StandardChain
               - CanvasNet-Fonts-FontChain-LoadDefault
@@ -266,14 +268,13 @@ sections:
 
           - id: CanvasNet-Fonts-GlyphFallback
             title: >-
-              The Fonts subsystem shall provide a deterministic, machine-independent per-character
-              glyph fallback for a character that a chosen font has no glyph for: the character is
-              looked up, in order of the standard chain's candidates for the chosen font (Liberation,
-              Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji), the
-              fonts being parsed only when they cover the character, a character no font covers keeps
-              the chosen font's missing glyph, white space and invisible characters never fall back,
-              and the characters of a text that are still missing can be listed so that a caller can
-              report them (the FontChain unit).
+              Text that the chosen font lacks shall draw with a font that has the glyph,
+              deterministically, in the same order on every machine: each character the chosen font
+              has no glyph for is taken, in order, from the Liberation, Noto Sans, Noto Sans Math,
+              Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji fonts that cover it, a character
+              no font covers keeps the chosen font's missing glyph, white space and invisible
+              characters never fall back, and the characters of a text that are still missing can be
+              listed so that a caller can report them.
             justification: |
               Mathematical operators, arrows, symbols, and emoji are absent from the Liberation fonts;
               without a fallback they are drawn as missing-glyph boxes with no diagnostic. The font

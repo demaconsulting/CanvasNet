@@ -205,12 +205,11 @@ sections:
 
           - id: CanvasNetScad-ScadGeometry-Text
             title: >-
-              The ScadGeometry subsystem shall build the text module into 2D shapes of glyph outlines that
-              every consumer of 2D shapes accepts - transforms, 2D booleans, hull, linear_extrude,
-              rotate_extrude, colors, and the slab of a top-level shape - laying the string out with a TrueType
-              font (the bundled Liberation Sans by default), with the glyph holes preserved, without reporting
-              the text module as unsupported, and reporting what cannot be drawn instead of dropping it
-              silently.
+              The ScadGeometry subsystem shall build the text module into 2D shapes of glyph outlines that every
+              consumer of 2D shapes accepts - transforms, 2D booleans, hull, linear_extrude, rotate_extrude, colors, and
+              the slab of a top-level shape - laying the string out with a TrueType font (the Liberation Sans of
+              DemaConsulting.Fonts by default), with the glyph holes preserved, without reporting the text module as
+              unsupported, and reporting what cannot be drawn instead of dropping it silently.
             justification: |
               Labels and lettering are part of almost every printed part; text must therefore be a real 2D
               shape rather than a special case, deterministic by default so that a model renders the same

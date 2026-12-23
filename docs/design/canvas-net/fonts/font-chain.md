@@ -47,8 +47,8 @@ that font.
   the scan, or is in a format that CanvasNet does not read) is replaced by the default face of the same
   weight and style, so a text path never fails for an unusable installed font.
 - **`LoadDefault(serif, fixedPitch, bold, italic)`** - the always-available default font: the chain's
-  default face for a design and style (Liberation Sans, Serif, or Mono; a fixed-pitch design wins over
-  serif), parsed through the cache.
+  default face for each of the 16 combinations of design and style (Liberation Sans, Serif, or Mono; a
+  fixed-pitch design wins over serif), parsed through the cache.
 - **`TryLoadInstalled(hint, bold, italic, serif, fixedPitch)`** and **`LoadInstalledOrDefault(...)`** - the
   0.3.0 matching of a family-name hint against the installed fonts, for the Pdf, Pptx, and Vsdx text paths: the
   `SystemFontCatalog.FindBestMatch` of DemaConsulting.Fonts (an exact family match, else the well-known generic

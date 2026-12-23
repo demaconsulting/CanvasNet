@@ -691,7 +691,7 @@ chosen in this order:
 3. **Otherwise,** Liberation Sans.
 
 Bold is chosen when the cascaded `font-weight` is 600 or more, and italic when `font-style` is
-`italic` or `oblique`; the installed or bundled variant that matches is used. Installed fonts differ
+`italic` or `oblique`; the installed or package-provided variant that matches is used. Installed fonts differ
 between machines, so the same SVG can look different on different hosts. For output that is
 identical everywhere, pass `new SvgLoadOptions { UseSystemFonts = false }`: installed fonts are then
 never consulted and every text you did not register a font for uses the fonts of the standard

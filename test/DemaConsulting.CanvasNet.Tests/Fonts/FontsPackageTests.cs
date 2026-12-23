@@ -161,46 +161,79 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that the common aliases resolve to the Liberation faces when the option is set, and only then.
+    ///     Proves that the common aliases resolve to the Liberation faces when the option is set.
     /// </summary>
     [Theory]
     [InlineData("Arial", "Liberation Sans")]
     [InlineData("Helvetica", "Liberation Sans")]
     [InlineData("Times New Roman", "Liberation Serif")]
     [InlineData("Courier New", "Liberation Mono")]
-    public void FontsPackage_Resolve_CommonAlias_MapsToLiberationFaceOnlyWhenEnabled(string alias, string expectedFamily)
+    public void FontsPackage_Resolve_CommonAliasWithOptionSet_MapsToLiberationFace(string alias, string expectedFamily)
     {
-        // Arrange: one resolver that maps the common aliases and one that does not
+        // Arrange: a resolver that maps the common aliases
         var mapping = Resolver(new FontResolverOptions { MapCommonAliasesToBundled = true });
+
+        // Act: resolve the alias
+        var mapped = mapping.Resolve(alias, false, false, out var failure);
+
+        // Assert: the resolver finds the Liberation face of the design of the alias, without a failure
+        Assert.Equal(expectedFamily, mapped.Face.Family);
+        Assert.Null(failure);
+    }
+
+    /// <summary>
+    ///     Proves that the common aliases are not mapped unless the option is set.
+    /// </summary>
+    [Theory]
+    [InlineData("Arial")]
+    [InlineData("Helvetica")]
+    [InlineData("Times New Roman")]
+    [InlineData("Courier New")]
+    public void FontsPackage_Resolve_CommonAliasWithOptionNotSet_ReportsFailureAndGivesDefaultFace(string alias)
+    {
+        // Arrange: a resolver with the default options
         var plain = Resolver();
 
-        // Act: resolve the alias with both
-        var mapped = mapping.Resolve(alias, false, false, out var mappedFailure);
-        var unmapped = plain.Resolve(alias, false, false, out var unmappedFailure);
+        // Act: resolve the alias
+        var unmapped = plain.Resolve(alias, false, false, out var failure);
 
-        // Assert: the mapping resolver finds the Liberation face of the design; the other reports the family as not found
-        Assert.Equal(expectedFamily, mapped.Face.Family);
-        Assert.Null(mappedFailure);
-        Assert.NotNull(unmappedFailure);
+        // Assert: the family is reported as not found and the default face is given
+        Assert.NotNull(failure);
         Assert.Equal(LiberationFonts.SansRegular, unmapped.Face);
     }
 
     /// <summary>
-    ///     Proves that an unknown family reports a failure and gives the default face.
+    ///     Proves that an unknown family reports a failure text.
     /// </summary>
     [Fact]
-    public void FontsPackage_Resolve_UnknownFamily_ReportsFailureAndGivesDefaultFace()
+    public void FontsPackage_Resolve_UnknownFamily_ReportsFailureText()
     {
         // Arrange: a resolver over the standard chain
         var resolver = Resolver();
 
         // Act: resolve a family that exists nowhere, regular and bold
-        var regular = resolver.Resolve("No Such Family 7f3a", false, false, out var failure);
-        var bold = resolver.Resolve("No Such Family 7f3a", true, false, out var boldFailure);
+        resolver.Resolve("No Such Family 7f3a", false, false, out var failure);
+        resolver.Resolve("No Such Family 7f3a", true, false, out var boldFailure);
 
-        // Assert: a failure text is reported and the default Liberation Sans face of the style is used
+        // Assert: a failure text is reported for both
         Assert.False(string.IsNullOrEmpty(failure));
         Assert.False(string.IsNullOrEmpty(boldFailure));
+    }
+
+    /// <summary>
+    ///     Proves that an unknown family gives the default face of the requested style.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_Resolve_UnknownFamily_GivesDefaultFaceOfRequestedStyle()
+    {
+        // Arrange: a resolver over the standard chain
+        var resolver = Resolver();
+
+        // Act: resolve a family that exists nowhere, regular and bold
+        var regular = resolver.Resolve("No Such Family 7f3a", false, false, out _);
+        var bold = resolver.Resolve("No Such Family 7f3a", true, false, out _);
+
+        // Assert: the default Liberation Sans face of the style is used
         Assert.Equal(LiberationFonts.SansRegular, regular.Face);
         Assert.Equal(LiberationFonts.SansBold, bold.Face);
         Assert.Same(TrueTypeFont.Load(LiberationFonts.SansRegular), FontChain.LoadResolved(regular));
@@ -277,10 +310,32 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that the standard chain has the documented family order, whatever the order of the collections.
+    ///     Proves that the standard chain has the documented family order.
     /// </summary>
     [Fact]
     public void FontsPackage_CreateStandard_Collections_GivesDocumentedFamilyOrder()
+    {
+        // Arrange: the five collections in the documented order
+        var forward = Collections();
+
+        // Act: create the chain
+        var chain = FontFallbackChain.CreateStandard(forward);
+
+        // Assert: the families in stage order are the documented ones, one stage for each of the six designs, and
+        // CanvasNet's own chain is that chain
+        var families = chain.Faces.Select(face => face.Family).Distinct().ToArray();
+        Assert.Equal(StandardFamilies, families);
+        Assert.Equal(StandardFamilies, FontFallbackChain.StandardFamilyOrder);
+        Assert.Equal(6, chain.StageCount);
+        Assert.Equal(17, chain.Faces.Count);
+        Assert.Equal(chain.Faces, FontChain.Standard.Faces);
+    }
+
+    /// <summary>
+    ///     Proves that the standard chain does not depend on the order of the collections it is created from.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_CreateStandard_ReversedCollections_GivesSameChain()
     {
         // Arrange: the five collections in the documented order and in the reverse order
         var forward = Collections();
@@ -290,15 +345,9 @@ public class FontsPackageTests
         var chain = FontFallbackChain.CreateStandard(forward);
         var reversed = FontFallbackChain.CreateStandard(backward);
 
-        // Assert: the families in stage order are the documented ones, one stage for each of the six designs, and
-        // CanvasNet's own chain is that chain
-        var families = chain.Faces.Select(face => face.Family).Distinct().ToArray();
-        Assert.Equal(StandardFamilies, families);
-        Assert.Equal(StandardFamilies, FontFallbackChain.StandardFamilyOrder);
-        Assert.Equal(6, chain.StageCount);
-        Assert.Equal(17, chain.Faces.Count);
+        // Assert: the faces and their order are the same
         Assert.Equal(chain.Faces, reversed.Faces);
-        Assert.Equal(chain.Faces, FontChain.Standard.Faces);
+        Assert.Equal(StandardFamilies, reversed.Faces.Select(face => face.Family).Distinct().ToArray());
     }
 
     /// <summary>
@@ -524,32 +573,64 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves the classification of visible, white space, and ignorable characters.
+    ///     Proves that visible characters need a glyph and are not ignorable.
     /// </summary>
     [Theory]
-    [InlineData('A', true, false)]
-    [InlineData(0x221D, true, false)]
-    [InlineData(0x1F600, true, false)]
-    [InlineData(' ', false, false)]
-    [InlineData('\t', false, false)]
-    [InlineData(0x00A0, false, false)]
-    [InlineData(0x200B, false, true)]
-    [InlineData(0x200D, false, true)]
-    [InlineData(0xFE0F, false, true)]
-    [InlineData(0x00AD, false, true)]
-    [InlineData(0xFEFF, false, true)]
-    [InlineData(0xD800, false, true)]
-    [InlineData(0x110000, false, true)]
-    [InlineData(-1, false, true)]
-    public void FontsPackage_NeedsGlyph_IsIgnorable_ClassifyCodePoints(int codePoint, bool needsGlyph, bool ignorable)
+    [InlineData('A')]
+    [InlineData(0x221D)]
+    [InlineData(0x1F600)]
+    public void FontsPackage_NeedsGlyph_VisibleCharacter_NeedsGlyphAndIsNotIgnorable(int codePoint)
     {
         // Act: classify the code point
         var needs = DemaConsulting.Fonts.GlyphFallback.NeedsGlyph(codePoint);
         var ignored = DemaConsulting.Fonts.GlyphFallback.IsIgnorable(codePoint);
 
-        // Assert: the flags are as documented
-        Assert.Equal(needsGlyph, needs);
-        Assert.Equal(ignorable, ignored);
+        // Assert: it needs a glyph and is not ignorable
+        Assert.True(needs);
+        Assert.False(ignored);
+    }
+
+    /// <summary>
+    ///     Proves that white space is not ignorable but needs no glyph.
+    /// </summary>
+    [Theory]
+    [InlineData(' ')]
+    [InlineData('\t')]
+    [InlineData(0x00A0)]
+    public void FontsPackage_NeedsGlyph_WhiteSpace_NeedsNoGlyphAndIsNotIgnorable(int codePoint)
+    {
+        // Act: classify the code point
+        var needs = DemaConsulting.Fonts.GlyphFallback.NeedsGlyph(codePoint);
+        var ignored = DemaConsulting.Fonts.GlyphFallback.IsIgnorable(codePoint);
+
+        // Assert: it needs no glyph and is not ignorable
+        Assert.False(needs);
+        Assert.False(ignored);
+    }
+
+    /// <summary>
+    ///     Proves that format characters, variation selectors, surrogates, non-characters and out-of-range values are
+    ///     ignorable and need no glyph.
+    /// </summary>
+    [Theory]
+    [InlineData(0x200B)]
+    [InlineData(0x200D)]
+    [InlineData(0xFE0F)]
+    [InlineData(0x00AD)]
+    [InlineData(0xFEFF)]
+    [InlineData(0x0007)]
+    [InlineData(0xD800)]
+    [InlineData(0x110000)]
+    [InlineData(-1)]
+    public void FontsPackage_IsIgnorable_InvisibleCodePoint_IsIgnorableAndNeedsNoGlyph(int codePoint)
+    {
+        // Act: classify the code point
+        var needs = DemaConsulting.Fonts.GlyphFallback.NeedsGlyph(codePoint);
+        var ignored = DemaConsulting.Fonts.GlyphFallback.IsIgnorable(codePoint);
+
+        // Assert: it is ignorable and needs no glyph
+        Assert.False(needs);
+        Assert.True(ignored);
     }
 
     /// <summary>
@@ -570,20 +651,18 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that the runs of a text follow each other without a gap, name the face of each character, and
-    ///     keep a surrogate pair together.
+    ///     Proves that the runs of a text follow each other without a gap and together hold every character.
     /// </summary>
     [Fact]
-    public void FontsPackage_SplitRuns_MixedText_RunsCoverTextWithResolvedFaces()
+    public void FontsPackage_SplitRuns_MixedText_RunsAreContiguousAndCoverText()
     {
         // Arrange: a text with a Latin part, a math operator, and an emoji (a surrogate pair)
         const string text = "ab\u221Dcd\U0001F600e";
-        var primary = LiberationFonts.SansRegular;
 
         // Act: split the text
-        var runs = DemaConsulting.Fonts.GlyphFallback.SplitRuns(primary, text, FontChain.Standard);
+        var runs = DemaConsulting.Fonts.GlyphFallback.SplitRuns(LiberationFonts.SansRegular, text, FontChain.Standard);
 
-        // Assert: the runs are contiguous, cover the whole text, and each one has the face that CanvasNet resolves
+        // Assert: the runs are contiguous, not empty, and cover the whole text
         var next = 0;
         foreach (var run in runs)
         {
@@ -593,10 +672,26 @@ public class FontsPackageTests
         }
 
         Assert.Equal(text.Length, next);
+        Assert.Equal(["ab", "\u221D", "cd"], runs.Take(3).Select(run => text.Substring(run.Start, run.Length)));
+    }
+
+    /// <summary>
+    ///     Proves that each run has the face that the resolution of its characters gives.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_SplitRuns_MixedText_RunsHaveResolvedFaces()
+    {
+        // Arrange: a text with a Latin part, a math operator, and an emoji
+        const string text = "ab\u221Dcd\U0001F600e";
+        var primary = LiberationFonts.SansRegular;
+
+        // Act: split the text
+        var runs = DemaConsulting.Fonts.GlyphFallback.SplitRuns(primary, text, FontChain.Standard);
+
+        // Assert: each run has the face that CanvasNet resolves for its characters
         Assert.Equal(
             [LiberationFonts.SansRegular, NotoMathFonts.Math, LiberationFonts.SansRegular],
             runs.Take(3).Select(run => run.Face));
-        Assert.Equal(["ab", "\u221D", "cd"], runs.Take(3).Select(run => text.Substring(run.Start, run.Length)));
         Assert.All(runs, run => Assert.True(run.IsCovered));
         var emojiRun = Assert.Single(runs, run => run.Face.Equals(NotoEmojiFonts.Regular));
         Assert.Equal("\U0001F600", text.Substring(emojiRun.Start, emojiRun.Length));
@@ -609,39 +704,87 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that a combining mark and a joiner stay with the run of the character before them.
+    ///     Proves that a surrogate pair is never cut apart by a run boundary.
     /// </summary>
     [Fact]
-    public void FontsPackage_SplitRuns_CombiningMarkAndJoiner_StayWithPreviousRun()
+    public void FontsPackage_SplitRuns_SurrogatePairEmoji_StaysInOneRun()
     {
-        // Arrange: a math operator followed by a combining enclosing key cap (U+20E3) and a zero width joiner
-        const string text = "a\u221D\u20E3\u200Db";
+        // Arrange: an emoji (a surrogate pair) between two Latin letters
+        const string text = "a\U0001F600b";
 
         // Act: split the text
         var runs = DemaConsulting.Fonts.GlyphFallback.SplitRuns(LiberationFonts.SansRegular, text, FontChain.Standard);
 
-        // Assert: the operator run holds the mark and the joiner, and the text ends in the primary face again
+        // Assert: both UTF-16 units of the emoji are in one run of the emoji face
         Assert.Equal(3, runs.Count);
-        Assert.Equal("\u221D\u20E3\u200D", text.Substring(runs[1].Start, runs[1].Length));
+        Assert.Equal("\U0001F600", text.Substring(runs[1].Start, runs[1].Length));
+        Assert.Equal(NotoEmojiFonts.Regular, runs[1].Face);
+    }
+
+    /// <summary>
+    ///     Proves that a combining mark stays with the run of the character before it.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_SplitRuns_CombiningMark_StaysWithPreviousRun()
+    {
+        // Arrange: a math operator followed by a combining enclosing key cap (U+20E3)
+        const string text = "a\u221D\u20E3b";
+
+        // Act: split the text
+        var runs = DemaConsulting.Fonts.GlyphFallback.SplitRuns(LiberationFonts.SansRegular, text, FontChain.Standard);
+
+        // Assert: the operator run holds the mark, and the text ends in the primary face again
+        Assert.Equal(3, runs.Count);
+        Assert.Equal("\u221D\u20E3", text.Substring(runs[1].Start, runs[1].Length));
         Assert.Equal(LiberationFonts.SansRegular, runs[2].Face);
         Assert.Equal(text.Length, runs.Sum(run => run.Length));
     }
 
     /// <summary>
-    ///     Proves that an empty text has no runs and white space the primary face maps stays in the primary run.
+    ///     Proves that a joiner stays with the run of the character before it.
     /// </summary>
     [Fact]
-    public void FontsPackage_SplitRuns_EmptyTextAndWhiteSpace_FollowThePrimaryFace()
+    public void FontsPackage_SplitRuns_Joiner_StaysWithPreviousRun()
+    {
+        // Arrange: a math operator followed by a zero width joiner
+        const string text = "a\u221D\u200Db";
+
+        // Act: split the text
+        var runs = DemaConsulting.Fonts.GlyphFallback.SplitRuns(LiberationFonts.SansRegular, text, FontChain.Standard);
+
+        // Assert: the operator run holds the joiner, and the text ends in the primary face again
+        Assert.Equal(3, runs.Count);
+        Assert.Equal("\u221D\u200D", text.Substring(runs[1].Start, runs[1].Length));
+        Assert.Equal(LiberationFonts.SansRegular, runs[2].Face);
+        Assert.Equal(text.Length, runs.Sum(run => run.Length));
+    }
+
+    /// <summary>
+    ///     Proves that an empty text has no runs.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_SplitRuns_EmptyText_GivesNoRuns()
+    {
+        // Act: split an empty text
+        var none = DemaConsulting.Fonts.GlyphFallback.SplitRuns(LiberationFonts.SansRegular, string.Empty, FontChain.Standard);
+
+        // Assert: no runs
+        Assert.Empty(none);
+    }
+
+    /// <summary>
+    ///     Proves that white space the primary face maps stays in a run of the primary face.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_SplitRuns_WhiteSpace_FollowsThePrimaryFace()
     {
         // Arrange: a text whose space sits between two fallback characters
         const string text = "\u221D \u221D";
 
-        // Act: split an empty text and the text
-        var none = DemaConsulting.Fonts.GlyphFallback.SplitRuns(LiberationFonts.SansRegular, string.Empty, FontChain.Standard);
+        // Act: split the text
         var runs = DemaConsulting.Fonts.GlyphFallback.SplitRuns(LiberationFonts.SansRegular, text, FontChain.Standard);
 
-        // Assert: no runs for the empty text; the space is a run of the primary face between two math runs
-        Assert.Empty(none);
+        // Assert: the space is a run of the primary face between two math runs
         Assert.Equal(3, runs.Count);
         Assert.Equal(NotoMathFonts.Math, runs[0].Face);
         Assert.Equal(LiberationFonts.SansRegular, runs[1].Face);
@@ -650,14 +793,13 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that FindMissing lists the characters no face covers and not the invisible ones, and that
-    ///     CanvasNet's own check agrees.
+    ///     Proves that FindMissing lists a character that no face covers, and that CanvasNet's own check agrees.
     /// </summary>
     [Fact]
-    public void FontsPackage_FindMissing_TextWithUncoveredCharacter_ListsOnlyUncoveredVisibleCharacters()
+    public void FontsPackage_FindMissing_UncoveredCharacter_IsListed()
     {
-        // Arrange: a text with a covered fallback character, an invisible character and an uncovered one
-        var text = "a\u221D\u200D\U0010FFFD b";
+        // Arrange: a text with a covered fallback character and an uncovered one
+        var text = "a\u221D\U0010FFFD b";
 
         // Act: find the missing characters through the package and through CanvasNet
         var missing = DemaConsulting.Fonts.GlyphFallback.FindMissing(LiberationFonts.SansRegular, text, FontChain.Standard);
@@ -666,6 +808,24 @@ public class FontsPackageTests
         // Assert: only the uncovered character is listed, by both
         Assert.Equal([UncoveredCodePoint], missing);
         Assert.Equal(missing, canvasNetMissing);
+    }
+
+    /// <summary>
+    ///     Proves that FindMissing never lists a character without a visible glyph.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_FindMissing_InvisibleCharacter_IsNotListed()
+    {
+        // Arrange: a text with invisible characters and a covered fallback character
+        var text = "a\u221D\u200D\uFE0F\u202E b";
+
+        // Act: find the missing characters through the package and through CanvasNet
+        var missing = DemaConsulting.Fonts.GlyphFallback.FindMissing(LiberationFonts.SansRegular, text, FontChain.Standard);
+        var canvasNetMissing = FontChain.FindMissing(TrueTypeFont.Load(LiberationFonts.SansRegular), text);
+
+        // Assert: nothing is listed, by both
+        Assert.Empty(missing);
+        Assert.Empty(canvasNetMissing);
     }
 
     /// <summary>
@@ -712,16 +872,14 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that equal faces are equal and share one parsed font, and that a restyled face is another face.
+    ///     Proves that equal faces are equal, have equal hash codes, and share one parsed font.
     /// </summary>
     [Fact]
     public void FontsPackage_FontFace_EqualFaces_AreEqualAndShareParsedFont()
     {
-        // Arrange: the same face reached by two routes, and a face with a changed style and a changed family
+        // Arrange: the same face reached by two routes
         var direct = LiberationFonts.SansBold;
         var found = LiberationFonts.Collection.Find("liberation sans", true, false);
-        var restyled = LiberationFonts.SansBold.WithStyle(false, false);
-        var renamed = LiberationFonts.SansBold.WithFamily("Brand");
 
         // Act and assert: equality and hash agree for the equal faces, and the parsed font is the same instance
         Assert.NotNull(found);
@@ -729,8 +887,20 @@ public class FontsPackageTests
         Assert.True(direct.Equals((object)found));
         Assert.Equal(direct.GetHashCode(), found.GetHashCode());
         Assert.Same(TrueTypeFont.Load(direct), TrueTypeFont.Load(found));
+    }
 
-        // Assert: the restyled and the renamed face differ, as do faces of different data
+    /// <summary>
+    ///     Proves that a face with another family, style, or data is another face.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_FontFace_DifferentFaces_AreNotEqual()
+    {
+        // Arrange: a face with a changed style and a changed family
+        var direct = LiberationFonts.SansBold;
+        var restyled = LiberationFonts.SansBold.WithStyle(false, false);
+        var renamed = LiberationFonts.SansBold.WithFamily("Brand");
+
+        // Act and assert: the restyled and the renamed face differ, as do faces of different data
         Assert.NotEqual(direct, restyled);
         Assert.NotEqual(direct, renamed);
         Assert.NotEqual(LiberationFonts.SansBold, LiberationFonts.SansRegular);
@@ -763,58 +933,110 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that the face index of an embedded face is zero and that its data has a length and a checksum.
+    ///     Proves that the face index of an embedded face is zero and that its length agrees with its data.
     /// </summary>
     [Fact]
-    public void FontsPackage_FaceData_EmbeddedFace_HasFaceIndexLengthAndChecksum()
+    public void FontsPackage_FaceData_EmbeddedFace_HasFaceIndexAndLength()
     {
         // Arrange: a face of a data package
         var face = NotoMathFonts.Math;
 
-        // Act: read the identity and the data
+        // Act: read the data
         var bytes = face.ReadAllBytes();
 
-        // Assert: face index 0, a length that agrees with the bytes read, and a checksum
+        // Assert: face index 0 and a length that agrees with the bytes read
         Assert.Equal(0, face.FaceIndex);
         Assert.Equal(face.Length, bytes.Length);
-        Assert.Equal(64, face.Sha256.Length);
+    }
+
+    /// <summary>
+    ///     Proves that an embedded face reports the file name of its font.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_FaceData_EmbeddedFace_HasFileName()
+    {
+        // Arrange and act: a face of a data package
+        var face = NotoMathFonts.Math;
+
+        // Assert: the file name of the font
         Assert.Equal("NotoSansMath-Regular.ttf", face.FileName);
     }
 
     /// <summary>
-    ///     Proves that each of the five font collections exposes the SIL Open Font License text and a provenance.
+    ///     Proves that an embedded face reports a checksum of its data.
     /// </summary>
     [Fact]
-    public void FontsPackage_Collection_EachOfFivePackages_ExposesLicenseTextAndProvenance()
+    public void FontsPackage_FaceData_EmbeddedFace_HasChecksum()
+    {
+        // Arrange and act: a face of a data package
+        var face = NotoMathFonts.Math;
+
+        // Assert: a 64-character checksum
+        Assert.Equal(64, face.Sha256.Length);
+    }
+
+    /// <summary>
+    ///     Proves that each of the five font collections exposes the SIL Open Font License text.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_Collection_EachOfFivePackages_ExposesLicenseText()
     {
         // Arrange: the collections of the five data packages
         var collections = Collections();
 
-        // Act and assert: every collection has the license of the fonts and a provenance document
+        // Act and assert: every collection has the license of the fonts and faces
         Assert.Equal(5, collections.Length);
         foreach (var collection in collections)
         {
             Assert.Contains("SIL OPEN FONT LICENSE", collection.LicenseText, StringComparison.OrdinalIgnoreCase);
-            Assert.False(string.IsNullOrWhiteSpace(collection.Provenance), collection.Name);
             Assert.NotEmpty(collection.Faces);
         }
     }
 
     /// <summary>
-    ///     Proves that every Liberation and Noto face reports an SPDX identifier of the SIL Open Font License.
+    ///     Proves that each of the five font collections exposes a provenance document.
     /// </summary>
     [Fact]
-    public void FontsPackage_License_EveryChainFace_ReportsOpenFontLicenseSpdxIdentifier()
+    public void FontsPackage_Collection_EachOfFivePackages_ExposesProvenance()
     {
-        // Arrange and act: the faces of the standard chain
-        var faces = FontChain.Standard.Faces;
+        // Arrange: the collections of the five data packages
+        var collections = Collections();
 
-        // Assert: Liberation faces report OFL-1.1-RFN, the Noto faces OFL-1.1-no-RFN
-        Assert.Equal(17, faces.Count);
-        foreach (var face in faces)
+        // Act and assert: every collection has a provenance document
+        Assert.Equal(5, collections.Length);
+        foreach (var collection in collections)
         {
-            var expected = face.Family.StartsWith("Liberation", StringComparison.Ordinal) ? "OFL-1.1-RFN" : "OFL-1.1-no-RFN";
-            Assert.Equal(expected, face.License);
+            Assert.False(string.IsNullOrWhiteSpace(collection.Provenance), collection.Name);
         }
+    }
+
+    /// <summary>
+    ///     Proves that every Liberation face reports the SPDX identifier of the SIL Open Font License with a Reserved
+    ///     Font Name.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_License_EveryLiberationFace_ReportsOpenFontLicenseWithReservedFontName()
+    {
+        // Arrange and act: the Liberation faces of the standard chain
+        var faces = FontChain.Standard.Faces.Where(face => face.Family.StartsWith("Liberation", StringComparison.Ordinal)).ToArray();
+
+        // Assert: all twelve report OFL-1.1-RFN
+        Assert.Equal(12, faces.Length);
+        Assert.All(faces, face => Assert.Equal("OFL-1.1-RFN", face.License));
+    }
+
+    /// <summary>
+    ///     Proves that every Noto face reports the SPDX identifier of the SIL Open Font License without a Reserved
+    ///     Font Name.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_License_EveryNotoFace_ReportsOpenFontLicenseWithoutReservedFontName()
+    {
+        // Arrange and act: the Noto faces of the standard chain
+        var faces = FontChain.Standard.Faces.Where(face => !face.Family.StartsWith("Liberation", StringComparison.Ordinal)).ToArray();
+
+        // Assert: all five report OFL-1.1-no-RFN
+        Assert.Equal(5, faces.Length);
+        Assert.All(faces, face => Assert.Equal("OFL-1.1-no-RFN", face.License));
     }
 }

@@ -1820,14 +1820,14 @@ sections:
 
       - id: CanvasNet-Lib-FontsFaceLoading
         title: >-
-          The library shall load the parsed font of a font face of DemaConsulting.Fonts through a
-          bounded, shared cache, so a caller always obtains a usable font (the always-available
-          Liberation fonts need no installed font) without the library ever holding more parsed
-          fonts than a fixed bound.
+          The library shall load the same usable font for equal font faces of DemaConsulting.Fonts,
+          so a caller always obtains a usable font (the always-available Liberation fonts need no
+          installed font), without the library ever holding more parsed fonts than a fixed bound
+          however many distinct faces are requested.
         tags: [system]
         justification: |
           The library embeds no font; its fonts come from the DemaConsulting.Fonts packages. A
-          caller needs the parsed font of a face deterministically, even in an environment with no
+          caller needs the usable font of a face deterministically, even in an environment with no
           installed fonts, and the library renders untrusted documents that can name many fonts, so
           the number of fonts it keeps must be bounded.
         children:
@@ -1838,11 +1838,10 @@ sections:
       - id: CanvasNet-Lib-FontsFontResolution
         title: >-
           The library shall resolve a CSS font-family list, a bold flag and an italic flag to a
-          loaded font without failing, through the font resolver of DemaConsulting.Fonts over the
-          standard chain: generic family keywords map to the Liberation fonts, other families are
-          looked up in the chain, and optionally in caller-supplied font directories and the
-          installed fonts, and the reason is reported when the Liberation Sans was used because no
-          listed family could be met.
+          loaded font without failing: generic family keywords map to the Liberation fonts, other
+          families are looked up among the fonts of the standard fallback sequence, and optionally
+          in caller-supplied font directories and the installed fonts, and the reason is reported
+          when the Liberation Sans was used because no listed family could be met.
         tags: [system]
         justification: |
           Callers drawing text from a CSS-style font specification need one deterministic,
@@ -1856,9 +1855,10 @@ sections:
       - id: CanvasNet-Lib-FontsGlyphFallback
         title: >-
           The library shall draw, measure, and convert to an outline a character that the chosen
-          font has no glyph for with a glyph from the standard font chain (the Noto fonts for
-          mathematical signs, symbols, and emoji), the same way in every operation and on every
-          machine, and shall let a caller list the characters that no font of the chain covers.
+          font has no glyph for with a glyph from a font that has it (the Noto fonts for
+          mathematical signs, symbols, and emoji), deterministically, in the same order on every
+          machine and the same way in every operation, and shall let a caller list the characters
+          that no font covers.
         tags: [system]
         justification: |
           Text with mathematical signs, arrows, symbols, or emoji must not turn into unexplained

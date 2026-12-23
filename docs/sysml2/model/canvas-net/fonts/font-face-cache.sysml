@@ -12,4 +12,7 @@ package CanvasNet_FontFaceCache {
             requirementFiles = ("docs/reqstream/canvas-net/fonts/font-face-cache.yaml");
         }
     }
+
+    // Reads the identity and the data of each face (FontFace equality, Open, FaceIndex) from the Fonts Shared Package
+    dependency FontFaceCache to SharedPackages::Fonts;
 }
