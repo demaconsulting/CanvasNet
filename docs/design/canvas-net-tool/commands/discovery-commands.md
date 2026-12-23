@@ -24,10 +24,10 @@ those that `SourceLoader.ExtensionKinds` maps to the kind (the `vega-lite` row l
 the two-part suffix `SourceLoader.VegaLiteJsonSuffix`, which is checked on the file name and cannot be an extension; the
 `mermaid` row, of the kind `diagram`, lists `.mmd` and `.mermaid`, is a vector format, is not multi-page, and has the
 help topic `mermaid`; the `plantuml` row, of the kind `diagram`, lists `.puml`, `.plantuml`, and `.pu`, is a vector
-format, is not multi-page, and has the help topic `plantuml`; the `mathml` row, of the kind `equation`, lists `.mml`, is
-a vector format, is not multi-page, and has the help topic `mathml`); a test keeps the table consistent with the
-enumeration and the loader, so a listed format is one the code knows, and a further test probes a file of every listed
-kind to prove that the loader reads it.
+format, is not multi-page, and has the help topic `plantuml`; the `mathml` row, of the kind `equation`, lists `.mml` and
+`.tex`, is a vector format, is not multi-page, and has the help topic `mathml`); a test keeps the table consistent with
+the enumeration and the loader, so a listed format is one the code knows, and a further test probes a file of every
+listed kind to prove that the loader reads it.
 
 **OutputFormats** (`IReadOnlyList<OutputFormatInfo>`): `png`, `jpeg`, `bmp`, `tiff`, `svg`. A row has `Name` (also the
 value of the `--format` option), `Extensions`, `Alpha` (keeps transparency), and `Lossy` (takes a quality setting). The

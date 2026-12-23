@@ -993,7 +993,8 @@ sections:
           a limit of the library with budget-exceeded, and `--theme` or `--positions` on an equation with usage-error,
           as expected failures; and shall draw `.mml` pictures and `mathml` code blocks of a Pandoc document at the
           size of the text around them. The self-validation includes the MathML self-test (see the validate
-          requirement).
+          requirement). An equation written in TeX math (a `.tex` file) is read, drawn, described, and reported the same
+          way, as a block equation unless its delimiters or the fragment say inline.
         tags: [system]
         justification: |
           Engineering documents hold equations; drawing MathML, the W3C standard that browsers draw, the same on every
@@ -1007,6 +1008,10 @@ sections:
           - CanvasNetViewer-Imaging-SourceLoader-MathMlErrors
           - CanvasNetTool-Commands-DiscoveryCommands-MathMl
           - CanvasNetTool-Commands-RenderCommand-MathMl
+          - CanvasNetViewer-Imaging-SourceLoader-TexDetection
+          - CanvasNetViewer-Imaging-SourceLoader-TexRender
+          - CanvasNetViewer-Imaging-SourceLoader-TexErrors
+          - CanvasNetTool-Commands-RenderCommand-Tex
           - CanvasNetViewer-Help-CanvasNetHelp-MathMl
           - CanvasNetTool-PandocFilter-PictureAttributes-MathMl
           - CanvasNetTool-PandocFilter-PandocFilterEngine-MathMlBlocks

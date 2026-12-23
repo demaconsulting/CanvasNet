@@ -38,7 +38,7 @@ public partial class DiscoveryCommandsTests
         + "{\"format\":\"vega-lite\",\"kind\":\"chart\",\"extensions\":[\".vl.json\",\".vl\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"vega-lite\"},"
         + "{\"format\":\"mermaid\",\"kind\":\"diagram\",\"extensions\":[\".mmd\",\".mermaid\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"mermaid\"},"
         + "{\"format\":\"plantuml\",\"kind\":\"diagram\",\"extensions\":[\".puml\",\".plantuml\",\".pu\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"plantuml\"},"
-        + "{\"format\":\"mathml\",\"kind\":\"equation\",\"extensions\":[\".mml\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"mathml\"}],"
+        + "{\"format\":\"mathml\",\"kind\":\"equation\",\"extensions\":[\".mml\",\".tex\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"mathml\"}],"
         + "\"outputs\":["
         + "{\"format\":\"png\",\"extensions\":[\".png\"],\"alpha\":true,\"lossy\":false},"
         + "{\"format\":\"jpeg\",\"extensions\":[\".jpg\",\".jpeg\"],\"alpha\":false,\"lossy\":true},"

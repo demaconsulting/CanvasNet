@@ -64,16 +64,18 @@ packet diagram, or git graph at the size Mermaid lays it out at, with the bundle
 unless the text sets one; a diagram type that is not drawn (journey, timeline, and so on) is an empty picture with the
 note `mermaid-diagram-unsupported`, and `canvasnet help mermaid` says what is supported; an example draws
 `flow.mmd --theme dark --scale 2`), how a PlantUML sequence, activity, class, object, state, use case, component, or
-deployment diagram is drawn (at
-the size PlantUML lays it out at, with its default look and the bundled fonts, its `!include` files read relative to
-the file that names them; a type that is not drawn is an empty picture with the note `plantuml-diagram-unsupported`,
-`--theme` and `--positions` do not apply, and `canvasnet help plantuml` says what is supported; an example draws
-`seq.puml --scale 2`), how a MathML equation (`.mml`, MathML Core) is drawn (at its natural size at a 16 pixel font
-size, laid out again at `--scale` so that it stays sharp, or drawn into the box `--width` and `--height` ask for,
-over white, with the bundled math font; `eq.mml#display=inline` lays it out inline; `--theme` and `--positions` do
-not apply, and `canvasnet help mathml` says what is supported; an example draws `quadratic.mml --scale 3`), and how
-`--positions <selector>` (a diagram or a chart, with `--json`, repeatable) reports the
-box and attach pixel of the features it matches in the written image, with an example
+deployment diagram is drawn (at the size PlantUML lays it out at, with its default look and the bundled fonts, its
+`!include` files read relative to the file that names them; a type that is not drawn is an empty picture with the note
+`plantuml-diagram-unsupported`, `--theme` and `--positions` do not apply, and `canvasnet help plantuml` says what is
+supported; an example draws `seq.puml --scale 2`), how a MathML equation (`.mml`, MathML Core) is drawn (at its natural
+size at a 16 pixel font size, laid out again at `--scale` so that it stays sharp, or drawn into the box `--width` and
+`--height` ask for, over white, with the bundled math font; `eq.mml#display=inline` lays it out inline; `--theme` and
+`--positions` do not apply, and `canvasnet help mathml` says what is supported; an example draws
+`quadratic.mml --scale 3`), how an equation written in TeX math (`.tex`) is drawn (like a MathML equation: it is a
+display equation unless its `$` or `\(` delimiters or the `eq.tex#display=inline` fragment say inline, and
+`canvasnet help mathml/tex` says what is supported; an example draws `euler.tex --scale 3`), and how
+`--positions <selector>` (a diagram or a chart, with `--json`, repeatable) reports the box and attach pixel of the
+features it matches in the written image, with an example
 `flow.mmd --positions node:send --positions edge -o flow.png --json`. A verb has no alias, and its usage text is
 `canvasnet {verb} <input> {operand} -o <output> [options]` with the description of its operand, a statement that it
 takes every option of `render`, and its examples.

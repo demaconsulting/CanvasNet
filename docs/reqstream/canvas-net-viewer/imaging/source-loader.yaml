@@ -827,6 +827,56 @@ sections:
           - SourceLoader_Load_MathMlTruncatedOrDamaged_IsExpectedErrorOrLoads
           - SourceLoader_Load_GarbageWithKnownExtension_ThrowsCorruptInput
 
+      - id: CanvasNetViewer-Imaging-SourceLoader-TexDetection
+        title: >-
+          The SourceLoader class shall recognize an equation written in TeX math by the file name extension .tex (in
+          any case) as the equation kind of MathML, never take such a file for an SVG drawing whatever its text
+          mentions, and never name a TeX equation as the kind of an image link, because no image source draws one.
+        justification: |
+          TeX math is text without a signature, and a .tex file is also what a whole LaTeX document is called, so only
+          the name can say it is an equation. A link to such a file would be taken for a picture that no resolver
+          draws, so the loader and the flattener must agree that a link never names it.
+        tests:
+          - SourceLoader_Detect_TexExtension_ReturnsMathMl
+          - SourceLoader_KindOfFile_TexEquation_IsNotALinkKind
+
+      - id: CanvasNetViewer-Imaging-SourceLoader-TexRender
+        title: >-
+          The SourceLoader class shall probe, draw, and write as SVG an equation written in TeX math like a MathML
+          equation (the same natural size, display, scale, box, background, notes, and strict mode, the probe
+          reporting the TeX text as an annotation of the encoding application/x-tex), reading the text through the TeX
+          front end of the equation library; shall take one pair of delimiters ($...$ and \(...\) inline, $$...$$ and
+          \[...\] block) off the whole text without moving any position, take a file without delimiters for a block
+          equation, and let the display fragment of the input replace the display mode of either.
+        justification: |
+          A TeX equation is the most common way to write math, and a script that has one should draw it with the one
+          command that draws every other equation, with the display the author wrote it for, and the same SVG and
+          size rules. Replacing the delimiters by spaces keeps every error at its place in the file.
+        tests:
+          - SourceLoader_Probe_TexEquation_ReportsEquationFacts
+          - SourceLoader_Probe_TexDelimiters_SetTheDisplay
+          - SourceLoader_StripMathDelimiters_KeepsEveryPosition
+          - SourceLoader_Load_TexDisplayFragment_OverridesTheDisplay
+          - SourceLoader_Load_TexEquation_DrawsAtTheNaturalSizeOverWhite
+          - ImageRenderer_Execute_TexToSvg_WritesTheEquationAtThePictureSize
+          - SourceLoader_Load_TexGalleryExamples_RenderStrictWithoutDiagnostics
+
+      - id: CanvasNetViewer-Imaging-SourceLoader-TexErrors
+        title: >-
+          The SourceLoader class shall report malformed TeX math as a mathml-error that names the file and keeps the
+          code mathml-tex-syntax-error, the hint, and the line and column in the TeX file, report a command or an
+          environment that is not supported as the unsupported note of its feature with its position (an
+          unsupported-feature error in strict mode), report a TeX text longer than the text limit as corrupt-input, and
+          report a structural limit of the library as budget-exceeded.
+        justification: |
+          TeX written by hand or by a model fails in many ways; every failure must be a concise, located, coded error
+          that a script can branch on, and a command the library does not draw must never disappear from the picture
+          without a trace.
+        tests:
+          - SourceLoader_Probe_TexSyntaxError_IsMathMlErrorLocatedInTheFile
+          - SourceLoader_Load_TexUnsupportedCommand_IsNoteOrStrictError
+          - SourceLoader_Probe_TexLimits_AreCorruptInputAndBudgetExceeded
+
       - id: CanvasNetViewer-Imaging-SourceLoader-Sizing
         title: >-
           The SourceLoader class shall derive the target size from the natural size and the scale,

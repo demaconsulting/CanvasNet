@@ -7,7 +7,8 @@
 OpenSCAD models), `SourceLoaderVegaLiteTests.cs` (the Vega-Lite charts), and `SourceLoaderMermaidTests.cs` and
 `SourceLoaderMermaidImageTests.cs` (the Mermaid diagrams and the pictures of their nodes),
 `SourceLoaderPlantUmlTests.cs`
-(the PlantUML diagrams), `SourceLoaderMathMlTests.cs` (the MathML equations), and
+(the PlantUML diagrams), `SourceLoaderMathMlTests.cs` (the MathML equations), `SourceLoaderTexTests.cs` (the TeX math
+equations), and
 `SourceLoaderPositionTests.cs` (the feature positions of diagrams and charts); the reading and the
 application of the EXIF orientation are core operations (`JpegCodec.ReadExifOrientation` and
 `Surface.ApplyExifOrientation`) verified in the core
@@ -556,6 +557,53 @@ the location and without a hint.
 **SourceLoader_Load_MathMlTruncatedOrDamaged_IsExpectedErrorOrLoads**: every prefix of `quadratic.mml`, the empty one
 included, either loads or is a located `mathml-error`, never another exception; 200 bytes of garbage named `.mml` are
 a `mathml-error`, and the whole text loads.
+
+**SourceLoader_Detect_TexExtension_ReturnsMathMl**: an equation whose text holds an SVG element, named `eq.tex` and
+`Eq.TEX`, is a MathML equation, so is SVG content with the extension `.tex`, and the extension table maps `.tex` to the
+kind.
+
+**SourceLoader_KindOfFile_TexEquation_IsNotALinkKind**: the kind of a link to `eq.tex` or `Eq.TEX`, also with a
+fragment, is unknown, while a link to `eq.mml` still names the equation kind.
+
+**SourceLoader_Probe_TexEquation_ReportsEquationFacts**: a quadratic formula in a `.tex` file without delimiters is
+probed as the `MathMl` kind with one page, four channels, and transparency, at exactly the size `MathMlDocument.Measure`
+gives for the same text in block display, with the display `block`, the baseline, more than ten elements, and the
+annotation encoding `application/x-tex`.
+
+**SourceLoader_Probe_TexDelimiters_SetTheDisplay**: the text `x^2` without delimiters, between `$`, `\(`, `$$`, and
+`\[`, and with white space and line breaks around the delimiters is probed with the display `block`, `inline`, `inline`,
+`block`, `block`, `inline`, and `block`; the size is that of the text without delimiters in the same display and the
+number of elements is the same.
+
+**SourceLoader_StripMathDelimiters_KeepsEveryPosition**: the four delimiter pairs are replaced by spaces and the length
+of the text and every position stay; a closing `$` that a backslash escapes, a lone `$`, an empty text, and a text
+without delimiters stay as written and are block equations.
+
+**SourceLoader_Load_TexDisplayFragment_OverridesTheDisplay**: a summation with limits in a `.tex` file is block, the
+`display=inline` fragment probes and draws it inline and lower than the block picture, the inline picture has the size
+of the probe, and the render operation names the display.
+
+**SourceLoader_Load_TexEquation_DrawsAtTheNaturalSizeOverWhite**: the Gaussian integral between `$$` loaded in strict
+mode is a vector picture of the probed size, white in the corner, with ink and without a note, and a scale of 2 lays it
+out again at about twice the size.
+
+**ImageRenderer_Execute_TexToSvg_WritesTheEquationAtThePictureSize**: a fraction in a `.tex` file written to a `.svg`
+output is one page of the SVG format at the probed size, without a note, well-formed SVG with text and a rectangle for
+the bar.
+
+**SourceLoader_Load_TexGalleryExamples_RenderStrictWithoutDiagnostics**: every `tex-*.tex` file of the user guide
+gallery (at least five) loads in strict mode without a diagnostic and with ink.
+
+**SourceLoader_Probe_TexSyntaxError_IsMathMlErrorLocatedInTheFile**: a fraction that is not closed, on line 2 of a file
+between `$$` signs, is a `mathml-error` with the detail code `mathml-tex-syntax-error`, the file name in the message, a
+hint, and the location at line 2 (the delimiters kept their places).
+
+**SourceLoader_Load_TexUnsupportedCommand_IsNoteOrStrictError**: `\color` in a row is drawn with one unsupported note
+named `mathml-tex-command-unsupported` at line 1, and in strict mode is `unsupported-feature`.
+
+**SourceLoader_Probe_TexLimits_AreCorruptInputAndBudgetExceeded**: a TeX text one character longer than the default text
+limit is `corrupt-input` naming the file and `MaxTextSize`, and a text of 2,000 nested groups is `budget-exceeded`
+naming `mathml-limit-exceeded`.
 
 **SourceLoader_Probe_Pdf_ListsPagesWithSizeAndRotation**, **SourceLoader_Probe_Pptx_ListsSlidesWithPresentationSize**,
 and **SourceLoader_Probe_Vsdx_ListsPagesWithNamesAndSizes**: the PDF lists 144x96 and (rotated) 96x144 points with the

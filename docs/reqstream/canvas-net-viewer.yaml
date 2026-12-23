@@ -110,12 +110,14 @@ sections:
       - id: CanvasNetViewer-MathMlEquations
         title: >-
           The library shall render a MathML Core equation (a .mml file) directly, at its natural size at the default
-          font size of 16 pixels and with the math font of DemaConsulting.Fonts, over white unless another background
-          is given, and as a transparent picture of an SVG document, a Mermaid node, or a Vega-Lite image mark, where
-          the display fragment of a link or an input (eq.mml#display=inline) chooses the display mode and any value but
+          font size of 16 pixels and with the math font of DemaConsulting.Fonts, over white unless another background is
+          given, and as a transparent picture of an SVG document, a Mermaid node, or a Vega-Lite image mark, where the
+          display fragment of a link or an input (eq.mml#display=inline) chooses the display mode and any value but
           block or inline refuses the link with image-fragment-invalid; shall report what an equation declares (its
           display mode, number of elements, text alternative, annotation encodings, and baseline) without drawing it;
-          and shall report an equation that is not valid as the error mathml-error with its location and library code.
+          and shall report an equation that is not valid as the error mathml-error with its location and library code;
+          and shall render an equation written in TeX math (a .tex file) the same way, as a block equation unless its
+          delimiters or the display fragment say inline.
         tags: [system]
         justification: |
           Engineering documents are full of equations; an application that already shows SVG documents, models,
@@ -126,6 +128,9 @@ sections:
           - CanvasNetViewer-Imaging-SourceLoader-MathMlProbe
           - CanvasNetViewer-Imaging-SourceLoader-MathMlRender
           - CanvasNetViewer-Imaging-SourceLoader-MathMlErrors
+          - CanvasNetViewer-Imaging-SourceLoader-TexDetection
+          - CanvasNetViewer-Imaging-SourceLoader-TexRender
+          - CanvasNetViewer-Imaging-SourceLoader-TexErrors
           - CanvasNetViewer-Imaging-EquationImages
         tests:
           - CanvasNetViewer_SystemIntegration_MathMlEquation_RendersDirectlyAndEmbeddedInSvgMermaidAndVegaLite
