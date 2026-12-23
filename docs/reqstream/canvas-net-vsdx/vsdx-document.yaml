@@ -992,8 +992,8 @@ sections:
               - GlyphFallback_DefaultResolver_ReturnsCoveringFontOrNull
               - VsdxDocument_ResolveGlyphFallbackFont_CodePointOnlyInstalledFontsCover_SweepsInstalledFonts
               - VsdxDocument_ResolveGlyphFallbackFont_CodePointNoFontCovers_ReturnsNullAndCachesTheNegativeResult
-              - VsdxDocument_ResolveTextFont_InstalledFamily_UsesTheInstalledFace              -
-                GlyphFallback_DefaultResolver_MathSignIsAlwaysCoveredByTheBundledChain
+              - VsdxDocument_ResolveTextFont_InstalledFamily_UsesTheInstalledFace
+              - GlyphFallback_DefaultResolver_MathSignIsAlwaysCoveredByTheBundledChain
               - GlyphFallback_IgnorableCharacter_HasNoGlyphAndNoAdvance
               - GlyphFallback_IgnorableCharacter_IsNotReportedMissingAndDoesNotConsultFallback
 
