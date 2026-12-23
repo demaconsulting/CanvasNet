@@ -118,8 +118,8 @@ nesting) and every method's full parameter and exception detail.
   for a best-effort fill-pattern resolution; this was never implemented, and no such type is
   referenced anywhere in this package's source — every non-solid `FillPattern` value degrades to
   solid fill instead (see Design Constraints below).
-- The `Fonts` subsystem's `TrueTypeFont`/`FontChain` (a `DemaConsulting.Fonts` `FontResolver` over the standard chain,
-  resolving a `Section N="Character"` row's `Font` name hint and extracting glyph outlines for shape text)
+- The `Fonts` subsystem's `TrueTypeFont`/`FontChain` (the installed-font match of DemaConsulting.Fonts and the standard
+  chain, resolving a `Section N="Character"` row's `Font` name hint and extracting glyph outlines for shape text)
 - The `Packaging` subsystem's `OpcPackage`/`OpcFormatException` (the OPC package layer: bounded
   open, content types, relationship resolution, hardened XML part loading) and the `Rendering`
   subsystem's `WordWrap` (the line packer behind text layout)

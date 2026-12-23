@@ -260,6 +260,7 @@ sections:
               - CanvasNet-Fonts-FontChain-LoadDefault
               - CanvasNet-Fonts-FontChain-LoadResolved
               - CanvasNet-Fonts-FontChain-CreateResolver
+              - CanvasNet-Fonts-FontChain-InstalledFonts
             tests:
               - CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsChainFontsAndFailureReason
 

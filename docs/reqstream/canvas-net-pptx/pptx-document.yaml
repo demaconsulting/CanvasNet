@@ -1126,8 +1126,9 @@ sections:
               via the core PathFiller (mirroring the PDF renderer's own glyph-painting pattern),
               skipping a glyph whose outline has no subpaths (for example a whitespace glyph)
               entirely rather than painting an empty fill, and shall resolve a DrawingML typeface
-              name hint to a concrete TrueTypeFont via a DemaConsulting.Fonts FontResolver over the
-              standard chain of the core FontChain (always asking for the sans-serif design,
+              name hint to a concrete TrueTypeFont by matching it against the installed fonts
+              (the best-matching installed face of DemaConsulting.Fonts, loaded through the core
+              FontChain; always asking for the sans-serif design,
               since DrawingML never signals serif or fixed-pitch classification),
               falling back to the Liberation Sans face when no installed font matches. Independently of a
               run's own primary font resolution, each non-whitespace character shall additionally
@@ -1170,6 +1171,7 @@ sections:
               - PaintTextLayout_EmptyOutlineGlyph_PaintsNothing
               - PaintTextLayout_AsymmetricGlyph_PaintsInkAboveBaselineNotBelow
               - ResolveTextFont_AnyFamilyHint_ResolvesNonNullFont
+              - PptxDocument_ResolveTextFont_InstalledFamily_UsesTheInstalledFace
               - ResolveTextLayout_PlusMinusFollowedByDegree_BothNeitherInPrimary_BothIndependentlyResolveFallback
               - ResolveTextLayout_PlusMinusAlone_ResolvesFallbackGlyph
               - ResolveTextLayout_CharacterOutsideBothFonts_ResolvesBundledNotoChainGlyph

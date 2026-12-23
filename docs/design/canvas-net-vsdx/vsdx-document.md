@@ -404,21 +404,23 @@ from the leaf up to the page, with no separate `chOff`/`chExt`-style remap step.
 
 - **Glyph fallback** (`VsdxDocument.TextLayout.cs`, `TextRender.cs`): when a non-whitespace code point has no glyph in
   the run's font, `SelectGlyphFont` asks `ResolveGlyphFallbackFont` (preferred symbol families such as Segoe UI Symbol,
-  Arial Unicode MS, Cambria Math, DejaVu Sans, resolved through a `FontResolver` with system fonts on, then the
-  Liberation face of the run's style, then the rest of the standard chain of DemaConsulting.Fonts through
-  `FontChain.Resolve`) and uses the returned font for both measurement and the placed glyph. The lookup keeps no cache
-  of its own (the former process-lifetime `FallbackResults` dictionary is gone): the parsed fonts come from the bounded,
-  process-wide `FontFaceCache` (so every result that resolves to the same face shares one `TrueTypeFont` instance) and
-  the resolver keeps a bounded request cache, so untrusted text cannot grow memory without limit. The former sweep over
-  every installed face is gone; only the preferred families are consulted among the installed fonts. `ResolveTextFont`
-  resolves the family hint with the same resolver (`FontChain.LoadResolved`) and falls back to the Liberation Sans face
-  when no installed font matches or the matched file cannot be loaded. When no available font, installed or in the
-  standard chain, covers the code point (the Noto chain covers mathematical operators, arrows, and many symbols),
-  `SelectGlyphFont` reports `vsdx-text-missing-glyph` through the unsupported-feature handler and keeps the run's own
-  font. A code point for which `GlyphFallback.IsIgnorable` (DemaConsulting.Fonts) is true (a variation selector, a
-  zero-width joiner, a bidirectional mark) is skipped by the width measurement and the glyph placement: no glyph, no
-  advance, no fallback lookup, and no report; `SelectGlyphFont` skips fallback for every code point that
-  `GlyphFallback.NeedsGlyph` rejects. Tests inject their own resolver.
+  Arial Unicode MS, Cambria Math, DejaVu Sans among the installed faces of `SystemFontCatalog.Faces`, then every other
+  installed face, then the Liberation face of the run's style, then the rest of the standard chain of
+  DemaConsulting.Fonts through `FontChain.Resolve`) and uses the returned font for both measurement and the placed
+  glyph. The preferred families are loaded through the bounded, process-wide `FontFaceCache`; the sweep over every other
+  installed face loads each face transiently (`FontFace.Open` with its `FaceIndex`, so a `.ttc` member works) and
+  promotes a hit into the face cache, so the sweep neither pins every font in memory nor pushes the standard faces out
+  of the bounded cache. The results per `(code point, bold, italic)` are memoized in a process-wide dictionary that
+  stops growing at 4096 entries (a code point beyond that is looked up on every call), so untrusted text cannot grow
+  memory without limit. `ResolveTextFont` matches the family hint against the installed fonts
+  (`FontChain.TryLoadInstalled`) and falls back to the Liberation Sans face when no installed font matches or the
+  matched file cannot be loaded. When no available font, installed or in the standard chain, covers the code point (the
+  Noto chain covers mathematical operators, arrows, and many symbols), `SelectGlyphFont` reports
+  `vsdx-text-missing-glyph` through the unsupported-feature handler and keeps the run's own font. A code point for which
+  `GlyphFallback.IsIgnorable` (DemaConsulting.Fonts) is true (a variation selector, a zero-width joiner, a bidirectional
+  mark) is skipped by the width measurement and the glyph placement: no glyph, no advance, no fallback lookup, and no
+  report; `SelectGlyphFont` skips fallback for every code point that `GlyphFallback.NeedsGlyph` rejects. Tests inject
+  their own resolver.
 
 ### Error Handling
 
@@ -455,10 +457,10 @@ opts into the exception instead (see *Unsupported-feature reporting* above).
   `OpcFormatException` (caught and rethrown as `InvalidDataException`)
 - **`CanvasNet.Rendering`** — `WordWrap` (the greedy, never-split-a-word-group line packer behind
   `PackTokensIntoLines`)
-- **`CanvasNet.Fonts`** — `TrueTypeFont`/`FontChain` (a `DemaConsulting.Fonts` `FontResolver` over the standard chain,
-  resolving a `Section N="Character"` row's `Font` name hint and extracting glyph outlines for shape/connector text; the
-  parsed fonts are shared through the bounded `FontFaceCache` so one page does not re-parse the same font file per text
-  shape)
+- **`CanvasNet.Fonts`** — `TrueTypeFont`/`FontChain` (the installed-font match of DemaConsulting.Fonts and the standard
+  chain, resolving a `Section N="Character"` row's `Font` name hint and extracting glyph outlines for shape/connector
+  text; the parsed fonts are shared through the bounded `FontFaceCache` so one page does not re-parse the same font file
+  per text shape)
 - **`CanvasNet.Codecs`** — reserved for the deferred embedded-image/`Foreign`-shape capability;
   not exercised by this unit's in-scope feature set (see *CanvasNetVsdx System Design*'s Design
   Constraints section, `canvas-net-vsdx.md`)

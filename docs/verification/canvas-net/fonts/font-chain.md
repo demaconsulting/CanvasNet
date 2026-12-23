@@ -65,6 +65,19 @@ Asserts that `monospace` in italic resolves to the Liberation Mono Italic face f
 and (system level) that an unknown family followed by `serif` resolves to Liberation Serif Bold with no failure
 and an unknown family alone resolves to Liberation Sans with the failure `no such font family was found`.
 
+##### CanvasNet-Fonts-FontChain-InstalledFonts: The Installed Font That Matches A Family Hint
+
+**Tests**: `FontChain_TryLoadInstalled_InstalledFamily_LoadsTheMatchedInstalledFace`,
+`FontChain_LoadInstalledOrDefault_MadeUpFamily_GivesUsableFont`,
+`FontChain_LoadInstalledOrDefault_NoInstalledMatch_IsTheStandardDefaultFace`,
+`FontChain_Load_InstalledCollectionMember_LoadsThroughFaceIndex`
+
+The tests run on every runner and strengthen their assertions with what the machine has: when a platform-typical
+family (Arial, Helvetica, Liberation Sans, DejaVu Sans, Nimbus Sans, Segoe UI) is installed, its own family name loads
+the matched face (identified through the cache's face of the font); when none is, a made-up name has no match. A
+made-up family always gives a usable font, the default Liberation face when no installed font matches, and a member of
+an installed collection (a face index above zero), when the machine has one, loads and is shared by the cache.
+
 ##### CanvasNet-Fonts-FontChain-ResolvePrimary: The Primary Font Where It Has The Glyph
 
 **Tests**: `FontChain_Resolve_PrimaryCoversCodePoint_ReturnsPrimaryAndItsGlyph`,

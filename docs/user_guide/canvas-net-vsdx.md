@@ -43,8 +43,8 @@ malformed geometry row is skipped, never thrown, and reported with the token
 an orphan `SplineStart`/`SplineKnot`; a row that continues a subpath before any `MoveTo`; or an
 unrecognized row type such as `InfiniteLine`. See the Design Constraints section of the
 *CanvasNetVsdx System Design* document for the complete deferred-feature boundary. Text is drawn per character: one
-that a run's font lacks is drawn with an installed fallback font that covers it (one of a short list of symbol
-and Unicode families), and failing that with a Liberation
+that a run's font lacks is drawn with an installed fallback font that covers it (first one of a short list of symbol
+and Unicode families, then any other installed font), and failing that with a Liberation
 font or the rest of the standard font chain of the DemaConsulting.Fonts packages (Noto Sans, Noto Sans Math, Noto Sans
 Symbols and Symbols 2, and the monochrome Noto Emoji; so `∝` and `≫` are
 always

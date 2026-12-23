@@ -185,9 +185,10 @@ method's full parameter and exception detail.
   cell
 - The `Fonts` subsystem's `TrueTypeFont` unit — loads an embedded TrueType (`/FontFile2`), classic Type 1
   (`/FontFile`) or Type1C/CFF (`/FontFile3`) program and resolves each shown glyph to an outline
-- The `Fonts` subsystem's `FontChain` unit and the `DemaConsulting.Fonts` packages — a `FontResolver` over the
-  standard chain (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, Noto Emoji) locates the
-  closest-matching installed font (or the Liberation fallback) when a font declares no embedded font program, and
+- The `Fonts` subsystem's `FontChain` unit and the `DemaConsulting.Fonts` packages — the installed-font match of
+  DemaConsulting.Fonts (an exact family, else the well-known generic families) locates the closest-matching installed
+  font (or the Liberation fallback of the standard chain: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and
+  Symbols 2, Noto Emoji) when a font declares no embedded font program, and
   `FontChain.Resolve` falls back per character
 - `DemaConsulting.PdfKit.Core` (a package of the separate PdfKit repository, referenced as a NuGet package
   and modeled as a Shared Package; see *PdfKit Shared Package Integration Design*, `docs/design/shared/pdf-kit.md`) —

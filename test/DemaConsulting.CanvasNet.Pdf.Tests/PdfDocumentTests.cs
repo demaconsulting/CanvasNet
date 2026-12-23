@@ -8887,6 +8887,35 @@ public class PdfDocumentTests
     }
 
     /// <summary>
+    ///     Proves that the 0.3.0 matching against the operating system's installed fonts is kept: the primary substitute of
+    ///     a non-embedded font that names an installed family is that installed face (followed by the plain Liberation
+    ///     Sans). Unconditional on every runner; the assertion is strengthened when a well-known family is installed.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_ResolveFallbackFont_InstalledFamily_UsesTheInstalledFaceFirst()
+    {
+        // Arrange
+        var family = new[] { "Arial", "Helvetica", "Liberation Sans", "DejaVu Sans", "Nimbus Sans", "Segoe UI" }.FirstOrDefault(
+            name => DemaConsulting.Fonts.SystemFontCatalog.Faces.Any(
+                f => string.Equals(f.Family, name, StringComparison.OrdinalIgnoreCase)));
+        using var stream = new MemoryStream(BuildSinglePagePdf(100, 100, "BT ET"));
+        using var document = PdfDocument.Open(stream);
+
+        // Act
+        var fonts = document.ResolveFallbackFont(family ?? "TotallyUnlikelyFontFamilyXyzzy", PdfDocument.PdfObject.NullValue);
+
+        // Assert
+        Assert.Equal(2, fonts.Count);
+        Assert.NotEqual(0, fonts[0].GetGlyphIndex('A'));
+        Assert.Same(FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false), fonts[1]);
+        if (family is not null)
+        {
+            Assert.True(FontFaceCache.Shared.TryGetFace(fonts[0], out var face));
+            Assert.Equal(family, face.Family, ignoreCase: true);
+        }
+    }
+
+    /// <summary>
     ///     Proves <c>PdfDocument.ResolveFallbackFont</c>'s new per-character
     ///     glyph-coverage fallback for an ordinary (non-<c>Symbol</c>/<c>ZapfDingbats</c>)
     ///     non-embedded font: an unmatched, fixed-pitch <c>/BaseFont</c> family's primary

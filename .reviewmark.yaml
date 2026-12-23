@@ -810,6 +810,7 @@ reviews:
       - "docs/sysml2/model/canvas-net/fonts/font-chain.sysml"  # unit model
       - "src/DemaConsulting.CanvasNet/Fonts/FontChain.cs"  # unit source
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontChainTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Tests/Fonts/FontChainInstalledTests.cs"  # unit tests (installed fonts)
 
   # CanvasNet-Rendering Review (one per subsystem)
   - id: CanvasNet-Rendering
@@ -1729,6 +1730,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxTextTests.cs"  # phase 1d unit tests (text parsing)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxTextLayoutTests.cs"  # phase 1d unit tests (text layout)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxTextRenderTests.cs"  # phase 1d unit tests (glyph rendering)
+      - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxInstalledFontTests.cs"  # installed-font matching test
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxImagesTests.cs"  # phase 1e unit tests (images)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxTablesTests.cs"  # phase 1e unit tests (tables)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxGroupsTests.cs"  # phase 1e unit tests (shape tree/groups)

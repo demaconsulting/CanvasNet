@@ -939,6 +939,8 @@ layers 1, 2 and `1;2` hide it. A group on a hidden layer hides its child. Text w
 `GlyphFallback_CoveredCodePoint_DoesNotConsultFallback`,
 `GlyphFallback_NoFontCoversCodePoint_KeepsPrimaryGlyph`,
 `GlyphFallback_DefaultResolver_ReturnsCoveringFontOrNull`,
+`VsdxDocument_ResolveGlyphFallbackFont_CodePointOnlyInstalledFontsCover_SweepsInstalledFonts`,
+`VsdxDocument_ResolveTextFont_InstalledFamily_UsesTheInstalledFace`,
 `GlyphFallback_DefaultResolver_MathSignIsAlwaysCoveredByTheBundledChain`,
 `GlyphFallback_IgnorableCharacter_HasNoGlyphAndNoAdvance`,
 `GlyphFallback_IgnorableCharacter_IsNotReportedMissingAndDoesNotConsultFallback`
@@ -946,7 +948,10 @@ layers 1, 2 and `1;2` hide it. A group on a hidden layer hides its child. Text w
 Synthetic fonts (primary maps only `A`; a second maps only U+2794) and an injected fallback resolver prove the placed
 glyph uses the fallback font, index and advance, that covered glyphs never call the fallback, and that a null fallback
 keeps the primary's glyph 0. The default resolver test accepts any machine's installed fonts (a returned font must cover
-the code point; U+10FFFF yields null). A second default-resolver test asserts that U+221D, which Liberation lacks and an
+the code point; U+10FFFF yields null). A sweep test uses U+4E2D (a CJK ideograph that neither Liberation nor Noto of the
+standard chain covers): when any installed face covers it the default resolver finds a font that does (the sweep over
+the installed fonts), and when none does the result is null; a text-font test asserts that a family that is installed
+resolves to that installed face. A second default-resolver test asserts that U+221D, which Liberation lacks and an
 installed font may or may not have, is always found: if no installed font covers it, the Noto chain of
 DemaConsulting.Fonts (through `FontChain.Resolve`) does, so the result is never null. The two ignorable-character tests
 prove that a variation selector and a zero-width joiner between letters add no glyph and no advance (the same X origins

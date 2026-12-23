@@ -49,6 +49,13 @@ that font.
 - **`LoadDefault(serif, fixedPitch, bold, italic)`** - the always-available default font: the chain's
   default face for a design and style (Liberation Sans, Serif, or Mono; a fixed-pitch design wins over
   serif), parsed through the cache.
+- **`TryLoadInstalled(hint, bold, italic, serif, fixedPitch)`** and **`LoadInstalledOrDefault(...)`** - the
+  0.3.0 matching of a family-name hint against the installed fonts, for the Pdf, Pptx, and Vsdx text paths: the
+  `SystemFontCatalog.FindBestMatch` of DemaConsulting.Fonts (an exact family match, else the well-known generic
+  families), loaded through `Load` by the face and its face index (so a member of a `.ttc` works). The installed
+  fonts are consulted unconditionally by these two methods; a caller that must not use them does not call them.
+  `TryLoadInstalled` gives `null` when nothing matches or the file cannot be read; `LoadInstalledOrDefault` then
+  gives `LoadDefault` of the design and style.
 - **`CreateResolver(options, cancellationToken)`** - a `FontResolver` over the standard chain, with the
   Liberation Sans face as the last resort. The default options consult no installed font.
 - **`Resolve(primary, codePoint)`** and **`Resolve(primary, codePoint, chain)`** - the primary font and

@@ -170,12 +170,13 @@ public sealed partial class PptxDocument
     /// <summary>
     ///     Resolves a DrawingML <c>&lt;a:latin typeface="..."/&gt;</c> family name hint to a run's
     ///     single <em>primary</em> <see cref="TrueTypeFont"/> only: searches the host operating
-    ///     system's installed fonts through a <see cref="FontResolver"/> over the standard chain (DrawingML
+    ///     system's installed fonts (<c>DemaConsulting.Fonts</c>' <c>SystemFontCatalog.FindBestMatch</c>, through
+    ///     <see cref="FontChain.TryLoadInstalled"/>; DrawingML
     ///     never signals serif/fixed-pitch classification the way PDF's Standard-14/
-    ///     FontDescriptor flags do, so the design is always sans-serif), falling
+    ///     FontDescriptor flags do, so both are always passed as <see langword="false"/>), falling
     ///     back to a Liberation Sans face (<see cref="FontChain.LoadDefault"/>,
     ///     also always <c>serif: false, fixedPitch: false</c>) when no installed font matches or the
-    ///     matched font file cannot be loaded (<see cref="FontChain.LoadResolved"/>). This
+    ///     matched font file cannot be loaded. This
     ///     is the default <c>fontResolver</c> delegate production callers drive
     ///     <see cref="ResolveTextLayout"/> with; a test may inject its own delegate instead for
     ///     deterministic, machine-independent pixel assertions (see <see cref="ResolveTextLayout"/>'s
@@ -189,18 +190,6 @@ public sealed partial class PptxDocument
     /// <param name="bold">Whether a bold variant is preferred.</param>
     /// <param name="italic">Whether an italic variant is preferred.</param>
     /// <returns>The resolved <see cref="TrueTypeFont"/>.</returns>
-    internal static TrueTypeFont ResolveTextFont(string familyNameHint, bool bold, bool italic)
-    {
-        // The hint as a quoted name, then the sans-serif keyword: a family that is not installed gives Liberation Sans
-        var quoted = familyNameHint.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
-        var resolved = SystemFontResolver.Resolve($"\"{quoted}\", sans-serif", bold, italic, out _);
-        return FontChain.LoadResolved(resolved);
-    }
-
-    /// <summary>
-    ///     The resolver of <see cref="ResolveTextFont"/>: the operating system's installed fonts are always
-    ///     consulted, then the standard chain. Its request cache is bounded.
-    /// </summary>
-    private static readonly FontResolver SystemFontResolver =
-        FontChain.CreateResolver(new FontResolverOptions { UseSystemFonts = true });
+    internal static TrueTypeFont ResolveTextFont(string familyNameHint, bool bold, bool italic) =>
+        FontChain.LoadInstalledOrDefault(familyNameHint, bold, italic, serif: false, fixedPitch: false);
 }

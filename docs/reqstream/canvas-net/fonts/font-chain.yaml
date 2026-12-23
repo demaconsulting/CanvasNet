@@ -166,6 +166,24 @@ sections:
                 tests:
                   - FontChain_FindMissing_TextWithUncoveredCharacters_ListsDistinctAscendingCodePoints
 
+              - id: CanvasNet-Fonts-FontChain-InstalledFonts
+                title: >-
+                  The FontChain type shall give the parsed font of the installed face that best matches
+                  a family-name hint and a style (an exact family match, else a well-known generic
+                  family, from the installed-font catalog of DemaConsulting.Fonts), loading it through
+                  the shared cache by its face index so that a member of a font collection works, and
+                  shall give no font when nothing matches or the file cannot be read, with a variant
+                  that then gives the default Liberation face of the design and style.
+                justification: |
+                  Documents that name a font without embedding it (PDF, PPTX, and VSDX) were drawn with
+                  the installed font of that name in 0.3.0, and the standard chain holds no such font;
+                  the match is the same on every release so that existing output does not change.
+                tests:
+                  - FontChain_TryLoadInstalled_InstalledFamily_LoadsTheMatchedInstalledFace
+                  - FontChain_LoadInstalledOrDefault_MadeUpFamily_GivesUsableFont
+                  - FontChain_LoadInstalledOrDefault_NoInstalledMatch_IsTheStandardDefaultFace
+                  - FontChain_Load_InstalledCollectionMember_LoadsThroughFaceIndex
+
               - id: CanvasNet-Fonts-FontChain-ArgumentValidation
                 title: >-
                   The FontChain type shall throw ArgumentNullException for a null face, resolver

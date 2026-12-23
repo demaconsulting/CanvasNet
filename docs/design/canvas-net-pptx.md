@@ -136,9 +136,9 @@ a concrete `Rgba32` value). **As of Phase 1c, `CanvasNetPptx` additionally uses 
 and `Drawing` subsystems** - `Geometry.Path`/`PathBuilder` to build and compose resolved shape geometry, and
 `Drawing.PathStroker`/`StrokeStyle` to realize a resolved stroke's outline, plus `Canvas.Gradient`/ `LinearGradient` to
 represent a resolved gradient fill. **As of Phase 1d (this release), `CanvasNetPptx` additionally uses the `CanvasNet`
-core system's `Fonts` subsystem** - `Fonts.TrueTypeFont`/`FontChain` (a `DemaConsulting.Fonts` `FontResolver` over the
-standard chain) to resolve a DrawingML typeface name hint to a concrete font and extract its glyph outlines - and the
-core `Drawing.PathFiller`/`Canvas.Surface` types to paint resolved glyph ink onto a rendering surface, mirroring
+core system's `Fonts` subsystem** - `Fonts.TrueTypeFont`/`FontChain` (the installed-font match of DemaConsulting.Fonts,
+then the standard chain) to resolve a DrawingML typeface name hint to a concrete font and extract its glyph outlines -
+and the core `Drawing.PathFiller`/`Canvas.Surface` types to paint resolved glyph ink onto a rendering surface, mirroring
 `CanvasNetPdf`'s own font-resolution/glyph-painting pattern. **As of Phase 4, `CanvasNetPptx` additionally depends on
 the sibling `CanvasNetCharts` system** (its own separate package, `DemaConsulting.CanvasNet.Charts`) - specifically
 `DemaConsulting.CanvasNet.Charts.OpenXml`'s `OpenXmlChartParser`, to parse a `<p:graphicFrame>`'s referenced

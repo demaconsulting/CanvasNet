@@ -738,13 +738,14 @@ path, glyph.Color, Drawing.FillRule.NonZero)`. A glyph whose outline has zero su
 whitespace or control character) is skipped entirely, rather than issuing an empty fill.
 
 `ResolveTextFont(string familyNameHint, bool bold, bool italic)` resolves a DrawingML typeface name hint to a concrete
-`TrueTypeFont` via a `DemaConsulting.Fonts.FontResolver` over the standard chain (`FontChain.CreateResolver` with
-`UseSystemFonts = true`, so the installed fonts are consulted as before; the request is the quoted hint followed by
-`sans-serif`, since DrawingML never signals serif/fixed-pitch classification - unlike the PDF renderer's Standard-14
-font concept, DrawingML typeface names are a free-form string with no implied serif/fixed-pitch/symbolic
-classification), falling back to `FontChain.LoadDefault(serif: false, fixedPitch: false, bold, italic)` (Liberation
-Sans) when no installed font matches, or the matched font file has vanished or cannot be loaded
-(`FontChain.LoadResolved`). A resolved face is loaded through `FontFaceCache`, a bounded (LRU), process-wide cache
+`TrueTypeFont` by matching it against the installed fonts (`FontChain.TryLoadInstalled`: the
+`SystemFontCatalog.FindBestMatch` of DemaConsulting.Fonts - an exact family match, else the well-known generic
+families - loaded through `FontFaceCache`, with `serif: false, fixedPitch: false` since DrawingML never signals
+serif/fixed-pitch classification - unlike the PDF renderer's Standard-14 font concept, DrawingML typeface names are a
+free-form string with no implied serif/fixed-pitch/symbolic classification), falling back to
+`FontChain.LoadDefault(serif: false, fixedPitch: false, bold, italic)` (Liberation Sans) when no installed font matches,
+or the matched font file has vanished or cannot be loaded (the same `LoadInstalledOrDefault` as in 0.3.0, whose
+installed-font matching is unconditional). A face is loaded through `FontFaceCache`, a bounded (LRU), process-wide cache
 shared with the other format packages, so the many text bodies and table cells of one slide share a single parsed
 `TrueTypeFont` instead of each re-reading the font file (a `TrueTypeFont` is immutable and thread-safe, so sharing is
 behavior-identical). This resolves only a run's **primary** font (one call per distinct `(FontFamily, Bold, Italic)`

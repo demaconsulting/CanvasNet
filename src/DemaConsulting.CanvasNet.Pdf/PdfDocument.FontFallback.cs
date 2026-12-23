@@ -10,14 +10,6 @@ namespace DemaConsulting.CanvasNet.Pdf;
 public sealed partial class PdfDocument
 {
     /// <summary>
-    ///     The resolver that matches the family name of a font without an embedded font program against the
-    ///     operating system's installed fonts and then the standard chain. System fonts are consulted
-    ///     always, as before. It holds a bounded request cache only (its size is limited by the resolver).
-    /// </summary>
-    private static readonly FontResolver SystemFontResolver =
-        FontChain.CreateResolver(new FontResolverOptions { UseSystemFonts = true });
-
-    /// <summary>
     ///     Maps every Standard-14 PDF font name to its fixed (Serif, FixedPitch, Bold, Italic)
     ///     style tuple, used by <see cref="ResolveFallbackFlavor"/> in preference to (and
     ///     regardless of) any <c>/FontDescriptor</c> flags/weight/angle a font dictionary may
@@ -106,10 +98,9 @@ public sealed partial class PdfDocument
         var (serif, fixedPitch, bold, italic) = ResolveFallbackFlavor(baseFontName, descriptor);
         var familyNameHint = StripFontNameDecoration(baseFontName);
 
-        // The family hint, then the generic design of the flavor, so that a family which is not installed
-        // resolves to the Liberation Sans/Serif/Mono face of the requested style
-        var resolved = SystemFontResolver.Resolve(BuildFamilyList(familyNameHint, serif, fixedPitch), bold, italic, out _);
-        var primary = FontChain.LoadResolved(resolved);
+        // The 0.3.0 matching, unchanged: the best-matching installed font (an exact family match, else the well-known
+        // generic families), else the style-matched Liberation face of the design
+        var primary = FontChain.LoadInstalledOrDefault(familyNameHint, bold, italic, serif, fixedPitch);
 
         // Per-character glyph-coverage fallback: the primary match above (a system font, or the
         // style-matched Liberation substitute) is still just one font, picked purely from
@@ -127,23 +118,6 @@ public sealed partial class PdfDocument
         // fully covered document never loads the Noto fonts.
         var genericFallback = FontChain.LoadDefault(serif: false, fixedPitch: false, bold: false, italic: false);
         return [primary, genericFallback];
-    }
-
-    /// <summary>
-    ///     Builds the CSS family list for a family-name hint and a design: the hint as a quoted name, then
-    ///     the generic keyword of the design (<c>monospace</c> wins over <c>serif</c>), so that a family that
-    ///     is not found resolves to the Liberation face of the design.
-    /// </summary>
-    /// <param name="familyNameHint">The plain family name.</param>
-    /// <param name="serif">Whether the design is serif.</param>
-    /// <param name="fixedPitch">Whether the design is fixed pitch.</param>
-    /// <returns>The family list.</returns>
-    private static string BuildFamilyList(string familyNameHint, bool serif, bool fixedPitch)
-    {
-        var proportional = serif ? "serif" : "sans-serif";
-        var generic = fixedPitch ? "monospace" : proportional;
-        var quoted = familyNameHint.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
-        return $"\"{quoted}\", {generic}";
     }
 
     /// <summary>

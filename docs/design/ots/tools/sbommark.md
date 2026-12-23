@@ -2,14 +2,13 @@
 
 ### Purpose
 
-SbomMark (`DemaConsulting.SbomMark.MSBuild` and `DemaConsulting.SbomMark.Tool`) is chosen to give every
-CanvasNet package its software bill of materials (SBOM): a CycloneDX 1.6 and an SPDX 2.3 document that
-describe the package, the components it contains, and the files it ships. Consumers of the packages can use
-them to inventory their dependencies and match them against vulnerability data. The SBOMs also state the
-third-party content that the packages bundle or port (the Liberation and Noto fonts, the code of Mermaid,
-Vega-Lite, and d3, the color maps, and the Unicode and W3C data), so every consumer inherits its licenses
-through the embedded SBOM. Shipped third-party packages carry reviewed concluded licenses
-(`SbomMarkConclude`) in the SBOMs.
+SbomMark (`DemaConsulting.SbomMark.MSBuild` and `DemaConsulting.SbomMark.Tool`) is chosen to give every CanvasNet
+package its software bill of materials (SBOM): a CycloneDX 1.6 and an SPDX 2.3 document that describe the package, the
+components it contains, and the files it ships. Consumers of the packages can use them to inventory their dependencies
+and match them against vulnerability data. The SBOMs also state the third-party content that the packages bundle or port
+(the code of Mermaid, Vega-Lite, and d3, the color maps, and the Unicode and W3C data), and the fonts of the
+DemaConsulting.Fonts packages that the core package depends on, so every consumer inherits its licenses through the
+embedded SBOM. Shipped third-party packages carry reviewed concluded licenses (`SbomMarkConclude`) in the SBOMs.
 
 ### Features Used
 
@@ -40,8 +39,8 @@ fail the build.
 The third-party content that no package of the restore graph describes is recorded in decoration files that sit
 next to the projects (`sbom-decoration.yaml`, named by `SbomMarkDecorationFile`):
 
-- the core library embeds the Liberation and Noto fonts as resources (components of the kind `data`, contained by
-  the package)
+- the core library embeds no third-party content: the Liberation and Noto fonts come from the DemaConsulting.Fonts
+  packages that it depends on, which the restore graph describes, so it needs no decoration file
 - the Mermaid, Vega-Lite, shared layout, and PlantUML libraries port code of other projects to C#, and the
   Vega-Lite library compiles color-map data (components derived from the upstream projects); the D3 modules that
   the Mermaid and Vega-Lite libraries share are in `src/sbom-decoration-d3.yaml`, so a package that bundles both

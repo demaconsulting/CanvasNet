@@ -84,6 +84,54 @@ internal static class FontChain
     }
 
     /// <summary>
+    ///     Gets the parsed font of the installed face that best matches a family-name hint and a style, as the
+    ///     0.3.0 <c>SystemFontCatalog.FindBestMatch</c> + <c>Load</c> pair did: an exact family match first, then the
+    ///     well-known generic family names (<c>DemaConsulting.Fonts.SystemFontCatalog.FindBestMatch</c>). The
+    ///     operating system's fonts are consulted unconditionally; a caller that must not use them does not call this.
+    /// </summary>
+    /// <param name="familyNameHint">The plain family name, already cleaned of any format-specific decoration.</param>
+    /// <param name="bold">Whether a bold style is requested.</param>
+    /// <param name="italic">Whether an italic style is requested.</param>
+    /// <param name="serif">Whether a serif design is requested (for the generic tier).</param>
+    /// <param name="fixedPitch">Whether a fixed-pitch design is requested (for the generic tier).</param>
+    /// <returns>
+    ///     The parsed font, or <see langword="null"/> when no installed face matches or the matched file cannot be read
+    ///     or parsed (a vanished, unreadable, or damaged file is not a failure).
+    /// </returns>
+    public static TrueTypeFont? TryLoadInstalled(string? familyNameHint, bool bold, bool italic, bool serif, bool fixedPitch)
+    {
+        var face = SystemFontCatalog.FindBestMatch(familyNameHint, bold, italic, serif, fixedPitch);
+        if (face is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Load(face);
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException or OverflowException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Gets the font for a family-name hint: the best-matching installed font
+    ///     (<see cref="TryLoadInstalled"/>), else the default Liberation face of the design and style.
+    /// </summary>
+    /// <param name="familyNameHint">The plain family name.</param>
+    /// <param name="bold">Whether a bold style is requested.</param>
+    /// <param name="italic">Whether an italic style is requested.</param>
+    /// <param name="serif">Whether a serif design is requested.</param>
+    /// <param name="fixedPitch">Whether a fixed-pitch design is requested.</param>
+    /// <returns>The parsed font.</returns>
+    public static TrueTypeFont LoadInstalledOrDefault(string? familyNameHint, bool bold, bool italic, bool serif, bool fixedPitch) =>
+        TryLoadInstalled(familyNameHint, bold, italic, serif, fixedPitch)
+        ?? LoadDefault(serif, fixedPitch, bold, italic);
+
+    /// <summary>
     ///     Gets the font that is always available when no family was asked for or none was found: the standard
     ///     chain's default face for a design and style (Liberation Sans, Serif, or Mono).
     /// </summary>

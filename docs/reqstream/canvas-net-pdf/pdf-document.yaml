@@ -2807,6 +2807,7 @@ sections:
               - PdfDocument_Fonts_Type1_DispatchesToSimpleFontResolution_PaintsGlyphInk
               - PdfDocument_Fonts_Type1_NoFontFile_ResolvesViaFallback
               - PdfDocument_Fonts_SimpleFont_NoFontDescriptorAtAll_ResolvesViaFallback
+              - PdfDocument_ResolveFallbackFont_InstalledFamily_UsesTheInstalledFaceFirst
 
           - id: CanvasNetPdf-PdfDocument-FontResolutionTolerance
             title: >-
