@@ -30,7 +30,8 @@ command-line tool, built for people, scripts, and AI agents.
   codes, and `compare`, `montage`, `inspect`, and `--grid` so an agent can look at, measure, and check what it draws.
   The same help about the formats is a tag-filterable library API (`CanvasNetHelp` in the Viewer, built on
   DemaConsulting.HelpCards) for agent toolkits that give the knowledge to an AI from code.
-- **The same pixels everywhere** - bundled fonts, no network access, documented resource limits, and file-access
+- **The same pixels everywhere** - the same fonts on every machine (the DemaConsulting.Fonts packages), no network
+  access, documented resource limits, and file-access
   policies for documents you do not trust.
 - **Documents that draw themselves** - the Pandoc filter turns `![Flow](flow.mmd)`, `![Part](part.scad)`,
   `![Roots](quadratic.mml)`, and `mermaid`, `mathml`, `vega-lite`, and `{.openscad .draw}` code blocks into pictures
@@ -49,7 +50,7 @@ This user guide covers:
 - Rendering PlantUML sequence, activity, class, object, state, use case, component, and deployment diagrams
   (`DemaConsulting.CanvasNet.PlantUml`) with
   PlantUML's default look, local `!include` files, and a gallery of original diagrams
-- Rendering MathML Core equations (`DemaConsulting.CanvasNet.MathMl`) as a browser lays them out, with the bundled Noto
+- Rendering MathML Core equations (`DemaConsulting.CanvasNet.MathMl`) as a browser lays them out, with the Noto
   Sans Math font, advice on writing good-looking equations, and a gallery of original equations
 - The `canvasnet` command-line tool: its commands, options, JSON output, error codes, and self-validation
 - Embedding pictures in Markdown documents built with Pandoc: every format the Pandoc filter draws, as the Markdown
@@ -94,7 +95,7 @@ in PlantUML's default look, rendered in strict mode in pure .NET with no Java, G
 transform with an integral, a transfer function with nested fractions and scripts, Maxwell's equations aligned at the
 equals signs, and a state-space model with matrices, all rendered by CanvasNet](../images/mathml-gallery.png)
 
-*Six equations drawn in strict mode from MathML Core with the bundled Noto Sans Math, laid out as a browser lays them
+*Six equations drawn in strict mode from MathML Core with Noto Sans Math, laid out as a browser lays them
 out, with no browser, no TeX, and no network; every equation is linked from one SVG page and drawn as vector at four
 times its natural size.*
 
@@ -213,24 +214,22 @@ The libraries and the `canvasnet` tool require .NET 10 or later (.NET 10 and 11 
 **Upgrading from an earlier version?** Linked files are no longer confined to the document's folder by default; see
 *Migrating from the Folder Sandbox* in the chapter on the core package.
 
+**Upgrading from 0.3?** Version 0.4.0 is a breaking release: the font selection moved to the DemaConsulting.Fonts
+packages and the font types were removed from the core package; see *Migrating from 0.3* in the chapter on the core
+package.
+
 # Third-Party Notices
 
-The `DemaConsulting.CanvasNet` package bundles the Liberation Sans, Liberation Serif, and
-Liberation Mono TrueType fonts (12 files total) as embedded resources, used as a last-resort
-fallback font by `PdfDocument`'s automatic font-substitution feature. These fonts are Copyright
-(c) 2012 Red Hat, Inc., licensed under the SIL Open Font License, Version 1.1; see
-`src/DemaConsulting.CanvasNet/Fonts/BundledFonts/OFL.txt` and
-`src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md` for the full license text and
-sourcing/provenance details.
-
-The `DemaConsulting.CanvasNet` package also bundles the Noto Sans, Noto Sans Math, Noto Sans Symbols 2, and Noto Sans
-Symbols TrueType fonts (`NotoSans-Regular.ttf`, `NotoSansMath-Regular.ttf`, `NotoSansSymbols2-Regular.ttf`,
-`NotoSansSymbols-Regular.ttf`) as embedded resources, used as the dedicated substitute font for `Symbol`/`ZapfDingbats`
-text by `PdfDocument`'s automatic font-substitution feature, and (the first three) as the per-character glyph-fallback
-chain (`GlyphFallback`) for characters that the Liberation fonts lack. These fonts are part of the Noto Project,
-licensed under the SIL Open Font License, Version 1.1; see
-`src/DemaConsulting.CanvasNet/Fonts/BundledFonts/NotoFonts-OFL.txt` and the "Noto Substitute Fonts" section of
-`src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md` for the full license text and sourcing/provenance details.
+The `DemaConsulting.CanvasNet` package depends on the `DemaConsulting.Fonts` NuGet package and its five font data
+packages (`DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`, and `.NotoEmoji`), produced by a
+sibling repository of the same program, which supply the fonts, the font selection, and the glyph fallback of every
+text path. The core package itself contains no font. The Fonts core package is MIT licensed; the fonts are the
+Liberation Sans, Liberation Serif, and Liberation Mono fonts (Copyright (c) 2012 Red Hat, Inc.), and the Noto Sans,
+Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji fonts of the Noto Project, all licensed under
+the SIL Open Font License, Version 1.1. They are ordinary package dependencies restored by NuGet, so each data
+package ships the license text, the provenance of its font files, and its own SBOM, and an application can read the
+license text at run time (`FontCollection.LicenseText` and `Provenance` of each collection, for example
+`LiberationFonts.Collection`); the license texts are not repeated here.
 
 The `DemaConsulting.CanvasNet.Pdf` package depends on the `DemaConsulting.PdfKit.Core` NuGet package (PdfKit, MIT
 licensed, produced by a sibling repository of the same program), which it uses as its PDF parser. PdfKit is an
@@ -288,8 +287,9 @@ the text of the specification; its code is original, and five generated data tab
 from W3C and Unicode data: the 2125 named character references of the W3C *XML Entity Definitions for Characters*, and
 the italic mapping, the operator dictionary, and the glyph assemblies of *MathML Core* (W3C Software and Document
 License, Copyright (c) World Wide Web Consortium), and the `mathvariant` mappings from the Unicode Character Database
-(Unicode License v3, Copyright (c) 1991-2026 Unicode, Inc.). Equations are drawn with the Noto Sans Math font that the
-core package bundles (SIL Open Font License, Version 1.1, see above). The license texts ship in the packages under
+(Unicode License v3, Copyright (c) 1991-2026 Unicode, Inc.). Equations are drawn with the Noto Sans Math font of the
+`DemaConsulting.Fonts.NotoMath` package (SIL Open Font License, Version 1.1, see above). The license texts ship in the
+packages under
 `licenses/`; see
 the third-party notice in `src/DemaConsulting.CanvasNet.MathMl/third-party`
 for the sources, their versions, and the generator. The package is not affiliated with, endorsed by, or promoted by the

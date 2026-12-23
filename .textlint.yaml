@@ -1543,8 +1543,6 @@ ignorePaths:
   - "**/obj/**"
   - package-lock.json
   - "**/PngSuite/**"
-  - "src/DemaConsulting.CanvasNet/Fonts/BundledFonts/OFL.txt"
-  - "src/DemaConsulting.CanvasNet/Fonts/BundledFonts/NotoFonts-OFL.txt"
   - "src/DemaConsulting.CanvasNet.Mermaid/Syntax/HtmlEntities.cs"
   # The generated data tables of the MathML package: the W3C named character references, the italic and
   # mathvariant mappings, the operator dictionary of MathML Core B.1, and its Unicode-based glyph assemblies of B.4
@@ -1610,9 +1608,9 @@ overrides:
     words:
       - frobnicate
       - xyzzy
-  # The fonts unit: PostScript and Type 1 operators (callothersubr, closefile, definefont...), the OpenType 'wdth' and
-  # 'wght' axes and the PPEM field, HarfBuzz, the fonttools instancer, the notofonts project, the FreeType file
-  # names cross-checked by CffTable, a Windows font file name (ARIALN.TTF), font subsetting, and a test name
+  # The fonts unit: PostScript and Type 1 operators (callothersubr, closefile, definefont...), the PPEM field, HarfBuzz,
+  # the FreeType file names cross-checked by CffTable, a Windows font file name (ARIALN.TTF), font subsetting, and a
+  # test name
   - filename:
       - "src/DemaConsulting.CanvasNet/Fonts/**"
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/**"
@@ -1629,18 +1627,14 @@ overrides:
       - currentfile
       - definefont
       - HarfBuzz
-      - instancer
       - Misparse
       - noaccess
-      - notofonts
       - othersubr
       - PPEM
       - psnames
       - pstables
       - setcurrentpoint
       - subsetting
-      - wdth
-      - wght
   # The Adobe glyph names (Adobe Glyph List and the CFF standard strings) read by the fonts unit and the PDF font
   # encodings, and the CFF charsets and seac operands (achar, bchar) that resolve them. The patterns cover the
   # regular families: small capitals, superior and inferior figures, old-style figures, and accented letters.
@@ -1863,7 +1857,6 @@ overrides:
       - test/DemaConsulting.CanvasNet.Scad.Tests/Language/ScadLexerStringTests.cs
       - test/DemaConsulting.CanvasNet.Scad.Tests/Language/ScadLexerTests.cs
       - test/DemaConsulting.CanvasNet.Tests/Fonts/CffTableTests.cs
-      - test/DemaConsulting.CanvasNet.Tests/Fonts/FontDirectoryScannerTests.cs
       - test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverFragmentTests.cs
       - test/DemaConsulting.CanvasNet.Tests/ImageSources/ImageFragmentTests.cs
       - test/DemaConsulting.CanvasNet.Tool.Tests/ArgumentReaderTests.cs
@@ -1890,7 +1883,7 @@ overrides:
     ignoreRegExpList:
       - '/`[^`\n]*`/g'
   # The SbomMark decoration files: the names of the copyright holders of the bundled and ported third-party content,
-  # the identifier of the cmaputil license reference, and the font-tool terms of its descriptions
+  # and the identifier of the cmaputil license reference
   - filename:
       - src/**/sbom-decoration*.yaml
       - .textlint.yaml
@@ -1903,6 +1896,3 @@ overrides:
       - Gruber
       - Cropp
       - cmaputil
-      - instancer
-      - wdth
-      - wght

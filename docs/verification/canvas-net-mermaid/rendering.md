@@ -16,7 +16,7 @@ The `Rendering` subsystem is verified at two tiers. The unit tests (see the unit
 `rendering/`) verify each unit in isolation, most of them against vectors recorded from the pinned Mermaid. The
 subsystem-level scenarios in `RenderingTests.cs` verify the units working together: a flowchart fixture is parsed,
 mapped to layout data by the `Flowchart` subsystem, and laid out through the whole subsystem - `ClusterLayout` with the
-real `ShapeLibrary`, `LabelBuilder` (with the bundled fonts), `EdgeBuilder`, and the dagre layout - into the scene that
+real `ShapeLibrary`, `LabelBuilder` (with the standard fonts), `EdgeBuilder`, and the dagre layout - into the scene that
 the painter would draw. A class diagram fixture is laid out the same way, mapped to layout data by the `Class`
 subsystem, so that the class boxes, the class markers, the relation labels, and the terminal labels of the
 cardinalities go through the same units. A state diagram fixture (mapped to layout data by the `State` subsystem) and
@@ -50,7 +50,7 @@ through the test assembly's `InternalsVisibleTo` access.
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None; a test image resolver that gives fixed-size pictures and records its requests stands in for the
   caller's resolver in the picture scenarios
-- **Fonts**: The bundled Liberation fonts, resolved through the rendering's font resolver
+- **Fonts**: The Liberation fonts, resolved through the rendering's font resolver
 - **Files**: The flowchart fixtures in `Fixtures/flowchart/`, the class diagram fixtures in `Fixtures/class/`, the
   state diagram fixtures in `Fixtures/state/`, the entity relationship diagram fixtures in `Fixtures/er/`, and the
   mindmap fixtures in `Fixtures/mindmap/` of the test project (copied to the output folder)
@@ -159,8 +159,8 @@ centers it.
 Asserts the sizes that follow from the measured labels: the node widths of the subgraph fixture, which are the HTML
 label widths with the padding, and the positions of the edge labels and the width of the view box of the labeled
 chain, which follow from the measured edge label boxes. Lays out, without an image resolver, a node with an `<s>`
-label, a node whose label has a character that no bundled font draws, and an image node, and asserts that the three
-nodes are laid out, that no feature is reported as unsupported, and that the warnings are, in this order,
+label, a node whose label has a character that no font of the standard chain draws, and an image node, and asserts that
+the three nodes are laid out, that no feature is reported as unsupported, and that the warnings are, in this order,
 `mermaid-html-tag-ignored` at line 2, `mermaid-text-missing-glyph` at line 3, and `mermaid-image-unresolved` at line 4.
 Wraps a sentence wider than 150 pixels with the text utilities that sequence diagrams use, in the default sequence
 font, and asserts that it breaks at its words into several lines that rejoin to the sentence, that the first line is

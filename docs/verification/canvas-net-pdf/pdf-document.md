@@ -2882,7 +2882,7 @@ inside a Type3 glyph procedure".
 Builds a `/Subtype /TrueType` font dictionary with a recognized Standard-14 `/BaseFont` (for example `Helvetica`) and no
 `/FontFile2`, asserting `BuildResolvedFont` returns a resolved font whose underlying `Fonts.TrueTypeFont` is non-null
 rather than throwing. Builds a font dictionary with a `/BaseFont` unmatched by any Standard-14 name or any plausible
-system font, relying only on `/FontDescriptor/Flags`, asserting resolution still succeeds via the bundled Liberation
+system font, relying only on `/FontDescriptor/Flags`, asserting resolution still succeeds via the Liberation
 fallback. The system scenario (a Standard-14 Helvetica with no embedded font paints visible ink) is in
 `../canvas-net-pdf.md`.
 
@@ -2906,22 +2906,22 @@ themselves resolve via `CanvasNetPdf-PdfDocument-SymbolFallbackFonts` and
 
 `PdfDocument_BuildResolvedFont_PrimaryMatchMissesCodepoint_FallsBackToBundledLiberationSans`
 proves the ordinary (non-Symbol/non-ZapfDingbats) substitution path's extended candidate
-list (primary match, then the bundled Liberation fallback; the bundled Noto chain is consulted lazily on a
+list (primary match, then the Liberation fallback; the rest of the standard chain is consulted lazily on a
 miss) actually resolves a codepoint the
 primary match itself does not cover, rather than painting `.notdef`. Renders two fixtures and
 asserts pixel-identity between them - "any pixel was painted" is deliberately **not** sufficient
 here, since a real/synthetic `.notdef` glyph commonly has its own non-empty (visible box) outline,
 so that weaker assertion would pass even without this fix. The "actual" fixture uses an unmatched
-fixed-pitch family name (deliberately diverting `Fonts.SystemFontCatalog.FindBestMatchCore`'s
-tier-2 generic-family matching to whichever monospace font the host provides) with
+fixed-pitch family name (deliberately diverting the font request to the generic `monospace` design, so the
+primary match is whichever monospace font the host provides, else Liberation Mono) with
 `/Encoding/Differences [1 /uni0237]` mapping code `1` to U+0237 (LATIN SMALL LETTER DOTLESS J) - a
-codepoint present in the bundled `LiberationSans-Regular.ttf` but absent from
+codepoint present in `LiberationSans-Regular.ttf` but absent from
 `LiberationMono-Regular.ttf`/`LiberationSerif-Regular.ttf` (confirmed via `fontTools`), so a
-fixed-pitch request's likely system substitute (for example Courier New, itself also missing
-U+0237) must fall through to the bundled Liberation Sans fallback to resolve it at all. The
-"reference" fixture sidesteps `Fonts.SystemFontCatalog.FindBestMatch`'s own host-dependent
-behavior entirely by embedding the bundled `LiberationSans-Regular.ttf` bytes directly as its own
-`/FontFile2` (read via reflection over `Fonts.SystemFontCatalog`'s embedded-resource assembly),
+fixed-pitch request's likely substitute (for example Courier New, itself also missing
+U+0237) must fall through to the Liberation Sans fallback to resolve it at all. The
+"reference" fixture sidesteps the host-dependent
+behavior entirely by embedding the `LiberationSans-Regular.ttf` bytes directly as its own
+`/FontFile2` (read through `FontFace.ReadAllBytes` of `LiberationFonts.SansRegular`),
 guaranteeing a deterministic, environment-independent rendering of that exact glyph to compare
 against. This test was deliberately verified (via a temporary `git stash` of the production fix,
 rebuild, and re-run) to fail without the fix and pass with it, confirming it is a meaningful
@@ -2931,30 +2931,29 @@ regression guard and not a vacuously-passing assertion.
 third step of the same list: a fixed-pitch unmatched family whose code `1` is U+221D (PROPORTIONAL
 TO), a code point that neither the host's monospace substitute nor Liberation Sans covers. It renders
 the fixture, a fixture with U+E000 (the missing-glyph box that nothing covers), and a reference
-fixture that embeds the bundled `NotoSansMath-Regular.ttf` bytes as its `/FontFile2`, and asserts that
+fixture that embeds the `NotoSansMath-Regular.ttf` bytes (`NotoMathFonts.Math`) as its `/FontFile2`, and asserts that
 the U+221D render is pixel-identical to the Noto Sans Math reference and not equal to the box render.
 
 `PdfDocument_ResolveFallbackFont_OrdinaryFont_DoesNotMaterializeNotoChain` proves the lazy loading: the substitute list
 that `ResolveFallbackFont` returns for an ordinary non-embedded font has exactly two elements (the primary match and the
-plain Liberation Sans) and none of them is one of the four bundled Noto fonts (`NotoSans-Regular`,
-`NotoSansMath-Regular`, `NotoSansSymbols2-Regular`, `NotoSansSymbols-Regular`), so a document whose text those two fonts
+plain Liberation Sans) and none of them is one of the four Noto fonts (Noto Sans Regular,
+Noto Sans Math, Noto Sans Symbols 2, Noto Sans Symbols), so a document whose text those two fonts
 cover never lists, and so never consults or loads, the Noto chain (it is reached only through
 `ResolvedSimpleFont.UseGlyphFallbackChain` on a miss, which the Noto Sans Math render above exercises). The test
-recognizes the Noto fonts by identity: it obtains them through `SystemFontCatalog.LoadBundledFallbackCore`, the cache by
-file name through which the chain loads its fonts too (the core assembly grants `InternalsVisibleTo` to the Pdf test
-assembly for this), and compares by reference. It therefore never reads `GlyphFallback.BundledFonts` or the lazily
-created process-wide chain, so it is deterministic whatever tests ran before it or run in parallel.
+recognizes the Noto fonts by identity: it obtains them through `TrueTypeFont.Load(FontFace)` of the Noto faces
+(the bounded, process-wide face cache through which the chain loads its fonts too) and compares by reference, so it
+is deterministic whatever tests ran before it or run in parallel.
 
-#### CanvasNetPdf-PdfDocument-SymbolFallbackFonts: Symbol Resolves via the Bundled Noto Priority List
+#### CanvasNetPdf-PdfDocument-SymbolFallbackFonts: Symbol Resolves via the Noto Priority List
 
 **Tests**: `PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing`,
 `PdfDocument_Symbol_Codes_DrawGlyphInk`
 
 `PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing` builds a `/BaseFont /Symbol` font
-dictionary with no embedded `/FontFile2` and asserts it resolves via the bundled Noto substitutes without throwing.
+dictionary with no embedded `/FontFile2` and asserts it resolves via the Noto substitutes without throwing.
 `PdfDocument_Symbol_Codes_DrawGlyphInk` (`PdfDocumentSymbolicEncodingTests.cs`, a `[Theory]` over `a`, `A` and `S`)
 shows alpha, Alpha and Sigma through the Symbol font and asserts ink is painted, so those codes do not paint nothing or
-a missing-glyph box. The system scenarios (a Symbol font with no descriptor paints visible ink, and the bundled Noto
+a missing-glyph box. The system scenarios (a Symbol font with no descriptor paints visible ink, and the Noto
 Sans font resolves Symbol alpha to a non-zero glyph index) are in `../canvas-net-pdf.md`.
 
 #### CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts: ZapfDingbats Resolves via Noto Sans Symbols 2 Then Noto Sans Symbols
@@ -3076,7 +3075,7 @@ differently, not merely that some encoding resolved.
 
 Renders a standard-14 `/BaseFont /ZapfDingbats` glyph three ways: through the built-in encoding at the glyph's own code
 (for example `!` for `a1`), through `/Encoding << /Differences [65 /a1] >>` on code 65, and code 65 through the built-in
-encoding (U+2721, which only the bundled Noto Sans Symbols font covers). The test asserts the first two are
+encoding (U+2721, which only the Noto Sans Symbols font covers). The test asserts the first two are
 pixel-identical and paint ink, and that the named glyph differs from the code-65 base-encoding glyph, for `a1`, `a35`,
 `a71`, `a120`, and `a150`. The glyph-name list itself is PdfKit's.
 
@@ -3897,9 +3896,10 @@ system verification design.
 
 **Tests**: `PdfDocument_Render_FillAlpha_AppliesToText`
 
-Shows a 100-point red capital `I` in a non-embedded Helvetica (resolved through the bundled fallback font) at `/ca 0.5`.
-Rather than hard-coding a font-specific pixel, asserts that at least 100 pixels read half-opacity red `(255,128,128)`
-and that no pixel anywhere has a green channel below 126 (nothing is more opaque than the constant opacity allows).
+Shows a 100-point red capital `I` in a non-embedded Helvetica (resolved through the Liberation fallback font) at
+`/ca 0.5`. Rather than hard-coding a font-specific pixel, asserts that at least 100 pixels read half-opacity red
+`(255,128,128)` and that no pixel anywhere has a green channel below 126 (nothing is more opaque than the constant
+opacity allows).
 
 #### CanvasNetPdf-PdfDocument-ExtGStateImageOpacity: /ca Applies to Images
 

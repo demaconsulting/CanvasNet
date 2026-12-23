@@ -40,17 +40,18 @@ The unit's behavior is specified by the `CanvasNetMermaid-Scenegraph-ScenePainte
   `FlattenTolerance` (the default is `DefaultFlattenTolerance`, 0.1), which a test of the SVG export sets to the 0.25
   of the SVG renderer to compare the two pictures with the same flattening; the production painter never sets it.
 - **`UnderlineMetrics`** - the underline position (the top of the bar, negative below the baseline) and thickness of
-  the bundled faces in font units, from their OpenType `post` tables, by family and weight: Liberation Sans -67 and
+  the Liberation faces in font units, from their OpenType `post` tables, by family and weight: Liberation Sans -67 and
   150 (bold -2 and 215), Liberation Serif -123 and 100 (bold -28 and 195), and Liberation Mono -393 and 84 (bold -272
-  and 205), of 2048 units to the em. The values of the bundled files are held here because the core font reader does
+  and 205), of 2048 units to the em. The values of the Liberation files are held here because the core font reader does
   not expose the `post` table.
 
 **Invariants**: `_painted` never exceeds `_maxPaintedPixels`; an instance paints one scene on one thread.
 
 #### Key Methods
 
-- **`CreateFontResolver()`** - a new `FontResolver` with `MapCommonAliasesToBundled` on and `UseSystemFonts` off, so
-  Mermaid's default family stack (`"trebuchet ms", verdana, arial`) resolves to the bundled Liberation families and
+- **`CreateFontResolver()`** - a `FontResolver` of the DemaConsulting.Fonts standard chain (`FontChain.CreateResolver`)
+  with `MapCommonAliasesToBundled` on and `UseSystemFonts` off, so
+  Mermaid's default family stack (`"trebuchet ms", verdana, arial`) resolves to the Liberation families and
   text never depends on the fonts installed on the machine. The system uses one resolver per call for both measuring
   and painting.
 - **`Paint(scene, width, height, placement, background, cancellationToken)`** - creates a surface of the given size,
@@ -95,8 +96,8 @@ The unit's behavior is specified by the `CanvasNetMermaid-Scenegraph-ScenePainte
   then fills each run with a color that has alpha with `TextRenderer.CreateTextPath`, one after the other, followed,
   for an underlined run, by its underline bar in the same color; and, for a line with a stroke (a color with alpha and
   a positive bounded width), strokes the glyph outlines over the fill with `PathStroker`, also when the fill is
-  transparent. Characters missing from a face come from the core's bundled fallback fonts. A line with a `Rotation` is
-  placed as without it, then its glyph paths and underline bars are transformed (**`Turn`**) by
+  transparent. Characters missing from a face come from the standard fallback chain of DemaConsulting.Fonts. A line with
+  a `Rotation` is placed as without it, then its glyph paths and underline bars are transformed (**`Turn`**) by
   `Matrix3x2.CreateRotation` about the device point of its pivot (the pivot scaled and offset by the placement), and the
   box charged is the device box of its turned line box (**`Turned`**, the box of the four turned corners); a line whose
   angle is not finite or whose pivot is not bounded is not drawn.
@@ -138,8 +139,10 @@ The unit's behavior is specified by the `CanvasNetMermaid-Scenegraph-ScenePainte
 
 - **SceneModel** - the scene records and `Scene.ToPath` of the same subsystem
 - **Core `CanvasNet`** - `Surface` and `Rgba32` (`Canvas`), `PathFiller`, `PathStroker`, `StrokeStyle`, and `FillRule`
-  (`Drawing`), `Path` and `PathBuilder` (`Geometry`, for the underline bar), `FontResolver`, `FontResolverOptions`,
-  `ResolvedFont`, and `TrueTypeFont` (`Fonts`), and `TextRenderer` (`Rendering`), through the public API
+  (`Drawing`), `Path` and `PathBuilder` (`Geometry`, for the underline bar), `TrueTypeFont` (`Fonts`), the internal
+  `FontChain` (`Fonts`), and `TextRenderer` (`Rendering`), through the public API (the font bridge through internal
+  friend access)
+- **DemaConsulting.Fonts** - `FontResolver`, `FontResolverOptions`, and `ResolvedFont`
 - **System public API** - `MermaidRenderException`, `MermaidDiagnosticCodes`, and `MermaidLimits` (for the limit's
   name)
 - **.NET base class library** - `System.Math`, `System.Numerics.Vector2` and `Matrix3x2`, LINQ, and invariant-culture
@@ -161,7 +164,7 @@ graph). The tests in
 #### Known Differences From Mermaid
 
 - **Bundled fonts only.** A browser draws Mermaid's text with the installed fonts that the CSS family list names; the
-  painter maps the common names to the bundled Liberation families and never uses installed fonts, so the pixels are
+  painter maps the common names to the Liberation families and never uses installed fonts, so the pixels are
   the same on every machine but the glyphs differ from those of a browser where the browser finds another font.
 - **Invalid and extreme dash patterns.** A pattern that SVG rejects is drawn solid, as browsers do; in addition, a
   pattern finer than a quarter of a pixel, one with a dash longer than 32,768 device pixels, or one that would make

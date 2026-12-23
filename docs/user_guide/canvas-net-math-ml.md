@@ -7,9 +7,10 @@
 `MathMlDocument` (namespace `DemaConsulting.CanvasNet.MathMl`) is distributed via the separate
 `DemaConsulting.CanvasNet.MathMl` NuGet package, whose only dependency is the core `DemaConsulting.CanvasNet` package.
 It reads equations written in **MathML Core**, the part of MathML that Chrome and Firefox draw, and lays them out as
-MathML Core and Chrome lay them out, with the **Noto Sans Math** font that the core package bundles, using only managed
-code: no browser, no TeX, and no network. An equation is drawn as one still picture. The package derives some of its
-data tables with attribution from W3C and Unicode data (see *MathML Third-Party Attribution*).
+MathML Core and Chrome lay them out, with the **Noto Sans Math** font of the DemaConsulting.Fonts packages (which the
+core package depends on), using only managed code: no browser, no TeX, and no network. An equation is drawn as one still
+picture. The package derives some of its data tables with attribution from W3C and Unicode data (see *MathML Third-Party
+Attribution*).
 
 Install it next to the core package (see also the Installation section of the project README); the `canvasnet` tool and
 the `DemaConsulting.CanvasNet.Viewer` package already include it:
@@ -358,8 +359,8 @@ The codes, with their kind and when each is reported:
   negative width, an unknown keyword); the attribute is ignored.
 - **`mathml-child-count`**: Warning: an element without the children MathML Core requires (an `mfrac` or `mroot` without
   exactly two); it is drawn as a row of its children.
-- **`mathml-text-missing-glyph`**: Warning: a character that neither the math font nor the bundled fallback fonts have;
-  it is drawn as a box.
+- **`mathml-text-missing-glyph`**: Warning: a character that neither the math font nor the fallback fonts of the
+  standard chain have; it is drawn as a box.
 - **`mathml-stretch-unavailable`**: Warning: an operator that must stretch, but that neither the font nor a fallback can
   stretch; it keeps its normal size.
 - **`mathml-diagnostics-suppressed`**: Warning: more reports than the diagnostics limit; the rest are not listed.
@@ -390,23 +391,23 @@ now references, and writes it with `SvgDocument.ToSvgString`; the export itself 
 to reach it today.
 
 - **Text, paths, and rectangles.** The glyph of a character is a `text` element at the pen position of the glyph on its
-  baseline (`x`, `y`), with `font-family` (the bundled **Noto Sans Math** first, then STIX Two Math, Cambria Math, Latin
-  Modern Math, the CSS generic family `math`, and `serif`), `font-size`, `font-weight` 400, `font-style` normal, and
-  `fill`. A glyph that no character stands for (a size variant or a piece of an assembled fence, brace, integral, or
-  radical, and the missing-glyph box) is a `path` of its outline, transformed exactly as the raster painter transforms
-  it. A fraction bar, the overbar of a root, a table line, a background, and each side of a border are `rect` elements,
-  and a phantom draws nothing. The items are written in the order the raster painter paints them (backgrounds, glyphs,
-  rules, borders).
+  baseline (`x`, `y`), with `font-family` (the **Noto Sans Math** of DemaConsulting.Fonts first, then STIX Two Math,
+  Cambria Math, Latin Modern Math, the CSS generic family `math`, and `serif`), `font-size`, `font-weight` 400,
+  `font-style` normal, and `fill`. A glyph that no character stands for (a size variant or a piece of an assembled
+  fence, brace, integral, or radical, and the missing-glyph box) is a `path` of its outline, transformed exactly as the
+  raster painter transforms it. A fraction bar, the overbar of a root, a table line, a background, and each side of a
+  border are `rect` elements, and a phantom draws nothing. The items are written in the order the raster painter paints
+  them (backgrounds, glyphs, rules, borders).
 - **Coordinates.** The document is `width` by `height` pixels with a matching `viewBox`, the size `Render` gives the
   surface for the same options (`--scale`, `--width`, `--height`), the `alttext` is the `title`, and the background of
   the options is the first rectangle (a transparent picture has none).
-- **Fonts.** The family names are not resolved by the SVG renderer of CanvasNet, which knows only the Liberation
-  families: to draw the SVG with the same glyphs, register the bundled math font under the name `Noto Sans Math` (the
-  `fonts` argument of `SvgCodec.Load`), and the picture matches the raster one (the parity tests register it for that
-  reason, and a test shows that without it other glyphs are drawn). The exported text is real text in the named fonts,
-  so its appearance in another viewer depends on the math fonts installed there: the position of every glyph is kept,
-  but another font has other shapes and widths, and a viewer without any math font draws fallback glyphs. The characters
-  stay selectable and searchable; turning the text into outlines is future work.
+- **Fonts.** The family names are resolved by the SVG renderer of CanvasNet through the standard font chain of
+  DemaConsulting.Fonts, which holds the **Noto Sans Math** font: the SVG draws with the same glyphs as the raster render
+  without registering anything (a parity harness that registers the math font under that name in the `fonts` argument of
+  `SvgCodec.Load` gets the same picture, and a test shows that another family name draws other glyphs). The exported
+  text is real text in the named fonts, so its appearance in another viewer depends on the math fonts installed there:
+  the position of every glyph is kept, but another font has other shapes and widths, and a viewer without any math font
+  draws fallback glyphs. The characters stay selectable and searchable; turning the text into outlines is future work.
 - **Parity.** A test renders every equation of the test corpus (the reference fixtures, the Firefox fixtures, and both
   galleries) the raster way, writes the SVG, draws it with `SvgCodec` and compares the pixels at the natural scale, at
   scale 2.5 over a background, and fitted into a box: no pixel of any picture differs by more than one level of one
@@ -416,8 +417,9 @@ to reach it today.
 
 Rendering is **deterministic**: two renders of one document with the same options give identical pixels, for every
 degree of parallelism, on every machine, and in every culture. The package reads no clock, environment variable,
-locale, or installed font, runs no script, and never uses the network. Every glyph comes from the bundled Noto Sans
-Math, and a character it lacks from the bundled fallback fonts of the core (Noto Sans first), with the warning
+locale, or installed font, runs no script, and never uses the network. Every glyph comes from the Noto Sans
+Math font of DemaConsulting.Fonts, and a character it lacks from the fallback chain of DemaConsulting.Fonts (Liberation
+Sans first, then Noto Sans, Noto Sans Symbols, and so on), with the warning
 `mathml-text-missing-glyph` when none has it.
 
 The layout is checked against Chrome: a set of original reference equations is drawn by Chrome (and the table
@@ -462,8 +464,8 @@ License v3). The license texts ship in the NuGet package under `licenses/LICENSE
 `licenses/LICENSE-unicode.txt` (also in the `canvasnet` tool, which bundles the assembly), and
 `src/DemaConsulting.CanvasNet.MathMl/third-party/README.md` records the sources, their versions, and the generator.
 The package is **not affiliated with, endorsed by, or promoted by** the W3C or Unicode, Inc.; the names are used only to
-describe the language that is implemented and the data that is used. The bundled Noto Sans Math font and its license
-belong to the core package.
+describe the language that is implemented and the data that is used. The Noto Sans Math font and its license
+belong to the DemaConsulting.Fonts.NotoMath package, a dependency of the core package.
 
 ### Using As An Embedded Image
 

@@ -897,8 +897,8 @@ The codes, with their kind and when each is reported:
 - **`mermaid-html-tag-ignored`**: Warning: An HTML tag outside the supported label subset; the tag is dropped and its
   text is kept.
 - **`mermaid-image-unresolved`**: Warning: A picture the resolver did not give; the node keeps its frame.
-- **`mermaid-text-missing-glyph`**: Warning: A character that no bundled font has (for example CJK); it is drawn as the
-  missing-glyph box.
+- **`mermaid-text-missing-glyph`**: Warning: A character that no font of the standard chain has (for example CJK); it is
+  drawn as the missing-glyph box.
 - **`mermaid-gantt-today-unavailable`**: Warning: A gantt chart needs today (a `todayMarker` style, an `after` or
   `until` id that no task has, or a date without a year, month, or day) and `MermaidRenderOptions.Now` is not set; the
   today line is not drawn and 1970-01-01 is taken as today.
@@ -1006,11 +1006,12 @@ written picture (`canvasnet help positions mermaid`).
 Rendering is **deterministic**: two renders of one document with the same options give identical pixels, for every
 degree of parallelism, on every machine, and in every culture. The package reads no clock, environment variable,
 locale, or installed font, runs no script, and never uses the network: the only "now" a gantt chart knows is
-`MermaidRenderOptions.Now`, and its dates are in UTC. Text is measured and drawn with the bundled
-fonts only: Mermaid's default `"trebuchet ms", verdana, arial, sans-serif` resolves to Liberation Sans, a family that
-is not bundled falls back to it, and the bundled Noto fonts draw the characters it lacks. Compare the pixels of two
-surfaces, not the bytes of two PNG files, because the PNG encoder of .NET 9 and later writes a different stream for the
-same pixels.
+`MermaidRenderOptions.Now`, and its dates are in UTC. Text is measured and drawn with the
+fonts of DemaConsulting.Fonts only: Mermaid's default `"trebuchet ms", verdana, arial, sans-serif` resolves to
+Liberation Sans, a family that the standard fonts do not have falls back to it (but a list that names Noto Sans resolves
+to Noto Sans), and the fallback fonts of DemaConsulting.Fonts (Noto Sans, Math, Symbols, and Emoji) draw the characters
+it lacks. Compare the pixels of two surfaces, not the bytes of two PNG files, because the PNG encoder of .NET 9 and
+later writes a different stream for the same pixels.
 
 The layout is checked against Mermaid itself: a set of reference diagrams is drawn by the Mermaid version pinned in the
 repository's `package.json` (with the same Liberation Sans font) and every node, edge, and subgraph of the CanvasNet
@@ -1091,7 +1092,7 @@ below). The known differences from Mermaid are:
   outside the supported subset is reported at the first mention of the entity.
 - **Pie charts.** The opacity of a slice (`pieOpacity`) is folded into its colors, so where the stroke of one slice
   overlaps another the colors can differ slightly; the enlargement of a highlighted slice is applied to its outline.
-  A character that no bundled font has is drawn as the missing-glyph box without the warning
+  A character that no font of the standard chain has is drawn as the missing-glyph box without the warning
   `mermaid-text-missing-glyph`.
 - **Gantt charts: today.** Mermaid reads the clock of the browser; this package never reads a clock, and today is
   `MermaidRenderOptions.Now`. Without it the today line is not drawn (Mermaid draws it unless the chart says
@@ -1120,8 +1121,8 @@ below). The known differences from Mermaid are:
   `tickInterval` that spans more than 10,000 of its intervals (the default ticks are drawn; exactly 10,000 draws
   10,001 ticks) and for excluded days over more
   than five years (they are not shaded) are reported as `mermaid-gantt-ticks-skipped` and
-  `mermaid-gantt-excludes-skipped`. A character that no bundled font has is drawn as the missing-glyph box without the
-  warning `mermaid-text-missing-glyph`.
+  `mermaid-gantt-excludes-skipped`. A character that no font of the standard chain has is drawn as the missing-glyph box
+  without the warning `mermaid-text-missing-glyph`.
 - **Mindmaps: layout.** A mindmap is laid out by a port of Mermaid's cose-bilkent layout, which is chaotic: a node
   size that differs in its last bit can move every node by hundreds of pixels. The layout makes no random choice
   (Mermaid's mindmap layout never draws a random number either), so there is no tie to settle differently, and it is
@@ -1151,8 +1152,8 @@ below). The known differences from Mermaid are:
   end ...", the render is a located `mermaid-render-failed`. Every block is checked when the text is read, so an
   invalid block is always the `mermaid-syntax-error`, where Mermaid, which checks each block just before it splits
   it, can fail at an earlier split first.
-- **Packet diagrams: texts.** A character that no bundled font has is drawn as the missing-glyph box without the
-  warning `mermaid-text-missing-glyph`.
+- **Packet diagrams: texts.** A character that no font of the standard chain has is drawn as the missing-glyph box
+  without the warning `mermaid-text-missing-glyph`.
 - **Git graphs: commit ids.** A commit without an `id` is given an id of the same form as Mermaid's (its number, a
   dash, and seven hexadecimal digits, such as `0-eb28011`), but the digits come from a fixed pseudo-random sequence
   that starts again for every diagram, where Mermaid draws random digits in every render, so the picture is the same
@@ -1169,11 +1170,11 @@ below). The known differences from Mermaid are:
   a main branch named only by the site configuration fails when it is read). Where Mermaid's renderer fails
   ("Closest parent not found for commit ...", for a commit id used twice in a bottom-to-top graph with
   `parallelCommits`), the render is a located `mermaid-render-failed`.
-- **Git graphs: texts.** A character that no bundled font has is drawn as the missing-glyph box without the warning
-  `mermaid-text-missing-glyph`. The width of a commit id or tag follows the rule of *Labels* above, which differs from
-  Chrome's by up to a pixel for a few glyphs at a few sizes (such as a 10-pixel id that ends in `D`), so its label or
-  tag can be up to a pixel narrower. A branch name keeps its spaces, and an empty row of a branch name takes no room, as
-  in Chrome.
+- **Git graphs: texts.** A character that no font of the standard chain has is drawn as the missing-glyph box without
+  the warning `mermaid-text-missing-glyph`. The width of a commit id or tag follows the rule of *Labels* above, which
+  differs from Chrome's by up to a pixel for a few glyphs at a few sizes (such as a 10-pixel id that ends in `D`), so
+  its label or tag can be up to a pixel narrower. A branch name keeps its spaces, and an empty row of a branch name
+  takes no room, as in Chrome.
 - **Git graphs: repeated commit ids.** A commit whose `id` is used again replaces the earlier commit, as in Mermaid,
   which only logs a warning; nothing is reported.
 - **Pictures.** A picture that cannot be loaded leaves the node's frame (Mermaid fails the whole render).
@@ -1249,7 +1250,7 @@ package guide), which this package now references, and writes it with `SvgDocume
 - **Text.** A line of text is a `text` element on its baseline with `xml:space="preserve"`; a line of one run keeps the
   anchor of the diagram as `text-anchor`, and a line of several runs has one `tspan` per run with an explicit `x` (the
   start that the measured advances give), the font, and the color of the run, so the consumer's kerning and shaping
-  cannot move a run. The `font-family` is the bundled Liberation face the text was measured with (Mermaid's default
+  cannot move a run. The `font-family` is the Liberation face the text was measured with (Mermaid's default
   stack resolves to Liberation Sans), then its usual installed equivalents, then a CSS generic family:
   `'Liberation Sans', Arial, Helvetica, sans-serif`, `'Liberation Serif', 'Times New Roman', Times, serif`, or
   `'Liberation Mono', 'Courier New', Courier, monospace`, with `font-size`, `font-weight` (700 for bold), `font-style`,
@@ -1277,7 +1278,7 @@ package guide), which this package now references, and writes it with `SvgDocume
   dropped; every item this version draws has a form.
 - **Fonts.** The text is real text in the named fonts, so its appearance in another viewer depends on the fonts
   installed there: the position of every run of a line of several runs is kept, but another font has other shapes and
-  widths. The SVG renderer of CanvasNet resolves the Liberation names to the bundled fonts, so it draws what `Render`
+  widths. The SVG renderer of CanvasNet resolves the Liberation names to the standard fonts, so it draws what `Render`
   draws.
 - **Parity.** A test draws every diagram of the test corpus (the reference fixtures of the ten drawn diagram types, 179
   in all, and the 24 diagrams of the gallery) the raster way, writes the SVG, draws it with `SvgCodec`, and compares the

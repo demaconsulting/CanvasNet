@@ -15,8 +15,8 @@ the warnings and unsupported-feature reports, and use no mocks.
 
 Every expectation is an **analytic property computed in the test**, never a recorded result:
 
-- **Font metrics.** The test loads the bundled Liberation Sans Regular through
-  `SystemFontCatalog.LoadBundledFallback` and reads the ink bounds (`Path.GetBounds()`), the advance widths, and the
+- **Font metrics.** The test loads the Liberation Sans Regular of DemaConsulting.Fonts through
+  `FontChain.LoadDefault` and reads the ink bounds (`Path.GetBounds()`), the advance widths, and the
   kerning pairs of straight-outline capitals (`H`, `I`, `E`, `L`, `T`, `A`, `V`) through the public `TrueTypeFont`
   API. For such glyphs the flattened outline is exactly the font outline, so the bounds of the built text are exact.
 - **Documented formulas.** The scale (`size` divided by the ink height of `H`), the pen movement (kerning times
@@ -82,26 +82,23 @@ is converted like `str()` (the text `12` equals the text `"12"`).
 `ScadRenderOptionsTests.ScadRenderOptions_FontResolution_DefaultsAndCopiesDirectories`,
 `ScadRenderSystemTests.ScadRenderSystem_Text_BundledFontMetricsAreStableWhenSystemFontsAreDisabled`
 
-Asserts that text without a font has exactly the outline of the bundled sans font with the system fonts on and
-off and with the family named explicitly; that the documented forms of the font argument parse to the expected
-family and flags (case, spacing, other keys, empty); that the bold face is the bundled bold outline; that an
-unknown family gives one warning at the instance naming the family and the sans outline, while a generic name is
-silent and gives the bundled serif outline; that a directory holding a bold serif face is searched first and
-matched case-insensitively with the closest style; that an additional directory is searched recursively (a face in a
-subdirectory with an upper case extension is found), the exact family and style win, the first face in directory
-order and then ordinal path order wins a tie, and the result is the same on every run; that a missing directory, a
-garbage `.ttf`, an empty `.otf`, and a font with another extension are skipped without a failure and without being
-offered (so the family of a damaged file is "not available" with a warning); that the directory list is copied and a
-later change of the
-caller's list has no effect; that scanning a directory of many faces and selecting some of them loads only the
-selected faces, which render and are the same font on a repeated request (that the scan itself reads headers only,
-and retains no font, is verified by the core `FontDirectoryScanner` unit tests); that a face is loaded only when
-selected, so a font file
-removed after the scan resolves to the bundled sans font with a warning; and, through the public options,
-that the directory reaches the geometry (the text
-differs from the bundled one). The system test pins literal font-unit metrics of Liberation Sans Regular. The
-translation into the core `FontResolver` (the exact-family search order and the closest style) is verified here with
-the real resolver; its own unit tests cover the resolver itself.
+Asserts that text without a font has exactly the outline of the bundled sans font with the system fonts on and off and
+with the family named explicitly; that the documented forms of the font argument parse to the expected family and flags
+(case, spacing, other keys, empty); that the bold face is the bundled bold outline; that an unknown family gives one
+warning at the instance naming the family and the sans outline, while a generic name is silent and gives the bundled
+serif outline; that a directory holding a bold serif face is searched first and matched case-insensitively with the
+closest style; that an additional directory is searched recursively (a face in a subdirectory with an upper case
+extension is found), the exact family and style win, the first face in directory order and then ordinal path order wins
+a tie, and the result is the same on every run; that a missing directory, a garbage `.ttf`, an empty `.otf`, and a font
+with another extension are skipped without a failure and without being offered (so the family of a damaged file is "not
+available" with a warning); that the directory list is copied and a later change of the caller's list has no effect;
+that scanning a directory of many faces and selecting some of them loads only the selected faces, which render and are
+the same font on a repeated request (that the scan itself reads headers only, and retains no font, is verified by the
+unit tests of the directory scanner in DemaConsulting.Fonts); that a face is loaded only when selected, so a font file
+removed after the scan resolves to the bundled sans font with a warning; and, through the public options, that the
+directory reaches the geometry (the text differs from the bundled one). The system test pins literal font-unit metrics
+of Liberation Sans Regular. The translation into the core `FontResolver` (the exact-family search order and the closest
+style) is verified here with the real resolver; its own unit tests cover the resolver itself.
 
 ##### CanvasNetScad-ScadGeometry-ScadTextGeometry-Size: Cap-Height Size
 

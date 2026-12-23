@@ -7,16 +7,16 @@
 `ScadDocument` (namespace `DemaConsulting.CanvasNet.Scad`) is distributed via the separate
 `DemaConsulting.CanvasNet.Scad` NuGet package, which references the core `DemaConsulting.CanvasNet` and the
 `DemaConsulting.CanvasNet.Render3D` packages - see the Installation section of the project README. It is the single
-entry point for OpenSCAD-language models. A document is **immutable and thread-safe**: it is created from source
-text, checked for syntax once, and can then be evaluated, built into a scene, or rendered any number of times (and
-from several threads at once), each call giving the same result for the same options. The package is an
-independent, clean-room implementation of the language, not affiliated with the OpenSCAD project; it follows its
-own documented dialect (described below) and does not aim for pixel or tessellation parity with any other
-implementation. It parses, evaluates, and renders `.scad` models - primitives, transforms, booleans, extrusions,
-`hull`, `minkowski`, `projection`, `text` (with a deterministic bundled font), `color` with alpha, the `%` ghost
-and `#` highlight modifiers, the viewport variables `$vpt`, `$vpr`, `$vpd`, and `$vpf`, and `-D`-style variable
-overrides - straight to a `Surface`, and reports every unsupported
-construct instead of silently ignoring it (see *Unsupported Features and Strict Mode*).
+entry point for OpenSCAD-language models. A document is **immutable and thread-safe**: it is created from source text,
+checked for syntax once, and can then be evaluated, built into a scene, or rendered any number of times (and from
+several threads at once), each call giving the same result for the same options. The package is an independent,
+clean-room implementation of the language, not affiliated with the OpenSCAD project; it follows its own documented
+dialect (described below) and does not aim for pixel or tessellation parity with any other implementation. It parses,
+evaluates, and renders `.scad` models - primitives, transforms, booleans, extrusions, `hull`, `minkowski`, `projection`,
+`text` (with a deterministic font of DemaConsulting.Fonts), `color` with alpha, the `%` ghost and `#` highlight
+modifiers, the viewport variables `$vpt`, `$vpr`, `$vpd`, and `$vpf`, and `-D`-style variable overrides - straight to a
+`Surface`, and reports every unsupported construct instead of silently ignoring it (see *Unsupported Features and Strict
+Mode*).
 
 ```csharp
 public sealed partial class ScadDocument
@@ -141,7 +141,7 @@ be shared between threads and calls.
 - **`FontResolution`** (default `null` (a default `ScadFontResolutionOptions`)): Where `text()` finds a font that the
   model names with `font = ...` (see *Text*): `UseSystemFonts` (default `true`) and `AdditionalDirectories` (default
   empty; copied and validated when set, a null, empty, or white-space directory is an `ArgumentException`). Text without
-  a `font` argument always uses the bundled font and ignores these options.
+  a `font` argument always uses the Liberation Sans font of DemaConsulting.Fonts and ignores these options.
 
 A `color()` in the model overrides `SceneOptions.DefaultColor` (and the alpha of a `color()` is rendered; the alpha of
 `DefaultColor` is ignored). `ScadLimits` (in `Evaluation.Limits`) bounds every
@@ -342,8 +342,8 @@ it. A text that is not extruded is drawn as a thin slab like any 2D shape. The a
   nothing and is not reported.
 - **`size`** (default 10): The height in model units of the glyph `H` of the selected font, so a capital `H` is exactly
   `size` tall and stands on the baseline (`Y = 0`). A finite number greater than zero.
-- **`font`** (default the bundled Liberation Sans Regular): A family, `"Family"`, or a family with a style,
-  `"Family:style=Bold Italic"` (the words `Bold` and `Italic`, or `Oblique`, in any case). See *Fonts* below.
+- **`font`** (default the Liberation Sans Regular of DemaConsulting.Fonts): A family, `"Family"`, or a family with a
+  style, `"Family:style=Bold Italic"` (the words `Bold` and `Italic`, or `Oblique`, in any case). See *Fonts* below.
 - **`halign`** (default `"left"`): `"left"`, `"center"`, or `"right"`: which point of the **ink** (the drawn outline,
   not the advance box) is at `X = 0`: the left edge, the middle, or the right edge.
 - **`valign`** (default `"baseline"`): `"baseline"` (the baseline is `Y = 0`), `"top"`, `"center"`, or `"bottom"`: the
@@ -366,20 +366,21 @@ difference() {
 }
 ```
 
-**Fonts and determinism.** Without a `font` argument the text always uses the Liberation Sans Regular font that is
-bundled with the core package, whatever fonts the machine has, so a model without a `font` renders identically
-everywhere. A named font is resolved by `ScadRenderOptions.FontResolution`: first the family is searched in the
-`AdditionalDirectories` (scanned recursively), then, when `UseSystemFonts` is `true` (the default), among the fonts
-installed on the machine, then among the bundled `Liberation Sans`, `Liberation Serif`, and `Liberation Mono`
-families (and the generic names `sans-serif`, `serif`, and `monospace`). The generic names (`sans-serif`, `sans`,
-`serif`, `monospace`, `mono`, and the other CSS generic keywords) are the exception: they always resolve to the
-bundled fonts first, so a font family that is literally named `sans` or `serif` in your font directory (or installed)
-is never used - give such a font a different family name. Only an exact family name (case aside)
-matches, and the closest bold and italic style of that family is used. A family that is found nowhere, or whose
-font file cannot be loaded, gives one warning and the bundled sans font. **The result for a font that comes from
-the installed fonts depends on the machine**, and the installed fonts are searched before the bundled families, so
-even a request for a bundled family name (such as `Liberation Sans`) can be answered by a different font installed on
-the machine. Only `UseSystemFonts = false` makes every named font reproducible.
+**Fonts and determinism.** Without a `font` argument the text always uses the Liberation Sans Regular font of the
+standard font chain (the DemaConsulting.Fonts packages that CanvasNet depends on), whatever fonts the machine has, so a
+model without a `font` renders identically everywhere. A named font is resolved by `ScadRenderOptions.FontResolution`:
+first the family is searched in the `AdditionalDirectories` (scanned recursively), then, when `UseSystemFonts` is `true`
+(the default), among the fonts installed on the machine, then among the families of the standard chain
+(`Liberation Sans`, `Liberation Serif`, `Liberation Mono`, `Noto Sans`, and so on, and the generic names `sans-serif`,
+`serif`, and `monospace`). The generic names (`sans-serif`, `sans`, `serif`, `monospace`, `mono`, and the other CSS
+generic keywords) are the exception: they always resolve to the Liberation fonts first, so a font family that is
+literally named `sans` or `serif` in your font directory (or installed) is never used - give such a font a different
+family name. Only an exact family name (case aside) matches, and the closest bold and italic style of that family is
+used. A family that is found nowhere, or whose font file cannot be loaded, gives one warning and the default sans font.
+**The result for a font that comes from the installed fonts depends on the machine**, and the installed fonts are
+searched before the families of the chain, so even a request for the name of a bundled family (such as
+`Liberation Sans`) can be answered by a different font installed on the machine. Only `UseSystemFonts = false` makes
+every named font reproducible.
 
 ```csharp
 var options = new ScadRenderOptions
@@ -392,23 +393,23 @@ var options = new ScadRenderOptions
 };
 ```
 
-**Limits of the dialect** (CanvasNetScad's own decisions; no parity with any other implementation is claimed): the
-text is laid out one character at a time without shaping, ligatures, or combining marks, and `language` and
-`script` change nothing, so right-to-left scripts are not shaped (`"rtl"` only reverses the characters); the kerning
-is the one of the font's classic `kern` table; the size is the ink height of `H` and not a font-wide ascent;
-vertical text stacks upright characters by their advance width (a tall letter can touch the next one; raise `spacing`
-to separate them); a character the font does not map is taken from the bundled Noto Sans, Noto Sans Math, or Noto
-Sans Symbols 2 (so `∝`, `≫`, arrows, and mathematical operators are drawn; only these bundled fonts are used, never an
-installed one, so the result does not depend on the machine; the glyph is scaled so that `size` keeps its meaning, in
-the
-regular style, with no kerning between glyphs of different fonts); a character that no bundled font covers (a
-private-use or CJK character, for example) is drawn with the font's `.notdef` glyph, or skipped when that glyph has no
-outline, and **one warning per `text()`** lists up to eight of those code points as `U+XXXX`;
-control characters (such as line feeds) are skipped, so text does not wrap; the functions `textmetrics()` and
-`fontmetrics()` are not supported (see *Unsupported Features and Strict Mode*). A glyph whose outline cannot be
-represented (a damaged outline, or contours that cross each other) is reported as `scad-text-invalid-outline` or
-`scad-text-overlapping-contours` and the whole text is omitted; none of the bundled fonts has such a glyph in Basic
-Latin or Latin-1. Example 28 shows lettering, alignment, and the font options.
+**Limits of the dialect** (CanvasNetScad's own decisions; no parity with any other implementation is claimed): the text
+is laid out one character at a time without shaping, ligatures, or combining marks, and `language` and `script` change
+nothing, so right-to-left scripts are not shaped (`"rtl"` only reverses the characters); the kerning is the one of the
+font's classic `kern` table; the size is the ink height of `H` and not a font-wide ascent; vertical text stacks upright
+characters by their advance width (a tall letter can touch the next one; raise `spacing` to separate them); a character
+the font does not map is taken from the fallback chain of DemaConsulting.Fonts (Liberation, Noto Sans, Noto Sans Math,
+Noto Sans Symbols and Symbols 2, and the monochrome Noto Emoji; so `∝`, `≫`, arrows, mathematical operators, and emoji
+are drawn; only these fonts are used, never an installed one, so the result does not depend on the machine; the glyph is
+scaled so that `size` keeps its meaning, in the style of the font where the chain has that style, with no kerning
+between glyphs of different fonts); a character that no font of the chain covers (a private-use or CJK character, for
+example) is drawn with the font's `.notdef` glyph, or skipped when that glyph has no outline, and **one warning per
+`text()`** lists up to eight of those code points as `U+XXXX`; control characters (such as line feeds) are skipped, so
+text does not wrap; the functions `textmetrics()` and `fontmetrics()` are not supported (see *Unsupported Features and
+Strict Mode*). A glyph whose outline cannot be represented (a damaged outline, or contours that cross each other) is
+reported as `scad-text-invalid-outline` or `scad-text-overlapping-contours` and the whole text is omitted; none of the
+Liberation fonts has such a glyph in Basic Latin or Latin-1. Example 28 shows lettering, alignment, and the font
+options.
 
 #### Curve Resolution
 
@@ -1124,7 +1125,7 @@ var document = ScadDocument.Parse("""
     translate([90, 0, 0]) linear_extrude(height = 2) text("12345", size = 5, direction = "rtl");
     """);
 
-// Make the named font independent of this machine: only the bundled Liberation fonts and ./fonts are consulted
+// Make the named font independent of this machine: only the fonts of DemaConsulting.Fonts and ./fonts are consulted
 var options = new ScadRenderOptions
 {
     FontResolution = new ScadFontResolutionOptions { UseSystemFonts = false, AdditionalDirectories = ["./fonts"] },
@@ -1133,8 +1134,8 @@ var options = new ScadRenderOptions
 using var image = document.Render(800, 400, options);
 PngCodec.Save(image, "nameplates.png");
 
-// The size is the height of the capital H of the font, and the ink starts at X = 0 (halign = "left"): in the bundled
-// Liberation Sans, text("HI", size = 14.09) is 16.91 wide and 14.09 high
+// The size is the height of the capital H of the font, and the ink starts at X = 0 (halign = "left"): in the
+// Liberation Sans of DemaConsulting.Fonts, text("HI", size = 14.09) is 16.91 wide and 14.09 high
 var scene = ScadDocument.Parse("linear_extrude(height = 1) text(\"HI\", size = 14.09);").BuildScene();
 var bounds = scene.ComputeBounds();
 Console.WriteLine($"{bounds.Max.X:F2} x {bounds.Max.Y:F2}"); // Output: 16.91 x 14.09

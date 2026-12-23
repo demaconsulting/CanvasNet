@@ -376,8 +376,9 @@ sections:
 
       - id: CanvasNetVegaLite-TextMissingGlyph
         title: >-
-          The library shall draw a character that the font of a text lacks with a glyph from the bundled
-          fallback fonts, and shall report a character that no bundled font covers as the located warning
+          The library shall draw a character that the font of a text lacks with a glyph from the fallback
+          fonts of the standard DemaConsulting.Fonts chain, and shall report a character that no font of the
+          chain covers as the located warning
           vl-text-missing-glyph, once per mark location and distinct set of characters, without failing
           the render and without making strict mode throw.
         tags: [system]
@@ -550,8 +551,8 @@ sections:
 
       - id: CanvasNetVegaLite-BundledFonts
         title: >-
-          The library shall measure and draw text with the fonts bundled with CanvasNet by default,
-          resolving generic and Arial-like family names to the bundled Liberation family regardless of
+          The library shall measure and draw text with the fonts of the standard DemaConsulting.Fonts chain
+          by default, resolving generic and Arial-like family names to the Liberation family regardless of
           the fonts installed on the machine, and shall use additional font directories or installed
           system fonts only when the caller opts in through the font options.
         tags: [system]

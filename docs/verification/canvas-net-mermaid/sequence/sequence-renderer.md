@@ -18,7 +18,7 @@ color `#333333`). The `DisplayText` function is called directly. The renderer's 
 diagrams, paint and paint order included, is verified as well by the system-level reference layout tests.
 
 No mocking or stubbing is used; the parser, the model, the configuration, the style sheet, the text utilities, the
-layout, and the bundled fonts are real. The internal types are reached through the test assembly's
+layout, and the standard fonts are real. The internal types are reached through the test assembly's
 `InternalsVisibleTo` access.
 
 Unit tests reside in `SequenceRendererTests.cs` within the `DemaConsulting.CanvasNet.Mermaid.Tests` project, in the
@@ -29,7 +29,7 @@ Unit tests reside in `SequenceRendererTests.cs` within the `DemaConsulting.Canva
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled fonts, with which the texts are measured
+- **Fonts**: The standard fonts, with which the texts are measured
 - **Isolation**: Each test lays out its own text; no files are read
 
 #### Acceptance Criteria

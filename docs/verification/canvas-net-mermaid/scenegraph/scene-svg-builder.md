@@ -46,13 +46,13 @@ the SVG renderer (an internal property of the painter that the production painte
 from one scene (`LayoutScene`), so the comparison is of the two outputs and not of two layouts; a test asserts that the
 SVG of the document is the SVG of that scene (`CanvasNetMermaid_SvgExport_IsTheBuildOfTheLayoutScene`).
 
-The SVG is drawn with the bundled fonts only (`SvgLoadOptions.UseSystemFonts` is off), as in the other SVG tests of the
+The SVG is drawn with the standard fonts only (`SvgLoadOptions.UseSystemFonts` is off), as in the other SVG tests of the
 repository. The text of the SVG names Liberation Sans first and the SVG renderer looks a named family up among the
-installed fonts before it uses the bundled one, whereas the raster painter never uses installed fonts; a host that has
-another build of that family would draw other glyphs and the comparison, which is of the geometry and the scene, would
-then depend on the machine (a macOS runner reported 146 pixels of `Fixtures/flowchart/06-decision.mmd` in the fitted box
-that differed by up to 21 levels, which no run on the development machines reproduced; the font lookup is the one input
-of the comparison that depends on the host).
+installed fonts before it uses the Liberation one, whereas the raster painter never uses installed fonts; a host that
+has another build of that family would draw other glyphs and the comparison, which is of the geometry and the scene,
+would then depend on the machine (a macOS runner reported 146 pixels of `Fixtures/flowchart/06-decision.mmd` in the
+fitted box that differed by up to 21 levels, which no run on the development machines reproduced; the font lookup is the
+one input of the comparison that depends on the host).
 
 Three kinds of difference are named, bounded, and not skipped:
 
@@ -123,7 +123,8 @@ and that an empty run, a run of no size, and a line at a coordinate that is not 
 Asserts that Mermaid's default family stack, `sans-serif`, and an unknown family name
 `Liberation Sans, Arial, Helvetica, sans-serif`, that `serif` and `Times New Roman` name
 `Liberation Serif, Times New Roman, Times, serif`, and that `monospace` and `Courier New` name
-`Liberation Mono, Courier New, Courier, monospace`, in the model and in the written SVG.
+`Liberation Mono, Courier New, Courier, monospace`, and that `Noto Sans` names
+`Noto Sans, Liberation Sans, Arial, Helvetica, sans-serif`, in the model and in the written SVG.
 
 ##### CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Shadows: Drop Shadows
 

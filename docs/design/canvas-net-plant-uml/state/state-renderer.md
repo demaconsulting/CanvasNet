@@ -43,7 +43,7 @@ and returns the Svek image that draws it as PlantUML draws it. The unit's behavi
 
 #### Error Handling
 
-Null arguments throw `ArgumentNullException`. A text that cannot be measured with the bundled fonts is reported through
+Null arguments throw `ArgumentNullException`. A text that cannot be measured with the standard fonts is reported through
 the sink as the text layout reports it.
 
 #### Dependencies

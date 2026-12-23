@@ -392,8 +392,8 @@ sections:
               registered, otherwise a default font (see
               CanvasNetSvg-SvgCodec-TextFontDefaultFallback) - positioned using the font's
               advance widths and kerning pairs and scaled by font-size, and taking a character
-              that the font lacks from the bundled fallback fonts of the core text renderer (a
-              character that no bundled font covers draws the font's missing-glyph box and is
+              that the font lacks from the fallback fonts of the standard DemaConsulting.Fonts chain (a
+              character that no font of the chain covers draws the font's missing-glyph box and is
               reported, see CanvasNetSvg-SvgCodec-UnsupportedFeatureReports).
             justification: |
               Callers need text content in an SVG document rendered as recognizable glyph
@@ -411,17 +411,18 @@ sections:
               element's font-family, render the text with a default font instead of skipping
               it or throwing, resolving each family of the font-family list in order - a
               generic family (sans-serif, system-ui, ui-sans-serif, cursive, fantasy to the
-              bundled Liberation Sans; serif and ui-serif to Liberation Serif; monospace and
-              ui-monospace to Liberation Mono) to the matching bundled font, and any other
-              name to an installed font with that exact family name (or the bundled font of that
-              name for Liberation Sans, Serif or Mono) - and finally falling back
-              to the bundled Liberation Sans, in each case in the requested font-weight (bold
+              Liberation Sans; serif and ui-serif to Liberation Serif; monospace and
+              ui-monospace to Liberation Mono) to the matching font of the standard
+              DemaConsulting.Fonts chain, and any other
+              name to an installed font with that exact family name (or the font of the chain with that
+              name, such as Liberation Sans, Serif or Mono) - and finally falling back
+              to Liberation Sans, in each case in the requested font-weight (bold
               at 600 or more) and font-style.
             justification: |
               Real-world SVG documents name families such as Arial or sans-serif without the
               caller having any font to register; dropping that text silently loses content
-              from the rendering. Resolving fonts through the core font catalog and bundled
-              fonts, exactly as every other CanvasNet document system does, keeps text visible
+              from the rendering. Resolving fonts through DemaConsulting.Fonts and its standard
+              chain, exactly as every other CanvasNet document system does, keeps text visible
               and consistent across systems.
             tests:
               - SvgCodec_Load_TextWithoutFontsDictionary_RendersWithDefaultFont
@@ -446,7 +447,7 @@ sections:
               The SvgCodec class shall give a caller-registered font precedence over every
               default font: a registered family anywhere in a text element's font-family list
               (including a family named like a generic keyword) shall be used instead of any
-              installed or bundled font, walking a font-family fallback list that is split only at
+              installed or standard-chain font, walking a font-family fallback list that is split only at
               commas outside quotes (so a quoted family name may contain a comma).
             justification: |
               A caller that registers a font expects it to be used; adding default fonts must
@@ -466,7 +467,7 @@ sections:
               The SvgCodec class shall provide an SvgLoadOptions setting, UseSystemFonts
               (default true), whose value false makes text rendering never consult fonts
               installed on the host - so that every text not satisfied by a caller-registered
-              font renders with the bundled Liberation fonts, reproducibly on every host - and
+              font renders with the fonts of the standard DemaConsulting.Fonts chain, reproducibly on every host - and
               shall reject a null SvgLoadOptions with ArgumentNullException.
             justification: |
               Installed fonts differ between machines, so text drawn from them is not

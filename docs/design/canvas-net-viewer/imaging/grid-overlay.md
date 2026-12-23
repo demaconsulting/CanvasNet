@@ -37,10 +37,10 @@ alpha of 0 changes nothing and an alpha of 255 replaces the pixel with the opaqu
 0 the pixel becomes transparent black `(0, 0, 0, 0)`. Example (pinned by a test): `(200, 100, 0, 100)` over the pixel
 `(100, 150, 200, 255)` gives `(139, 130, 122, 255)`; over a transparent pixel it gives itself.
 
-*Labels.* The label of a line is its pixel coordinate in decimal digits, drawn 12 pixels high with the bundled
-Liberation Sans font (loaded once per call with `SystemFontCatalog.LoadBundledFallback`, never a system font) through
-the Rendering text renderer. With the metrics of the text, the label box is the text width (rounded up) plus 4 pixels
-wide and the ascent plus descent (rounded up) plus 2 pixels high. The box is filled by blending the **backing** color at
+*Labels.* The label of a line is its pixel coordinate in decimal digits, drawn 12 pixels high with the Liberation Sans
+font of DemaConsulting.Fonts (loaded once per call with `FontChain.LoadDefault`, never a system font) through the
+Rendering text renderer. With the metrics of the text, the label box is the text width (rounded up) plus 4 pixels wide
+and the ascent plus descent (rounded up) plus 2 pixels high. The box is filled by blending the **backing** color at
 alpha 192: white when the luma of the line color is below 128 (`Surface.Luma` of the opaque color), black otherwise; the
 text is drawn in the line color made opaque.
 

@@ -1751,7 +1751,7 @@ legend counts against `MaxSceneItems`, and the work of the labels against `MaxEv
 specification fails with a located `VegaLiteRenderException` that names the limit, and the cancellation token is
 polled while the entries are built. A `format` that is not a valid d3 format is a `VegaLiteSpecException` at the
 property. The result never depends on the machine: the colors are computed with deterministic 8-bit rounding, the
-text is measured with the bundled fonts, and the legend labels use the d3 `en-US` number format.
+text is measured with the fonts of the standard chain, and the legend labels use the d3 `en-US` number format.
 
 **Deviations from Vega-Lite.** The package differs in these documented ways: the colors of the schemes are Vega's
 palette table interpolated piecewise in sRGB (not the per-size tables or the B-spline interpolators of
@@ -3098,8 +3098,8 @@ titles, the row headers and footers, the column headers and footers, and then th
   keeps the order of first appearance.
 - **A `spec` with its own `data`** is not partitioned by the facet (Vega-Lite's rule too); every cell draws that table,
   and the cells are those of the table of the facet.
-- **The sizes of the text** (labels, titles) come from the bundled fonts, not from Vega's text estimator, so a facet
-  header or a legend can differ from a browser's by a few pixels (see *Time Zone, Fonts, and Determinism*).
+- **The sizes of the text** (labels, titles) come from the fonts of the standard chain, not from Vega's text estimator,
+  so a facet header or a legend can differ from a browser's by a few pixels (see *Time Zone, Fonts, and Determinism*).
 - **A facet field `bin` or `aggregate`** is reported and not applied (see above; a `timeUnit` with parts and a sort by
   an aggregate are applied), and the `header` properties a custom `formatType` and the sides that the header does not
   draw on are reported (the `labelExpr` is evaluated).
@@ -3141,28 +3141,29 @@ dimensions stepped make the view `pad`; `fit-x` with a step width becomes `fit-y
 ### Time Zone, Fonts, and Determinism
 
 Rendering is **deterministic**: two renders of one document with the same options give identical pixels (the same
-`Surface`), for every
-degree of parallelism, on every machine and in every culture. An encoded PNG file is not byte-stable across .NET
-versions (the deflate encoder of .NET 9 and later produces a different stream for the same pixels), so compare the
-pixels of the surface, not the bytes of the file. This holds because the package consults no wall clock,
-environment variable, or locale (numbers are formatted with the d3 `en-US` locale and the minus sign U+2212,
-culture-invariant), the time zone defaults to UTC, and only the **bundled fonts** are used unless you say otherwise.
+`Surface`), for every degree of parallelism, on every machine and in every culture. An encoded PNG file is not
+byte-stable across .NET versions (the deflate encoder of .NET 9 and later produces a different stream for the same
+pixels), so compare the pixels of the surface, not the bytes of the file. This holds because the package consults no
+wall clock, environment variable, or locale (numbers are formatted with the d3 `en-US` locale and the minus sign U+2212,
+culture-invariant), the time zone defaults to UTC, and only the **fonts of the standard `DemaConsulting.Fonts` chain**
+are used unless you say otherwise.
 
-- **Fonts.** Text is measured and drawn with the bundled Liberation Sans, Liberation Serif, and Liberation Mono, which
-  are metric-compatible with Arial, Times, and Courier and are used for the generic and Arial-like families a chart
-  names. A browser draws with other fonts, so the widths of labels can differ from a
-  browser's by the difference of the advance widths. `VegaLiteFontOptions.UseSystemFonts` is **`false` by default**
-  (unlike `ScadFontResolutionOptions` and the core catalog) so that the output does not depend on the host; set it to
-  `true`, and/or give `AdditionalDirectories`, to let a **named** family (`"font": "Verdana"`) be found in your
-  directories first and then among the installed fonts. A family that cannot be found falls back to the bundled sans
-  font.
+- **Fonts.** Text is measured and drawn with the Liberation Sans, Liberation Serif, and Liberation Mono of that chain,
+  which are metric-compatible with Arial, Times, and Courier and are used for the generic and Arial-like families a
+  chart names. A browser draws with other fonts, so the widths of labels can differ from a browser's by the difference
+  of the advance widths. `VegaLiteFontOptions.UseSystemFonts` is **`false` by default** (unlike
+  `ScadFontResolutionOptions` and the core catalog) so that the output does not depend on the host; set it to `true`,
+  and/or give `AdditionalDirectories`, to let a **named** family (`"font": "Verdana"`) be found in your directories
+  first and then among the installed fonts. A family that cannot be found falls back to Liberation Sans; a family named
+  like a font of the chain (for example `"font": "Noto Sans"`) is that font.
 - **Characters a font lacks.** A character that the chosen font has no glyph for - `∝` (U+221D), `≫` (U+226B), and most
   arrows and mathematical operators are not in the Liberation fonts - is measured and drawn, per character, with the
-  bundled Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 (the fallback of the core `GlyphFallback`), so that text
-  such as
-  `"a ∝ b ≫ c"` in a text mark shows the real signs. Only the bundled Noto fonts are used, never an installed one, so
-  the picture is the same on every machine (a fallback glyph is the regular style, even in a bold or italic text). A
-  character that no bundled font covers (a private-use or CJK character, for example) is drawn as the font's
+  first font of the standard chain that has it (Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and the
+  monochrome Noto Emoji), so that text such as
+  `"a ∝ b ≫ c"` in a text mark shows the real signs. Only the fonts of the chain are used, never an installed one, so
+  the picture is the same on every machine (a fallback glyph follows the weight and style of the text where the chain
+  has it). A
+  character that no font of the chain covers (a private-use or CJK character, for example) is drawn as the font's
   missing-glyph box and reported as the warning `vl-text-missing-glyph`, once for each text mark location and distinct
   set of characters; the chart still renders, and `ThrowOnUnsupportedFeature` does not throw for it.
 - **Time.** Dates, time units, time scales, and the date functions of expressions are computed in one calendar: the
@@ -3496,10 +3497,10 @@ The identifiers, with their kind, and where and when each is reported:
 - **`vl-diagnostics-suppressed`** (Warning): The first report beyond `MaxDiagnostics`.
 - **`vl-text-missing-glyph`** (Warning): The `mark` of a `text` mark (the unknown location for axis labels, legend
   labels, and titles), when the text that is drawn (after truncation at `limit`, with a visible fill) has characters
-  that neither the font nor the bundled fallback fonts have a glyph for (a private-use or CJK character, for example);
-  the font's missing-glyph box is drawn. One warning for each mark location and distinct set of characters, listing the
-  first eight code points as `U+XXXX`. Characters that a bundled Noto font covers (`∝`, `≫`, arrows, math signs) are
-  drawn and are not reported. It never throws, also with `ThrowOnUnsupportedFeature`.
+  that neither the font nor the fonts of the standard chain have a glyph for (a private-use or CJK character, for
+  example); the font's missing-glyph box is drawn. One warning for each mark location and distinct set of characters,
+  listing the first eight code points as `U+XXXX`. Characters that a Noto font of the chain covers (`∝`, `≫`, arrows,
+  math signs) are drawn and are not reported. It never throws, also with `ThrowOnUnsupportedFeature`.
 
 Pass handlers to receive the reports as they are delivered, or set `ThrowOnUnsupportedFeature` to refuse an approximate
 chart: the first unsupported feature, after the earlier reports were delivered to the handlers, is thrown as a
@@ -3702,7 +3703,8 @@ by the `canvasnet` tool and the Viewer package, not by `VegaLiteDocument`.
   loader, limits, and `vl-mark-image-unresolved` warning as pixels, and the pixels embedded count toward
   `VegaLiteLimits.MaxPaintedPixels`). The geometry comes from the same code that paints the pixels, so the two outputs
   are one scene drawn twice.
-- **Fonts.** The `font-family` names the bundled Liberation face the text was measured with first, then the installed
+- **Fonts.** The `font-family` names the Liberation face of the standard chain that the text was measured with first
+  (for a face that is not a Liberation one, such as a named Noto Sans, its own family first), then the installed
   equivalents (Arial, Helvetica, Times, Courier) and a CSS generic family. Text is real text, so another viewer with
   other fonts draws other glyph shapes and widths.
 - **Nothing is lost silently.** Every kind of scene item is written. A construct that the pixels leave out is left out
@@ -3721,10 +3723,10 @@ by the `canvasnet` tool and the Viewer package, not by `VegaLiteDocument`.
 `VegaLiteImageSource` is the image source of this package for `.vl` and `.vl.json` files (not `.json`). With it a
 document that links to a chart draws the chart through a `FolderImageResolver` of the core package (or
 `CanvasNetViewer.CreateImageResolver` of the Viewer package). The chart is laid out afresh at the size of its placement,
-deterministically (UTC and the bundled fonts only), and keeps **its own background** (white unless the specification
-declares another), because a chart carries its own paper; its data files are looked up relative to the folder of the
-file, under the file-access policy of the request. Warnings and unsupported features are returned as notes of the source
-`vega-lite`.
+deterministically (UTC and the fonts of the standard chain only), and keeps **its own background** (white unless the
+specification declares another), because a chart carries its own paper; its data files are looked up relative to the
+folder of the file, under the file-access policy of the request. Warnings and unsupported features are returned as notes
+of the source `vega-lite`.
 
 The source declares one family of fragment parameters, the **parameters of the chart**: `param.<name>=<value>` in the
 link sets the parameter `<name>` through `VegaLiteRenderOptions.Parameters`, like `--param name=value` of the
@@ -3853,7 +3855,7 @@ var options = new VegaLiteRenderOptions
     // 1. A host theme: a configuration that is merged over the specification's own (the caller wins)
     Config = """{ "bar": { "fill": "steelblue" }, "title": { "fontSize": 16 } }""",
 
-    // 2. Reproducible text: only the bundled Liberation fonts and ./fonts are consulted for a named family
+    // 2. Reproducible text: only the Liberation fonts of the standard chain and ./fonts are consulted for a named family
     Fonts = new VegaLiteFontOptions { UseSystemFonts = false, AdditionalDirectories = ["./fonts"] },
 
     // 3. Bound the work for specifications you do not control: at most 10,000 data rows and 5,000 scene items

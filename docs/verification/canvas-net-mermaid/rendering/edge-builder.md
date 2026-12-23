@@ -16,7 +16,7 @@ arrowhead tip 4 pixels beyond the pulled-back end, the middle of a route by leng
 `isLabelCoordinateInPath`, the reference points of the class, state, and entity relationship markers in `markers.js`,
 and the walk and offsets of
 `calcTerminalLabelPosition`). The drawing tests use the `ShapeContext` of a flowchart text from `RenderingTestContext`
-(the real configuration, style sheet, and label measurement with the bundled fonts), or of a class diagram text
+(the real configuration, style sheet, and label measurement with the standard fonts), or of a class diagram text
 (`RenderingTestContext.CreateClass`, with the class diagram's style sheet, and SVG labels when its frontmatter sets
 `htmlLabels: false`), of a state diagram text (`RenderingTestContext.CreateState`, with the state diagram's style
 sheet and the theme variables of its frontmatter), or of an entity relationship diagram text
@@ -32,7 +32,7 @@ Unit tests reside in `EdgeBuilderTests.cs` within the `DemaConsulting.CanvasNet.
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled Liberation fonts for the measured edge labels
+- **Fonts**: The Liberation fonts for the measured edge labels
 - **Files**: `Fixtures/upstream-vectors/curves.json` of the test project (copied to the output folder)
 - **Isolation**: Each test builds its own routes; the vectors are read once and not changed
 

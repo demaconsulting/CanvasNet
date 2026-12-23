@@ -64,10 +64,11 @@ buffers warnings and unsupported-feature reports; from the `ScadDocument` unit, 
 public scene-model types (`Scene`, `SceneNode`, `GroupNode`, `MeshNode`, `CsgNode`, `Mesh`, `Matrix4x4D`, `Vector3D`,
 `BoundingBox3D`, and, since Phase 8, `OverlayNode` and `Scene.ComputeBounds(bool)`), the tessellators and extruders
 (`PrimitiveTessellator`, `PolygonTriangulator`, `PolygonRegion`, `Extruder`, `ConvexHull`, `MinkowskiSum`), and
-`SceneRenderOptions`; and from `CanvasNet`, `Rgba32` and, for `text`, the `Fonts` subsystem (`TrueTypeFont`,
-`FontResolver`, `SystemFontCatalog`) and the `Geometry` subsystem (`Path`, the glyph outlines that a font returns), all
-through public API only; of this subsystem only the `ScadTextGeometry` unit uses `Fonts` and `Geometry`. The subsystem
-never uses the `ScadLanguage` subsystem or the syntax tree.
+`SceneRenderOptions`; and from `CanvasNet`, `Rgba32` and, for `text`, the `Fonts` subsystem (`TrueTypeFont`, and the
+internal `FontChain` over the standard chain of DemaConsulting.Fonts, whose `FontResolver` and `FontScanLimits` are
+used) and the `Geometry` subsystem (`Path`, the glyph outlines that a font returns); of this subsystem only the
+`ScadTextGeometry` unit uses `Fonts` and `Geometry`. The subsystem never uses the `ScadLanguage` subsystem or the syntax
+tree.
 
 **Consumers**: `ScadDocument.BuildScene` and `ScadDocument.Render` (through the `Build` entry point and the
 renderer options helpers).
@@ -281,7 +282,7 @@ designs.
 12. **Text.** `text` is built by `ScadTextGeometry` into a flat 2D shape (a union of one region leaf per glyph
     component), so it is a 2D operand of everything that accepts 2D shapes. Its dialect decisions (size is the ink
     height of `H`, no shaping, `language` and `script` ignored, alignment by the measured ink extents, the
-    font resolution order, the bundled Liberation Sans default) are in *ScadTextGeometry Unit Design*. A mapped
+    font resolution order, the Liberation Sans default) are in *ScadTextGeometry Unit Design*. A mapped
     glyph whose outline has no area is reported as `scad-text-invalid-outline` rather than dropped (an empty glyph
     such as a space just advances), and the scan of the additional font directories is bounded, does not follow
     links, and honors cancellation.

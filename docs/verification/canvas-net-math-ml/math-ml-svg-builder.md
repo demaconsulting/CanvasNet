@@ -10,9 +10,10 @@ to the MathMl project, and the MathMl project uses the public document model of 
 exported and the nodes of the typed document are inspected for their kinds, order, text, fonts, sizes, and fills. The
 written SVG is parsed as XML and read back with the SVG reader of the Svg package. The parity of the pixels is checked
 by a harness that renders each equation of the corpus the raster way and again from its SVG through `SvgCodec`, with the
-bundled math font registered under the family name of the SVG, and compares the pictures after compositing over white.
-The limit and cancellation scenarios use a small glyph limit and a pre-canceled token (no clock). Unit tests reside in
-`MathMlSvgBuilderTests.cs` and `MathMlSvgParityTests.cs`.
+with the math font also registered under the family name of the SVG (the name resolves through the standard chain as
+well), and compares the pictures after compositing over white. The limit and cancellation scenarios use a small glyph
+limit and a pre-canceled token (no clock). Unit tests reside in `MathMlSvgBuilderTests.cs` and
+`MathMlSvgParityTests.cs`.
 
 ### Test Environment
 
@@ -52,9 +53,10 @@ each with the bundled family first, weight 400, normal style, font size 32, the 
 along one shared baseline; asserts that the italic x is one text of a surrogate pair and that the document has the size
 of the raster picture; and asserts that the scripts of a subscript-superscript pair are text at smaller sizes than the
 base; asserts that every text, in the model and in the written SVG, names the chain `Noto Sans Math`, `STIX Two Math`,
-`Cambria Math`, `Latin Modern Math`, `math`, `serif` in that order; and asserts that drawn by `SvgCodec` without the
-bundled math font registered the text does not have the pixels of the raster render, which is why the parity harness
-registers it.
+`Cambria Math`, `Latin Modern Math`, `math`, `serif` in that order; and asserts that drawn by `SvgCodec` with the family
+name of the math font replaced by a family that no font has, the text does not have the pixels of the raster render
+(the name `Noto Sans Math` itself resolves to the real font in the standard chain, so it needs no registration, but the
+parity harness registers it all the same).
 
 #### CanvasNetMathMl-MathMlSvgBuilder-Paths: Other Glyphs Are Paths
 

@@ -17,7 +17,7 @@ sizes of whole fixtures against the goldens drawn by Mermaid are verified at the
 tests.
 
 No mocking or stubbing is used; the parser, the configuration resolver, the pie style sheet, the text metrics, and the
-bundled fonts are real (the helper `SceneQuery` opens and lays out a text). The internal types are reached through the
+standard fonts are real (the helper `SceneQuery` opens and lays out a text). The internal types are reached through the
 test assembly's `InternalsVisibleTo` access.
 
 Unit tests reside in `PieRendererTests.cs` within the `DemaConsulting.CanvasNet.Mermaid.Tests` project, in the `Pie`
@@ -28,7 +28,7 @@ folder.
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled fonts for the scenarios that lay out
+- **Fonts**: The standard fonts for the scenarios that lay out
 - **Isolation**: Each test draws its own text; no files are read
 
 #### Acceptance Criteria

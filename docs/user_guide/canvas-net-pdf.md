@@ -39,24 +39,26 @@ or `/CIDFontType0` descendant) and procedure-painted `/Type3` fonts onto the ret
 font program (`/FontDescriptor` `/FontFile`, `/FontFile2` or `/FontFile3`) is always used directly; a font with no
 embedded font data is instead automatically substituted, fully silently (no new API, no "fallback occurred" indicator):
 first with the closest-matching font actually installed on the host operating system (matched by family name and
-bold/italic/serif/fixed-pitch style), and, when nothing on the host machine matches, with a bundled Liberation
-Sans/Serif/Mono font that ships with the `DemaConsulting.CanvasNet` package and is therefore always available. A
+bold/italic/serif/fixed-pitch style), and, when nothing on the host machine matches, with a Liberation
+Sans/Serif/Mono font from the DemaConsulting.Fonts packages that the `DemaConsulting.CanvasNet` package depends on, and
+which is therefore always available. A
 recognized Standard-14 name (`Helvetica`, `Times-Roman`, `Courier`, and their bold/italic variants, and so on) is
 classified by a fixed, built-in table; any other non-embedded font's style is derived from its `/FontDescriptor`
-flags/weight/angle. `Symbol` and `ZapfDingbats` (matched by exact `/BaseFont` name) instead resolve via a dedicated,
-bundled Noto substitute font: `Symbol` tries `NotoSans-Regular.ttf` (Greek letters and general symbols), then
-`NotoSansMath-Regular.ttf` (mathematical operators), then `NotoSansSymbols2-Regular.ttf` (Private-Use-Area-adjacent/rare
-symbols), then `NotoSansSymbols-Regular.ttf` (angle brackets), in that priority order; `ZapfDingbats` tries
-`NotoSansSymbols2-Regular.ttf` and then `NotoSansSymbols-Regular.ttf` (arrows, circled digits, and crosses) - using the
+flags/weight/angle. `Symbol` and `ZapfDingbats` (matched by exact `/BaseFont` name) instead resolve via a dedicated
+Noto substitute font: `Symbol` tries Noto Sans (Greek letters and general symbols), then
+Noto Sans Math (mathematical operators), then Noto Sans Symbols 2 (Private-Use-Area-adjacent/rare
+symbols), then Noto Sans Symbols (angle brackets), in that priority order; `ZapfDingbats` tries
+Noto Sans Symbols 2 and then Noto Sans Symbols (arrows, circled digits, and crosses) - using the
 Symbol/ZapfDingbats built-in encoding (PDF 32000-1 Appendix D) rather than treating them like any other Latin-text font.
 Together these fonts cover every mapped codepoint of both encodings (163 for Symbol, 202 for ZapfDingbats). Zapf
 Dingbats glyph names (`a1`-`a206`, Adobe's published glyph list) are also resolved in an `/Encoding/Differences` array,
 for any font. Any other font whose `/FontDescriptor` marks it as a symbolic, non-Latin-text glyph set is never
-substituted this way, since a symbol/dingbat glyph set with no bundled substitute has no meaningful generic-family
+substituted this way, since a symbol/dingbat glyph set with no substitute has no meaningful generic-family
 equivalent - its text is not drawn (and noted as `pdf-font-symbolic-not-embedded`), exactly as for a font program that
 cannot be loaded, rather than being painted with an unrelated font. A character that neither the matched font nor the
-bundled Liberation Sans covers (for example `∝`, U+221D, via `/Differences /uni221D`) is then taken from the bundled
-Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 of the core `GlyphFallback` (an addition to the candidate list of a
+Liberation Sans covers (for example `∝`, U+221D, via `/Differences /uni221D`) is then taken from the rest of the
+standard font chain of DemaConsulting.Fonts (Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and the
+monochrome Noto Emoji; an addition to the candidate list of a
 non-embedded, non-Symbol font; the first font that covers the character wins) instead of painting the font's
 missing-glyph box; a character nothing covers still paints it, silently. A shading pattern's `/Extend` is honored per
 end (PDF 32000-1 §8.7.4.5.2): an extended end repeats its end color beyond the defining geometry, while a non-extended

@@ -955,7 +955,7 @@ sections:
               an <a:latin typeface="..."/> to name a theme-font token instead of a literal family
               name so that body text tracks the theme's own major/minor font choice; returning the
               token string unresolved would make font lookup miss the theme's actual font and fall
-              back to a bundled default font even when the theme itself defines the intended one.
+              back to a default font even when the theme itself defines the intended one.
             tests:
               - ResolveEffectiveRunProperties_RunOverride_WinsOverEveryOtherTier
               - ResolveEffectiveRunProperties_ParagraphDefRPrOnly_WinsWhenRunDeclaresNothing
@@ -1126,24 +1126,25 @@ sections:
               via the core PathFiller (mirroring the PDF renderer's own glyph-painting pattern),
               skipping a glyph whose outline has no subpaths (for example a whitespace glyph)
               entirely rather than painting an empty fill, and shall resolve a DrawingML typeface
-              name hint to a concrete TrueTypeFont via the core SystemFontCatalog (always passing
-              serif/fixed-pitch false, since DrawingML never signals either classification),
-              falling back to a bundled font when no installed font matches. Independently of a
+              name hint to a concrete TrueTypeFont via a DemaConsulting.Fonts FontResolver over the
+              standard chain of the core FontChain (always asking for the sans-serif design,
+              since DrawingML never signals serif or fixed-pitch classification),
+              falling back to the Liberation Sans face when no installed font matches. Independently of a
               run's own primary font resolution, each non-whitespace character shall additionally
               be resolved for per-character glyph coverage: a character missing from its run's
-              primary font (GetGlyphIndex returning .notdef) falls back to a single bundled
+              primary font (GetGlyphIndex returning .notdef) falls back to a single Liberation
               fallback font (keyed by bold/italic only), and a character missing from that too
-              falls back once more to the bundled Noto chain of the core GlyphFallback, with that character
+              falls back once more to the rest of the standard chain (FontChain.Resolve), with that character
               alone painting
               from
               whichever font actually resolved a non-.notdef glyph for it, independent of any
-              neighboring character's own resolution. A character for which the core
-              GlyphFallback.IsIgnorable is true (a variation selector, a zero-width joiner, a
+              neighboring character's own resolution. A character for which the
+              GlyphFallback.IsIgnorable of DemaConsulting.Fonts is true (a variation selector, a zero-width joiner, a
               bidirectional mark) shall be skipped, with no glyph and no advance, in the text
               measure and in the glyph placement alike, including in a bullet character.
             justification: |
               Painting resolved glyph ink onto a Surface is this phase's terminal, user-visible
-              output; reusing the already-verified core PathFiller/SystemFontCatalog building
+              output; reusing the already-verified core PathFiller/FontChain building
               blocks (exactly as the PDF renderer already does) avoids a second, divergent
               glyph-painting/font-resolution implementation for this package. A positive (rather
               than negated) Y scale on the glyph-outline transform would paint every glyph upside
@@ -1161,7 +1162,7 @@ sections:
               this real feature gap, not any form of cross-character state corruption (the cmap
               glyph lookup is a pure, stateless closure over immutable arrays and a run's resolved
               font never changes mid-run); resolving each character's coverage independently against
-              a single bundled fallback font closes this gap without introducing a full font-
+              a Liberation fallback font closes this gap without introducing a full font-
               linking/script-itemization pipeline (see the design doc's documented limitation).
             tests:
               - PaintTextLayout_IdentityTransform_PaintsGlyphAtExpectedLocationWithResolvedColor

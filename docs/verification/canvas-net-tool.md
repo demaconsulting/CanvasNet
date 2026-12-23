@@ -87,19 +87,21 @@ argument combination fails its own test.
   every bad input; a document page, or every page, is chosen with `--page` and `--all-pages`, and a model view with
   `--view`, `--azimuth`, `--elevation`, `--projection`, `-D`, `--time`, `--default-color`, and `--max-triangles`; a
   chart is recognized by its `.vl.json` or `.vl` file name or its Vega-Lite `$schema`, drawn at its laid-out size over
-  its own background with UTC dates and the bundled fonts, and an invalid chart is a `vega-lite-error` (a chart that
-  exceeds a limit while it is laid out or drawn is `budget-exceeded`, an overlong specification file `corrupt-input`
-  as for a model, and only a chart that lays out larger than 8192 pixels is `size-limit`); a diagram is recognized by
-  its `.mmd` or `.mermaid` file name, drawn at the size Mermaid lays it out at over white with the bundled fonts in the
+  its own background with UTC dates and the fonts of DemaConsulting.Fonts, and an invalid chart is a `vega-lite-error`
+  (a chart that exceeds a limit while it is laid out or drawn is `budget-exceeded`, an overlong specification file
+  `corrupt-input` as for a model, and only a chart that lays out larger than 8192 pixels is `size-limit`); a diagram is
+  recognized by its `.mmd` or `.mermaid` file name, drawn at the size Mermaid lays it out at over white with the fonts
+  of DemaConsulting.Fonts in the
   theme `--theme` names, its pictures resolved relative to its folder, a type that is not drawn (a user journey, for
   example) is the diagnostic
 `mermaid-diagram-unsupported` (an `unsupported-feature` error with `--strict`), invalid text is a `mermaid-error` with a
 hint, and `--theme` on another kind of input is a `usage-error`; a PlantUML diagram is recognized by its `.puml`,
 `.plantuml`, or `.pu` file name, drawn at the size PlantUML lays it out at over its own white background with the
-bundled fonts, a type that is not drawn (a legacy activity diagram, for example) is the diagnostic
+fonts of DemaConsulting.Fonts, a type that is not drawn (a legacy activity diagram, for example) is the diagnostic
 `plantuml-diagram-unsupported`, invalid text is a `plantuml-error` with the location, and `--theme` or `--positions`
 on it is a `usage-error`; a MathML equation is recognized by its `.mml` file name, drawn at its natural size (a 16 pixel
-font size) over white with the bundled math font, invalid text is a `mathml-error` with the location, and `--theme` or
+font size) over white with the math font of DemaConsulting.Fonts, invalid text is a `mathml-error` with the location,
+and `--theme` or
 `--positions` on it is a `usage-error`;
   `info` describes a
   file, the pages of a document, the declarations of a model, and the marks, data, and parameters of a chart, and the
@@ -109,7 +111,7 @@ font size) over white with the bundled math font, invalid text is a `mathml-erro
   grid of per-cell errors, writes the difference, side-by-side, and overlay pictures, refuses images of different sizes
   unless `--resize-to` is given (rendering a vector source at that size), and with `--threshold` exits 1 with
   `threshold-failed` after writing its result, pictures, and (with `--json`) a failure document that carries the
-  metrics; `montage` writes a contact sheet of images and of every page of documents, with bundled-font labels, and
+  metrics; `montage` writes a contact sheet of images and of every page of documents, with Liberation Sans labels, and
   refuses a sheet that is too large before loading any input; both write the same bytes and text for the same inputs.
 - The photo operations (`--grayscale`, `--invert`, `--threshold`, `--levels`, `--brightness`, `--contrast`,
   `--auto-levels`, `--deskew`, `--trim`, `--grid`, and a rotation by any angle with `--rotate-fill`) write the pixels

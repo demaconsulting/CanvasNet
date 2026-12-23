@@ -40,19 +40,19 @@ codec and drawn into the element's own `x`/`y`/`width`/`height` placement rect; 
 `crisp-edges` and `optimizeSpeed` draw with hard nearest-pixel edges, any other recognized value (for example `auto` or
 `optimizeQuality`) smooths, and an unrecognized value is ignored so the inherited value applies - and best-effort,
 weight/style-aware `text` rendering - against a caller-supplied dictionary of per-family font faces (and, for a family
-you do not register, installed fonts and the bundled Liberation fonts - see *SvgCodec Default Fonts* below): either a
-single `TrueTypeFont` per family (the legacy shape), or a list of `SvgFontFace` values - each pairing a `TrueTypeFont`
-with the `font-weight`/`font-style` it represents - letting a caller register distinct bold/italic variants of a family
-and have `SvgCodec` pick the closest-matching face for each `text` element's own cascaded `font-weight`/`font-style`.
-The root `viewBox`/`width`/`height` are fit into the requested raster via the root `svg` element's own
-`preserveAspectRatio` attribute (`[defer] <align> [<meetOrSlice>]` - all 10 aligns and both `meet`/`slice`), defaulting
-to "xMidYMid meet" (equivalent to CSS `object-fit: contain`) when the attribute is absent - the centered-letterbox
-default every document without an explicit `preserveAspectRatio` attribute already rendered with. This same fit
-algorithm also applies to a `use` element referencing a `symbol` element with its own `viewBox`, and to a `marker`
-element's own explicit `preserveAspectRatio` attribute. Every SVG length - shape and text positions and sizes,
-`stroke-width`, `stroke-dasharray`, `stroke-dashoffset`, `font-size`, the root `width`/`height` and
-gradient/pattern/mask coordinates - accepts a CSS unit (`px`, `pt`, `in`, `mm`, `em`, `rem`, `vw`, ...), a percentage
-(resolved against the current viewport or, for `font-size`, the parent's `font-size`), or a
+you do not register, installed fonts and the Liberation fonts of the `DemaConsulting.Fonts` standard chain - see
+*SvgCodec Default Fonts* below): either a single `TrueTypeFont` per family (the legacy shape), or a list of
+`SvgFontFace` values - each pairing a `TrueTypeFont` with the `font-weight`/`font-style` it represents - letting a
+caller register distinct bold/italic variants of a family and have `SvgCodec` pick the closest-matching face for each
+`text` element's own cascaded `font-weight`/`font-style`. The root `viewBox`/`width`/`height` are fit into the requested
+raster via the root `svg` element's own `preserveAspectRatio` attribute (`[defer] <align> [<meetOrSlice>]` - all 10
+aligns and both `meet`/`slice`), defaulting to "xMidYMid meet" (equivalent to CSS `object-fit: contain`) when the
+attribute is absent - the centered-letterbox default every document without an explicit `preserveAspectRatio` attribute
+already rendered with. This same fit algorithm also applies to a `use` element referencing a `symbol` element with its
+own `viewBox`, and to a `marker` element's own explicit `preserveAspectRatio` attribute. Every SVG length - shape and
+text positions and sizes, `stroke-width`, `stroke-dasharray`, `stroke-dashoffset`, `font-size`, the root
+`width`/`height` and gradient/pattern/mask coordinates - accepts a CSS unit (`px`, `pt`, `in`, `mm`, `em`, `rem`, `vw`,
+...), a percentage (resolved against the current viewport or, for `font-size`, the parent's `font-size`), or a
 `calc()`/`min()`/`max()`/`clamp()` expression; see *Lengths, Units, and font-size* below. `stroke-miterlimit` is the
 sole exception, since it is a unitless ratio rather than a length. A `style` element's text content is parsed as CSS,
 matching type/class/id/universal/compound selectors (including comma-separated lists and descendant/child combinators)
@@ -683,28 +683,31 @@ chosen in this order:
    the whole list is checked against your dictionary first, so a registered family anywhere in the
    list wins over a generic keyword).
 2. **Otherwise, each family of the `font-family` list, in order:** a generic keyword is drawn with
-   a bundled Liberation font - `sans-serif`, `system-ui`, `ui-sans-serif`, `cursive`, and
+   a Liberation font - `sans-serif`, `system-ui`, `ui-sans-serif`, `cursive`, and
    `fantasy` with Liberation Sans; `serif` and `ui-serif` with Liberation Serif; `monospace` and
    `ui-monospace` with Liberation Mono - and any other name is looked up among the fonts installed
-   on the machine, matching the family name exactly (ignoring case).
+   on the machine, matching the family name exactly (ignoring case), and then among the fonts of the standard chain
+   (a family named `Noto Sans` is the real Noto Sans, not an alias of Liberation Sans).
 3. **Otherwise,** Liberation Sans.
 
 Bold is chosen when the cascaded `font-weight` is 600 or more, and italic when `font-style` is
 `italic` or `oblique`; the installed or bundled variant that matches is used. Installed fonts differ
 between machines, so the same SVG can look different on different hosts. For output that is
 identical everywhere, pass `new SvgLoadOptions { UseSystemFonts = false }`: installed fonts are then
-never consulted and every text you did not register a font for uses the bundled Liberation fonts.
+never consulted and every text you did not register a font for uses the fonts of the standard
+`DemaConsulting.Fonts` chain (Liberation first).
 
-**Characters the font lacks.** Whatever font was chosen, a character it has no glyph for - `∝` (U+221D), `≫`
-(U+226B), most arrows and mathematical operators are not in the Liberation fonts - is drawn per character with the
-bundled Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 (the fallback of the core `GlyphFallback`, never an installed
-font), scaled to the font size, in the regular style and without kerning against a neighbor from another font. Text
-anchoring and measuring use the same advances, so a mixed run stays aligned. A character that no bundled font covers
-(a private-use or CJK character, for example) is drawn as the chosen font's own missing-glyph box and reported as
-`svg-text-unsupported` through `SvgLoadOptions.UnsupportedFeatureHandler` (see *Unsupported Features* above).
+**Characters the font lacks.** Whatever font was chosen, a character it has no glyph for - `∝` (U+221D), `≫` (U+226B),
+most arrows and mathematical operators are not in the Liberation fonts - is drawn per character with the first font of
+the standard chain that has it (Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, then the monochrome Noto
+Emoji; never an installed font), following the weight and style of the chosen font where the chain has them, scaled to
+the font size, and without kerning against a neighbor from another font. Text anchoring and measuring use the same
+advances, so a mixed run stays aligned. A character that no font of the chain covers (a private-use or CJK character,
+for example) is drawn as the chosen font's own missing-glyph box and reported as `svg-text-unsupported` through
+`SvgLoadOptions.UnsupportedFeatureHandler` (see *Unsupported Features* above).
 
 ```csharp
-// Reproducible: text is drawn with the bundled Liberation fonts on every machine
+// Reproducible: text is drawn with the fonts of the DemaConsulting.Fonts standard chain on every machine
 var surface = SvgCodec.Load("diagram.svg", 800, 600, fonts: null,
     new SvgLoadOptions { UseSystemFonts = false });
 ```

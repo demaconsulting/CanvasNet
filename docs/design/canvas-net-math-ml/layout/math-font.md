@@ -41,15 +41,17 @@ is specified by the `CanvasNetMathMl-Layout-MathFont-*` requirements in
 - The ink cache - a `ConcurrentDictionary` of the outline bounds in font units per font and glyph, filled on demand
   with a flattening tolerance of half a design unit.
 - `Default` - the process-wide instance, created on first use (`Lazy`, execution and publication thread-safe) over
-  `SystemFontCatalog.LoadBundledFallbackCore(BundledFileName)`, the cached bundled font of the core.
+  `FontChain.Load(NotoMathFonts.Math)`, the Noto Sans Math face of DemaConsulting.Fonts parsed through the shared face
+  cache of the core.
 
 #### Key Methods
 
 - `MathFont(font)` - takes the `MATH` table of the font through `TrueTypeFont.TryGetMathTable` (friend access).
 - `RawConstant(constant)` - the value in design units (a percentage for the scale-down constants);
   `Constant(constant, fontSize)` - scaled to CSS pixels.
-- `Resolve(codePoint)` - `GlyphFallback.Resolve(Primary, codePoint)`: the primary font when it has the glyph, else the
-  first bundled fallback font that has it (Noto Sans, then Noto Sans Symbols 2), else glyph 0 of the primary font.
+- `Resolve(codePoint)` - `FontChain.Resolve(Primary, codePoint)`: the primary font when it has the glyph, else the first
+  font of the standard fallback chain of DemaConsulting.Fonts that has it (Liberation, Noto Sans, Noto Sans Symbols,
+  ...), else glyph 0 of the primary font.
 - `Advance(font, glyph, fontSize)` - the advance width in CSS pixels.
 - `InkBounds(font, glyph, fontSize)` - the bounds of the outline, cached, scaled, with y growing downward from the glyph
   origin on the baseline; empty for a glyph without contours.
@@ -69,8 +71,8 @@ font throws `InvalidDataException` from the core on first access, which `MathMlD
 #### Dependencies
 
 The `OperatorDictionary` unit (the `StretchAxis` parameter of `TryGetConstruction`), the core `Fonts` subsystem
-(`TrueTypeFont` with the internal `TryGetMathTable` and `MathTable`, `SystemFontCatalog.LoadBundledFallbackCore`, and
-`GlyphFallback`), and the core `Geometry` subsystem (the bounds of the outlines).
+(`TrueTypeFont` with the internal `TryGetMathTable` and `MathTable`, and the internal `FontChain` with `Load` and
+`Resolve`), and the core `Geometry` subsystem (the bounds of the outlines).
 
 #### Callers
 

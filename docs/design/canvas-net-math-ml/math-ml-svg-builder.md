@@ -43,10 +43,10 @@ unit's behavior is specified by the `CanvasNetMathMl-MathMlSvgBuilder-*` require
   - a rule item, a background item, and each of the four sides of a border item (`MathMlPainter.BorderSides`) become an
     `SvgRect` at `MathMlPainter.DeviceRect` filled with the color of the item (an empty rectangle is skipped).
 - `IsTextGlyph` - a glyph is text only when the layout recorded the character it was chosen for (`GlyphItem.CodePoint`),
-  the glyph is not the missing-glyph box (glyph 0), XML can carry the character, and the bundled math font with its
-  fallback chain resolves the character to this very font and glyph, so a renderer that has these fonts draws the glyph
-  that was laid out. The glyphs of size variants and of the pieces of an assembly have no character and become paths;
-  this is how stretched fences, braces, integrals, and radicals travel as exact outlines.
+  the glyph is not the missing-glyph box (glyph 0), XML can carry the character, and the math font of
+  DemaConsulting.Fonts with its fallback chain resolves the character to this very font and glyph, so a renderer that
+  has these fonts draws the glyph that was laid out. The glyphs of size variants and of the pieces of an assembly have
+  no character and become paths; this is how stretched fences, braces, integrals, and radicals travel as exact outlines.
 - Characters outside the Basic Multilingual Plane (the mathematical italic letters of `mi`) are one `text` holding the
   surrogate pair and one position, so a renderer that addresses UTF-16 code units draws them as one run.
 - The unit positions every glyph itself (one `text` per glyph, one position each), so no kerning, ligature, or shaping

@@ -16,7 +16,7 @@ unit additionally depends on several core `DemaConsulting.CanvasNet` types - `Ge
 `LinearGradient` - reusing the already-tested core geometry/drawing machinery rather than
 reimplementing it in this package (see *CanvasNetPptx System Design*'s Dependencies section,
 `../canvas-net-pptx.md`, and the *Geometry and Paint (Phase 1c)* section below). As of Phase 1d
-(this release), the unit additionally depends on core `Fonts.TrueTypeFont`/`SystemFontCatalog`
+(this release), the unit additionally depends on core `Fonts.TrueTypeFont`/`FontChain`
 (font resolution and glyph-outline extraction) and `Drawing.PathFiller` (glyph-ink fill), reusing
 the same font-resolution/glyph-painting pattern `DemaConsulting.CanvasNet.Pdf` already established
 (see the *Text Layout and Rendering (Phase 1d)* section below). As of Phase 1e (this release),
@@ -564,12 +564,11 @@ yet implemented anywhere in `CanvasNet` (not merely unimplemented in this packag
 Phase 1d adds DrawingML text body parsing, attribute-level property inheritance, word-wrap/
 alignment/vertical-anchor/autofit text layout, and glyph-ink rendering onto a core
 `DemaConsulting.CanvasNet.Canvas.Surface`. It additionally depends on the core
-`DemaConsulting.CanvasNet.Fonts.TrueTypeFont`/`SystemFontCatalog` types (font resolution and
-glyph-outline extraction) and `DemaConsulting.CanvasNet.Drawing.PathFiller` (glyph-ink fill),
-reusing exactly the same font-resolution/glyph-painting pattern `DemaConsulting.CanvasNet.Pdf`'s
-`PdfDocument.Text.cs` already established, rather than a second, divergent implementation. Every
-new member introduced this phase is `internal` - no public shape/rendering surface is introduced
-yet (matching Phase 1b/1c's own precedent).
+`DemaConsulting.CanvasNet.Fonts.TrueTypeFont`/`FontChain` types (font resolution through the standard chain of
+DemaConsulting.Fonts and glyph-outline extraction) and `DemaConsulting.CanvasNet.Drawing.PathFiller` (glyph-ink fill),
+reusing exactly the same font-resolution/glyph-painting pattern `DemaConsulting.CanvasNet.Pdf`'s `PdfDocument.Text.cs`
+already established, rather than a second, divergent implementation. Every new member introduced this phase is
+`internal` - no public shape/rendering surface is introduced yet (matching Phase 1b/1c's own precedent).
 
 #### Text Body Parsing
 
@@ -693,8 +692,8 @@ plus the resolved total block height.
    tokens via a small manual scanner (not `string.Split(' ')`, so consecutive spaces/tabs are
    preserved as their own token's own advance width, rather than collapsed). Each distinct
    `(FontFamily, Bold, Italic)` combination is resolved to a `TrueTypeFont` once via
-   `fontResolver`, memoized per layout call; `ResolveTextFont` additionally shares loaded system
-   fonts across layouts through `SystemFontCatalog.Load`'s process-lifetime path/face cache (see `ResolveTextFont`
+   `fontResolver`, memoized per layout call; `ResolveTextFont` additionally shares parsed fonts
+   across layouts through the bounded, process-wide `FontFaceCache` (see `ResolveTextFont`
    below).
    (Phase 1b's own theme/master/layout caches remain per-document, not static.)
    Tokens are packed greedily onto lines bounded by `widthEmu` less the body's horizontal insets,
@@ -715,7 +714,7 @@ plus the resolved total block height.
 6. **Per-character glyph-coverage fallback**: for each non-whitespace character, the run's own
    primary font (resolved once per run - see step 3 above) is tried first
    (`TrueTypeFont.GetGlyphIndex(ch)`); only when that returns glyph `0` (`.notdef`) is a single
-   bundled fallback font (one per `(bold, italic)` pair, memoized the same way the primary-font
+   Liberation fallback font (one per `(bold, italic)` pair, memoized the same way the primary-font
    cache is) consulted, and that character alone paints from whichever font actually resolved a
    non-`.notdef` glyph for it. A run is never rebound to the fallback font as a whole - each
    character's resolution is independent, so a character the primary font *does* cover is
@@ -738,33 +737,30 @@ point transformed by `glyphMatrix` (`PathBuilder.AppendPath(outline, glyphMatrix
 path, glyph.Color, Drawing.FillRule.NonZero)`. A glyph whose outline has zero subpaths (a
 whitespace or control character) is skipped entirely, rather than issuing an empty fill.
 
-`ResolveTextFont(string familyNameHint, bool bold, bool italic)` resolves a DrawingML typeface
-name hint to a concrete `TrueTypeFont` via the core `Fonts.SystemFontCatalog.FindBestMatch`
-(always passing `serif: false, fixedPitch: false`, since DrawingML never signals either
-classification - unlike the PDF renderer's Standard-14 font concept, DrawingML typeface names are
-a free-form string with no implied serif/fixed-pitch/symbolic classification), falling back to
-`Fonts.SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold, italic)` when
-no installed font matches, or the matched font file has vanished or cannot be loaded. A matched
-system font is loaded through `Fonts.SystemFontCatalog.Load`, a process-lifetime cache keyed
-by font file path and face index (shared with the other format packages), so
-the many text bodies and table cells of one slide share a single parsed `TrueTypeFont` instead of
-each re-reading the font file (a `TrueTypeFont` is immutable and thread-safe, so sharing is
-behavior-identical). This resolves only a run's **primary** font (one call per distinct
-`(FontFamily, Bold, Italic)` combination, before any character is inspected); it is the default
-`fontResolver` delegate `ResolveTextLayout` is driven with in production use. Per-character
-coverage fallback (when the primary font itself lacks a given codepoint) is a distinct, later
-step living entirely in `PptxDocument.TextLayout.cs` - see *Text Layout* step 6 above - and is
-driven by a second, independent delegate (`fallbackFontResolver`, defaulting to
-`Fonts.SystemFontCatalog.LoadBundledFallback` with the same `serif: false, fixedPitch: false`
-convention, keyed/cached by `(bold, italic)` only, not by family name, since a fallback font is
-family-agnostic by design). When that Liberation fallback misses too, `ResolveGlyph` makes a last attempt with
-`GlyphFallback.Resolve(fallbackFont, codepoint)` (the bundled Noto Sans, Noto Sans Math, and Noto Sans Symbols 2
-chain of the core library, which covers mathematical operators, arrows, and many symbols); a character that nothing
-covers keeps the primary font's own `.notdef` glyph. A character for which `GlyphFallback.IsIgnorable` is true
-(a variation selector, a zero-width joiner, a bidirectional mark) is skipped by the width measurement, by the glyph
-placement, and by the bullet layout alike: no glyph, no advance, and no fallback lookup. Tests inject their own
-synthetic resolvers (for either delegate) for
-deterministic, installed-font-independent assertions.
+`ResolveTextFont(string familyNameHint, bool bold, bool italic)` resolves a DrawingML typeface name hint to a concrete
+`TrueTypeFont` via a `DemaConsulting.Fonts.FontResolver` over the standard chain (`FontChain.CreateResolver` with
+`UseSystemFonts = true`, so the installed fonts are consulted as before; the request is the quoted hint followed by
+`sans-serif`, since DrawingML never signals serif/fixed-pitch classification - unlike the PDF renderer's Standard-14
+font concept, DrawingML typeface names are a free-form string with no implied serif/fixed-pitch/symbolic
+classification), falling back to `FontChain.LoadDefault(serif: false, fixedPitch: false, bold, italic)` (Liberation
+Sans) when no installed font matches, or the matched font file has vanished or cannot be loaded
+(`FontChain.LoadResolved`). A resolved face is loaded through `FontFaceCache`, a bounded (LRU), process-wide cache
+shared with the other format packages, so the many text bodies and table cells of one slide share a single parsed
+`TrueTypeFont` instead of each re-reading the font file (a `TrueTypeFont` is immutable and thread-safe, so sharing is
+behavior-identical). This resolves only a run's **primary** font (one call per distinct `(FontFamily, Bold, Italic)`
+combination, before any character is inspected); it is the default `fontResolver` delegate `ResolveTextLayout` is driven
+with in production use. Per-character coverage fallback (when the primary font itself lacks a given codepoint) is a
+distinct, later step living entirely in `PptxDocument.TextLayout.cs` - see *Text Layout* step 6 above - and is driven by
+a second, independent delegate (`fallbackFontResolver`, defaulting to `FontChain.LoadDefault` with the same
+`serif: false, fixedPitch: false` convention, keyed/cached by `(bold, italic)` only, not by family name, since a
+fallback font is family-agnostic by design). When that Liberation fallback misses too, `ResolveGlyph` makes a last
+attempt with `FontChain.Resolve(fallbackFont, codepoint)` (the rest of the standard chain of DemaConsulting.Fonts - Noto
+Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji - which covers mathematical operators, arrows, and
+many symbols); a character that nothing covers keeps the primary font's own `.notdef` glyph. A character for which
+`GlyphFallback.IsIgnorable` (DemaConsulting.Fonts) is true (a variation selector, a zero-width joiner, a bidirectional
+mark) is skipped by the width measurement, by the glyph placement, and by the bullet layout alike: no glyph, no advance,
+and no fallback lookup. Tests inject their own synthetic resolvers (for either delegate) for deterministic,
+installed-font-independent assertions.
 
 #### Deferred to a Later Phase (Phase 1d)
 
@@ -786,12 +782,12 @@ design cost:
 - **Text clipping on overflow** - an overflowing text block is positioned exactly as computed,
   without being clipped to the shape's own bounding box (see *Text Layout* above).
 - **Per-character glyph-coverage fallback is a single-tier, single-font mechanism, not a full
-  font-linking/script-itemization pipeline** - a character missing from the primary font falls
-  back to exactly one bundled font (step 6 above); DrawingML's own `<a:ea>` (East Asian) and
-  `<a:cs>` (complex script) typeface overrides, and a genuine multi-font fallback chain keyed by
-  Unicode script/block (as a real font-linking implementation would provide), are not consulted or
-  implemented - a character missing from both the primary font and the single bundled fallback
-  still paints as `.notdef` (unchanged from pre-fix behavior for that residual case).
+  font-linking/script-itemization pipeline** - a character missing from the primary font falls back to exactly one
+  Liberation fallback font (step 6 above) and then the standard chain; DrawingML's own `<a:ea>` (East Asian) and
+  `<a:cs>` (complex script) typeface overrides, and a genuine multi-font fallback chain keyed by Unicode script/block
+  (as a real font-linking implementation would provide), are not consulted or implemented - a character missing from
+  both the primary font and the standard chain still paints as `.notdef` (unchanged from pre-fix behavior for that
+  residual case).
 
 A full per-slide public `Render` API was deferred to a later phase alongside full group-shape
 semantics and picture/table support, and is now implemented (see *Images, Tables, and Shape Tree

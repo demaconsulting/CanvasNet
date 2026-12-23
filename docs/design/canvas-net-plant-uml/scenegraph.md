@@ -9,7 +9,7 @@ The `Scenegraph` subsystem (namespace `DemaConsulting.CanvasNet.PlantUml.Scenegr
 type. It is **internal**. It contains four units:
 
 - **SceneModel** - the scene records and the shape builders (`SceneModel.cs`); see *SceneModel Unit Design*
-- **TextLayout** - the measurement and layout of text with the bundled fonts and the creole subset (`TextLayout.cs`,
+- **TextLayout** - the measurement and layout of text with the standard fonts and the creole subset (`TextLayout.cs`,
   `TextLayout.Creole.cs`); see *TextLayout Unit Design*
 - **ScenePainter** - the painter and the placement (`ScenePainter.cs`, `ScenePainter.Text.cs`); see *ScenePainter Unit
   Design*
@@ -31,7 +31,8 @@ Mermaid package, so the two packages stay independent.
 `ScenePlacement` (`Uniform`, `Fit`); `SceneSvgBuilder.Build` and `Families`.
 
 **Consumed**: the core `Canvas` (`Surface`, `Rgba32`), `Geometry` (`Path`, `PathBuilder`), `Drawing` (`PathFiller`,
-`PathStroker`, `StrokeStyle`), `Fonts` (`FontResolver` without system fonts), and `Rendering` (`TextRenderer`)
+`PathStroker`, `StrokeStyle`), `Fonts` (`TrueTypeFont` and the internal `FontChain`, which gives a DemaConsulting.Fonts
+`FontResolver` without system fonts), and `Rendering` (`TextRenderer`)
 subsystems; the public document model of the Svg package (`SvgDocument`, its nodes and styles, and
 `SvgDocument.ToSvgString`); the Styling subsystem's `SkinParams.TryParseColor`; and the root namespace's
 report sink, codes,
@@ -50,4 +51,4 @@ advance it was measured with.
 The `SceneSvgBuilder` writes the same scene as the typed SVG document instead: the same items in the same order,
 with the placement of the painter and its rules for what is drawn (shared through internal members of the painter), so
 the two outputs are one scene drawn twice; each run of text is written at the start the text layout measured, and its
-font-family names the bundled face that was measured first.
+font-family names the face that was measured first.

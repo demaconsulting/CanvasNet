@@ -1,0 +1,115 @@
+---
+# Software Unit Requirements for FontFaceCache
+#
+# These requirements describe the design-level behavior of the FontFaceCache unit: the bounded,
+# thread-safe, least-recently-used cache that turns a DemaConsulting.Fonts FontFace into the parsed
+# TrueTypeFont that every text path draws with.
+
+sections:
+  - title: CanvasNet Requirements
+    sections:
+      - title: Fonts Requirements
+        sections:
+          - title: FontFaceCache Requirements
+            requirements:
+              - id: CanvasNet-Fonts-FontFaceCache-Bounded
+                title: >-
+                  The FontFaceCache type shall hold at most its capacity of faces (48 for the shared
+                  cache, which holds all 17 faces of the standard fallback chain at once), however
+                  many faces are requested, sequentially or from several threads.
+                justification: |
+                  A source that names many faces (the installed fonts that the opt-in system-font
+                  options make reachable, or an untrusted document that names many families, as the
+                  Viewer renders untrusted SVG) must never be able to grow the cache without bound,
+                  while the faces of the standard chain that every text path uses must stay cached.
+                tests:
+                  - FontFaceCache_Load_MoreFacesThanCapacity_NeverExceedsCapacity
+                  - FontFaceCache_Load_ConcurrentRequestsForManyFaces_CountStaysWithinCapacity
+                  - FontFaceCache_Shared_HasTheDefaultCapacity
+                  - FontFaceCache_Load_StandardChainFaces_AreAllHeldAtOnce
+
+              - id: CanvasNet-Fonts-FontFaceCache-LeastRecentlyUsed
+                title: >-
+                  The FontFaceCache type, when a request for a face that is not cached finds the cache
+                  full, shall evict the face that was used least recently (a request for a cached face
+                  makes it the most recently used), and a font that a caller still holds shall stay
+                  valid after its face is evicted, the face being parsed again, to a new instance,
+                  only when it is requested again.
+                justification: |
+                  Evicting the least recently used face keeps the faces that the text being drawn
+                  uses, and a caller that holds a font (a layout in progress) must never see it
+                  become unusable because another request evicted its face.
+                tests:
+                  - FontFaceCache_Load_FullCache_EvictsLeastRecentlyUsedFirst
+                  - FontFaceCache_Load_EvictedFace_KeepsHeldFontValidAndParsesAgain
+
+              - id: CanvasNet-Fonts-FontFaceCache-SharedInstance
+                title: >-
+                  The FontFaceCache type shall give equal faces (the same data, index, family, and
+                  style) one entry and one parsed font instance, parsed once, and different faces
+                  different fonts.
+                justification: |
+                  Many callers ask for the same face (every text run of every renderer); sharing one
+                  parsed font keeps memory and parse time low and lets a caller recognize the primary
+                  font by reference.
+                children:
+                  - CanvasNet-Shared-Fonts-FaceIdentity
+                tests:
+                  - FontFaceCache_Load_EqualFaces_ShareOneEntryAndOneInstance
+                  - FontFaceCache_Load_DifferentFaces_GiveDifferentFonts
+                  - TrueTypeFont_LoadFontFace_EqualFaces_ReturnSameInstance
+
+              - id: CanvasNet-Fonts-FontFaceCache-FailedParseNotCached
+                title: >-
+                  The FontFaceCache type shall report the exception of a parser that throws to the
+                  caller and shall leave no entry for that face, so that the next request parses the
+                  face again and a face that cannot be read never takes a slot of the cache.
+                justification: |
+                  A lazily created value would otherwise remember its exception; one transient read
+                  failure (a file that is locked for a moment) would then make the face fail forever,
+                  and faces that fail would crowd out usable ones.
+                tests:
+                  - FontFaceCache_Load_ParserThrows_LeavesNoEntryAndTriesAgain
+                  - FontFaceCache_Load_ParserAlwaysThrows_CountStaysZero
+
+              - id: CanvasNet-Fonts-FontFaceCache-ParseOnce
+                title: >-
+                  The FontFaceCache type shall call its parser once per face when several threads
+                  request the same face at the same time, the other threads waiting for that parse and
+                  all receiving the same instance, without blocking requests for other faces.
+                justification: |
+                  Text is laid out concurrently by the rendering packages; parsing a large font once
+                  per thread would waste time and memory, and handing different instances for one face
+                  would break the by-reference test for the primary font.
+                children:
+                  - CanvasNet-Shared-Fonts-FaceData
+                tests:
+                  - FontFaceCache_Load_ConcurrentRequestsForOneFace_ParseOnce
+                  - FontFaceCache_Load_ConcurrentRequestsForSeveralFaces_ParseEachFaceOnce
+
+              - id: CanvasNet-Fonts-FontFaceCache-FaceOfFont
+                title: >-
+                  The FontFaceCache type shall report the face that a font it parsed came from (for as
+                  long as the font is alive, also after the face was evicted) and shall report none for
+                  a font that was loaded elsewhere.
+                justification: |
+                  The fallback candidates of a font depend on its face (design, serif or not, and
+                  style); a font that a caller parsed itself has no face, and a wrong answer there
+                  would choose the wrong fallback fonts.
+                tests:
+                  - FontFaceCache_TryGetFace_FontParsedByCache_ReturnsItsFace
+                  - FontFaceCache_TryGetFace_FontLoadedElsewhere_ReturnsFalse
+                  - FontFaceCache_TryGetFace_EvictedFace_StillReportsFaceOfHeldFont
+
+              - id: CanvasNet-Fonts-FontFaceCache-ArgumentValidation
+                title: >-
+                  The FontFaceCache type shall throw ArgumentOutOfRangeException for a capacity below
+                  one, and ArgumentNullException for a null parser and for a null face.
+                justification: |
+                  A cache that can hold no face, or that has nothing to parse with, can only fail
+                  later and less clearly; a null face is a caller defect that should be reported at
+                  the call.
+                tests:
+                  - FontFaceCache_Constructor_CapacityBelowOne_ThrowsArgumentOutOfRangeException
+                  - FontFaceCache_Constructor_NullParser_ThrowsArgumentNullException
+                  - FontFaceCache_Load_NullFace_ThrowsArgumentNullException

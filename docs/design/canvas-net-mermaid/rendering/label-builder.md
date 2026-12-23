@@ -129,14 +129,14 @@ wrap, and the width of an entity box text and of a narrow entity name. The unit'
     3187.5 / 64 pixels becomes 3188 / 64, and 1.5 pixels stays.
 
 **Preconditions and postconditions**: a builder belongs to one call on one thread; the result is a deterministic
-function of the request and the bundled fonts.
+function of the request and the standard fonts.
 
 #### Error Handling
 
 - An HTML element outside the supported subset is dropped with its text kept and reported as
   `mermaid-html-tag-ignored` (once per element name of a label).
-- A character that no bundled font has is reported once per label as `mermaid-text-missing-glyph` (listing up to 8
-  code points), and the font's missing-glyph box is drawn.
+- A character that no font of the standard chain has is reported once per label as `mermaid-text-missing-glyph` (listing
+  up to 8 code points), and the font's missing-glyph box is drawn.
 - An empty label measures an empty box; a picture of a label that cannot be loaded is reported by `NodeImages`.
 - The image limit failure of `NodeImages` propagates unchanged; a null request throws `ArgumentNullException`.
 - The text utilities charge their work to the `Meter` when one is set; beyond the layout work limit the meter throws a
@@ -153,8 +153,10 @@ function of the request and the bundled fonts.
   table)
 - **Scenegraph subsystem** - `SceneText`, `SceneTextRun`, `SceneImage`, `SceneFont`, `SceneRect`, `SceneItem`
 - **Package root** - `MermaidReportSink`, `MermaidDiagnosticCodes`, `MermaidLocation`
-- **Core `CanvasNet`** - `FontResolver` and `TrueTypeFont` (`Fonts`), `TextRenderer`, `WordWrap`, and `GlyphFallback`
-  (`Rendering`), and `Rgba32` (`Canvas`)
+- **Core `CanvasNet`** - `TrueTypeFont` (`Fonts`) and the internal `FontChain` (`Fonts`: the resolver of the
+  standard chain, `LoadResolved`, and `FindMissing`), `TextRenderer` and `WordWrap` (`Rendering`), and `Rgba32`
+  (`Canvas`)
+- **DemaConsulting.Fonts** - `FontResolver` and `ResolvedFont`, which choose the face of a family list
 
 #### Callers
 
@@ -187,8 +189,8 @@ sanitizer also uses. The tests in `LabelBuilderTests.cs` call the unit directly 
 
 #### Known Differences From Mermaid
 
-- Text is measured with the bundled fonts only: Liberation Sans stands in for Mermaid's default family names, and a
-  character outside the bundled fonts is drawn as the missing-glyph box (a browser would take a system fallback font,
+- Text is measured with the standard fonts only: Liberation Sans stands in for Mermaid's default family names, and a
+  character outside the standard fonts is drawn as the missing-glyph box (a browser would take a system fallback font,
   so such a label can be narrower than in Mermaid).
 - The box of an SVG label emulates the browser's `getBBox` (rounded metrics and outline rounding); the residual is
   typically 0.1 pixel and at most 1.6 pixels. The SVG texts of a class box differ by up to 0.882 pixel in the class

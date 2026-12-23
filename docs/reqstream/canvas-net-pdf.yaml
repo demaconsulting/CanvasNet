@@ -725,9 +725,9 @@ sections:
 
       - id: CanvasNetPdf-FontSubstitution
         title: >-
-          The library shall render text in a font that embeds no font program with an installed or
-          bundled substitute font, drawing the Symbol and ZapfDingbats fonts with their dedicated
-          bundled substitutes.
+          The library shall render text in a font that embeds no font program with an installed
+          or DemaConsulting.Fonts substitute font, drawing the Symbol and ZapfDingbats fonts with their dedicated
+          Noto substitutes.
         tags: [system]
         justification: |
           Callers need a document's text to appear as recognizable glyph shapes whether or not the

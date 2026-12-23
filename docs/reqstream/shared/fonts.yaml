@@ -1,0 +1,255 @@
+---
+# Fonts Shared Package Requirements
+#
+# Requirements for the advertised features of the DemaConsulting.Fonts NuGet packages that the
+# DemaConsulting.CanvasNet core package consumes: the core package DemaConsulting.Fonts (MIT licensed,
+# no font data) and the five data packages DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath,
+# .NotoSymbols and .NotoEmoji (the fonts under the SIL Open Font License 1.1). They are produced by a
+# different repository within the same program, so only the advertised features CanvasNet relies on
+# are stated here, each as one observable behavior; they are verified through the downstream tests in
+# DemaConsulting.CanvasNet.Tests (Fonts/FontsPackageTests.cs), which exercise each feature through the
+# package API and through CanvasNet's own use of it (TrueTypeFont.Load(FontFace), the internal
+# FontChain bridge and TextRenderer); see docs/verification/shared/fonts.md.
+
+sections:
+  - title: Shared Package Requirements
+    sections:
+      - title: Fonts Requirements
+        requirements:
+          - id: CanvasNet-Shared-Fonts-FontSelection
+            title: >-
+              The Fonts FontResolver shall resolve a CSS font-family list and the bold and italic
+              flags of a request to the face of the first family of the list that resolves, in the
+              style of the request.
+            justification: |
+              Every package that draws text from a style sheet (SVG, Mermaid, PlantUML, Vega-Lite,
+              MathML, PDF) hands the family list of the document to the resolver and draws with the
+              face it returns; the first resolvable family must win and the style must be honored.
+            tags: [shared]
+            tests:
+              - FontsPackage_Resolve_CssFamilyList_FirstResolvableFamilyWins
+              - FontsPackage_Resolve_BoldItalicRequest_SelectsStyledFace
+
+          - id: CanvasNet-Shared-Fonts-FontSelectionGenericFamilies
+            title: >-
+              The Fonts FontResolver shall resolve the CSS generic keywords sans-serif, serif and
+              monospace to the Liberation Sans, Liberation Serif and Liberation Mono face of the
+              requested style.
+            justification: |
+              Documents use the generic keywords as the last entry of a family list; they must
+              resolve to the same face on every machine.
+            tags: [shared]
+            tests:
+              - FontsPackage_Resolve_GenericKeyword_MapsToLiberationFace
+
+          - id: CanvasNet-Shared-Fonts-FontSelectionCommonAliases
+            title: >-
+              The Fonts FontResolver shall, when MapCommonAliasesToBundled is set, resolve common
+              font names such as Arial, Helvetica, Times New Roman and Courier New to the Liberation
+              face of the design of the alias, and shall not do so when the option is not set.
+            justification: |
+              Documents name the common system fonts; the metric-compatible Liberation faces keep
+              their layout, and the mapping must be opt-in so that the default behavior stays
+              visible to the caller.
+            tags: [shared]
+            tests:
+              - FontsPackage_Resolve_CommonAlias_MapsToLiberationFaceOnlyWhenEnabled
+
+          - id: CanvasNet-Shared-Fonts-FontSelectionUnknownFamily
+            title: >-
+              The Fonts FontResolver shall, for a family that is found nowhere, report a failure
+              text and give the default face (Liberation Sans of the requested style), and shall
+              give the default face for an empty or missing family list.
+            justification: |
+              A document that names a font nobody has must still be drawn; CanvasNet turns the
+              failure text into a warning and draws with the default face.
+            tags: [shared]
+            tests:
+              - FontsPackage_Resolve_UnknownFamily_ReportsFailureAndGivesDefaultFace
+              - FontsPackage_Resolve_EmptyFamilyList_GivesDefaultFace
+
+          - id: CanvasNet-Shared-Fonts-FontSelectionSystemFonts
+            title: >-
+              The Fonts FontResolver shall consult the fonts installed on the machine only when
+              UseSystemFonts is set, and shall then find an installed font by its family name.
+            justification: |
+              The output of a render must not depend on the fonts of the machine unless the caller
+              opts in (the font options of the Svg, VegaLite and Scad packages map onto
+              this option).
+            tags: [shared]
+            tests:
+              - FontsPackage_Resolve_SystemFontsNotRequested_NeverUsesInstalledFont
+              - FontsPackage_Resolve_SystemFontsRequested_FindsInstalledFontByFamily
+
+          - id: CanvasNet-Shared-Fonts-ChainOrder
+            title: >-
+              The Fonts FontFallbackChain.CreateStandard shall build the chain Liberation, Noto
+              Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji from the
+              collections of the five data packages, in that order whatever the order of the
+              arguments, so that where two stages cover a character the earlier stage supplies it.
+            justification: |
+              The order is the contract of the fallback: it decides which face draws a symbol that
+              several fonts cover, and it must be the same on every machine.
+            tags: [shared]
+            tests:
+              - FontsPackage_CreateStandard_Collections_GivesDocumentedFamilyOrder
+              - FontsPackage_CreateStandard_CharacterCoveredByTwoStages_EarlierStageWins
+
+          - id: CanvasNet-Shared-Fonts-DefaultFace
+            title: >-
+              The Fonts FontFallbackChain.FindDefault shall give, for each of the 16 combinations
+              of the serif, fixed-pitch, bold and italic flags, the Liberation Sans, Serif or Mono
+              face of that style (fixed pitch winning over serif).
+            justification: |
+              CanvasNet draws with the default face when no font is named, and the 16 combinations
+              are the ones its text paths ask for.
+            tags: [shared]
+            tests:
+              - FontsPackage_FindDefault_DesignAndStyle_GivesLiberationFace
+
+          - id: CanvasNet-Shared-Fonts-CandidatesForFace
+            title: >-
+              The Fonts FontFallbackChain.GetCandidates for a face shall give the best face of each
+              stage for the design and style of that face, in stage order, without the face itself.
+            justification: |
+              The candidates are the faces that CanvasNet tries, in order, for a character that
+              the chosen font lacks; the fallback must follow the weight and style of the primary
+              where the chain has it.
+            tags: [shared]
+            tests:
+              - FontsPackage_GetCandidates_Face_GivesBestFacePerStageWithoutTheFace
+              - FontsPackage_Resolve_StyledPrimary_FallbackFollowsPrimaryStyleInLiberation
+
+          - id: CanvasNet-Shared-Fonts-CandidatesForDesign
+            title: >-
+              The Fonts FontFallbackChain.GetCandidates for design and style flags shall give the
+              best face of each stage for a monospace, serif or sans-serif design and the bold and
+              italic flags, in stage order, with nothing excluded.
+            justification: |
+              A font that CanvasNet parsed itself (a user-supplied font or a font embedded in a
+              document) has no face; its candidates come from its own flags.
+            tags: [shared]
+            tests:
+              - FontsPackage_GetCandidates_DesignAndStyleFlags_GivesLiberationFaceFirst
+              - FontsPackage_GetCandidates_FontWithoutFace_FallsBackToLiberationByItsFlags
+
+          - id: CanvasNet-Shared-Fonts-GlyphFallbackResolve
+            title: >-
+              The Fonts GlyphFallback.Resolve shall give the primary face, covered, for a character
+              the primary face covers; otherwise the first candidate of the chain that covers it,
+              covered; and otherwise the primary face, not covered.
+            justification: |
+              This is the per-character rule behind every text layout: the glyph comes from the
+              primary font where it can and from the chain where it cannot, and a character no face
+              covers is visibly missing instead of silently replaced.
+            tags: [shared]
+            tests:
+              - FontsPackage_Resolve_CharacterCoveredByPrimary_KeepsPrimaryFace
+              - FontsPackage_Resolve_CharacterMissingFromPrimary_UsesCoveringChainFaceInTextRenderer
+              - FontsPackage_Resolve_CharacterNoFaceCovers_StaysUncoveredWithPrimary
+
+          - id: CanvasNet-Shared-Fonts-GlyphFallbackSplitRuns
+            title: >-
+              The Fonts GlyphFallback.SplitRuns shall split a text into runs that follow each other
+              without a gap and together hold every character, each run with the face that Resolve
+              gives its characters, keeping a surrogate pair, a combining mark and a joiner with the
+              character before it and white space the primary face maps with the primary face.
+            justification: |
+              Callers that draw a text run by run need one face per run and runs that never cut a
+              character or a glyph apart.
+            tags: [shared]
+            tests:
+              - FontsPackage_SplitRuns_MixedText_RunsCoverTextWithResolvedFaces
+              - FontsPackage_SplitRuns_CombiningMarkAndJoiner_StayWithPreviousRun
+              - FontsPackage_SplitRuns_EmptyTextAndWhiteSpace_FollowThePrimaryFace
+
+          - id: CanvasNet-Shared-Fonts-GlyphFallbackFindMissing
+            title: >-
+              The Fonts GlyphFallback.FindMissing shall list the characters of a text that neither
+              the primary face nor any face of the chain covers, and shall not list a character
+              without a visible glyph.
+            justification: |
+              Callers report the characters that would be drawn as the missing-glyph box; an
+              invisible character must never be reported.
+            tags: [shared]
+            tests:
+              - FontsPackage_FindMissing_TextWithUncoveredCharacter_ListsOnlyUncoveredVisibleCharacters
+
+          - id: CanvasNet-Shared-Fonts-GlyphClassification
+            title: >-
+              The Fonts GlyphFallback.NeedsGlyph and IsIgnorable shall classify control characters
+              that are not white space, format characters, variation selectors, surrogates,
+              non-characters and out-of-range values as ignorable (never replaced, never reported,
+              no advance), and white space as not ignorable but needing no glyph.
+            justification: |
+              The text layouts skip ignorable characters without a glyph and without an advance;
+              one shared definition keeps the layouts of all packages in agreement.
+            tags: [shared]
+            tests:
+              - FontsPackage_NeedsGlyph_IsIgnorable_ClassifyCodePoints
+              - FontsPackage_Resolve_IgnorableCharacter_IsNeverReplacedByFallback
+              - FontsPackage_IsIgnorable_JoinerAndVariationSelector_TakeNoAdvanceInTextRenderer
+
+          - id: CanvasNet-Shared-Fonts-Coverage
+            title: >-
+              The Fonts FontFace.Covers shall agree with the glyph mapping of the parsed font: it
+              reports a code point as covered exactly when CanvasNet's TrueTypeFont.GetGlyphIndex
+              gives a non-zero glyph for it, for every face of the standard chain.
+            justification: |
+              CanvasNet decides with Covers which face to parse for a character and then draws the
+              glyph of the parsed font; a disagreement would draw the missing-glyph box for a
+              character that a face was chosen for.
+            tags: [shared]
+            tests:
+              - FontsPackage_Covers_EveryChainFace_AgreesWithParsedFontGlyphMapping
+              - FontsPackage_Covers_DocumentedRanges_ReportedByTheOwningFaces
+
+          - id: CanvasNet-Shared-Fonts-FaceIdentity
+            title: >-
+              The Fonts FontFace shall be equal to another face with the same face index, family,
+              style and font data, with an equal hash code, and shall differ from a face with
+              another family, style or data.
+            justification: |
+              CanvasNet keys its parsed-font cache by the face, so that equal faces share one cache
+              entry and one parsed font.
+            tags: [shared]
+            tests:
+              - FontsPackage_FontFace_EqualFaces_AreEqualAndShareParsedFont
+
+          - id: CanvasNet-Shared-Fonts-FaceData
+            title: >-
+              The Fonts FontFace shall give read access to its font data (Open, FaceIndex) such
+              that the data parses into a TrueTypeFont of the style of the face, and shall report
+              its length, file name and checksum.
+            justification: |
+              CanvasNet parses the data of a face with its own TrueType reader; the data and the
+              face index must be what the reader expects.
+            tags: [shared]
+            tests:
+              - FontsPackage_Open_EveryChainFace_ParsesIntoTrueTypeFont
+              - FontsPackage_FaceData_EmbeddedFace_HasFaceIndexLengthAndChecksum
+
+          - id: CanvasNet-Shared-Fonts-LicenseText
+            title: >-
+              Each of the five font collections (Liberation, Noto Sans, Noto Sans Math, Noto Sans
+              Symbols, Noto Emoji) shall expose the SIL Open Font License text of its fonts as
+              LicenseText and a non-empty Provenance document.
+            justification: |
+              Redistributing the fonts requires their license text; applications that ship
+              CanvasNet read it from the collections (for example for an about box or a notice
+              file).
+            tags: [shared]
+            tests:
+              - FontsPackage_Collection_EachOfFivePackages_ExposesLicenseTextAndProvenance
+
+          - id: CanvasNet-Shared-Fonts-LicenseIdentifier
+            title: >-
+              Every face of the Liberation and Noto fonts shall report its license as an SPDX
+              identifier of the SIL Open Font License 1.1 (OFL-1.1-RFN for Liberation,
+              OFL-1.1-no-RFN for the Noto fonts) in FontFace.License.
+            justification: |
+              License reports and SBOMs of applications read the identifier of each font instead of
+              parsing the license text.
+            tags: [shared]
+            tests:
+              - FontsPackage_License_EveryChainFace_ReportsOpenFontLicenseSpdxIdentifier

@@ -1468,6 +1468,7 @@ public sealed class TrueTypeFont
     public static TrueTypeFont Load(string path);
     public static TrueTypeFont Load(Stream stream, int faceIndex);
     public static TrueTypeFont Load(string path, int faceIndex);
+    public static TrueTypeFont Load(DemaConsulting.Fonts.FontFace face);
     public static int GetFaceCount(Stream stream);
     public static int GetFaceCount(string path);
 
@@ -1484,25 +1485,14 @@ public sealed class TrueTypeFont
     public Path GetGlyphOutline(int glyphIndex);
     public int GetAdvanceWidth(int glyphIndex);
     public int GetKerning(int leftGlyphIndex, int rightGlyphIndex);
-    public FontNameInfo GetNameInfo();
 }
 ```
 
 `IsBold`/`IsItalic`/`IsFixedPitch` report the font's derived bold/italic/fixed-pitch
 classification, resolved from the `OS/2` table's `fsSelection`/`usWeightClass`, the `head` table's
 `macStyle`, and the `post` table's `isFixedPitch` flag (whichever of these tables the font
-provides). `GetNameInfo` resolves the font's `name`-table strings into a `FontNameInfo` - the
-typographic (or, failing that, standard) family and subfamily names, the full name, and the
-PostScript name - returning `null` for any field the font's `name` table does not provide, rather
-than throwing:
-
-```csharp
-public readonly record struct FontNameInfo(
-    string? FamilyName,
-    string? SubfamilyName,
-    string? FullName,
-    string? PostScriptName);
-```
+provides). The font's names (family, style, full, and PostScript name) are not part of this class: they are
+the `Family` and style of the `FontFace` of DemaConsulting.Fonts, which reads them when it describes a font.
 
 `GetGlyphOutline` returns `Geometry.Path` in raw font-design-unit coordinates with Y increasing
 upward, per the TrueType convention. Callers typically scale that path by the desired point size
@@ -1543,255 +1533,84 @@ work unchanged against the first face of a collection.
   out-of-range glyph index, or when `Load(Stream, int)`/`Load(string, int)` receives a `faceIndex`
   that is negative or not less than the file's own face count.
 
-### SystemFontCatalog
+### Fonts from DemaConsulting.Fonts
 
-The `SystemFontCatalog` static class discovers fonts installed on the host operating system,
-best-effort matches a requested family-name hint and style (bold/italic/serif/fixed-pitch) against
-that discovered catalog, and - when no suitable system font can be found - provides a bundled
-Liberation Sans/Serif/Mono `TrueTypeFont` as a last-resort fallback.
-
-```csharp
-public static class SystemFontCatalog
-{
-    public static IReadOnlyList<SystemFontInfo> Fonts { get; }
-
-    public static SystemFontInfo? FindBestMatch(
-        string familyNameHint,
-        bool bold,
-        bool italic,
-        bool serif,
-        bool fixedPitch);
-
-    public static SystemFontInfo? FindInFamily(
-        IReadOnlyList<SystemFontInfo> faces,
-        string family,
-        bool bold,
-        bool italic);
-
-    public static TrueTypeFont? Load(SystemFontInfo info);
-
-    public static TrueTypeFont LoadBundledFallback(bool serif, bool fixedPitch, bool bold, bool italic);
-}
-```
-
-`Fonts` lazily enumerates the host operating system's installed fonts (platform-specific font
-directories/registries) on first access, caching the result for the process lifetime; each entry
-is a `SystemFontInfo` describing the font's family/subfamily name, derived bold/italic/fixed-pitch
-style, and the file path/face index needed to load it via `TrueTypeFont.Load`:
+CanvasNet draws text but neither bundles a font nor selects one itself: the fonts, the font selection and the glyph
+fallback come from the [DemaConsulting.Fonts](https://github.com/demaconsulting/Fonts) packages, which the
+`DemaConsulting.CanvasNet` package depends on (`DemaConsulting.Fonts` itself, MIT licensed and without font data, and
+the data packages `.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`, and `.NotoEmoji`, whose fonts are licensed
+under the SIL Open Font License 1.1). A `FontFace` of that package identifies a font and gives its data;
+`TrueTypeFont.Load(FontFace)` turns it into the parsed font that every CanvasNet text path draws with:
 
 ```csharp
-public readonly record struct SystemFontInfo(
-    string FamilyName,
-    string SubfamilyName,
-    bool Bold,
-    bool Italic,
-    bool FixedPitch,
-    string FilePath,
-    int FaceIndex);
+using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts.Liberation;
+
+var font = TrueTypeFont.Load(LiberationFonts.SansBold);   // Liberation Sans Bold
+var same = TrueTypeFont.Load(LiberationFonts.SansBold);   // the same instance while it is cached
 ```
 
-`FindBestMatch` follows a two-tier strategy: it first looks for an exact (case-insensitive)
-family-name match against `Fonts`; if none exists, it falls back to searching a small,
-hand-maintained list of well-known generic family names (sans-serif, serif, or monospace,
-selected by the `serif`/`fixedPitch` hints) for the first one actually present on the host system.
-It returns `null` when neither tier finds a match.
+The parsed fonts come from a process-wide cache that holds the 48 most recently used faces (the least recently used
+face goes first), is thread-safe, and keys faces by their value equality, so equal faces share one instance. A
+`TrueTypeFont` is immutable and not `IDisposable`: there is nothing to dispose, and a font you keep stays valid even
+after the cache has evicted it. A face that comes from a file (`FontFace.FromFile`) or from bytes
+(`FontFace.FromBytes`) loads the same way. `Load(FontFace)` throws `ArgumentNullException` for a `null` face,
+`InvalidDataException` for font data that is malformed or unsupported, and `IOException` when the data cannot be read.
 
-`FindInFamily` is the exact-family building block of `FindBestMatch`: from any list of faces (the
-`Fonts` catalog, or the result of `FontDirectoryScanner.Scan`) it returns the face whose family
-name equals `family` (case-insensitively, with no generic-family substitution) and whose
-bold/italic flags differ least from the request - the first of equally good faces wins - or `null`
-when no face has the family.
+**The standard fallback chain.** A font rarely covers every character: the Liberation fonts, for instance, have no
+`∝` (U+221D), `≫` (U+226B), most arrows, or mathematical operators, and a character that the chosen font has no glyph
+for is looked up, per character, in this order: the Liberation Sans, Serif, or Mono face that matches the design and
+the style of the chosen font, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji. The
+first font that maps the character draws it, scaled by its own em size, and a character that no font of the chain
+covers is drawn as the missing-glyph box of the chosen font. Noto Emoji is monochrome: emoji are drawn as single-color
+outlines in the text color, never as color glyphs. The fallback is deterministic and does not depend on the machine:
+only the faces of the packages are used, never an installed font. It follows the weight and style of the chosen
+font where the chain has them (the Liberation faces have all four styles; the Noto faces are regular only, and no
+style is synthesized), and it has no shaping or combining-mark attachment. Characters outside the coverage of the
+chain - CJK ideographs, private-use characters, and most box-drawing and block characters - stay missing.
+`TextRenderer`, the OpenSCAD `text()` module, and the text of the Svg, Pdf, Pptx, Vsdx, Mermaid, PlantUml, MathMl,
+Charts, and Vega-Lite packages all use the same chain.
 
-`Load` loads the font a `SystemFontInfo` describes through `TrueTypeFont.Load`, remembering the
-outcome for the lifetime of the process: the same instance is returned for every later request for
-that file and face (from any thread), and `null` - also remembered - for a file that has vanished or
-cannot be parsed, instead of an exception. Every loaded font stays in memory for the process
-lifetime, so use it for the faces you actually select rather than to examine a whole catalog.
+Characters without a visible glyph are never replaced and never reported as missing: controls, white space, format
+characters such as the zero-width joiner, variation selectors, surrogates, non-characters, and values outside the
+Unicode range. A text layout also skips the invisible, zero-width characters (the format characters, variation
+selectors, non-printing controls, the soft hyphen, and U+FEFF): `TextRenderer` and the other layouts draw nothing for
+them (not even the missing-glyph box), give them no space, and do not break kerning between their neighbors, so
+`"A\uFE0FA"` measures exactly like `"AA"`. `GlyphFallback.NeedsGlyph` and `GlyphFallback.IsIgnorable` of
+DemaConsulting.Fonts define both rules.
 
-`LoadBundledFallback` selects one of the library's twelve embedded Liberation Sans/Serif/Mono
-TrueType fonts (by the requested `serif`/`fixedPitch`/`bold`/`italic` combination) and loads it via
-`TrueTypeFont.Load`, guaranteeing a usable font is always available even when the host system has
-no suitable installed font (or no accessible font directory at all):
+To list the characters of a text that nothing covers (so that you can warn about them), or to choose a font by a CSS
+`font-family` list, use the types of DemaConsulting.Fonts directly; the fonts they choose load with
+`TrueTypeFont.Load(FontFace)`:
 
 ```csharp
-// Best-effort match against installed system fonts, falling back to a bundled font
-var match = SystemFontCatalog.FindBestMatch("Helvetica", bold: false, italic: false, serif: false, fixedPitch: false);
-var font = (match is { } info ? SystemFontCatalog.Load(info) : null)
-    ?? SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.NotoEmoji;
+using DemaConsulting.Fonts.NotoMath;
+using DemaConsulting.Fonts.NotoSans;
+using DemaConsulting.Fonts.NotoSymbols;
+
+// The standard chain of CanvasNet: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, Noto Emoji
+var chain = FontFallbackChain.CreateStandard(
+    LiberationFonts.Collection, NotoSansFonts.Collection, NotoMathFonts.Collection,
+    NotoSymbolsFonts.Collection, NotoEmojiFonts.Collection);
+
+// The characters that neither the face nor the chain covers
+var missing = GlyphFallback.FindMissing(LiberationFonts.SansRegular, "a ∝ b \uE000 c", chain);   // [0xE000]
+
+// A CSS font-family list to a face; a family found nowhere gives the default face (Liberation Sans) and a failure text
+var resolver = new FontResolver(chain, new FontResolverOptions { MapCommonAliasesToBundled = true });
+var resolved = resolver.Resolve("\"Helvetica Neue\", Arial, sans-serif", bold: false, italic: false, out var failure);
+var font = TrueTypeFont.Load(resolved.Face);   // Liberation Sans, because Arial is a common alias of it
 ```
 
-`SystemFontCatalog` is thread-safe: every member may be called concurrently.
-
-The font that `LoadBundledFallback` returns is a shared instance that is cached for the lifetime of the
-process, and `TrueTypeFont` is not `IDisposable`: there is nothing to dispose, and the same font can be kept
-and passed to any number of renders and threads.
-
-### FontDirectoryScanner
-
-The `FontDirectoryScanner` static class scans directory trees for font files and reports a
-`SystemFontInfo` for every well-formed face (`.ttf`, `.otf`, `.ttc`, `.otc`, any case), reading
-only each font's headers. It is what `SystemFontCatalog.Fonts` is built with, and is available for
-fonts in directories of your own:
-
-```csharp
-public static class FontDirectoryScanner
-{
-    public static IReadOnlyList<SystemFontInfo> Scan(
-        IEnumerable<string> directories,
-        FontScanLimits? limits = null,
-        bool trustLinkedFiles = false,
-        CancellationToken cancellationToken = default);
-}
-
-public sealed record FontScanLimits
-{
-    public int MaxDirectories { get; init; }  // default 10,000
-    public int MaxEntries { get; init; }      // default 200,000
-    public int MaxFontFiles { get; init; }    // default 5,000
-    public int MaxFaces { get; init; }        // default 20,000
-}
-```
-
-The scan is deterministic - roots in the order given, and within a root depth first, each directory's
-own font files (alphabetical, ignoring case) before its subdirectories - so the same tree always
-yields the same faces in the same order. It stops at the first `FontScanLimits` bound it reaches in
-that order (each at least 1, counted across all roots) and keeps what it found; a directory's entries
-count against `MaxEntries` as a whole, so a directory the remaining budget cannot cover is not used
-at all. A bound is not an error. A missing or unreadable directory, a font file that does not parse,
-or one corrupt face of a collection is skipped. A subdirectory that is a link (symbolic link,
-junction, or other reparse point) is never followed; a root that is a link and a font file that is
-a link are skipped unless you pass `trustLinkedFiles: true`. `Scan` throws only
-`ArgumentNullException` (for a `null` directory list) and `OperationCanceledException`, and is
-thread-safe; `FontScanLimits` is immutable and may be shared.
-
-```csharp
-// Use a font from a directory of your own, falling back to the bundled font
-var faces = FontDirectoryScanner.Scan([@"C:\MyFonts"]);
-var wanted = SystemFontCatalog.FindInFamily(faces, "My Brand Sans", bold: true, italic: false);
-var font = (wanted is { } face ? SystemFontCatalog.Load(face) : null)
-    ?? SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: true, italic: false);
-```
-
-### FontResolver
-
-`FontResolver` turns a CSS `font-family` list, a bold flag and an italic flag into a loaded font,
-and never fails: the bundled Liberation Sans is the last resort. It is the policy behind the font
-fallback of the Svg, Vega-Lite and OpenSCAD libraries, available for your own text:
-
-```csharp
-public sealed class FontResolver
-{
-    public FontResolver(FontResolverOptions? options = null, CancellationToken cancellationToken = default);
-    public ResolvedFont Resolve(string? cssFamilyList, bool bold, bool italic, out string? failure);
-}
-
-public sealed record FontResolverOptions
-{
-    public IReadOnlyList<string> AdditionalDirectories { get; init; }  // default: none
-    public bool UseSystemFonts { get; init; }                          // default: false
-    public bool MapCommonAliasesToBundled { get; init; }               // default: false
-    public FontScanLimits ScanLimits { get; init; }                    // default: FontScanLimits defaults
-}
-
-public sealed record ResolvedFont(TrueTypeFont Font, string Family, FontSource Source, bool Bold, bool Italic);
-public enum FontSource { Bundled, AdditionalDirectory, System }
-
-public static class GenericFontFamilies
-{
-    public static bool TryClassify(string? familyName, bool includeCommonAliases, out bool serif, out bool fixedPitch);
-    public static IReadOnlyList<string> SplitFamilyList(string? cssFontFamily);
-}
-```
-
-The list is read from left to right and the first family that resolves wins. For each family: a CSS
-generic keyword (`sans-serif`, `serif`, `monospace`, `system-ui`, ..., with `cursive` and `fantasy`
-as sans-serif) resolves to the bundled Liberation Sans, Serif or Mono - and, with
-`MapCommonAliasesToBundled`, so does a well-known name such as `Arial`, `Times New Roman` or
-`Courier New`, before anything else is consulted, so those names give the same result on every
-machine; any other family is looked up by exact name (ignoring case) in `AdditionalDirectories`
-(scanned once with `FontDirectoryScanner` under `ScanLimits`, in the order given), then - only with
-`UseSystemFonts` - in the installed fonts, then among the three bundled family names (`Liberation
-Sans`, `Liberation Serif`, `Liberation Mono`). Within a source the face whose bold and italic flags
-differ least from the request wins, and a family that lacks the requested style is used as it is.
-A family found nowhere is skipped, and an empty or exhausted list resolves to the bundled Liberation
-Sans in the requested style. The generic substitution of `SystemFontCatalog.FindBestMatch` is not
-used, so the result depends only on what you configure.
-
-`failure` is `null` when a family of the list was met (or the list names no family); otherwise it
-is the reason the fallback was used: `no such font family was found`, or `the font file '<path>'
-could not be loaded` for a face that was found but has vanished or is damaged (its family is then
-spent: the later sources are not tried for it, but the next family of the list is). A font that is
-loaded stays in memory for the life of the resolver for a face of `AdditionalDirectories` and for the life of the
-process for an installed face (`SystemFontCatalog.Load`). Generic keywords always resolve to the bundled fonts first
-(CSS reserves those names), so a family literally named `serif` or `monospace` is never looked up. The token given to
-the
-constructor cancels the scan of `AdditionalDirectories`, which runs once on the first lookup that
-needs it; a canceled scan makes `Resolve` throw `OperationCanceledException`.
-
-A resolver is thread-safe and remembers each request it has answered, so use one resolver per
-render or job rather than one for the life of a process that resolves untrusted family lists.
-
-```csharp
-// The fonts of a corporate directory first, then Liberation Serif, whatever the machine has installed
-var resolver = new FontResolver(new FontResolverOptions { AdditionalDirectories = [@"C:\MyFonts"] });
-var resolved = resolver.Resolve("\"My Brand Sans\", serif", bold: true, italic: false, out var failure);
-// resolved.Font is ready to use; failure is null because "serif" was met even if "My Brand Sans" was not
-```
-
-### GlyphFallback
-
-`GlyphFallback` is the per-character fallback of the library's text paths. A font rarely covers every
-character: the bundled Liberation fonts, for instance, have no `∝` (U+221D), `≫` (U+226B), most
-arrows, or mathematical operators, which used to be drawn as the font's missing-glyph box with no
-diagnostic. The fallback looks such a character up, in order, in the three Noto fonts that are
-already bundled with the library - Noto Sans, Noto Sans Math, and Noto Sans Symbols 2 - and uses the
-first glyph it finds:
-
-```csharp
-public static class GlyphFallback
-{
-    public static IReadOnlyList<TrueTypeFont> BundledFonts { get; }
-    public static bool NeedsGlyph(int codePoint);
-    public static bool IsIgnorable(int codePoint);
-    public static (TrueTypeFont Font, int GlyphIndex) Resolve(TrueTypeFont primary, int codePoint);
-    public static IReadOnlyList<int> FindMissing(TrueTypeFont primary, string text);
-}
-```
-
-- `Resolve` returns `primary` and its glyph when `primary` maps the code point (the common case, which
-  loads nothing). Otherwise, for a code point that `NeedsGlyph` accepts, it returns the first font of
-  `BundledFonts` (skipping `primary` itself) that maps it, with that font's glyph index; otherwise
-  `primary` and glyph 0, its missing glyph. Use the returned font's `UnitsPerEm` to scale the glyph (the Noto
-  fonts have 1000 units per em, Liberation 2048).
-- `NeedsGlyph` is `false` for characters that have no visible glyph - controls, white space, format
-  characters such as the zero-width joiner, variation selectors, surrogates, non-characters, and values
-  outside the Unicode range - which are never replaced and never reported.
-- `IsIgnorable` is `true` for the invisible, zero-width characters a text layout must skip: format characters
-  (zero-width joiner and non-joiner, bidirectional marks, the soft hyphen, U+FEFF), variation selectors,
-  non-printing control characters, surrogates, non-characters, and values outside the Unicode range. White space is
-  not ignorable (a layout handles it itself). `TextRenderer`, OpenSCAD `text()`, and the Pptx and Vsdx text
-  layouts skip such a character: it draws nothing (not even the missing-glyph box), takes no space, and does not
-  break kerning between its neighbors, so `"A\uFE0FA"` measures exactly like `"AA"`. A soft hyphen is therefore
-  invisible. `NeedsGlyph` is defined as "not ignorable and not white space".
-- `FindMissing` returns the distinct code points of a text, in ascending order, that neither `primary`
-  nor the bundled fonts cover (empty when there are none), so a caller can warn about them. A lone
-  surrogate is judged as U+FFFD, as it is when drawn.
-- `BundledFonts` is the chain itself, in lookup order: Noto Sans, Noto Sans Math, Noto Sans Symbols 2.
-  Reading it loads the fonts. The list is read-only: it cannot be cast back to an array or modified, and it is
-  the same instance on every access.
-
-The fallback is deterministic and does not depend on the machine: only the bundled fonts are used, never an
-installed font. It is the regular style (a bold or italic request is not synthesized for a fallback
-glyph), and it has no shaping or combining-mark attachment. Characters outside the chain's coverage - CJK
-ideographs, private-use characters, emoji beyond the Symbols 2 repertoire, and most box-drawing and block
-characters - stay missing. See `Fonts/BundledFonts/README.md` for the coverage table. All members are thread-safe.
-
-```csharp
-var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-
-var (math, glyph) = GlyphFallback.Resolve(font, 0x221D); // Noto Sans Math, a real glyph for "∝"
-var missing = GlyphFallback.FindMissing(font, "a ∝ b \uE000 c"); // [0xE000]: nothing covers it
-```
+Installed fonts are consulted only when you ask for them (`FontResolverOptions.UseSystemFonts`, or the
+`UseSystemFonts` option of the package that draws the text, such as `SvgLoadOptions.UseSystemFonts`), so the same input
+gives the same pixels on every machine unless you opt in. Each font collection exposes the license text of its fonts
+(`FontCollection.LicenseText`) and where they came from (`FontCollection.Provenance`), and each face its SPDX license
+identifier (`FontFace.License`).
 
 ### PathFiller
 
@@ -2956,6 +2775,57 @@ What changed:
     `InvalidPath`. The public types and the failure kinds are unchanged; the output files of the tool and the viewer are
     written through temporary files in their folder and the same-file rule compares file identity.
 
+## Migrating from 0.3
+
+> **Breaking change.** Version 0.4.0 is a breaking release: CanvasNet became rendering only. The fonts, the font
+> selection, the system-font discovery and the glyph fallback moved to the DemaConsulting.Fonts packages, which the
+> core package now depends on, and the font types of the core package were removed. The packages are numbered
+> together, so update every `DemaConsulting.CanvasNet.*` package to 0.4.0 at once.
+
+**Removed from `DemaConsulting.CanvasNet.Fonts` and their replacements.** The replacement types have the same names
+in the namespace `DemaConsulting.Fonts` (add `using DemaConsulting.Fonts;`); the data of the fonts is in the
+`DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`, and `.NotoEmoji` packages.
+
+- `GlyphFallback` is replaced by `DemaConsulting.Fonts.GlyphFallback` (`NeedsGlyph`, `IsIgnorable`,
+  `Resolve(FontFace, int, FontFallbackChain)`, `SplitRuns`, and `FindMissing(FontFace, string, FontFallbackChain)`);
+  the chain is `FontFallbackChain.CreateStandard(...)` and replaces `GlyphFallback.BundledFonts`.
+- `SystemFontCatalog` and `SystemFontInfo` are replaced by `DemaConsulting.Fonts.SystemFontCatalog` (the installed
+  `FontFace`s, opt-in). `SystemFontCatalog.LoadBundledFallback(...)` is `TrueTypeFont.Load(LiberationFonts.SansRegular)`
+  (or the Serif and Mono faces, and the Bold and Italic styles, of `LiberationFonts`).
+- `FontDirectoryScanner` and `FontScanLimits` are replaced by the same-named types of `DemaConsulting.Fonts`.
+- `FontResolver`, `FontResolverOptions`, `ResolvedFont`, `FontSource`, and `GenericFontFamilies` are replaced by the
+  same-named types of `DemaConsulting.Fonts`: `new FontResolver(chain, options)` takes the fallback chain, and
+  `ResolvedFont.Face` (a `FontFace`) replaces `ResolvedFont.Font`.
+- `FontNameInfo` and `TrueTypeFont.GetNameInfo()` are removed: the names of a font are the `Family` and style
+  properties of its `FontFace`.
+- The bundled font files (`BundledFonts/*.ttf`) and their licenses are removed from the core package: the data packages
+  above carry the fonts, with their own license texts (`FontCollection.LicenseText`) and SBOMs.
+
+Load a face with `TrueTypeFont.Load(FontFace)` (new, public; the parsed fonts are cached, 48 faces):
+
+```csharp
+// 0.3
+var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: true, italic: false);
+
+// 0.4
+var font = TrueTypeFont.Load(LiberationFonts.SansBold);   // using DemaConsulting.Fonts.Liberation;
+```
+
+**Unchanged public options.** The options of the other packages keep their names and meaning and now map onto
+`DemaConsulting.Fonts`: `SvgLoadOptions.UseSystemFonts`, `VegaLiteFontOptions.UseSystemFonts`, and
+`ScadFontResolutionOptions`. System fonts are still consulted only when you ask for them.
+
+**Accepted behavior differences.** The fonts are the real Noto fonts and the fallback is chosen by
+DemaConsulting.Fonts, so some text is drawn differently from 0.3:
+
+- "Noto Sans" resolves to the real Noto Sans (it used to be an alias of Liberation Sans).
+- Noto Sans Symbols is part of the standard chain, and Noto Emoji (monochrome) is new coverage: emoji that were drawn
+  as the missing-glyph box are now drawn as single-color outlines.
+- U+20E2 and U+20E3 (the combining enclosing screen and enclosing key cap) now resolve to Noto Sans Symbols before Noto
+  Sans Symbols 2.
+- The fallback follows the weight and style of the primary font where the chain has it (Liberation) instead of always
+  using the regular Noto Sans first.
+
 ## Examples
 
 ### Example 1: Surface Pixel Access
@@ -3393,11 +3263,13 @@ context.DrawText("Hello", x: 100, y: 100, TextAlign.Center, font, size: 32f, new
 `DrawText` respects the DrawingContext current transform, so translated/rotated text works too.
 
 `DrawText`, `MeasureText`, `CreateTextPath`, and `TruncateToWidth` all take a character that `font` has no
-glyph for - for example `∝` (U+221D) or `≫` (U+226B) in a Liberation font - from the bundled Noto fonts
-(see *GlyphFallback*), per character, so the four operations always agree. The fallback glyph is scaled
+glyph for - for example `∝` (U+221D) or `≫` (U+226B) in a Liberation font - from the standard fallback chain of
+DemaConsulting.Fonts (see *Fonts from DemaConsulting.Fonts*), per character, so the four operations always agree. The
+fallback glyph is scaled
 by its own font's em size and is not kerned against a neighbor from another font; the ascent and descent
-stay those of `font`. A character that no bundled font covers is drawn as `font`'s own missing-glyph box
-(the renderer has no diagnostics channel; list such characters with `GlyphFallback.FindMissing`). Text
+stay those of `font`. A character that no font of the chain covers is drawn as `font`'s own missing-glyph box
+(the renderer has no diagnostics channel; list such characters with `GlyphFallback.FindMissing` of
+DemaConsulting.Fonts). Text
 that `font` covers completely is laid out exactly as it was before the fallback existed.
 
 #### CreateTextPath

@@ -590,7 +590,7 @@ sections:
           layout equal bit for bit to Mermaid's for the same node sizes - and a packet diagram as Mermaid does - the
           same view box, block rectangles, labels, bit numbers, and title - and a git graph as Mermaid does - the same
           view box, branch lines and labels, arrows, commit bullets, commit labels, tags, and title - within the
-          tolerance documented in the system design when Mermaid measures text with the same bundled fonts.
+          tolerance documented in the system design when Mermaid measures text with the same standard fonts.
         tags: [system]
         justification: |
           A picture that differs in layout from the one the author previewed in Mermaid breaks the author's
@@ -907,7 +907,7 @@ sections:
         title: >-
           The library shall produce identical pixels and identical reports for the same document and options on
           every render, on every thread, and on every supported platform, measuring and drawing text only with the
-          fonts bundled with CanvasNet, computing dates in UTC, making no random choice in a layout, computing the
+          fonts of DemaConsulting.Fonts, computing dates in UTC, making no random choice in a layout, computing the
           transcendental functions of a layout without the host's math library, and never reading the system clock (a
           gantt chart takes today only from the render options).
         tags: [system]

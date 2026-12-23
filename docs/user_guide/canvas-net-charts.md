@@ -175,18 +175,17 @@ a `Chart` carries no intrinsic physical page size of its own to scale from (unli
 PPTX slide), so this overload exists purely for callers who prefer to reason in physical
 units/DPI the same way `PdfDocument.Render(int, float, PdfRenderOptions?)` does.
 
-A caller with no explicit series/point colors, color palette, or render options still receives a
-fully deterministic, legible rendering: `ChartRenderer` resolves each series'/point's color, when
-unspecified, from `Chart.ColorPalette`, then `ChartRenderOptions.ColorPalette`, then
-`ChartColorPalette.Default` (a documented, fixed 10-entry categorical palette), wrapping by index
-via modulo; text is drawn with the bundled Liberation Sans Regular fallback font unless
-`ChartRenderOptions.Font` overrides it; a label character that font lacks (for example `≫`, U+226B) is drawn from the
-bundled Noto fonts (the fallback of the core `GlyphFallback`, measured and drawn alike), and a character that no
-bundled font covers is drawn as the font's missing-glyph box. **Charts have no diagnostics channel**, so that case is
-silent; list such characters with `GlyphFallback.FindMissing(font, text)` if you need to know. A render target too
-small to reserve a title/legend/axis
-band simply skips that band rather than throwing; a legend with more entries than fit its band
-omits the entries that do not fit; an over-long category/legend label is truncated to fit.
+A caller with no explicit series/point colors, color palette, or render options still receives a fully deterministic,
+legible rendering: `ChartRenderer` resolves each series'/point's color, when unspecified, from `Chart.ColorPalette`,
+then `ChartRenderOptions.ColorPalette`, then `ChartColorPalette.Default` (a documented, fixed 10-entry categorical
+palette), wrapping by index via modulo; text is drawn with the Liberation Sans Regular font of the standard
+`DemaConsulting.Fonts` chain unless `ChartRenderOptions.Font` overrides it; a label character that font lacks (for
+example `≫`, U+226B) is drawn from the other fonts of that chain (Noto Sans, Noto Sans Math, Noto Sans Symbols, and the
+monochrome Noto Emoji; measured and drawn alike), and a character that no font of the chain covers is drawn as the
+font's missing-glyph box. **Charts have no diagnostics channel**, so that case is silent; list such characters with
+`GlyphFallback.FindMissing` of `DemaConsulting.Fonts` (over the font face and the chain) if you need to know. A render
+target too small to reserve a title/legend/axis band simply skips that band rather than throwing; a legend with more
+entries than fit its band omits the entries that do not fit; an over-long category/legend label is truncated to fit.
 
 **Exceptions:**
 
@@ -208,7 +207,7 @@ public sealed class ChartRenderOptions
     public static readonly ChartRenderOptions Default;
 
     public Rgba32 BackgroundColor { get; init; } // default: opaque white
-    public TrueTypeFont? Font { get; init; } // default: null (bundled fallback font)
+    public TrueTypeFont? Font { get; init; } // default: null (Liberation Sans Regular of the standard chain)
     public float TitleFontSize { get; init; } // default: 18
     public float AxisFontSize { get; init; } // default: 11
     public float LegendFontSize { get; init; } // default: 11

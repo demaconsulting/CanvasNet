@@ -976,10 +976,11 @@ sections:
           - id: CanvasNetVsdx-VsdxDocument-GlyphFallback
             title: >-
               The VsdxDocument class shall draw and measure a code point that a run's font lacks
-              with a fallback font that covers it (searched in the installed-font catalog, then
-              among the bundled Liberation and the bundled Noto fonts of the core GlyphFallback)
+              with a fallback font that covers it (searched among the preferred installed
+              symbol families, then the Liberation face of the run's style, then the rest of the
+              standard chain of DemaConsulting.Fonts)
               rather than the missing-glyph box, and report vsdx-text-missing-glyph when no font
-              does. A character for which the core GlyphFallback.IsIgnorable is true (a variation
+              does. A character for which the GlyphFallback.IsIgnorable of DemaConsulting.Fonts is true (a variation
               selector, a zero-width joiner, a bidirectional mark) shall be skipped, with no glyph, no
               advance, no fallback lookup, and no report.
             justification: |

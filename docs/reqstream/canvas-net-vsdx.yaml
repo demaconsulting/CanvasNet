@@ -9,7 +9,7 @@
 # CanvasNetVsdx is an independent software system, distributed as its own NuGet package, depending
 # on the core CanvasNet system (docs/reqstream/canvas-net.yaml) - specifically its Canvas
 # (Surface/Rgba32), Geometry (Path/PathBuilder/Rect), Drawing (PathFiller/PathStroker), and Fonts
-# (TrueTypeFont/SystemFontCatalog) subsystems - see docs/design/canvas-net-vsdx.md's Dependencies
+# (TrueTypeFont/FontChain) subsystems - see docs/design/canvas-net-vsdx.md's Dependencies
 # section for details. Unlike CanvasNetPptx's own incrementally-delivered phase history, this
 # requirement set describes CanvasNetVsdx's complete, final feature set in full, to be delivered
 # as a single pull request following the internal Implementation Phase Plan documented in

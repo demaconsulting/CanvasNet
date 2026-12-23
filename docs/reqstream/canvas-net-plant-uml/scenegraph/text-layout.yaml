@@ -2,7 +2,7 @@
 # Software Unit Requirements for TextLayout
 #
 # These requirements describe the design-level behavior of the TextLayout unit of the Scenegraph subsystem (internal
-# namespace DemaConsulting.CanvasNet.PlantUml.Scenegraph): the metrics of the bundled fonts as PlantUML measures text,
+# namespace DemaConsulting.CanvasNet.PlantUml.Scenegraph): the metrics of the standard fonts as PlantUML measures text,
 # the mapping of font families, line breaks and wrapping, the creole markup subset, and the reports. See
 # docs/verification/canvas-net-plant-uml/scenegraph/text-layout.md for the test-evidence mapping.
 
@@ -27,7 +27,7 @@ sections:
 
               - id: CanvasNetPlantUml-Scenegraph-TextLayout-Fonts
                 title: >-
-                  The TextLayout unit shall draw SansSerif, Arial, and unknown families with the bundled Liberation
+                  The TextLayout unit shall draw SansSerif, Arial, and unknown families with the Liberation
                   Sans, Serif and Times with Liberation Serif, and Monospaced and Courier with Liberation Mono.
                 justification: |
                   A picture must not depend on the fonts installed on the machine.
@@ -61,7 +61,7 @@ sections:
                 title: >-
                   The TextLayout unit shall draw markup outside the subset (images, sprites, icons, tables, lists,
                   headings, rules) as text and report it once as plantuml-markup-unsupported, and report a character
-                  that the bundled face lacks as the warning plantuml-text-missing-glyph.
+                  that the face lacks as the warning plantuml-text-missing-glyph.
                 justification: |
                   A label must never be drawn differently from what its author wrote without a report.
                 tests:

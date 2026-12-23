@@ -2,35 +2,36 @@
 
 ![Fonts Structure](FontsView.svg)
 
-The `TrueTypeFont` class is the first of two public software units in the `Fonts` subsystem
-(alongside `SystemFontCatalog`). It provides
+The `TrueTypeFont` class is the first of three software units in the `Fonts` subsystem
+(alongside `FontFaceCache` and `FontChain`). It provides
 hand-rolled loading and querying of glyph-based TrueType SFNT fonts, CFF/OpenType
 (`OTTO`-flavored) fonts, and classic PostScript Type 1 font programs (both as caller-supplied
 cleartext/encrypted byte segments and as standalone auto-detected `.pfb`/`.pfa` files), including
-selecting an individual face out of a TrueType Collection (`ttcf`) container, while documenting
+selecting an individual face out of a TrueType Collection (`ttcf`) container, and loading the face
+of a `DemaConsulting.Fonts` font (`Load(FontFace)`, through the shared `FontFaceCache`), while
+documenting
 the supporting internal `SfntContainer`, `CmapTable`, `GlyfLocaReader`, `CffTable`,
 `CffCharstringInterpreter`, `Type1Table`, `Type1CharstringInterpreter`,
 `Type1CharstringDecryption`, `Type1PfbReader`, `Type1PfaReader`, `Type1StandardGlyphNames`,
-`HmtxHheaReader`, `KernTable`, `NameTable`, `StyleTable`, `MathTable`, and `OpenTypeCoverage`
+`HmtxHheaReader`, `KernTable`, `StyleTable`, `MathTable`, and `OpenTypeCoverage`
 helpers inline because none has any independent public behavior beyond supporting this unit.
 
 #### Purpose
 
-`TrueTypeFont` lets callers load a TrueType, CFF/OpenType, or classic PostScript Type 1 font from
-a stream or file path (optionally selecting a specific face of a TrueType Collection), inspect
-top-level metrics (`UnitsPerEm`, `Ascender`, `Descender`, `LineGap`, `GlyphCount`), map Unicode
-codepoints to glyph indices, extract glyph outlines as `DemaConsulting.CanvasNet.Geometry.Path`,
-query horizontal advance widths, read pairwise kerning adjustments from a classic `kern` format-0
-subtable when present, and resolve the font's own name (`GetNameInfo()`) and bold/italic/fixed-pitch
-style classification (`IsBold`/`IsItalic`/`IsFixedPitch`) from its `name`, `OS/2`, `head`, and
-`post` tables. The class deliberately stops at raw font-design-unit geometry and scalar metrics:
-it does not perform text shaping, line layout, point-size scaling, hint execution, or pixel
-rendering. For Type 1 font programs specifically, the class does not support `seac`-composed
-accented glyphs (composite glyphs built from two other glyphs plus fixed accent-placement
-metrics) - a charstring using `seac` is rejected with `InvalidDataException` rather than being
-resolved - and, for standalone `.pfb`/`.pfa` files (which carry no caller-suppliable text
-encoding of their own), only a small curated built-in codepoint-to-glyph-name vocabulary covering
-common Latin/ASCII characters is available as the default encoding.
+`TrueTypeFont` lets callers load a TrueType, CFF/OpenType, or classic PostScript Type 1 font from a stream or file path
+(optionally selecting a specific face of a TrueType Collection), or the parsed font of a `FontFace` of
+`DemaConsulting.Fonts`, inspect top-level metrics (`UnitsPerEm`, `Ascender`, `Descender`, `LineGap`, `GlyphCount`), map
+Unicode codepoints to glyph indices, extract glyph outlines as `DemaConsulting.CanvasNet.Geometry.Path`, query
+horizontal advance widths, read pairwise kerning adjustments from a classic `kern` format-0 subtable when present, and
+resolve the font's bold/italic/fixed-pitch style classification (`IsBold`/`IsItalic`/`IsFixedPitch`) from its `OS/2`,
+`head`, and `post` tables. The font's names (family, subfamily, and so on) are not read: the identity of a font comes
+from the `FontFace` of `DemaConsulting.Fonts`, which reads the `name` table itself. The class deliberately stops at raw
+font-design-unit geometry and scalar metrics: it does not perform text shaping, line layout, point-size scaling, hint
+execution, or pixel rendering. For Type 1 font programs specifically, the class does not support `seac`-composed
+accented glyphs (composite glyphs built from two other glyphs plus fixed accent-placement metrics) - a charstring using
+`seac` is rejected with `InvalidDataException` rather than being resolved - and, for standalone `.pfb`/`.pfa` files
+(which carry no caller-suppliable text encoding of their own), only a small curated built-in codepoint-to-glyph-name
+vocabulary covering common Latin/ASCII characters is available as the default encoding.
 
 For math layout, the unit also reads a font's OpenType `MATH` table through the internal
 `TryGetMathTable` method: the global math layout constants, per-glyph italic corrections,
@@ -41,24 +42,20 @@ values in font design units and does not perform any math layout itself.
 
 #### Data Model
 
-All parsed SFNT/Type 1 structures are read directly from the in-memory font byte array using
-explicit big-endian byte composition. `TrueTypeFont` stores only immutable parsed state:
-`HmtxHheaReader` for horizontal metrics, an `IGlyphOutlineSource` (`GlyfLocaReader` for eager
-`loca` parsing plus lazy glyph decoding, `CffTable` for CFF structural parsing plus lazy Type 2
-charstring decoding, or `Type1Table` for Type 1 font-program structural parsing plus lazy Type 1
-charstring decoding) for outline access, `CmapTable` for codepoint mapping, `KernTable` for pair
-lookups, `NameTable` for name-string resolution, and the `IsBold`/`IsItalic`/`IsFixedPitch`
-booleans derived once at load time by `StyleTable`. `IGlyphOutlineSource` is a small internal
-dispatch abstraction: all three outline backends implement it identically (a `GlyphCount`
-property and a `GetGlyphOutline(int)` method), so `TrueTypeFont.GetGlyphOutline` never needs to
-know or check which outline flavor the loaded font actually uses. A font loaded via `LoadType1`
-or via standalone `.pfb`/`.pfa` auto-detection synthesizes its own `CmapTable` (via
-`CmapTable.FromMap`) and `HmtxHheaReader` (via `HmtxHheaReader.FromAdvanceWidths`) directly from
+All parsed SFNT/Type 1 structures are read directly from the in-memory font byte array using explicit big-endian byte
+composition. `TrueTypeFont` stores only immutable parsed state: `HmtxHheaReader` for horizontal metrics, an
+`IGlyphOutlineSource` (`GlyfLocaReader` for eager `loca` parsing plus lazy glyph decoding, `CffTable` for CFF structural
+parsing plus lazy Type 2 charstring decoding, or `Type1Table` for Type 1 font-program structural parsing plus lazy Type
+1 charstring decoding) for outline access, `CmapTable` for codepoint mapping, `KernTable` for pair lookups, and the
+`IsBold`/`IsItalic`/`IsFixedPitch` booleans derived once at load time by `StyleTable`. `IGlyphOutlineSource` is a small
+internal dispatch abstraction: all three outline backends implement it identically (a `GlyphCount` property and a
+`GetGlyphOutline(int)` method), so `TrueTypeFont.GetGlyphOutline` never needs to know or check which outline flavor the
+loaded font actually uses. A font loaded via `LoadType1` or via standalone `.pfb`/`.pfa` auto-detection synthesizes its
+own `CmapTable` (via `CmapTable.FromMap`) and `HmtxHheaReader` (via `HmtxHheaReader.FromAdvanceWidths`) directly from
 the parsed `Type1Table`'s glyph names/advance widths and the caller's (or the built-in default's)
-codepoint-to-glyph-name encoding, rather than reading those tables from any SFNT byte layout,
-since a Type 1 font program has no `cmap`/`hmtx` tables of its own; its `NameTable` is
-`NameTable.Empty`, its `KernTable` is `KernTable.Empty`, `UnitsPerEm` is fixed at `1000` (the
-classic Type 1 convention), and `IsBold`/`IsItalic`/`IsFixedPitch` are all `false`.
+codepoint-to-glyph-name encoding, rather than reading those tables from any SFNT byte layout, since a Type 1 font
+program has no `cmap`/`hmtx` tables of its own; its `KernTable` is `KernTable.Empty`, `UnitsPerEm` is fixed at `1000`
+(the classic Type 1 convention), and `IsBold`/`IsItalic`/`IsFixedPitch` are all `false`.
 
 `TrueTypeFont` also holds a `Lazy<MathTable>` (thread-safety mode `ExecutionAndPublication`) when
 the font's table directory has a `MATH` entry, and `null` otherwise (always for a Type 1 or bare
@@ -505,35 +502,6 @@ slot symbol fonts (Wingdings, Webdings, Symbol) really use.
 | 12 | 2 | `rangeShift` | Present; not otherwise interpreted |
 | 14 | `6 * nPairs` | `pairs` | Sorted `(left, right, value)` entries for search |
 
-##### `name` Table Layout Used
-
-| Offset | Size | Field | Use in This Unit |
-| ------ | ------------ | -------------- | ------------------------------------------------------------- |
-| 0 | 2 | `format` | Read but not otherwise interpreted (0 and 1 both accepted) |
-| 2 | 2 | `count` | Number of name records; sizes the record array |
-| 4 | 2 | `stringOffset` | Start of the string storage area, relative to table start |
-| 6 | `12 * count` | `nameRecords` | Each record's platform/encoding/language/nameID/length/offset |
-
-###### Name Record (12 bytes, big-endian)
-
-| Offset | Size | Field | Use in This Unit |
-| ------ | ---- | ------------ | ------------------------------------------------------------------------ |
-| 0 | 2 | `platformID` | `3` (Windows) or `1` (Macintosh) are decoded; all others are ignored |
-| 2 | 2 | `encodingID` | Windows: `1`/`10` (Unicode BMP/full); Macintosh: `0` (Roman) |
-| 4 | 2 | `languageID` | Preferred: Windows `0x0409` (en-US), Macintosh `0` (English) |
-| 6 | 2 | `nameID` | Only `1`, `2`, `4`, `6`, `16`, `17` are consumed; all others are skipped |
-| 8 | 2 | `length` | String byte length; an out-of-bounds record is skipped, not the table |
-| 10 | 2 | `offset` | String byte offset, relative to `stringOffset` |
-
-`NameTable` resolves each of `FamilyName`/`SubfamilyName`/`FullName`/`PostScriptName` from
-whichever qualifying record best matches, in order: a Windows-platform record in the preferred
-language, else any Windows-platform record for that nameID; failing that, a Macintosh-platform
-record in the preferred language, else any Macintosh-platform record. `FamilyName` and
-`SubfamilyName` prefer the typographic nameID (`16`/`17`) over the standard nameID (`1`/`2`) when
-both resolve; `FullName` (`4`) and `PostScriptName` (`6`) have no typographic alternate. A
-completely absent, truncated, or otherwise unparsable `name` table yields `NameTable.Empty`, whose
-resolved strings are all `null` (surfaced as an all-`null` `FontNameInfo`) rather than throwing.
-
 ##### `OS/2` Table Fields Used (partial; version-0 layout)
 
 | Offset | Size | Field | Use in This Unit |
@@ -766,16 +734,23 @@ Binary-searches the selected `kern` format-0 pair array.
 - Never throws; returns `0` for a missing pair, for a missing or unusable `kern` table, and even
   for an out-of-range glyph index supplied only for kerning lookup
 
-##### GetNameInfo()
+##### Load(FontFace face)
 
-Returns a `FontNameInfo` populated from the loaded font's `name` table, resolving `FamilyName`,
-`SubfamilyName`, `FullName`, and `PostScriptName` per the platform/nameID preference order
-described under `name` Table Layout Used above.
+Returns the parsed font of a `DemaConsulting.Fonts.FontFace` from the process-wide `FontFaceCache`
+(see *FontFaceCache Unit Design*): the face is opened (`FontFace.Open`) and parsed with
+`Load(Stream, int)` at the face's own `FaceIndex` the first time it is requested, and every later
+request for an equal face (same data, index, family, and style) returns the same instance while the
+face stays cached. The cache holds at most 48 faces, least recently used first out, so the call
+never makes memory grow without bound; a font that a caller still holds stays valid after its face
+is evicted. The cache remembers the face of each font it parsed, which `FontChain.Resolve` uses to
+choose the fallback candidates of that face.
 
 **Throws:**
 
-- Never throws; a member whose corresponding record cannot be resolved (including every member,
-  for a font with no `name` table at all) is `null`
+- `ArgumentNullException` — `face` is null
+- `InvalidDataException` — the face's data is not a font this unit can read (the failed parse is not
+  cached)
+- `IOException` — the face's data cannot be opened or read
 
 ##### IsBold / IsItalic / IsFixedPitch
 
@@ -834,8 +809,6 @@ reports `false` or `null`.
 - `HmtxHheaReader` parses top-level typographic metrics and advance widths (from `hmtx`, or
   synthesized via `FromAdvanceWidths` for a Type 1 font program or a bare Type1C/CFF program)
 - `KernTable` tolerantly parses the first qualifying horizontal format-0 subtable, if any
-- `NameTable` tolerantly parses the `name` table's records and resolves the platform/nameID
-  preference order into `FamilyName`/`SubfamilyName`/`FullName`/`PostScriptName`
 - `StyleTable` derives `IsBold`/`IsItalic`/`IsFixedPitch` from whichever of `OS/2`, `head.macStyle`,
   and `post` are present
 - `MathTable` parses the whole `MATH` table on first access, with every offset and count
@@ -876,8 +849,9 @@ reports `false` or `null`.
 - **`GetGlyphOutline(int)`** (`InvalidDataException`): Malformed/truncated glyph or charstring data, or a rejected
   composite-glyph/CFF-operator feature.
 - **`GetAdvanceWidth(int)`** (`ArgumentOutOfRangeException`): `glyphIndex` is outside `[0, GlyphCount)`.
+- **`Load(FontFace)`** (`ArgumentNullException`): `face` is null.
+- **`Load(FontFace)`** (`InvalidDataException`/`IOException`): The face's data cannot be read or parsed as a font.
 - **`GetKerning(int, int)`** (none): Missing pair/table or bad kerning data returns `0`.
-- **`GetNameInfo()`** (none): Unresolvable name members (including every member, absent `name` table) are `null`.
 - **`IsBold`** (none): Degrades to `false` when `OS/2`/`head.macStyle` cannot indicate boldness.
 - **`IsItalic`** (none): Degrades to `false` when `OS/2`/`head.macStyle`/`post` cannot indicate italics.
 - **`IsFixedPitch`** (none): Degrades to `false` when `post` is absent or too short.
@@ -889,14 +863,15 @@ reports `false` or `null`.
 because `TrueTypeFont` cannot report top-level metrics without them. A glyf-flavored font (`maxp`
 version `0x00010000`) additionally requires `loca` and `glyf`; a CFF-flavored (`OTTO`-tagged)
 font (`maxp` version `0x00005000`) instead requires `CFF` and does **not** require `loca`/`glyf`
-at all. By contrast, `cmap`, `kern`, `name`, `OS/2`, and `post` are all intentionally lenient for
+at all. By contrast, `cmap`, `kern`, `OS/2`, and `post` are all intentionally lenient for
 either flavor. A missing or unusable `cmap` still leaves the font usable by glyph index directly,
 so `GetGlyphIndex` degrades
 to returning `0`. A missing or malformed `kern` table does not prevent metrics or outlines from
 being queried, so `GetKerning` degrades to returning `0`. Similarly, a missing or malformed
-`name`, `OS/2`, or `post` table never prevents the font from loading or being queried for
-metrics/outlines: `GetNameInfo()` degrades to `null` members and `IsBold`/`IsItalic`/
-`IsFixedPitch` degrade to `false` for whichever source table is absent or unusable.
+`OS/2` or `post` table never prevents the font from loading or being queried for
+metrics/outlines: `IsBold`/`IsItalic`/
+`IsFixedPitch` degrade to `false` for whichever source table is absent or unusable. The `name`
+table is not read at all.
 
 `MATH` is optional too, but it is handled differently: its contents are not read at all during load, so a missing `MATH`
 table, or one whose contents are malformed, never makes `Load` fail. Only its table-directory range is captured; like
@@ -1015,10 +990,12 @@ silently-wrong outline.
 
 #### Dependencies
 
-`TrueTypeFont` depends only on the `Geometry` subsystem: `Path` as the public outline return
+`TrueTypeFont` depends on the `Geometry` subsystem: `Path` as the public outline return
 type, `PathBuilder` as the construction mechanism for decoded contours, and `PathCommand`
 semantics as the command set a caller later walks if it needs to transform the returned outline.
-The unit has no dependency on `Canvas`, `Drawing`, or any runtime NuGet package. This holds
+The unit has no dependency on `Canvas` or `Drawing`. Its only dependency on a NuGet package is the
+`FontFace` type of `DemaConsulting.Fonts` in `Load(FontFace)`, which delegates to the `FontFaceCache`
+unit; every parser (the SFNT, CFF, Type 1, `MATH`, and style readers) is pure byte-array code. This holds
 equally for the Type 1 support added by `Type1Table`, `Type1CharstringInterpreter`,
 `Type1CharstringDecryption`, `Type1PfbReader`, `Type1PfaReader`, and `Type1StandardGlyphNames`:
 all six are pure byte-array/`Geometry` code with no additional dependency of their own. `MathTable`
@@ -1030,8 +1007,9 @@ readers.
 `TrueTypeFont` is called directly by consumers of CanvasNet. Within this repository, its
 immediate callers are the `Fonts` unit tests, the real-font integration tests in
 `TrueTypeFontRealFontIntegrationTests.cs` (real `.ttf`, real CFF/OpenType `.otf`, a
-locally-assembled multi-face `.ttc`, and the bundled Noto Sans Math for the `MATH` table), and the
-two `CanvasNetTests.cs` system-integration tests
+locally-assembled multi-face `.ttc`, and Noto Sans Math from `DemaConsulting.Fonts.NotoMath` for the `MATH` table), the
+`FontFaceCache` and `FontChain` units (through `Load(Stream, int)` and `Load(FontFace)`), and the
+`CanvasNetTests.cs` system-integration tests
 that scale and flip the returned outline before filling it through `Drawing.PathFiller` onto a
 `Canvas.Surface`. The internal `TryGetMathTable` is reserved for the `DemaConsulting.CanvasNet.MathMl`
 package, which the core grants friend access (`InternalsVisibleTo`); within the core it is called

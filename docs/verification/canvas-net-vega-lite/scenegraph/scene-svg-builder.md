@@ -155,8 +155,8 @@ nothing, as the painter draws nothing.
 **Tests**: `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric`,
 `VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_WrittenSvg_IsWellFormedAndDeterministic`
 
-Asserts the three chains of the bundled faces, the chain of a face that is not a bundled one (its own family first), and
-the chain in the written SVG.
+Asserts the three chains of the Liberation faces, the chain of any other face (its own family first, for a directory
+font and for the Noto Sans face of the standard chain), and the chain in the written SVG.
 
 ##### CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Pictures: Pictures
 

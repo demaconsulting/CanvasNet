@@ -92,14 +92,14 @@ sections:
 
               - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Fonts
                 title: >-
-                  The SceneSvgBuilder unit shall name for every line of text the font families of the bundled face the
-                  text was measured with, first the bundled Liberation family, then its usual installed equivalents, and
-                  last a CSS generic family (Liberation Sans, Arial, Helvetica, sans-serif; Liberation Serif, Times New
-                  Roman, Times, serif; or Liberation Mono, Courier New, Courier, monospace), and for a face that is not
-                  a bundled one its own family first.
+                  The SceneSvgBuilder unit shall name for every line of text the font families of the face of the
+                  standard chain the text was measured with, first the Liberation family, then its usual installed
+                  equivalents, and last a CSS generic family (Liberation Sans, Arial, Helvetica, sans-serif; Liberation
+                  Serif, Times New Roman, Times, serif; or Liberation Mono, Courier New, Courier, monospace), and for
+                  any other face (a Noto face of the chain, a directory font, an installed font) its own family first.
                 justification: |
                   The text is real text in named fonts; a portable chain keeps its appearance close to the measured one
-                  in a consumer that does not have the bundled fonts.
+                  in a consumer that does not have the fonts of the chain.
                 tests:
                   - VegaLiteSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric
                   - CanvasNetVegaLite_SvgExport_WrittenSvg_IsWellFormedAndDeterministic

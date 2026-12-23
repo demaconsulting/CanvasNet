@@ -24,7 +24,7 @@ system-level reference layout tests, which compare every fixture with a mermaid-
 cancellation of the layout are verified at the system level.
 
 No mocking or stubbing is used; the parser, the model, the configuration, the style sheet, the text utilities, the
-renderer, and the bundled fonts are real. The internal types are reached through the test assembly's
+renderer, and the standard fonts are real. The internal types are reached through the test assembly's
 `InternalsVisibleTo` access.
 
 Unit tests reside in `SequenceLayoutTests.cs` within the `DemaConsulting.CanvasNet.Mermaid.Tests` project, in the
@@ -35,7 +35,7 @@ Unit tests reside in `SequenceLayoutTests.cs` within the `DemaConsulting.CanvasN
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled fonts, with which the texts are measured
+- **Fonts**: The standard fonts, with which the texts are measured
 - **Isolation**: Each test lays out its own text; no files are read
 
 #### Acceptance Criteria

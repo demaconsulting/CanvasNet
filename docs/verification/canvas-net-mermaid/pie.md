@@ -24,7 +24,7 @@ The expectations are stated in the tests as values worked out from Mermaid's doc
 against the pinned Mermaid release: the counts of slices, labels, and legend entries of every fixture, the metadata of a
 document, the percentages and legend texts of a known text, and the location and code of an invalid text. The scenarios
 use no mocking or stubbing: the preprocessor, the detector, the configuration resolver, the pie style sheet, the text
-metrics, and the bundled fonts are real. The subsystem is internal, so its tests reach the diagram and the scene
+metrics, and the standard fonts are real. The subsystem is internal, so its tests reach the diagram and the scene
 through the test assembly's `InternalsVisibleTo` access (the helper `SceneQuery`).
 
 ### Test Environment
@@ -33,7 +33,7 @@ through the test assembly's `InternalsVisibleTo` access (the helper `SceneQuery`
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
 - **Fixtures**: The original charts in `test/DemaConsulting.CanvasNet.Mermaid.Tests/Fixtures/pie/*.mmd`
-- **Fonts**: The bundled fonts for the scenarios that lay out
+- **Fonts**: The standard fonts for the scenarios that lay out
 - **Isolation**: Each test opens its own document; the fixtures are only read
 
 ### Acceptance Criteria

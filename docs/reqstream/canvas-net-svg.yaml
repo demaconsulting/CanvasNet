@@ -366,7 +366,8 @@ sections:
           and baseline-shift, each text chunk anchored according to its text-anchor, letter and word
           spacing added, and white space collapsed - from a caller-supplied font matching its
           font-family when one is registered and otherwise from a default font (installed fonts, the
-          bundled Liberation fonts for the generic families, and a bundled Liberation Sans last
+          Liberation fonts of the standard DemaConsulting.Fonts chain for the generic families, and a
+          Liberation Sans last
           resort), never silently dropping the text, and shall let a caller disable installed-font
           lookup for reproducible output.
         tags: [system]

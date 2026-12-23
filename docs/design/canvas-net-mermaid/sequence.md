@@ -80,7 +80,7 @@ see the statements in the same order as Mermaid's database.
 heights that the browser measures (`getBBox`). The subsystem keeps that loop: `SequenceLayout` walks the messages with
 Mermaid's `bounds` object and calls the drawing methods of `SequenceRenderer`, which return the heights Mermaid would
 measure; text sizes come from the text utilities of `LabelBuilder`, which emulate the browser's SVG text boxes with
-the bundled fonts. The paint comes from `SequenceStyles`, which resolves the cascade of the theme's sequence style
+the standard fonts. The paint comes from `SequenceStyles`, which resolves the cascade of the theme's sequence style
 sheet over the attributes that Mermaid writes, so the CSS facts that change pixels (a lifeline widened to 2 pixels by
 the `line` rule, the node border and drop shadow of a box) are Mermaid's.
 
@@ -111,4 +111,4 @@ and placing to the layout work meter of the render, which also observes cancella
 limits are located CanvasNet exceptions; links, menus, and the accessibility texts are kept as data and menus are not
 interactive; other looks, participant image icons, and math are reported and drawn without them; the `fo` text
 placement is reported and drawn as the default placement; and the text boxes of the browser are emulated with the
-bundled fonts.
+standard fonts.

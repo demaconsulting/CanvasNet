@@ -125,8 +125,8 @@ of the `Model` namespace (`SvgDocument` and the records it holds, listed last be
   `UnsupportedImageFeatureException` when the request asks to throw (see *SvgCodec Design*, *Image Source*).
 - **Text font resolution**: A `text` element is rendered even when the caller registers no font:
   caller-registered fonts first, then (per family in the `font-family` list) generic keywords
-  mapped to the bundled Liberation fonts and installed fonts matched by exact family name, then
-  bundled Liberation Sans - see *SvgCodec Unit Design*.
+  mapped to the Liberation fonts of the standard `DemaConsulting.Fonts` chain and installed fonts matched by exact
+  family name, then Liberation Sans - see *SvgCodec Unit Design*.
 - **Length units and font-size**: Every SVG length accepts CSS units (`px`, `pt`, `pc`, `in`, `cm`,
   `mm`, `Q`, `em`, `ex`, `ch`, `rem`, `lh`, `rlh`, `vw`, `vh`, `vmin`, `vmax`), percentages and
   `calc()`/`min()`/`max()`/`clamp()`, converted to user units at 1in = 96px; `font-size` is read from
@@ -178,9 +178,10 @@ producers (`MathMl`, `PlantUml`, `Mermaid`, and `VegaLite`) and their tests use 
   pixel-space paths `SvgCodec` builds) and `Gradient`/`LinearGradient`/`RadialGradient`/
   `GradientStop`/`GradientSpread` (representing resolved gradient paint)
 - The `Fonts` subsystem's `TrueTypeFont` (glyph outline/metrics/kerning lookup for text
-  rendering) and `SystemFontCatalog` (installed-font lookup by exact family name via
-  `FindBestMatch`, and the bundled Liberation Sans/Serif/Mono fonts via `LoadBundledFallback`,
-  used to resolve a `text` element's font when the caller registers none)
+  rendering) and its internal `FontChain` (the standard `DemaConsulting.Fonts` fallback chain, a resolver over it,
+  the parsed fonts of the resolved faces, and the missing-glyph check), used with the `FontResolver`,
+  `FontResolverOptions` and `GenericFontFamilies` of the `DemaConsulting.Fonts` package to resolve a `text`
+  element's font when the caller registers none
 - The `Codecs` subsystem's shared `ImageInfo` record struct (the return type of `GetInfo`) — see
   *Codecs Subsystem Design* (`docs/design/canvas-net/codecs.md`)
 - The `Packaging` subsystem's `SafeXml` (the hardened, bounded XML reader behind both document
@@ -268,8 +269,8 @@ is contained in `SvgCodec` and in the `SvgReader` unit (IEC 62304 §5.3.3).
    resolving the computed style (inheritance, `currentColor`, `display`), gradients, patterns, clip-path/mask, and
    filters, and rasterizing each renderable element via `Drawing.PathFiller`/`Drawing.PathStroker`
    onto a new `Canvas.Surface`, with text elements shaped through `Fonts.TrueTypeFont` glyph
-   outlines (the font being a caller-registered one, else an installed or bundled one resolved via
-   `Fonts.SystemFontCatalog`)
+   outlines (the font being a caller-registered one, else an installed one or one of the standard
+   `DemaConsulting.Fonts` chain, resolved by a `DemaConsulting.Fonts.FontResolver` over `Fonts.FontChain`)
 4. **Output**: A new `Canvas.Surface` containing the rasterized pixels
 
 **SVG GetInfo path:**

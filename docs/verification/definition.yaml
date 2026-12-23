@@ -37,11 +37,8 @@ input-files:
   - docs/verification/canvas-net/drawing/tile-paint.md
   - docs/verification/canvas-net/fonts.md
   - docs/verification/canvas-net/fonts/true-type-font.md
-  - docs/verification/canvas-net/fonts/system-font-catalog.md
-  - docs/verification/canvas-net/fonts/font-directory-scanner.md
-  - docs/verification/canvas-net/fonts/generic-font-families.md
-  - docs/verification/canvas-net/fonts/font-resolver.md
-  - docs/verification/canvas-net/fonts/glyph-fallback.md
+  - docs/verification/canvas-net/fonts/font-face-cache.md
+  - docs/verification/canvas-net/fonts/font-chain.md
   - docs/verification/canvas-net/rendering.md
   - docs/verification/canvas-net/rendering/drawing-context.md
   - docs/verification/canvas-net/rendering/text-renderer.md
@@ -368,6 +365,7 @@ input-files:
   - docs/verification/ots/tools/libfuzzer.md
   - docs/verification/shared.md
   - docs/verification/shared/pdf-kit.md
+  - docs/verification/shared/fonts.md
 template: template.html
 table-of-contents: true
 number-sections: true

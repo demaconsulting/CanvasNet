@@ -1,0 +1,86 @@
+## Fonts
+
+### Purpose
+
+Fonts (`DemaConsulting.Fonts`, MIT licensed, produced by a sibling repository of the same program) is the font
+foundation of CanvasNet. The core package `DemaConsulting.Fonts` holds no font data: it describes font faces and
+collections of them, selects fonts (a deterministic fallback chain, the face that draws a character, and the
+resolution of a CSS `font-family` list) and, opt-in, finds the fonts installed on the machine. Five data packages
+embed the fonts and their licenses (`DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols` and
+`.NotoEmoji`; the Liberation and Noto fonts under the SIL Open Font License 1.1). CanvasNet is rendering only: it
+bundles no font, discovers no font and selects no font itself, so that the font handling is implemented and
+maintained once, in Fonts, while CanvasNet keeps the TrueType, OpenType and Type 1 readers, the glyph outlines and the
+text layout.
+
+### Features Used
+
+- **Font selection** (`CanvasNet-Shared-Fonts-FontSelection`, `-FontSelectionGenericFamilies`,
+  `-FontSelectionCommonAliases`, `-FontSelectionUnknownFamily`, `-FontSelectionSystemFonts`): `FontResolver.Resolve`
+  turns a CSS family list and the bold and italic flags into a `ResolvedFont` (the face, the family, its `FontSource`
+  and the style): the first family that resolves wins; the generic keywords and, when
+  `FontResolverOptions.MapCommonAliasesToBundled` is set, common names such as Arial or Times New Roman map to the
+  Liberation faces; a family found nowhere gives the default face and a failure text; the installed fonts are
+  consulted only when `FontResolverOptions.UseSystemFonts` is set.
+- **The default fallback chain** (`CanvasNet-Shared-Fonts-ChainOrder`, `-DefaultFace`, `-CandidatesForFace`,
+  `-CandidatesForDesign`): `FontFallbackChain.CreateStandard` over the five collections gives Liberation, Noto Sans,
+  Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2 and Noto Emoji, in that order; `FindDefault` gives the
+  Liberation face of each of the 16 design and style combinations; `GetCandidates(FontFace)` and
+  `GetCandidates(serif, fixedPitch, bold, italic)` give the best face of each stage for a face or for the flags of a
+  font that has no face.
+- **Glyph fallback** (`CanvasNet-Shared-Fonts-GlyphFallbackResolve`, `-GlyphFallbackSplitRuns`,
+  `-GlyphFallbackFindMissing`, `-GlyphClassification`): `GlyphFallback.Resolve`, `SplitRuns`, `FindMissing`,
+  `NeedsGlyph` and `IsIgnorable`, with the rules of ignorable and joined characters.
+- **Coverage** (`CanvasNet-Shared-Fonts-Coverage`): `FontFace.Covers` reads the character map of a face without
+  parsing the whole font.
+- **Face identity and data** (`CanvasNet-Shared-Fonts-FaceIdentity`, `-FaceData`): the value equality of
+  `FontFace`, and `Open()`, `FaceIndex`, `Length`, `FileName` and `Sha256`.
+- **License text** (`CanvasNet-Shared-Fonts-LicenseText`, `-LicenseIdentifier`): `FontCollection.LicenseText` and
+  `Provenance` of each data package, and the SPDX identifier in `FontFace.License`.
+
+### Integration Pattern
+
+The six packages are ordinary `PackageReference`s of `DemaConsulting.CanvasNet` (pinned in
+`src/DemaConsulting.CanvasNet/DemaConsulting.CanvasNet.csproj`) and flow to every consumer as transitive
+dependencies; the core package embeds no font. The package that carries the fonts is the one that carries their
+license: each data package ships the license text, the provenance document and its own SBOM, so the core package
+needs no decoration file and no notice of its own for the fonts.
+
+The Fonts types are internal to CanvasNet except in one place: `TrueTypeFont.Load(FontFace)` (public) takes a Fonts
+`FontFace` and returns the parsed font. The internal `FontChain` unit is the only place where CanvasNet builds the
+chain (`FontChain.Standard`), creates a `FontResolver` (`FontChain.CreateResolver`) and resolves the glyph of a
+`TrueTypeFont` primary through the chain (`FontChain.Resolve`, `FindMissing`), so that no text path loads a font or
+builds a fallback chain of its own. The internal `FontFaceCache` parses a `FontFace` into a `TrueTypeFont` once, in a
+bounded, thread-safe, least-recently-used cache keyed by the value equality of the face; it also remembers the face of
+each font it parsed, so that the fallback of a font that came from the cache uses `GetCandidates(face)` and the
+fallback of a font that a caller parsed itself (a user-supplied font or one embedded in a document) uses
+`GetCandidates(serif, fixedPitch, bold, italic)` with the flags of the font. The packages that expose a font option
+(`SvgLoadOptions.UseSystemFonts`, `VegaLiteFontOptions.UseSystemFonts`, `ScadFontResolutionOptions`) map it onto
+`FontResolverOptions`; the options of the
+packages are otherwise unchanged. The Fonts types `FontResolver`, `FontResolverOptions`, `GlyphFallback` and the
+others are not re-exported: a consumer that needs them references `DemaConsulting.Fonts`, which it already receives
+transitively. The Fonts SFNT readers (`CmapTable`, `NameTable`, `StyleTable`) are the package's own and are not used;
+CanvasNet parses the font data with its own readers.
+
+### Assumptions
+
+CanvasNet makes these assumptions about Fonts; each is verified downstream (see
+`../../verification/shared/fonts.md`):
+
+- **Advertised behavior only.** CanvasNet relies only on the features stated in
+  `docs/reqstream/shared/fonts.yaml`; the repository carries no second font selector, glyph fallback or font file.
+- **Machine independence.** Without `UseSystemFonts` the result of the selection and of the fallback depends only on
+  the packages (the chain and its faces), never on the fonts installed on the machine; the order of the chain is part
+  of the contract of `CreateStandard`.
+- **Coverage agrees with parsing.** A face that `Covers` a code point has a non-zero glyph for it in CanvasNet's
+  parsed font of that face, and a face that does not cover it has none; the glyph fallback relies on this to choose
+  the face without parsing every candidate.
+- **Equal faces share data.** Two faces that are equal (same index, family, style and data) are the same cache key,
+  so a face reached by two routes is parsed once.
+- **Font data is plain SFNT data.** `FontFace.Open()` and `FaceIndex` give the data and the face index that
+  `TrueTypeFont.Load(Stream, int)` expects; every face of the five packages is TrueType.
+- **Accepted differences from the earlier bundled fonts.** Noto Sans is now the real Noto Sans; Noto Sans Symbols
+  and Noto Emoji (monochrome) are part of the chain; U+20E2 and U+20E3 resolve to Noto Sans Symbols before Noto Sans
+  Symbols 2; and the fallback follows the weight and style of the primary face where the chain has them (Liberation)
+  instead of always using a regular face.
+- **Package stability.** The version pinned in the project file is the one verified; an upgrade is re-verified by the
+  downstream tests before it is adopted.

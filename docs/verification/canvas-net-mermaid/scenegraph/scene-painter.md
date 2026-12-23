@@ -13,7 +13,7 @@ color on its edge, and full transparency outside; a dash pattern of 9 on and 5 o
 empty; an even-odd ring leaves its hole empty; a scaled rectangle covers twice its size; text anchored in the middle
 has its ink centered on the anchor and text anchored at the end ends at the anchor; an underlined run has a bar under
 its baseline where the plain run has no ink; a line turned a quarter turn about the origin covers the pixels of the
-plain line turned. The underline bar of each bundled face is verified at a font size of
+plain line turned. The underline bar of each Liberation face is verified at a font size of
 2048 pixels, at which one font unit of the faces is one pixel, against the position and thickness of the face's `post`
 table. The placement is verified by
 comparing `ScenePlacement.Fit` with the scale and offsets computed by hand. The painted-pixel limit is verified with
@@ -22,7 +22,7 @@ limits just under and just over the device area of two 10 by 10 fills.
 Pictures are verified with a test double of `ISceneImageLoader` (`SolidLoader`, a private class of the test) that
 returns solid surfaces, either at the requested size or at a fixed size of its own, and records the requests. No
 other mocking or stubbing is used; the core `Surface`, `PathFiller`, `PathStroker`, `TextRenderer`, the font resolver,
-and the bundled fonts are real. The internal types are reached through the test assembly's `InternalsVisibleTo`
+and the standard fonts are real. The internal types are reached through the test assembly's `InternalsVisibleTo`
 access.
 
 Unit tests reside in `ScenePainterTests.cs` within the `DemaConsulting.CanvasNet.Mermaid.Tests` project, in the
@@ -33,7 +33,7 @@ Unit tests reside in `ScenePainterTests.cs` within the `DemaConsulting.CanvasNet
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: A recording picture loader for the picture scenarios; nothing else
-- **Fonts**: The bundled Liberation fonts, through the resolver of `ScenePainter.CreateFontResolver`
+- **Fonts**: The Liberation fonts (DemaConsulting.Fonts), through the resolver of `ScenePainter.CreateFontResolver`
 - **Isolation**: Each test builds its own scene, painter, and surface; no files are read
 
 #### Acceptance Criteria
@@ -157,7 +157,7 @@ pixels with a stroke of width 1, so the outline is stroked over the fill even wh
 Paints the capitals `HHH` (no descenders) in Mermaid's default family stack at 32 pixels on the baseline y = 20, plain
 and underlined, and asserts that the plain run leaves no ink on the row y = 22 while the underlined run covers 65 to
 70 pixels of that row fully (the bar of Liberation Sans spans y = 21.05 to 23.39 under the run's advance). Builds the
-underline bar of each bundled face (Liberation Sans, Serif, and Mono, regular and bold; a theory) at 2048 pixels for
+underline bar of each Liberation face (Liberation Sans, Serif, and Mono, regular and bold; a theory) at 2048 pixels for
 a run from x = 10 with an advance of 500 on the baseline y = 100, and asserts that the bar starts at x = 10, is 500
 wide, has its top at 100 minus the face's underline position (for example 167 for regular Liberation Sans, whose
 position is -67), and is as high as its thickness (150 for regular Liberation Sans, 215 for bold, 100 and 195 for

@@ -64,7 +64,7 @@ sections:
       - id: CanvasNetViewer-Diagrams
         title: >-
           The library shall render a Mermaid diagram (a .mmd or .mermaid file) directly, at the size Mermaid lays it
-          out at and with the fonts bundled with the library, and as a picture of an SVG document, where the theme
+          out at and with the fonts of DemaConsulting.Fonts, and as a picture of an SVG document, where the theme
           fragment of the link (flow.mmd#theme=dark) chooses one of Mermaid's themes and a name that is not a theme
           refuses the link with image-fragment-invalid; shall report what a diagram declares (its type, whether this
           version draws it, its direction, titles, and numbers of nodes, edges, and subgraphs) without drawing it; and
@@ -88,7 +88,7 @@ sections:
         title: >-
           The library shall render a PlantUML sequence, activity, class, object, state, use case, component, or
           deployment diagram (a .puml, .plantuml, or .pu file) directly, at the size PlantUML lays it out at and with
-          the fonts bundled with the library, and as a picture of an SVG
+          the fonts of DemaConsulting.Fonts, and as a picture of an SVG
           document or of a Mermaid node, with its !include files read under the same file-access policy as every other
           referenced file; shall report what a diagram declares (its type, whether this version draws it, its title,
           and its numbers of nodes, edges, and subgraphs) without drawing it; and shall draw a recognized diagram type
@@ -110,7 +110,7 @@ sections:
       - id: CanvasNetViewer-MathMlEquations
         title: >-
           The library shall render a MathML Core equation (a .mml file) directly, at its natural size at the default
-          font size of 16 pixels and with the math font bundled with the library, over white unless another background
+          font size of 16 pixels and with the math font of DemaConsulting.Fonts, over white unless another background
           is given, and as a transparent picture of an SVG document, a Mermaid node, or a Vega-Lite image mark, where
           the display fragment of a link or an input (eq.mml#display=inline) chooses the display mode and any value but
           block or inline refuses the link with image-fragment-invalid; shall report what an equation declares (its

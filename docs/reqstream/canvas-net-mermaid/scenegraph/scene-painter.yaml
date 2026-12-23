@@ -44,8 +44,8 @@ sections:
               - id: CanvasNetMermaid-Scenegraph-ScenePainter-Text
                 title: >-
                   The ScenePainter unit shall draw the runs of a text line one after the other, each in its own
-                  color and in the bundled face that its font family, weight, and style resolve to (common family
-                  names such as Mermaid's default stack mapping to the bundled families, never to installed fonts),
+                  color and in the face that its font family, weight, and style resolve to (common family
+                  names such as Mermaid's default stack mapping to the Liberation families, never to installed fonts),
                   at the scaled size, with the line starting at, centered on, or ending at its anchor.
                 justification: |
                   Labels are drawn with the same fonts that measured them during the layout, so the text fits its
@@ -146,7 +146,7 @@ sections:
               - id: CanvasNetMermaid-Scenegraph-ScenePainter-Underline
                 title: >-
                   The ScenePainter unit shall paint an underlined text run with a bar under its baseline across its
-                  advance, at the underline position and thickness of the bundled face's metrics, in the run's color.
+                  advance, at the underline position and thickness of the Liberation face's metrics, in the run's color.
                 justification: |
                   The static members of a class box are underlined in Mermaid's picture; the bar must sit where the
                   face puts it.

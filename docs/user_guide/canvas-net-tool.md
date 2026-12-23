@@ -527,18 +527,18 @@ nothing is written:
 
 - **A MathML equation** is written as SVG at the size its picture would have as pixels (`--scale`, `--width`,
   `--height`, `--size`, and `#display=` apply, and `info` reports the natural size). The glyph of each character is a
-  `text` element at its exact pen position, with `font-family` (the bundled Noto Sans Math first, then STIX Two Math,
-  Cambria Math, Latin Modern Math, the CSS generic family `math`, and `serif`), `font-size`, `font-weight`,
-  `font-style`, and `fill`; a glyph that no character stands for (a size variant or a piece of an assembled fence,
-  brace, or radical, the missing-glyph box) is a `path` of its outline; fraction bars, the overbar of a root, table
-  lines, backgrounds, and borders are `rect` elements. The coordinates are pixels of the picture (`width`, `height`, and
-  a matching `viewBox`), the `alttext` of the equation is the `title`, and the picture is transparent unless
-  `--background` gives a color (an SVG is not flattened over white). The text is real text in the named fonts, so its
-  appearance in another viewer depends on the fonts installed there (the layout keeps the position of every glyph, but
-  another font has other shapes and widths); turning the text into outlines is future work. The glyphs the math font
-  lacks come from the bundled Noto Sans and Noto Sans Symbols 2, as for pixels. The warnings, the unsupported-feature
-  notes, and `--strict` are those of the pixels, and the equation is drawn from the same layout, so the SVG and the PNG
-  agree to within the rounding of the rasterizer when the fonts are the bundled ones.
+  `text` element at its exact pen position, with `font-family` (the Noto Sans Math of DemaConsulting.Fonts first, then
+  STIX Two Math, Cambria Math, Latin Modern Math, the CSS generic family `math`, and `serif`), `font-size`,
+  `font-weight`, `font-style`, and `fill`; a glyph that no character stands for (a size variant or a piece of an
+  assembled fence, brace, or radical, the missing-glyph box) is a `path` of its outline; fraction bars, the overbar of a
+  root, table lines, backgrounds, and borders are `rect` elements. The coordinates are pixels of the picture (`width`,
+  `height`, and a matching `viewBox`), the `alttext` of the equation is the `title`, and the picture is transparent
+  unless `--background` gives a color (an SVG is not flattened over white). The text is real text in the named fonts, so
+  its appearance in another viewer depends on the fonts installed there (the layout keeps the position of every glyph,
+  but another font has other shapes and widths); turning the text into outlines is future work. The glyphs the math font
+  lacks come from the standard fallback chain of DemaConsulting.Fonts, as for pixels. The warnings, the
+  unsupported-feature notes, and `--strict` are those of the pixels, and the equation is drawn from the same layout, so
+  the SVG and the PNG agree to within the rounding of the rasterizer when the fonts are those of DemaConsulting.Fonts.
 - **A Mermaid diagram** (`.mmd` or `.mermaid`, of any drawn type) is written as SVG at the size its picture would have
   as pixels (`--scale`, `--width`, `--height`, `--size`, and `--theme` apply, and `info` reports the natural size).
   Every shape, edge, and marker of the diagram is a `path` with its `fill`, `stroke`, `stroke-width`, and
@@ -546,7 +546,7 @@ nothing is written:
   and a `g` with a `translate` for each group of the diagram), the drop shadow of a box is an `feDropShadow` filter,
   every line of text is a `text` element on its baseline (the anchor of the diagram as `text-anchor`, or one `tspan` and
   an explicit `x` for each run of a line that has several, so no consumer shaping moves a run), and the pictures of its
-  nodes are embedded as PNG images. The `font-family` names the bundled Liberation face the text was measured with first
+  nodes are embedded as PNG images. The `font-family` names the Liberation face the text was measured with first
   and then its usual installed equivalents and a CSS generic family (`'Liberation Sans', Arial, Helvetica, sans-serif`,
   `'Liberation Serif', 'Times New Roman', Times, serif`, or `'Liberation Mono', 'Courier New', Courier, monospace`),
   with the size, the weight (700 for bold), the style, and the fill of the run; an underline is a thin `path` bar where
@@ -565,7 +565,7 @@ nothing is written:
   the diagram is a `path` with its `fill`, `stroke`, `stroke-width`, and `stroke-dasharray` (the diagram's own
   coordinates inside one group whose `transform` is the placement of the picture), and every line of text is a `text`
   element on its baseline, with one `tspan` and an explicit `x` for each run of a line that has several, so no consumer
-  shaping moves a run. The `font-family` names the bundled Liberation face the text was measured with first and then its
+  shaping moves a run. The `font-family` names the Liberation face the text was measured with first and then its
   usual installed equivalents and a CSS generic family (`'Liberation Sans', Arial, Helvetica, sans-serif`,
   `'Liberation Serif', 'Times New Roman', Times, serif`, or `'Liberation Mono', 'Courier New', Courier, monospace`),
   with the size, the weight (700 for bold), the style, and the fill of the run; an underline or a strike is a thin
@@ -584,7 +584,7 @@ nothing is written:
   lines, areas, arcs, symbols, and trails are `path` elements with their `fill`, `stroke`, `stroke-width`, and
   `stroke-dasharray`; a gradient is a `linearGradient`, a clip is a `clipPath`, and the pictures of image marks are
   embedded as PNG images. Every line of text (axis labels, titles, and legends) is a `text` element on its baseline with
-  `text-anchor`, and a rotated line is a `g` that turns; the `font-family` names the bundled Liberation face the text
+  `text-anchor`, and a rotated line is a `g` that turns; the `font-family` names the Liberation face the text
   was measured with first and then its usual installed equivalents and a CSS generic family. The coordinates are pixels
   of the picture (`width`, `height`, and a matching `viewBox`), the title of the chart is the `title` of the SVG, and
   the role of each item is its class (`vl-mark-rect`, `vl-axis-label`, and so on). Like the chart as pixels, the picture
@@ -739,14 +739,13 @@ error). With `--strict` it is a failure instead
 (`unsupported-feature`). The `echo` output of a model is returned in the `echo` list of the JSON result (and, without
 `--json`, written to standard error as `ECHO: <text>`).
 
-A model's `text()` is drawn with the Liberation Sans font that is bundled with the library, so lettering looks the same
-on every machine; a model that names another font with `font = "..."` finds it among the fonts installed on the
-machine that runs the tool (then among the bundled Liberation families; a family that is nowhere gives a warning), so
-such a drawing can differ from machine to machine. The tool has no option for font folders. A character that the font
-lacks (`∝`, `≫`, arrows, math signs) is taken from the bundled Noto fonts, so it does not depend on the machine; a
-character that no bundled font covers draws the missing-glyph box and gives one warning for that `text()` (and, in a
-Vega-Lite
-chart, the warning `vl-text-missing-glyph`, which never fails the render).
+A model's `text()` is drawn with the Liberation Sans font of DemaConsulting.Fonts, so lettering looks the same on every
+machine; a model that names another font with `font = "..."` finds it among the fonts installed on the machine that runs
+the tool (then among the families of the standard font chain; a family that is nowhere gives a warning), so such a
+drawing can differ from machine to machine. The tool has no option for font folders. A character that the font lacks
+(`∝`, `≫`, arrows, math signs) is taken from the standard fallback fonts of DemaConsulting.Fonts, so it does not depend
+on the machine; a character that no font of the chain covers draws the missing-glyph box and gives one warning for that
+`text()` (and, in a Vega-Lite chart, the warning `vl-text-missing-glyph`, which never fails the render).
 
 ```bash
 canvasnet render part.scad --view top -D width=30 -o part-top.png --json
@@ -857,7 +856,7 @@ canvasnet render chart.vl.json --param 'brush={"x":[2,6]}' --param region=EU -o 
 The background is the one the chart declares (white when it declares none); `--background <color>` replaces it, and
 `--background transparent` gives a transparent picture. The picture is static and the same on every machine: dates are
 in
-UTC, only the fonts bundled with the tool are used (so the lettering does not depend on the installed fonts), and
+UTC, only the fonts of DemaConsulting.Fonts are used (so the lettering does not depend on the installed fonts), and
 nothing
 is read from the network.
 
@@ -977,7 +976,7 @@ canvasnet render flow.mmd --theme dark --scale 2 --background transparent -o flo
 ```
 
 The background is white (Mermaid's own SVG is transparent; `--background transparent` keeps that). The picture is
-static and the same on every machine: only the fonts bundled with the tool are used (Mermaid's default fonts map to
+static and the same on every machine: only the fonts of DemaConsulting.Fonts are used (Mermaid's default fonts map to
 Liberation Sans), nothing is read from the network, and `click` links and tooltips are ignored.
 
 **SVG.** An output named `.svg` writes the diagram as paths, text, and embedded pictures instead of pixels, transparent
@@ -1000,7 +999,7 @@ always gives it a size.
 `elk` layout, a `themeCSS` rule with an arbitrary selector, `$$` math in a sequence diagram) is left out and reported
 in `diagnostics` with its stable `mermaid-*` code (for example
 `Unsupported: mermaid-icon-unsupported: icon.mmd:2:3: ...`); `--strict` makes the first one an `unsupported-feature`
-failure. A warning (an unknown configuration key, an ignored style declaration or HTML tag, a character the bundled
+failure. A warning (an unknown configuration key, an ignored style declaration or HTML tag, a character the standard
 fonts lack, an unknown participant type) has the code `mermaid-warning`, with the specific `mermaid-*` code in
 `detail` and the line and column in `location`. Text that is not a Mermaid diagram, does not follow the grammar, or
 has invalid frontmatter is the error `mermaid-error`, which names the file, line, and column and gives a hint:
@@ -1062,11 +1061,11 @@ with `"supported": false`, and `render` writes an empty picture of 20 by 20 pixe
 
 **Look.** The background is white, as PlantUML draws it (`skinparam backgroundColor transparent` or
 `--background transparent` keeps it clear), and the colors and fonts change with the supported `skinparam` settings
-(`canvasnet help plantuml style`). Themes are not supported: a `!theme` line is reported as
-`plantuml-theme-unsupported` and the default look is drawn, `--theme` on a `.puml` input is a `usage-error`, and a
-`#theme=` fragment is the warning `image-fragment-unknown-parameter`. `--positions` is a `usage-error` too, because a
-PlantUML diagram reports no feature positions. Only the bundled fonts are used (PlantUML's default sans-serif maps to
-Liberation Sans, which has Arial's advances), so the picture is the same on every machine.
+(`canvasnet help plantuml style`). Themes are not supported: a `!theme` line is reported as `plantuml-theme-unsupported`
+and the default look is drawn, `--theme` on a `.puml` input is a `usage-error`, and a `#theme=` fragment is the warning
+`image-fragment-unknown-parameter`. `--positions` is a `usage-error` too, because a PlantUML diagram reports no feature
+positions. Only the fonts of DemaConsulting.Fonts are used (PlantUML's default sans-serif maps to Liberation Sans, which
+has Arial's advances), so the picture is the same on every machine.
 
 **SVG.** An output named `.svg` writes the diagram as paths and text instead of pixels (see *Writing SVG*).
 
@@ -1080,7 +1079,7 @@ under the mode of `--file-access` and `--allow-root` (see *File Access*): a file
 block, a `<style>` block, an `!if` directive, ...) is left out and reported in `diagnostics` with its stable
 `plantuml-*` code (for example `Unsupported: plantuml-theme-unsupported: theme.puml:2:1: ...`); `--strict` makes the
 first one an `unsupported-feature` failure. A warning (a `skinparam` setting outside the subset, a `!pragma`, a
-character the bundled fonts lack) has the code `plantuml-warning`, with the specific `plantuml-*` code in `detail` and
+character the standard fonts lack) has the code `plantuml-warning`, with the specific `plantuml-*` code in `detail` and
 the line and column in `location`. Text that is not a PlantUML diagram, has an unknown `@start` tag, or has a statement
 the diagram type does not accept is the error `plantuml-error`, which names the file, line, and column and gives a hint:
 
@@ -1108,8 +1107,8 @@ canvasnet help plantuml --example activity > activity.puml
 #### MathML Equations
 
 A MathML equation (`.mml`, one `<math>` element of MathML Core in the namespace `http://www.w3.org/1998/Math/MathML`,
-saved as UTF-8) is drawn as one still picture, laid out as a browser lays it out with the Noto Sans Math font that the
-core library bundles: fractions, roots, scripts, sums and integrals with their limits, stretchy fences, matrices,
+saved as UTF-8) is drawn as one still picture, laid out as a browser lays it out with the Noto Sans Math font of
+DemaConsulting.Fonts: fractions, roots, scripts, sums and integrals with their limits, stretchy fences, matrices,
 aligned derivations, accents, and colors (`canvasnet help mathml` lists a card for each authoring task, with worked
 examples). The library `DemaConsulting.CanvasNet.MathMl` that the tool bundles reads and draws MathML Core in .NET, with
 no browser, no TeX, and nothing read from the network or from another file.
@@ -1135,10 +1134,10 @@ draw (`mfenced`, `menclose`, a `linebreak` attribute, a `border` style, ...) is 
 stable code (`mathml-element-unsupported`, `mathml-attribute-unsupported`, or `mathml-css-unsupported`) and its line and
 column, and the element is drawn as a row of its children; `--strict` makes the first one an `unsupported-feature`
 failure. A warning (an attribute value its attribute cannot use, an element without the children it needs, a character
-no bundled font has, an operator that cannot stretch) has the code `mathml-warning`, with the specific `mathml-*` code
-in `detail` and the line and column in `location`. Text that is not a valid equation (not well-formed XML, a document
-type, an unknown named reference, a root that is not `math`) is the error `mathml-error`, which names the file, line,
-and column and gives a hint:
+no font of the standard chain has, an operator that cannot stretch) has the code `mathml-warning`, with the specific
+`mathml-*` code in `detail` and the line and column in `location`. Text that is not a valid equation (not well-formed
+XML, a document type, an unknown named reference, a root that is not `math`) is the error `mathml-error`, which names
+the file, line, and column and gives a hint:
 
 ```text
 Error: mathml-error: MathML syntax error: eq.mml:3:10: mathml-syntax-error: the text is not well-formed XML: The 'mo'
@@ -1574,10 +1573,11 @@ with `--pad`.
 
 **`--grid <N[,color]>`.** It draws one-pixel lines at every multiple of N pixels (8 to 4096) from the left and top
 edges, blended over the picture in the color (default `#FF00FFA0`, a translucent magenta), and writes the pixel
-coordinate of each vertical line along the top and of each horizontal line along the left edge, in the bundled font and
-on a small backing box so that the numbers can be read on any picture. Labels that would overlap are drawn only on
-every second or third line. Use it to read positions and sizes off a picture in pixels. The JSON result reports the
-spacing, the color, the numbers of `verticalLines`, `horizontalLines`, and `labels`, and the size.
+coordinate of each vertical line along the top and of each horizontal line along the left edge, in the Liberation Sans
+font of DemaConsulting.Fonts and on a small backing box so that the numbers can be read on any picture. Labels that
+would overlap are drawn only on every second or third line. Use it to read positions and sizes off a picture in pixels.
+The JSON result reports the spacing, the color, the numbers of `verticalLines`, `horizontalLines`, and `labels`, and the
+size.
 
 **Rotation by any angle.** `--rotate` and the `rotate` command take any angle in degrees, clockwise. The canvas grows to
 the bounding box of the turned image. The pixels are sampled with bilinear interpolation (an edge between the image and
@@ -1922,9 +1922,9 @@ pixels on a side is refused with `size-limit` (hint: a smaller `--cell` or more 
 
 **Labels.** The label is the file name of the input (`report.pdf`), then `#` and the fragment when the input path has
 one (`assembly.scad#def.explode=0.5`), then `p<N>` for a page of a document that the fragment does not name
-(`report.pdf p2`), centered in the 22-pixel strip under the cell, 14 pixels high, in the bundled font (never an
-installed font, so a sheet is the same on every machine). The text is black on a light background and white on a dark
-one, and a name wider than the cell is cut with `...`.
+(`report.pdf p2`), centered in the 22-pixel strip under the cell, 14 pixels high, in the Liberation Sans font of
+DemaConsulting.Fonts (never an installed font, so a sheet is the same on every machine). The text is black on a light
+background and white on a dark one, and a name wider than the cell is cut with `...`.
 
 The text result is `wrote sheet.png (1048x552 png, 52000 bytes): 6 images in 3 columns` (for an SVG sheet it ends with
 the modes of the cells, `... 6 images in 3 columns (4 vector, 2 raster)`). With `--json`:
@@ -1960,8 +1960,8 @@ canvasnet montage flow.mmd quadratic.mml chart.vl.json logo.png --labels -o over
   size, or it would give the sheet more than the 100,000 elements or 100 levels an SVG reader accepts) is a PNG picture
   too, with the warning `svg-montage-vector-fallback`.
 - A label is a `text` element at the position, size (14 pixels), and color of the label of the sheet of pixels, cut to
-  the cell with `...`, in the family chain `Liberation Sans, Arial, Helvetica, sans-serif` (the bundled font first, as
-  the diagrams are written); every cell also has its full name as a `title`.
+  the cell with `...`, in the family chain `Liberation Sans, Arial, Helvetica, sans-serif` (the Liberation Sans of
+  DemaConsulting.Fonts first, as the diagrams are written); every cell also has its full name as a `title`.
 - Every option of `montage` is represented: the options that concern pixels (`--filter`, `--dpi`, `--page`,
   `--no-auto-orient`, and the model options) apply to the PNG cells and are skipped for a vector cell; `--quality`
   applies to a JPEG only. A vector picture is drawn at the size of its cell, so `--fit` changes only the PNG cells.
@@ -2812,10 +2812,10 @@ Each default, and how to change it:
   `--background`.
 - **Size of a MathML equation**: Its natural size, at the 16 pixel font size of a browser. To change it: The size
   options (`--scale` lays it out again, so it stays sharp).
-- **Look of a MathML equation**: Black on white with the bundled Noto Sans Math, in the display of its `math` element.
-  To change it: `mathcolor` and `mathbackground` in the markup, `--background`, `#display=`.
-- **Fonts of a diagram**: The bundled fonts only. To change it: Not adjustable.
-- **Time zone and fonts of a chart**: UTC, the bundled fonts only. To change it: Not adjustable.
+- **Look of a MathML equation**: Black on white with the Noto Sans Math of DemaConsulting.Fonts, in the display of its
+  `math` element. To change it: `mathcolor` and `mathbackground` in the markup, `--background`, `#display=`.
+- **Fonts of a diagram**: The fonts of DemaConsulting.Fonts only. To change it: Not adjustable.
+- **Time zone and fonts of a chart**: UTC, the fonts of DemaConsulting.Fonts only. To change it: Not adjustable.
 - **Referenced files (pictures, includes, data files)**: Every regular local file, relative to the file that names it;
   never the network. To change it: `--file-access`, `--allow-root`.
 - **SCAD view and projection**: The library chooses: `iso` for a 3D model, a flat `top` view for a model that is
@@ -3516,16 +3516,16 @@ pictures side by side.
   byte, as is a JSON document. Different machines can differ where text is drawn from the host's fonts (text in SVG,
   PDF, PowerPoint, and Visio files that does not embed its font), so compare such pictures by eye rather than by
   checksum. Pictures made of shapes, rasters, and OpenSCAD models do not depend on fonts, and Vega-Lite charts and
-  Mermaid and PlantUML diagrams and MathML equations use only the
-  bundled fonts (and charts UTC dates), so they are the same on every machine. SVG text is always drawn: a
-  family that is installed is used, the generic families (`sans-serif`, `serif`, `monospace`, ...) and any family that
-  is not installed are drawn with the bundled Liberation Sans, Serif, and Mono fonts.
+  Mermaid and PlantUML diagrams and MathML equations use only the fonts of DemaConsulting.Fonts (and charts UTC dates),
+  so they are the same on every machine. SVG text is always drawn: a family that is installed is used, the generic
+  families (`sans-serif`, `serif`, `monospace`, ...) and any family that is not installed are drawn with the Liberation
+  Sans, Serif, and Mono fonts.
 - **Determinism of `compare` and `montage`.** The measures of `compare` are computed from exact integer sums with a
-  single division, square root, or logarithm at the end, so two runs on the same pixels give the same numbers, and
-  its pictures and the contact sheets of `montage` are the same bytes on the same machine. The labels of `montage` use
-  the bundled font, so they do not depend on installed fonts. What can differ between machines is the input pixels
-  themselves where they come from resampling or from decoding (a JPEG, a raster fitted with `--fit`), so do not
-  compare metrics of such inputs across machines with exact thresholds.
+  single division, square root, or logarithm at the end, so two runs on the same pixels give the same numbers, and its
+  pictures and the contact sheets of `montage` are the same bytes on the same machine. The labels of `montage` use the
+  Liberation Sans font of DemaConsulting.Fonts, so they do not depend on installed fonts. What can differ between
+  machines is the input pixels themselves where they come from resampling or from decoding (a JPEG, a raster fitted with
+  `--fit`), so do not compare metrics of such inputs across machines with exact thresholds.
 - **Memory.** `compare` holds both images and one picture at a time (an 8192 by 8192 image is about 256 MB per copy),
   and `montage` holds the sheet and one input at a time.
 - **Quality of drawing.** The rendering libraries draw a defined subset of each format. Anything outside it is reported

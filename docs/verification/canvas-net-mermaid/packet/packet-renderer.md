@@ -16,7 +16,7 @@ every text of the 13 fixtures against the goldens drawn by Mermaid are verified 
 layout tests.
 
 No mocking or stubbing is used; the preprocessor, the detector, the configuration resolver, the packet style sheet, the
-`PacketParser` unit, the text metrics, and the bundled fonts are real. The internal types are reached through the test
+`PacketParser` unit, the text metrics, and the standard fonts are real. The internal types are reached through the test
 assembly's `InternalsVisibleTo` access.
 
 Unit tests reside in `PacketRendererTests.cs` within the `DemaConsulting.CanvasNet.Mermaid.Tests` project, in the
@@ -27,7 +27,7 @@ Unit tests reside in `PacketRendererTests.cs` within the `DemaConsulting.CanvasN
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled fonts
+- **Fonts**: The standard fonts
 - **Isolation**: Each test lays out its own text
 
 #### Acceptance Criteria

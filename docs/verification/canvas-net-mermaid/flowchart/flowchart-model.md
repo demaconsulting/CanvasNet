@@ -27,7 +27,7 @@ Unit tests reside in `FlowchartModelTests.cs` within the `DemaConsulting.CanvasN
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled fonts for the scenario that renders
+- **Fonts**: The standard fonts for the scenario that renders
 - **Isolation**: Each test builds its own model; no files are read
 
 #### Acceptance Criteria

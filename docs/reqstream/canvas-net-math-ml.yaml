@@ -324,9 +324,10 @@ sections:
 
       - id: CanvasNetMathMl-MathFont
         title: >-
-          The library shall draw equations with the bundled Noto Sans Math font and the metrics of its OpenType MATH
-          table, shall draw a character the math font lacks with the first bundled fallback font that has it, and shall
-          report a character no bundled font has as mathml-text-missing-glyph while drawing the missing-glyph box.
+          The library shall draw equations with the Noto Sans Math font of DemaConsulting.Fonts and the metrics of its
+          OpenType MATH table, shall draw a character the math font lacks with the first font of the standard fallback
+          chain that has it, and shall report a character no font of the chain has as mathml-text-missing-glyph while
+          drawing the missing-glyph box.
         tags: [system]
         justification: |
           A math font with a MATH table gives the spacing and the sizes of a browser's math layout; using only bundled

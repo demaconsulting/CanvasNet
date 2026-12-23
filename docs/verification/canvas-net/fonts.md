@@ -2,19 +2,18 @@
 
 This document describes the subsystem-level verification strategy for the `Fonts` subsystem (the
 `TrueTypeFont` unit, including its CFF/OpenType outline decoding and TrueType Collection support,
-and, added this phase, the `SystemFontCatalog` unit's OS font discovery, best-effort matching,
-and bundled-fallback loading).
+the `FontFaceCache` unit's bounded cache of parsed fonts, and the `FontChain` unit's standard
+fallback chain, default fonts, resolver, and glyph fallback).
 
 ### Verification Approach
 
 The `Fonts` subsystem is verified through the `TrueTypeFont` unit tests under
 `test/DemaConsulting.CanvasNet.Tests/Fonts/`, through the real-font integration tests in
-`TrueTypeFontRealFontIntegrationTests.cs`, through the two system-integration tests in `CanvasNetTests.cs`, and, added
-this phase, through the `SystemFontCatalog` unit tests (`SystemFontCatalogTests.cs`), the gated real-filesystem
-discovery tests (`SystemFontCatalogRealDiscoveryIntegrationTests.cs`), the bundled-Liberation-font loading tests
-(`BundledLiberationFontsTests.cs`), and the bundled-Noto-font loading tests (`BundledNotoFontsTests.cs`, covering all
-four bundled Noto fonts, including Noto Sans Symbols). No dedicated subsystem test file exists. Instead, subsystem-level
-requirements reuse the unit tests for parser/decoding/discovery/matching behavior, reuse the real-font integration tests
+`TrueTypeFontRealFontIntegrationTests.cs`, through the system-integration tests in `CanvasNetTests.cs`, and
+through the `FontFaceCache` unit tests (`FontFaceCacheTests.cs`) and the `FontChain` unit tests
+(`FontChainTests.cs`), which use the real Liberation and Noto fonts of the `DemaConsulting.Fonts`
+packages. No dedicated subsystem test file exists. Instead, subsystem-level
+requirements reuse the unit tests for parser/decoding/cache/fallback behavior, reuse the real-font integration tests
 for end-to-end behavior against genuine production font files (`.ttf`, `.otf`, and `.ttc`), and reuse the system tests
 for the integrated collaboration between `Fonts`, `Geometry`, `Drawing`, and `Canvas`.
 
@@ -41,27 +40,25 @@ for the integrated collaboration between `Fonts`, `Geometry`, `Drawing`, and `Ca
     `TrueTypeFont_RealTtcContainer_FaceZero_RendersGlyfGlyphOutlineAsVisibleInk` load the two
     faces of the locally-assembled `OpenSans-SourceSans3.ttc` TrueType Collection fixture (see
     `FontFixtures/README.md` for its assembly provenance)
-  - `TrueTypeFont_RealOpenSansFont_ExposesExpectedNameAndStyleMetadata`,
-    `TrueTypeFont_RealSourceSans3OtfFont_ExposesExpectedNameAndStyleMetadata`, and
-    `TrueTypeFont_RealTtcContainer_BothFaces_ExposeExpectedNameAndStyleMetadataIndependently`
-    assert the exact `GetNameInfo()`/`IsBold`/`IsItalic`/`IsFixedPitch` values against each real
+  - `TrueTypeFont_RealOpenSansFont_ExposesExpectedStyleMetadata`,
+    `TrueTypeFont_RealSourceSans3OtfFont_ExposesExpectedStyleMetadata`, and
+    `TrueTypeFont_RealTtcContainer_BothFaces_ExposeExpectedStyleMetadataIndependently`
+    assert the exact `IsBold`/`IsItalic`/`IsFixedPitch` values against each real
     fixture, confirmed directly against these same fixture files with a throwaway `fonttools`
     inspection script (see `TrueTypeFontRealFontIntegrationTests.cs`'s class remarks) rather than
     guessed
 
-  Every other `Fonts` test remains synthetic-fixture-based
+  Every other `Fonts` test remains synthetic-fixture-based, except the `FontFaceCache` and `FontChain`
+  tests, which use the real fonts of the `DemaConsulting.Fonts` packages (the Liberation and Noto
+  faces)
 
 ### Acceptance Criteria
 
 The `Fonts` subsystem's verification passes when every `Fonts` unit test named in the
-`TrueTypeFont` and `SystemFontCatalog` unit verification designs passes, when all seven
-real-fixture integration tests in `TrueTypeFontRealFontIntegrationTests.cs` pass, when all three
-`CanvasNet_SystemIntegration_*` font scenarios (`LoadFontAndQueryMetrics`,
-`LoadFontAndFillGlyphOutline`, and `LoadType1FontAndFillGlyphOutline`) pass without error or
-unexpected exception, and
-when the `SystemFontCatalog`-specific test files (`SystemFontCatalogTests.cs`,
-`SystemFontCatalogRealDiscoveryIntegrationTests.cs`, `BundledLiberationFontsTests.cs`,
-`BundledNotoFontsTests.cs`) pass on
+`TrueTypeFont`, `FontFaceCache`, and `FontChain` unit verification designs passes, when all
+real-fixture integration tests in `TrueTypeFontRealFontIntegrationTests.cs` pass, when all
+`CanvasNet_SystemIntegration_*` font scenarios pass without error or
+unexpected exception, on
 every operating system in this repository's CI matrix.
 
 ### Test Scenarios
@@ -131,61 +128,55 @@ count, and decodes/renders a glyph from each face, proving both the glyf-flavore
 the CFF-flavored face-1 font remain independently usable once selected out of the shared
 container.
 
-#### CanvasNet-Fonts-NameStyleMetadata: Fonts Expose Their Own Name and Derived Style Metadata
+#### CanvasNet-Fonts-StyleMetadata: Fonts Expose Their Derived Style Metadata
 
-**Tests**: `TrueTypeFont_RealOpenSansFont_ExposesExpectedNameAndStyleMetadata`,
-`TrueTypeFont_RealSourceSans3OtfFont_ExposesExpectedNameAndStyleMetadata`,
-`TrueTypeFont_RealTtcContainer_BothFaces_ExposeExpectedNameAndStyleMetadataIndependently`
+**Tests**: `TrueTypeFont_RealOpenSansFont_ExposesExpectedStyleMetadata`,
+`TrueTypeFont_RealSourceSans3OtfFont_ExposesExpectedStyleMetadata`,
+`TrueTypeFont_RealTtcContainer_BothFaces_ExposeExpectedStyleMetadataIndependently`
 
 Loads each real font fixture (the standalone Open Sans `.ttf`, the standalone Source Sans 3
-`.otf`, and both faces of the `.ttc` container independently) and asserts `GetNameInfo()`'s
-`FamilyName`/`SubfamilyName`/`FullName`/`PostScriptName` and the `IsBold`/`IsItalic`/
+`.otf`, and both faces of the `.ttc` container independently) and asserts the `IsBold`/`IsItalic`/
 `IsFixedPitch` properties against the exact real values confirmed against those fixture files via
-`fonttools`, proving the subsystem's platform-preference and style-derivation rules resolve
+`fonttools`, proving the subsystem's style-derivation rules resolve
 correctly against genuine production font data (not merely synthetic fixtures), and that each
-`.ttc` face resolves its own metadata independently of the other. The full unit-level behavior of
-`GetNameInfo`/`IsBold`/`IsItalic`/`IsFixedPitch` (platform preference, typographic-name
-preference, missing/malformed-record tolerance, OS/2-absent and post-absent fallback) is verified
+`.ttc` face resolves its own metadata independently of the other (the two faces are different fonts
+with different glyph counts). The full unit-level behavior of
+`IsBold`/`IsItalic`/`IsFixedPitch` (OS/2-absent and post-absent fallback) is verified
 by the `TrueTypeFont` unit's own verification design (`fonts/true-type-font.md`).
 
-#### CanvasNet-Fonts-SystemFontDiscovery: OS Font Discovery, Best-Effort Matching, and Bundled Fallback
+#### CanvasNet-Fonts-FaceLoading: Faces Of DemaConsulting.Fonts Load Into A Bounded Shared Cache
 
-**Tests**: `SystemFontCatalog_RealFilesystem_ScanKnownOsDirectories_DiscoversFontsOrIsGracefullyEmpty`,
-`SystemFontCatalog_RealFilesystem_KnownPlatformFontFamily_ResolvesToRealFontWhenInstalled`, plus
-every test named in the `SystemFontCatalog` unit's own verification design
-(`fonts/system-font-catalog.md`)
+**Test**: `CanvasNet_SystemIntegration_LoadFontFace_ReturnsSharedUsableFont`
 
-Proves, against the real host filesystem, that scanning this operating system's well-known font
-directories either discovers at least one real font or gracefully returns an empty catalog (never
-throwing), and that a well-known platform font family (for example Arial on Windows, or a common
-Linux/macOS default) resolves to a real, loadable font when it happens to be installed. The full
-unit-level scoring algorithm, tolerance behavior, laziness/caching, and bundled-fallback
-resolution are verified by the `SystemFontCatalog` unit's own verification design.
+Loads the Liberation Sans Regular face through the public `TrueTypeFont.Load(FontFace)` twice and
+asserts that one usable font (real glyph data, regular style) is returned for both, with no installed
+font involved. The unit-level behavior (the bound, least-recently-used eviction, shared instances,
+failed parses, concurrency, and the face of a font) is verified by the `FontFaceCache` unit's own
+verification design (`fonts/font-face-cache.md`).
 
 #### CanvasNet-Fonts-FontResolution: CSS Font-Family Lists Resolve To A Loaded Font
 
-**Test**: `FontResolver_Resolve_NamedFamily_SearchesDirectoriesThenSystemThenBundledNames`
+**Test**: `CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsChainFontsAndFailureReason`
 
-Resolves named families through a `FontResolver` composed of the real `FontDirectoryScanner`
-(over temporary directories holding copies of the bundled fonts), `SystemFontCatalog.FindInFamily`
-and `SystemFontCatalog.Load` (over an injected installed-face list), and the bundled fonts, and
-asserts the order of the sources and the style choice end to end. The unit-level behavior
-(generic keywords and aliases, failure reporting, scan bounds and cancellation, options and
-concurrency, family classification and list splitting) is verified by the `FontResolver` and
-`GenericFontFamilies` units' own verification designs (`fonts/font-resolver.md` and
-`fonts/generic-font-families.md`).
+Resolves `'No Such Family', serif` in bold and an unknown family through the resolver over the standard
+chain (default options, so the result never depends on the host) and asserts the Liberation Serif Bold
+face with no failure, and the Liberation Sans face with the failure `no such font family was found`,
+each loaded into a usable font. The unit-level behavior (standard chain, default fonts, resolver
+creation, unreadable faces) is verified by the `FontChain` unit's own verification design
+(`fonts/font-chain.md`); the resolution policy itself is verified by the Shared Package's tests.
 
-#### CanvasNet-Fonts-GlyphFallback: Characters The Font Lacks Resolve To The Bundled Noto Chain
+#### CanvasNet-Fonts-GlyphFallback: Characters The Font Lacks Resolve Through The Standard Chain
 
-**Test**: `GlyphFallback_Resolve_CharacterMissingInPrimary_UsesNotoSansMath`
+**Test**: `FontChain_Resolve_LiberationPrimaryAndEmoji_ResolvesToNotoEmoji`
 
-Resolves U+221D and U+226B against the real bundled Liberation Sans and asserts that Noto Sans Math
-supplies a non-zero glyph with contours, and (in the other unit scenarios) that covered characters are
-not replaced, that characters nothing covers keep the primary font's missing glyph, and that
-`FindMissing` lists them. The unit-level behavior is verified by the `GlyphFallback` unit's own
-verification design (`fonts/glyph-fallback.md`).
+Resolves emoji against the real Liberation Sans and asserts that Noto Emoji supplies a non-zero glyph,
+and (in the other unit scenarios) that symbols, mathematical characters, and scripts resolve to the
+covering stage of the chain, that covered characters are not replaced, that characters nothing covers
+keep the primary font's missing glyph, that invisible characters never fall back, and that
+`FindMissing` lists the missing characters. The unit-level behavior is verified by the `FontChain` unit's
+own verification design (`fonts/font-chain.md`).
 
-#### CanvasNet-Fonts-MathTable: The Bundled Math Font's MATH Table Is Read for Math Layout
+#### CanvasNet-Fonts-MathTable: The Math Font's MATH Table Is Read for Math Layout
 
 **Tests**: `TrueTypeFont_RealNotoSansMath_ReadsMathConstants`,
 `TrueTypeFont_RealNotoSansMath_ReadsParenthesisConstruction`,
@@ -194,7 +185,8 @@ verification design (`fonts/glyph-fallback.md`).
 `TrueTypeFont_RealOpenSans_HasNoMathTable`,
 `TrueTypeFont_RealNotoSansMathWithDamagedMathTable_LoadsAndRejectsTheTable`
 
-Loads the bundled Noto Sans Math through `SystemFontCatalog`'s cached bundled-font loader and reads
+Loads Noto Sans Math (the `NotoMathFonts.Math` face of `DemaConsulting.Fonts.NotoMath`) through
+`TrueTypeFont.Load(FontFace)` and reads
 its `MATH` table through `TrueTypeFont`. Asserts its constants, `MinConnectorOverlap`, the vertical
 constructions of `(`, U+221A, and U+222B, the horizontal construction of U+2192, an italic
 correction, a top-accent attachment, and extended shapes against values confirmed with `fonttools`,

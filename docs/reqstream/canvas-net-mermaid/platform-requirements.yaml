@@ -19,7 +19,7 @@
 #   net11.0@TestName  - proves the test passed under the .NET 11 runtime
 #
 # The representative test renders a flowchart with a subgraph end to end and checks the theme's pixels, so it
-# exercises parsing, configuration and themes, text measurement with the bundled fonts, the dagre layout, shapes,
+# exercises parsing, configuration and themes, text measurement with the standard fonts, the dagre layout, shapes,
 # edges and markers, and painting.
 
 sections:

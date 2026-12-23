@@ -9,7 +9,8 @@ The `SvgCodec` class is the public face of the `CanvasNetSvg` system, over the t
 and the one model renderer (see *CanvasNetSvg System Design*, `../canvas-net-svg.md`) - unlike the five
 units of the `CanvasNet` system's `Codecs` subsystem, whose dependencies are limited to
 `Canvas.Surface`, `SvgCodec`'s dependencies extend to `CanvasNet`'s `Geometry`, `Drawing`, and
-`Fonts` subsystems as well (the `Fonts` dependency includes `Fonts.FontResolver`, used to
+`Fonts` subsystems as well (the `Fonts` dependency includes the internal `Fonts.FontChain` and the
+`FontResolver` of the `DemaConsulting.Fonts` package, used to
 resolve a `text` element's font when the caller registers none - see the Dependencies section of
 *CanvasNetSvg System Design*,
 `../canvas-net-svg.md`). It provides hand-rolled, decode/
@@ -130,8 +131,8 @@ nor cacheable) - see *ViewBox Fitting Policy* below
   (`start`/`middle`/`end`), and `font-weight`/`font-style`, rendered through a caller-supplied
   dictionary of per-family `SvgFontFace` lists (or, via the legacy single-font-per-family
   overload, a plain `TrueTypeFont` dictionary) and, for any family the caller did not register,
-  through installed fonts, the bundled Liberation fonts for the generic families, and a bundled
-  Liberation Sans last resort (see *Text* below); `tspan` and `a` inside a `text` are drawn as runs
+  through installed fonts, the Liberation fonts of the standard `DemaConsulting.Fonts` chain for the generic families,
+  and a Liberation Sans last resort (see *Text* below); `tspan` and `a` inside a `text` are drawn as runs
   in their own cascaded style, placed by `x`/`y`/`dx`/`dy` lists and `baseline-shift`, with text
   chunks anchored by `text-anchor` and white space collapsed as browsers do (see *Text Layout* below)
 - `a`, drawn like a group, and `switch`, which draws its first direct child that does not need
@@ -554,7 +555,7 @@ neither of which has a transform parameter; they treat `Geometry.Path` coordinat
 pixel-space. `fonts` is optional; when supplied, `text` elements are matched against it by family
 name, then, when a family has more than one registered `SvgFontFace`, by closest
 `font-weight`/`font-style` match (see *Text* under *Gradient, Use, and Text Support and Limits*
-below); a family the caller did not register is resolved to an installed, generic, or bundled
+below); a family the caller did not register is resolved to an installed, generic, or standard-chain
 default font instead (see the same section). This is the richer of the two `fonts`-accepting
 overloads — the legacy single-font-per-family
 overload below delegates to this one.
@@ -1801,30 +1802,31 @@ entirely. `BuildIdIndex`'s whole-document walk therefore reuses the existing
 with a single guard - since it runs before rendering and covers every element in the document, it
 transitively bounds `ParseStops`'s later, otherwise-unbounded `<stop>` enumeration too.
 
-**Text.** A `text` element's `font-family` list is split by the core `GenericFontFamilies.SplitFamilyList` (commas
-inside quotes do not split, the quotes are removed, CSS backslash escapes are decoded) and each name is matched,
-case-insensitively, against a caller-supplied `fonts` dictionary keyed by family name, walking the fallback list of
-families exactly as CSS `font-family` does; the registered-font pass and the default-resolution pass use that one
-splitter, so they always agree on the candidate names. Once a family name matches, the matching family's registered
-`SvgFontFace` list is narrowed to a single face via a private `SelectClosestFace` helper, scoring each candidate face
-against the element's own cascaded `font-weight`/ `font-style` (parsed by private `ParseFontWeight`/`ParseFontStyle`
-helpers alongside every other presentation attribute in `ApplyPresentationAttributes` - `font-weight` accepts the
-keywords `normal`(`400`)/`bold`(`700`), ASCII case-insensitively, or a literal integer, tolerantly falling back to the
-inherited value for the unimplemented relative keywords `bolder`/`lighter` or any other unparseable value; `font-style`
-accepts `normal`/`italic`/`oblique` (ASCII case-insensitive, `oblique` optionally with an angle in
-`deg`/`grad`/`rad`/`turn` within `[-90deg, 90deg]`), the latter two both resolving to `SvgFontStyle.Italic`; any other
-shape is ignored, so the inherited style applies. The CSS-wide keywords `inherit`/`initial`/`unset` on `font-family`,
-`font-weight` and `font-style` take the parent's or the initial value - see *font shorthand* above) in priority
-order: (1) an exact style match always beats a style mismatch, regardless of weight; (2) among faces tied on style
-match, the smallest absolute `font-weight` distance wins; (3) among faces tied on both, the face on the same "boldness
-side" as the request (its own weight and the requested weight are both `>= 400` or both `< 400`) wins over one on the
-opposite side. This is a deliberately simple approximation of the CSS Fonts Module Level 4 font-weight fallback
-cascade - not a byte-for-byte clone of it - matching a documented "do not over-engineer" design choice; the
-first-registered face wins any remaining tie, since the running best is only replaced by a strictly better-scoring
-candidate. A caller registering exactly one `SvgFontFace` per family (including every family registered via the legacy
-single-font-per-family `Load` overload, which always wraps its entries as a single normal-weight/normal-style face) is
-therefore unaffected by this algorithm: with only one candidate, it is always selected regardless of the requested
-`font-weight`/`font-style`, preserving that overload's pre-existing behavior exactly.
+**Text.** A `text` element's `font-family` list is split by the `GenericFontFamilies.SplitFamilyList` of
+`DemaConsulting.Fonts` (commas inside quotes do not split, the quotes are removed, CSS backslash escapes are decoded)
+and each name is matched, case-insensitively, against a caller-supplied `fonts` dictionary keyed by family name, walking
+the fallback list of families exactly as CSS `font-family` does; the registered-font pass and the default-resolution
+pass use that one splitter, so they always agree on the candidate names. Once a family name matches, the matching
+family's registered `SvgFontFace` list is narrowed to a single face via a private `SelectClosestFace` helper, scoring
+each candidate face against the element's own cascaded `font-weight`/ `font-style` (parsed by private
+`ParseFontWeight`/`ParseFontStyle` helpers alongside every other presentation attribute in
+`ApplyPresentationAttributes` - `font-weight` accepts the keywords `normal`(`400`)/`bold`(`700`), ASCII
+case-insensitively, or a literal integer, tolerantly falling back to the inherited value for the unimplemented relative
+keywords `bolder`/`lighter` or any other unparseable value; `font-style` accepts `normal`/`italic`/`oblique` (ASCII
+case-insensitive, `oblique` optionally with an angle in `deg`/`grad`/`rad`/`turn` within `[-90deg, 90deg]`), the latter
+two both resolving to `SvgFontStyle.Italic`; any other shape is ignored, so the inherited style applies. The CSS-wide
+keywords `inherit`/`initial`/`unset` on `font-family`, `font-weight` and `font-style` take the parent's or the initial
+value - see *font shorthand* above) in priority order: (1) an exact style match always beats a style mismatch,
+regardless of weight; (2) among faces tied on style match, the smallest absolute `font-weight` distance wins; (3) among
+faces tied on both, the face on the same "boldness side" as the request (its own weight and the requested weight are
+both `>= 400` or both `< 400`) wins over one on the opposite side. This is a deliberately simple approximation of the
+CSS Fonts Module Level 4 font-weight fallback cascade - not a byte-for-byte clone of it - matching a documented "do not
+over-engineer" design choice; the first-registered face wins any remaining tie, since the running best is only replaced
+by a strictly better-scoring candidate. A caller registering exactly one `SvgFontFace` per family (including every
+family registered via the legacy single-font-per-family `Load` overload, which always wraps its entries as a single
+normal-weight/normal-style face) is therefore unaffected by this algorithm: with only one candidate, it is always
+selected regardless of the requested `font-weight`/`font-style`, preserving that overload's pre-existing behavior
+exactly.
 
 Each mapped character's glyph outline, advance width, and kerning (against the previous glyph) are
 looked up by core `Rendering.TextRenderer.CreateTextPath` (through `Fonts.TrueTypeFont.GetGlyphIndex`/
@@ -1911,39 +1913,46 @@ child, and the filter bounds pre-pass, always returns a font, in this order:
    semantics (the whole `font-family` list is checked against the caller's dictionary first, so a
    registered family later in the list still beats an earlier generic keyword). A family whose
    registered face list is empty no longer matches.
-2. **Each family of the `font-family` list, in order** - resolved by the core `FontResolver` (a resolver is
-   created once per render, in the `RenderContext`, with `UseSystemFonts` from `SvgLoadOptions` and no
-   additional directories or alias mapping): the list is split by `GenericFontFamilies.SplitFamilyList` (quotes
-   respected, so a quoted family may contain a comma); a generic keyword maps to the bundled
-   Liberation fonts (`sans-serif`, `system-ui`,
+2. **Each family of the `font-family` list, in order** - resolved by a `DemaConsulting.Fonts.FontResolver` over the
+   standard chain (`FontChain.CreateResolver`; a resolver is
+   created once per render, in the `FontEnvironment`, with `UseSystemFonts` from `SvgLoadOptions` and no
+   additional directories or alias mapping), whose face the shared `FontChain.LoadResolved` turns into the parsed font
+   (an installed file that cannot be parsed is replaced by the default face of the same weight and style): the list is
+   split by `GenericFontFamilies.SplitFamilyList` (quotes
+   respected, so a quoted family may contain a comma); a generic keyword maps to the Liberation
+   fonts of the chain (`sans-serif`, `system-ui`,
    `ui-sans-serif`, `cursive`, and `fantasy` to Liberation Sans; `serif` and `ui-serif` to
    Liberation Serif; `monospace` and `ui-monospace` to Liberation Mono; `cursive`/`fantasy` have
-   no better bundled match, so they use Sans); any other name is looked up among the host's
-   installed fonts with `SystemFontCatalog.FindInFamily` over `SystemFontCatalog.Fonts` (an exact,
+   no better match, so they use Sans); any other name is looked up among the host's
+   installed fonts by `DemaConsulting.Fonts` (an exact,
    case-insensitive family match, closest style, with no generic-bucket substitution, so a missing
-   family falls to the next list entry rather than to an arbitrary installed font) and the
-   matched file is loaded with `SystemFontCatalog.Load`. A file
-   that cannot be read or parsed is tolerated (`Load` returns `null` and the next family is tried). The
+   family falls to the next list entry rather than to an arbitrary installed font). A file
+   that cannot be read or parsed is tolerated (the next family is tried). The
    installed-font step is skipped when `SvgLoadOptions.UseSystemFonts` is `false`; generic keywords never consult
-   installed fonts. A name that no installed font has and that is one of the three bundled family names
-   (`Liberation Sans`, `Liberation Serif`, `Liberation Mono`) maps to that bundled font, so an
+   installed fonts. A name that no installed font has and that is a family of the chain
+   (`Liberation Sans`, `Liberation Serif`, `Liberation Mono`, and now also the real `Noto Sans`, `Noto Sans Math`,
+   `Noto Sans Symbols`, `Noto Sans Symbols 2`, and `Noto Emoji`) maps to that font, so an
    SVG written for those fonts renders with them, in Serif and Mono as well as Sans, even when nothing is installed
    or the option is `false`.
-3. **Last resort** - the bundled Liberation Sans.
+3. **Last resort** - Liberation Sans of the standard chain.
 
 The requested weight/style reduce to two flags for steps 2 and 3: bold when the cascaded
 `font-weight` is `>= 600`, italic when `font-style` is `italic`/`oblique`. A `text` with no
 `font-family` at all resolves directly to step 3. The result is cached per render by the
-`RenderContext`'s resolver (keyed by the raw `font-family` text and the two flags); the only state
-shared beyond one render is what `SystemFontCatalog` already holds (its lazily scanned catalog,
-the process-lifetime cache of loaded installed fonts behind `Load`, and the
-bundled-font cache), so the thread-safety contract is unchanged - `Load` remains safe to call
-concurrently.
+`FontEnvironment`'s resolver (keyed by the raw `font-family` text and the two flags); the only state
+shared beyond one render is what `DemaConsulting.Fonts` and the core hold (the lazily scanned catalog of installed
+fonts, and the bounded, thread-safe cache of parsed faces behind `FontChain.Load`), so the thread-safety contract is
+unchanged.
+
+A character that the resolved font lacks is drawn from the first font of the standard chain's fallback candidates that
+has it (`FontChain.Resolve`; the candidates follow the weight and style of the resolved font where the chain has them),
+and the glyph run is split accordingly. Compared with the earlier bundled-font fallback, "Noto Sans" is the real Noto
+Sans, Noto Sans Symbols is in the chain, and Noto Emoji (monochrome) covers emoji.
 
 **Determinism.** Installed fonts differ from host to host, so the same document with the same
 inputs can rasterize differently on different machines. `SvgLoadOptions.UseSystemFonts = false`
 removes that variable: every text not satisfied by a caller-registered font then renders with the
-bundled Liberation fonts only, giving byte-identical output on every host. Generic keywords and
+fonts of the standard chain only, giving byte-identical output on every host. Generic keywords and
 the last resort are host-independent regardless of the option. The options are carried by
 additive `Load`/`LoadWithFontFaces` overloads taking a required `SvgLoadOptions`; the existing
 overloads are unchanged and behave as `new SvgLoadOptions()`.
@@ -2242,7 +2251,7 @@ the first 24 characters of its text), the distinct elements (the count), and up 
 - `svg-text-unsupported` (`SvgUnsupportedFeature.TextUnsupportedCode`): a non-zero `rotate`, `textLength`,
   `alignment-baseline` and an unsupported `baseline-shift` on a text content element; a vertical `writing-mode`,
   `direction: rtl`, a `dominant-baseline` and a `text-decoration` on a text
-  content element or an ancestor of the `text`; and each code point that `GlyphFallback.FindMissing` finds no font
+  content element or an ancestor of the `text`; and each code point that `FontChain.FindMissing` finds no font
   for.
 
 **Reporting.** After the document is painted, `RenderDocument` calls `Report`, which calls the handler once per code,

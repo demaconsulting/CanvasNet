@@ -74,7 +74,7 @@ The system consists of one direct unit and fifteen internal subsystems:
   curves, strokes, markers
   including the class markers, the `barb` of a state transition, and the four cardinality markers, edge labels, and
   the terminal labels of class relations), `LabelBuilder` (HTML, markdown, and SVG labels measured with the
-  bundled fonts, and the text utilities that measure and wrap the texts of sequence diagrams), and `NodeImages`
+  standard fonts, and the text utilities that measure and wrap the texts of sequence diagrams), and `NodeImages`
   (pictures through the caller's resolver).
 - **Scenegraph** (subsystem; see *Scenegraph Design*) - `SceneModel` (the immutable scene: groups, paths with their
   drop shadows, text that may be turned about a point, images, and their bounds, which is the assertion surface of the
@@ -164,8 +164,8 @@ The one call against that direction is the entity box of `ShapeLibrary`, which d
 the static `ClassModel.ParseGenericTypes`, the port of Mermaid's `parseGenericTypes` that the class and ER drawings
 share; it is a pure text function and holds no state.
 
-Only `ScenePainter` and `LabelBuilder` use the core `Fonts`, `Rendering`, and `Drawing` APIs (and `SceneSvgBuilder`
-measures its runs with `Fonts` and `Rendering`), only
+Only `ScenePainter` and `LabelBuilder` use the core `Fonts` (through `FontChain`, the bridge to DemaConsulting.Fonts),
+`Rendering`, and `Drawing` APIs (and `SceneSvgBuilder` measures its runs with `Fonts` and `Rendering`), only
 `NodeImages` and `MermaidImageSource` use the core `ImageSources` API, and only `ScenePositions` and the render options
 use the core `Positions` API. Only `SceneSvgBuilder` and the SVG export of `MermaidDocument` use the public SVG model of
 the sibling Svg package. The internal subsystems are visible to the
@@ -257,8 +257,9 @@ records the name and the class simply adds no style.
   export only, with no `InternalsVisibleTo`; `CanvasNetSvg` references only the core, so there is no cycle, and the two
   packages are built and released in lockstep.
 - **CanvasNet (sibling system, same repository)** - `Canvas` (`Surface`, `Rgba32`, `CssColor`), `Geometry` (`Path`
-  and its builder for scene paths), `Drawing` (`PathFiller`, `PathStroker`), `Fonts` (`FontResolver` with
-  `MapCommonAliasesToBundled` and no system fonts, `GenericFontFamilies`), `Rendering` (`TextRenderer` for measuring
+  and its builder for scene paths), `Drawing` (`PathFiller`, `PathStroker`), `Fonts` (`TrueTypeFont` and the internal
+  `FontChain`, which gives a `FontResolver` of the DemaConsulting.Fonts standard chain with `MapCommonAliasesToBundled`
+  and no system fonts), `Rendering` (`TextRenderer` for measuring
   and drawing text, `WordWrap` for HTML label wrapping), `ImageSources` (`IImageSource`, `IFragmentImageSource`,
   `IImageResolver`, `ImageFragment`), `Codecs` (`PngCodec`, which encodes the pictures of the SVG export), and
   `Positions` (`ImagePosition`, `PositionBox`, `PositionPoint`, and
@@ -291,7 +292,7 @@ and services, so its risk controls are about availability, integrity of the pict
   approximate picture.
 - **No secure-key escalation.** Text cannot change a key the site marks as secure (`mermaid-config-secure-key`);
   `securityLevel` values have no effect because nothing is executed.
-- **Determinism.** Only bundled fonts are used, the layout reproduces JavaScript iteration order, dates are computed in
+- **Determinism.** Only standard fonts are used, the layout reproduces JavaScript iteration order, dates are computed in
   UTC, the cose layout of a mindmap computes its sines, cosines, logarithms, and powers correctly rounded rather than
   with the host's math library, and nothing reads the system clock, a random source, or the culture (a gantt chart takes
   today only from `MermaidRenderOptions.Now`, and the generated commit ids of a git graph come from a fixed
@@ -440,9 +441,11 @@ instead use `MermaidDocument` directly with `MermaidRenderOptions`.
 ### Determinism
 
 - **Fonts**: every font family (Mermaid's default `"trebuchet ms", verdana, arial, sans-serif` and any `fontFamily`)
-  resolves to the bundled Liberation Sans, and system fonts are never consulted. A glyph that Liberation Sans lacks is
-  drawn from the core library's bundled Noto fallback fonts without a report; a character that no bundled font has is
-  drawn as the font's missing-glyph box and reported (`mermaid-text-missing-glyph`).
+  resolves to Liberation Sans (a list that names Noto Sans resolves to the real Noto Sans), and system fonts are never
+  consulted. The fonts are those of the standard chain of DemaConsulting.Fonts (Liberation, Noto Sans, Noto Sans Math,
+  Noto Sans Symbols, and Noto Emoji). A glyph that the face lacks is
+  drawn from the standard fallback fonts of DemaConsulting.Fonts without a report; a character that no font of the
+  standard chain has is drawn as the font's missing-glyph box and reported (`mermaid-text-missing-glyph`).
 - **Order**: graphlib's object-key order (array-index keys first, then insertion order) and lodash's and V8's sorting
   steps are reproduced, so ties are broken as in Mermaid and never by hash order.
 - **Arithmetic**: layout uses `double` arithmetic in Mermaid's order of operations; nothing depends on the culture,
@@ -575,13 +578,13 @@ Chrome (compared bit for bit), 53
 configuration cases and 622 khroma calls, 224 dagre
 stage goldens (ranks and orders exact, coordinates within 1e-9), 296 shape vectors, and 144 d3 curve vectors. The
 whole layout is compared against reference layouts extracted from mermaid-cli renders of the 42 original flowchart
-fixtures with the bundled Liberation Sans (`tools/visual-diff/render-mermaid.mjs` with `liberation.css`): the
+fixtures with the Liberation Sans (`tools/visual-diff/render-mermaid.mjs` with `liberation.css`): the
 view box, node centers and sizes, subgraph rectangles, 21 arc-length samples of every edge, and edge label centers.
 The tolerance is 0.01 pixel, and 0.1 pixel for the fixtures `12-new-shapes-flow` and `14-new-shapes-symbols` (the
 rough.js circles, item 1 below); in practice 39 fixtures agree to within 0.001 pixel. The fixture `38-unicode` is
-**excluded** from the goldens: Chrome draws its CJK text with a system font that the bundled fonts do not have, so
-the reference would depend on the machine (its node is 12 pixels wider in Chrome); no bundled font has those
-characters, so CanvasNet draws them as the missing-glyph box and reports `mermaid-text-missing-glyph`. The 24
+**excluded** from the goldens: Chrome draws its CJK text with a system font that the standard fonts do not have, so
+the reference would depend on the machine (its node is 12 pixels wider in Chrome); no font of the standard chain has
+those characters, so CanvasNet draws them as the missing-glyph box and reports `mermaid-text-missing-glyph`. The 24
 original sequence fixtures are compared the same way (`Fixtures/reference/sequence/`): the view box, the title, every
 participant drawing with its parts, paint, and labels, the lifelines, every message line or self loop with its
 markers, texts, sequence number, and central-connection circles, the notes, activations, block frames, `rect`
@@ -631,7 +634,7 @@ misses (item 62 below).
 
 **Known and accepted differences from Mermaid:**
 
-1. **Fonts.** Every font family resolves to the bundled Liberation Sans. Chrome shapes with OpenType kerning and
+1. **Fonts.** Every font family resolves to the Liberation Sans. Chrome shapes with OpenType kerning and
    subpixel advances while CanvasNet applies the `kern` table; label widths differ by well under a pixel. Pictures
    differ from a stock `mmdc` render on a machine that has Trebuchet MS.
 2. **HTML labels** are emulated with Mermaid's DOM-derived constants (line box 1.5 em, `max-width` the wrapping
@@ -755,7 +758,7 @@ misses (item 62 below).
     pixel of that tip shows where Mermaid clips it. The `foreignObject` of an HTML terminal label (9 pixels per
     character by 12 pixels) is its box but does not clip its text, where the browser clips it.
 31. **Underline.** The bar of a static member (`$`, CSS `text-decoration: underline`) is placed with the underline
-    position and thickness of the bundled face's `post` table; Chrome's own placement, which may adjust to the glyphs
+    position and thickness of the Liberation face's `post` table; Chrome's own placement, which may adjust to the glyphs
     and the pixel grid, is not reproduced, so the bar can sit a little higher or lower. No measured box changes.
 32. **State region ids.** The concurrent regions of a composite state get the ids `id-random-1`, `id-random-2`, and
     so on from a counter of the document, where Mermaid draws random numbers; the ids are never drawn, so only their
@@ -817,7 +820,7 @@ misses (item 62 below).
     fill and stroke colors, so where elements overlap the blend differs slightly; `shape-rendering: crispEdges` is not
     modeled; the CSS transforms of a milestone (turned and scaled) and of a highlighted slice (scaled) are applied to
     the geometry and the stroke width.
-48. **Pie texts.** The texts of a pie chart are not checked for glyphs that no bundled font has (no
+48. **Pie texts.** The texts of a pie chart are not checked for glyphs that no font of the standard chain has (no
     `mermaid-text-missing-glyph` report), as for the direct texts of a sequence diagram; a negative value, which
     Mermaid reports as an error picture, is a located syntax error at its section.
 49. **Mindmap layout exactness.** A mindmap is laid out by a port of Mermaid's cose-bilkent layout, which is chaotic: a
@@ -865,9 +868,9 @@ misses (item 62 below).
     `bitsPerRow` it can fail at an earlier split before it reaches an invalid block; the library checks every block
     when the text is opened, so the invalid block is always the `mermaid-syntax-error`. Mermaid's database errors are
     located syntax errors with hints, as for every diagram.
-57. **Packet texts and shapes.** The texts of a packet diagram are not checked for glyphs that no bundled font has (no
-    `mermaid-text-missing-glyph` report), as for a pie chart (item 48); a block that is not wider than `paddingX` is
-    drawn with its texts and without a rectangle, as SVG draws no rectangle without area.
+57. **Packet texts and shapes.** The texts of a packet diagram are not checked for glyphs that no font of the standard
+    chain has (no `mermaid-text-missing-glyph` report), as for a pie chart (item 48); a block that is not wider than
+    `paddingX` is drawn with its texts and without a rectangle, as SVG draws no rectangle without area.
 58. **Packet and git graph font sizes without a unit.** The browser drops a `font-size` declaration of a bare number
     other than zero (`labelFontSize: 20`) in an SVG document, so the text takes the font size it inherits; the packet
     and git graph style sheets drop it the same way. Only these two style sheets drop it; the other style sheets read
@@ -892,7 +895,7 @@ misses (item 62 below).
     configuration gives (`checkout trunk` without the setting in the text) fails when it is opened, with Mermaid's
     message for a branch that does not exist. Mermaid's renderer failure `Closest parent not found for commit ...`
     (bottom to top with `parallelCommits`, after a commit id is used again) is a located `mermaid-render-failed`.
-62. **Git graph texts.** The texts of a git graph are not checked for glyphs that no bundled font has (no
+62. **Git graph texts.** The texts of a git graph are not checked for glyphs that no font of the standard chain has (no
     `mermaid-text-missing-glyph` report), as for a pie chart and a packet diagram (items 48 and 57). A branch label's
     rows keep their spaces, and an empty row adds no line, as in Chrome. The widths of the commit labels and tags follow
     the glyph-box rule of `LabelBuilder`, which misses Chrome's box by up to a pixel for a few glyphs at a few sizes

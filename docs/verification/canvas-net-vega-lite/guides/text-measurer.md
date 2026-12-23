@@ -4,17 +4,18 @@ This document describes the unit-level verification strategy for the `TextMeasur
 `DemaConsulting.CanvasNet.VegaLite.Guides` namespace: the internal `TextMeasurer` class (`Resolve`, `MeasureWidth`,
 `Truncate`, `TextValue`, `Measure`, `GetBounds`, `GetMetrics`, and the static `BaselineOffset`, `LineHeight`,
 `RoundHalfUp`, `SplitLines`, `IsMappedFamily`, `IsBold`, and `IsItalic`), and the `TextFont`, `TextExtent`, and
-`FontMetrics` types of its file (the resolved face is the core `ResolvedFont`). The unit resolves CSS family lists to
-fonts through the core `FontResolver` (the bundled Liberation fonts by default, additional directories and installed
-fonts only on request), measures text with the advance widths of the resolved font, and applies the Vega text rules for
-truncation, line height, baselines, and bounds.
+`FontMetrics` types of its file (the resolved face is the `ResolvedFont` of `DemaConsulting.Fonts`). The unit resolves
+CSS family lists to fonts through the `FontResolver` of `DemaConsulting.Fonts` (the Liberation fonts of the standard
+chain by default, additional directories and installed fonts only on request), measures text with the advance widths of
+the resolved font, and applies the Vega text rules for truncation, line height, baselines, and bounds.
 
 #### Verification Approach
 
-The unit is verified by resolving families and measuring texts with the real bundled fonts, and by comparing the
-results with values that are either derived by hand from the Vega constants or computed independently from the core
-`TextRenderer.MeasureText` of the same font. No mocking or stubbing is used: font resolution and measurement are the
-contract of the unit, and the internal types are reached through the test assembly's `InternalsVisibleTo` access.
+The unit is verified by resolving families and measuring texts with the real fonts of the standard chain, and by
+comparing the results with values that are either derived by hand from the Vega constants or computed independently from
+the core `TextRenderer.MeasureText` of the same font. No mocking or stubbing is used: font resolution and measurement
+are the contract of the unit, and the internal types are reached through the test assembly's `InternalsVisibleTo`
+access.
 
 The Vega constants are verified with hand-derived numbers. The line height defaults to the font size plus 2 (12 for a
 10 pixel font), so three lines of a 10 pixel font are 10 + 2 x 12 = 34 pixels high and 50 with a line height of 20.
@@ -42,12 +43,13 @@ Unit tests reside in `TextMeasurerTests.cs` within the `DemaConsulting.CanvasNet
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled Liberation fonts. The one test of the system-font opt-in picks an installed family that the
-  measurer does not map itself and skips itself (`Assert.Skip`) on a machine that has none; the checks before the skip
-  (a family that does not exist resolves to the bundled sans-serif font, with and without system fonts) always run
-- **Files**: The additional-directory tests copy one bundled font resource (Noto Sans) into a per-test temporary
-  directory next to files that are not fonts (one directory, and one seven levels deep), and delete the directory
-  afterwards
+- **Fonts**: The Liberation fonts of the standard `DemaConsulting.Fonts` chain. The one test of the system-font opt-in
+  picks an installed family that the measurer does not map itself and skips itself (`Assert.Skip`) on a machine that has
+  none; the checks before the skip (a family that does not exist resolves to Liberation Sans, with and without system
+  fonts) always run
+- **Files**: The additional-directory tests write the font file of the real Noto Sans (from
+  `DemaConsulting.Fonts.NotoSans`) into a per-test temporary directory next to files that are not fonts (one directory,
+  and one seven levels deep), and delete the directory afterwards
 - **Isolation**: Each test creates its own measurer
 
 #### Acceptance Criteria
@@ -59,16 +61,16 @@ dependence on installed fonts in a test that must not have it constitutes a fail
 
 #### Unit-Level Test Scenarios
 
-##### Default And Generic Families Resolve To The Bundled Fonts
+##### Default And Generic Families Resolve To The Standard Chain's Liberation Fonts
 
 **Tests**: `TextMeasurerTests.TextMeasurer_Resolve_DefaultUsesBundledFonts`
 
 Asserts, for a measurer with system fonts off and one with them on, that no family, an empty and a blank family,
 `sans-serif`, `system-ui`, `Helvetica`, `Arial`, `Helvetica Neue`, `Verdana`, `ARIAL`, quoted lists, `Segoe UI`, and
-families that do not exist all resolve to the very same bundled Liberation Sans font object; that `serif`, `Times`,
-`Times New Roman`, `Georgia`, and lists ending in `serif` resolve to Liberation Serif; and that `monospace`,
-`Courier`, `Courier New`, `Menlo`, `Consolas`, and `ui-monospace, monospace` resolve to Liberation Mono, in every case
-with the source `Bundled`.
+families that do not exist all resolve to a face whose parsed font (`FontChain.LoadResolved`) is the very same
+Liberation Sans font object; that `serif`, `Times`, `Times New Roman`, `Georgia`, and lists ending in `serif` resolve to
+Liberation Serif; and that `monospace`, `Courier`, `Courier New`, `Menlo`, `Consolas`, and `ui-monospace, monospace`
+resolve to Liberation Mono, in every case with the source `Bundled`.
 
 ##### Weight And Style Select The Face
 
@@ -85,17 +87,18 @@ returns the same object.
 `TextMeasurerTests.TextMeasurer_Resolve_AdditionalDirectoryFontIsFoundByFamilyName`,
 `TextMeasurerTests.TextMeasurer_Resolve_AdditionalDirectoryScanIsRecursive`
 
-Asserts that a family that does not exist resolves to the bundled sans-serif; that, on a machine that has one, an
-installed family that the measurer does not map itself (the test asks `TextMeasurer.IsMappedFamily`, so a name such as
+Asserts that a family that does not exist resolves to Liberation Sans; that, on a machine that has one, an installed
+family that the measurer does not map itself (the test asks `TextMeasurer.IsMappedFamily`, so a name such as
 `Helvetica Neue` that macOS installs is not chosen), that a family list can carry unchanged and whose face loads, is
 ignored by default and by an explicit `UseSystemFonts = false`, is loaded from the host (case-insensitive) with
 `UseSystemFonts`, and that a missing first family in a list falls through to it; that a font file in an additional
 directory is found by family name (case-insensitive, also from a list and with a requested weight the file does not
 have), with a missing directory, a broken file, and a text file ignored, that generic families never come from the
-directories, that without the option the family is not found, and that the directory font measures differently from the
+directories, that without the option the family is the real Noto Sans of the standard chain (not the fallback sans-serif
+font; "Noto Sans" is no longer an alias of Liberation Sans), and that the directory font measures differently from the
 fallback, so the option really changes the layout; and that a font file seven directories deep in an additional
-directory is found (the scan is the core scanner's: recursive without the earlier depth limit, with its bounds,
-determinism, and link policy verified by the `FontDirectoryScanner` unit tests and the resolution order by the
+directory is found (the scan is the scanner of `DemaConsulting.Fonts`: recursive without the earlier depth limit, with
+its bounds, determinism, and link policy verified by the unit tests of that package and the resolution order by its
 `FontResolver` unit tests).
 
 ##### Measurement, Truncation, And Line Blocks
@@ -103,7 +106,7 @@ determinism, and link policy verified by the `FontDirectoryScanner` unit tests a
 **Tests**: `TextMeasurerTests.TextMeasurer_Measure_TruncatesAndSplitsLines`
 
 Asserts that lines split at line feeds, carriage returns, and both (`a\nb\r\nc\rd` gives four lines) and that null and
-empty text have none; that the width equals the core `TextRenderer.MeasureText` advance width of the bundled font,
+empty text have none; that the width equals the core `TextRenderer.MeasureText` advance width of the Liberation font,
 scales linearly with the size (20 pixels gives twice 10 pixels), is zero for empty text or size zero, is larger for
 bold, and is equal for `iiii` and `WWWW` in the monospace font; the truncation properties derived above; that drawn
 text is trimmed and truncated only when a limit is set; the block heights 34, 50, and 10 (a single line and no lines
@@ -136,7 +139,7 @@ width is below any positive limit), and the extent has width 0, without an excep
 measured without a result that is not a number; and that the bounds of a text item of font size 1e300 and limit 50
 have width 0.
 
-##### Characters The Font Lacks Are Measured With The Bundled Fallback And Reported When No Font Covers Them
+##### Characters The Font Lacks Are Measured With The Chain's Fallback And Reported When No Font Covers Them
 
 **Tests**: `TextMeasurerTests.TextMeasurer_FindMissingGlyphs_AndMeasureWidth_UseTheBundledFallbackChain`,
 `TextMeasurerTests.TextMeasurer_FindMissingGlyphs_ChecksOnlyTheTruncatedTextThatIsDrawn`

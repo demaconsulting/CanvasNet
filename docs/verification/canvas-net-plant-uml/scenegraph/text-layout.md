@@ -5,7 +5,8 @@ This document describes the unit-level verification strategy for the `TextLayout
 
 #### Verification Approach
 
-The unit is verified with the bundled fonts through the core `Fonts` subsystem (used as is: the fonts are the subject
+The unit is verified with the standard fonts of DemaConsulting.Fonts through the core `Fonts` subsystem (used as is: the
+fonts are the subject
 of the measurement), comparing widths and line metrics with the values of PlantUML's SVG of the same texts (the
 `textLength` attributes and the participant box heights), and asserting the lines, runs, styles, and reports of
 laid-out texts. A report sink of the root namespace collects the reports. Unit tests reside in

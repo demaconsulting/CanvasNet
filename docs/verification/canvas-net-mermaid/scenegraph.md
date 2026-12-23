@@ -41,7 +41,7 @@ cancellation through the public API are further verified by the system tests.
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None; a recording test picture loader stands in for the loader of a diagram's pictures
-- **Fonts**: The bundled Liberation fonts, through the resolver of `ScenePainter.CreateFontResolver`
+- **Fonts**: The Liberation fonts (DemaConsulting.Fonts), through the resolver of `ScenePainter.CreateFontResolver`
 - **Isolation**: Each test builds its own scene, painter, and surface; no files are read
 
 ### Acceptance Criteria
@@ -71,7 +71,7 @@ which the painter then draws with its bar (see the next scenario).
 `ScenegraphTests.Scenegraph_PaintUnderlinedRun_BarsOnlyThatRun`
 
 Paints the node scene over a transparent background at scale 1 and at scale 2 and asserts that the node fill is at
-the same scene point of both surfaces and that the label, drawn in the bundled font for Mermaid's default family
+the same scene point of both surfaces and that the label, drawn in the standard font for Mermaid's default family
 stack, leaves ink at the center of the node; and paints the box scene at scale 2 and asserts that the box is white
 inside, that its shadow is black in the 8 device pixels to the right of and below the box (moved by the scaled
 offset) and under it, and that the pixels beyond the shadow are transparent. Paints the line of two runs at scale 2

@@ -65,15 +65,15 @@ software items, specifically:
   `GlyfLocaReader`/`IGlyphOutlineSource`/`CffTable`/`CffCharstringInterpreter`/
   `CffStandardEncoding`/`Type1Table`/`Type1CharstringInterpreter`/`Type1CharstringDecryption`/
   `Type1PfbReader`/`Type1PfaReader`/`Type1StandardGlyphNames`/`HmtxHheaReader`/`KernTable`/
-  `NameTable`/`StyleTable` helpers,
+  `StyleTable` helpers,
   producing `Geometry.Path` glyph outlines plus metrics and kerning, and the internal
   `MathTable`/`OpenTypeCoverage` reader of a font's OpenType `MATH` table (granted to the
-  `DemaConsulting.CanvasNet.MathMl` friend assembly, with the shared bundled Noto Sans Math through
-  `SystemFontCatalog.LoadBundledFallbackCore`); and (added Phase 6 of the
-  `CanvasNetPdf` roadmap) the `SystemFontCatalog` unit, providing directory-scan-only discovery
-  of fonts installed on the host operating system, best-effort family-name/style matching against
-  that catalog, and a bundled, always-available Liberation Sans/Serif/Mono last-resort fallback
-  font shipped as an embedded resource of this assembly
+  `DemaConsulting.CanvasNet.MathMl` friend assembly); and the bridge to the DemaConsulting.Fonts Shared Package
+  (the fonts, the font selection and the glyph fallback; CanvasNet bundles no font and discovers no font itself):
+  the internal `FontFaceCache` unit (the bounded, thread-safe cache that parses a `FontFace` into a `TrueTypeFont`,
+  behind the public `TrueTypeFont.Load(FontFace)`) and the internal `FontChain` unit (the standard fallback chain, the
+  resolver over it, and the per-character glyph resolution of a `TrueTypeFont` primary, shared by the text paths of
+  every package)
 - **Rendering (Subsystem)** — higher-level rendering primitives composing `Canvas`, `Geometry`,
   `Drawing`, and `Fonts`: the transform-aware `DrawingContext` wrapper, `TextRenderer` (measure and draw
   TrueType text with alignment and kerning), `Shapes` (rectangle, rounded rectangle, and
@@ -125,7 +125,7 @@ software items, specifically:
   units that load the model from SVG text and write it back as SVG), and `ModelRenderer` (the `SvgModelRenderer` unit
   that renders the model: the one renderer of the library). `Model` is public API; `Serialization` and `ModelRenderer`
   are internal; `SvgCodec` is the public facade over the reader and the renderer. `CanvasNetSvg` depends on this
-  `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts` (including `SystemFontCatalog`, which resolves the font
+  `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts` (including `FontChain`, whose resolver finds the font
   of SVG text when the caller registers none), `Codecs`, and `Packaging` subsystems — see *CanvasNetSvg System Design*
   (`canvas-net-svg.md`)
 - **CanvasNetPdf (System)** — A separate, independently-distributed software system providing PDF page-rendering and
@@ -137,7 +137,8 @@ software items, specifically:
   and the `DCTDecode`/`JPXDecode`/`CCITTFaxDecode` pixel decoders) and nested `/Subtype /Form` XObjects (clipped to
   their `/BBox`, with transparency groups composited as one object and ExtGState `/SMask` soft masks), and text drawn
   with an embedded TrueType, Type 1, Type 1C, Type 3, or Type 0/CID-keyed font, or an automatically substituted
-  system/bundled fallback font when none is embedded; damaged content is tolerated and the page is rendered as far as it
+  fallback font (from DemaConsulting.Fonts) when none is embedded; damaged content is tolerated and the page is
+  rendered as far as it
   can be. `PdfImageDecoder` decodes one image PdfKit lists on a page (an image XObject or an inline image) into a PNG
   file or passes faithful JPEG bytes through, with a never-throw contract for content problems (see *PdfImageDecoder
   Unit Design*, `canvas-net-pdf/pdf-image-decoder.md`). `CanvasNetPdf` depends on this `CanvasNet` system's `Canvas`,
@@ -192,7 +193,7 @@ software items, specifically:
   supported/deferred boundary). `CanvasNetCharts` depends on this `CanvasNet`
   system's `Canvas`, `Drawing`, `Geometry`, `Fonts`, and `Rendering` subsystems (for the `Rgba32`
   color type and pixel buffer, path filling/stroking and tile-paint primitives, transforms and
-  rectangles, TrueType text layout/metrics, and the bundled Liberation Sans fallback font), and
+  rectangles, TrueType text layout/metrics, and the default Liberation Sans font of DemaConsulting.Fonts), and
   must never reference `CanvasNetSvg`, `CanvasNetPdf`, `CanvasNetPptx`, or `CanvasNetVsdx` — see
   *CanvasNetCharts System Design* (`canvas-net-charts.md`)
 - **CanvasNetVsdx (System)** — A separate, independently-distributed software system providing
@@ -276,8 +277,8 @@ software items, specifically:
   unsupported features — see *CanvasNetScad System Design* (`canvas-net-scad.md`) for the full
   supported/deferred boundary and its Implementation Phase Plan. `CanvasNetScad` depends on the `CanvasNet`
   system's `Canvas` subsystem (`Surface`, `Rgba32`, `CssColor`), its `Files` subsystem (`FileReferenceResolver`, for
-  `include` and `use`), and, for the `text` module, on its `Fonts` (`TrueTypeFont`,
-  `SystemFontCatalog`, and the bundled Liberation fonts) and `Geometry` (`Path`, the glyph outlines) subsystems,
+  `include` and `use`), and, for the `text` module, on its `Fonts` (`TrueTypeFont`, and the standard chain of
+  DemaConsulting.Fonts through `FontChain`) and `Geometry` (`Path`, the glyph outlines) subsystems,
   and on `CanvasNetRender3D` (the scene, tessellation, and rendering API), all through their public API, and must
   never reference `CanvasNetSvg`, `CanvasNetPdf`, `CanvasNetPptx`,
   `CanvasNetVsdx`, or `CanvasNetCharts`
@@ -323,7 +324,8 @@ software items, specifically:
   ranges, and paddings, including the polar `theta` and `radius` scales, and the channels that each mark draws), `Ticks`
   (the d3-array and d3-time tick algorithms), `NumberFormat` (the d3-format number formatter), `ColorSchemes` (the 68
   Vega color schemes and the configuration of a color range), and `ColorInterpolator` (the sRGB, HSL, CIELAB, and HCL
-  color interpolation). The `Guides` subsystem has seven units: `TextMeasurer` (bundled-font resolution, measurement,
+  color interpolation). The `Guides` subsystem has seven units: `TextMeasurer` (font resolution through
+  DemaConsulting.Fonts, measurement,
   and truncation), `TitleBuilder` (title and subtitle), `AxisBuilder` (grid, ticks, labels, domain, and title of an
   axis), `LabelOverlap` (parity and greedy removal of overlapping labels), `LegendBuilder` (symbol, gradient, and
   discrete gradient legends), `TimeLabels` (the label format, interval tick count, and default tick count of time axes
@@ -419,7 +421,8 @@ software items, specifically:
   the diagrams that PlantUML lays out with Graphviz) through internal friend access, and on the `CanvasNetSvg` system's
   public document model (`SvgDocument`, its nodes and styles) for the SVG export
 - **CanvasNetMathMl (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.MathMl`)
-  providing a static, offline, deterministic renderer of MathML Core equations with the bundled Noto Sans Math font and
+  providing a static, offline, deterministic renderer of MathML Core equations with the Noto Sans Math font (from the
+  DemaConsulting.Fonts.NotoMath package) and
   its OpenType `MATH` table (five data tables are derived with attribution from W3C and Unicode data; their license
   texts ship in the package). It contains three direct units, `MathMlDocument` (the public `Parse`/`Open`, describe,
   `Measure`, and `Render` API with `MathMlDisplay`, `MathMlAnnotation`, `MathMlOpenOptions`, `MathMlRenderOptions`,
@@ -437,7 +440,8 @@ software items, specifically:
   unsupported — see *CanvasNetMathMl System Design* (`canvas-net-math-ml.md`) for the known differences from browsers
   and its Phase Plan. `CanvasNetMathMl` depends on the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`,
   `Packaging`, and `ImageSources` subsystems through
-  their public API and, for the `MATH` table reader and the cached bundled font, through internal friend access, and on
+  their public API and, for the `MATH` table reader and the cached Noto Sans Math font, through internal friend
+  access, and on
   the `CanvasNetSvg` system's public document model (`SvgDocument`, its nodes and styles) for the SVG export
 - **CanvasNetTool (System)** — A separate software system, shipped as the `DemaConsulting.CanvasNet.Tool` dotnet
   tool package (command `canvasnet`), that lets people, scripts, and AI agents inspect, render, transform, compare,
@@ -506,6 +510,9 @@ The following OTS items are also covered (see *OTS Integration Design* (`ots.md`
 - Shared Packages, produced by other repositories of the same program (see *Shared Package Integration Design*
   (`shared.md`)):
   - **PdfKit** (`DemaConsulting.PdfKit.Core`) — the PDF reading library the Pdf package uses as its only PDF parser
+  - **Fonts** (`DemaConsulting.Fonts` and the data packages `.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`
+    and `.NotoEmoji`) — the fonts, the font selection and the glyph fallback that the core package uses for every
+    text path
 - OTS tools, parts of the Toolchain (never shipped):
   - **BuildMark** — build-notes documentation tool
   - **FileAssert** — document assertion tool
@@ -582,11 +589,8 @@ unit, added alongside `CanvasNetPdf`'s `/Pattern` color-space support, covering 
 `TrueTypeFont` unit, covering the internal `SfntContainer`/`CmapTable`/`GlyfLocaReader`/
 `IGlyphOutlineSource`/`CffTable`/`CffCharstringInterpreter`/`CffStandardEncoding`/`Type1Table`/
 `Type1CharstringInterpreter`/`Type1CharstringDecryption`/`Type1PfbReader`/`Type1PfaReader`/
-`Type1StandardGlyphNames`/`HmtxHheaReader`/`KernTable`/`NameTable`/`StyleTable` helpers inline,
-and the `SystemFontCatalog` unit, added Phase 6 of
-the `CanvasNetPdf` roadmap, with no internal helpers of its own, the `FontDirectoryScanner`,
-`GenericFontFamilies`, `FontResolver`, and `GlyphFallback` units (the last: per-character fallback to the
-bundled Noto fonts), namespace
+`Type1StandardGlyphNames`/`HmtxHheaReader`/`KernTable`/`StyleTable` helpers inline,
+and the `FontFaceCache` and `FontChain` units, the bridge to the DemaConsulting.Fonts Shared Package, namespace
 `DemaConsulting.CanvasNet.Fonts`, flat — no further nesting), the `Rendering` subsystem (the
 transform-aware `DrawingContext` wrapper unit,
 the `TextRenderer` unit, covering the supporting `TextAlign` and `TextMetrics` types inline,
@@ -686,7 +690,8 @@ language that parses, evaluates, builds the geometry of, and renders models: its
 `ScadEvaluator`, `ScadBuiltinFunctions`, and `ScadFileResolver` units, and its internal `ScadGeometry`
 subsystem (namespace `DemaConsulting.CanvasNet.Scad.Geometry`) holds the `ScadGeometryBuilder`,
 `ScadPrimitives`, `ScadTransforms`, `ScadExtrusions`, and `ScadTextGeometry` units. It depends on the `CanvasNet`
-system's `Canvas` (`Surface`, `Rgba32`), `Fonts` (for `text`: `TrueTypeFont` and `SystemFontCatalog`), and
+system's `Canvas` (`Surface`, `Rgba32`), `Fonts` (for `text`: `TrueTypeFont`, and the standard chain of
+DemaConsulting.Fonts), and
 `Geometry` (for `text`: the `Path` of a glyph outline) subsystems, and on `CanvasNetRender3D` (the scene model,
 tessellation, and renderer), through their public API. See
 the Folder Layout section below and *CanvasNetScad System Design* (`canvas-net-scad.md`).
@@ -799,7 +804,7 @@ and `StretchyGlyphs` units (each in the sub-namespace and the sub-folder of its 
 `MathMlOperatorDictionary`, and `MathMlStretchyGlyphs`; the direct units are `MathMlDocument` and `MathMlPainter`),
 because part def names stay unique across the model. It depends on the `CanvasNet` system's `Canvas`, `Geometry`,
 `Drawing`, `Fonts`, `Packaging`, and `ImageSources` subsystems, through their public API and, for the OpenType `MATH`
-table reader and the cached bundled font, through internal friend access. See the Folder Layout section below and
+table reader and the cached Noto Sans Math font, through internal friend access. See the Folder Layout section below and
 *CanvasNetMathMl System Design* (`canvas-net-math-ml.md`). A further sibling top-level system, `CanvasNetViewer`,
 likewise lives in this same repository and is distributed as its own NuGet package (`DemaConsulting.CanvasNet.Viewer`).
 It aggregates the image sources of every format and is the library form of the `canvasnet` tool: its direct unit
@@ -959,20 +964,11 @@ src/DemaConsulting.CanvasNet/
 │   │                                       fonts
 │   ├── HmtxHheaReader.cs                — Horizontal metrics parsing and advance-width lookup
 │   ├── KernTable.cs                     — Format-0 horizontal kerning lookup
-│   ├── NameTable.cs                     — Parses the name table and resolves family/subfamily/full/PostScript name
-│   │                                       strings
 │   ├── StyleTable.cs                    — Derives bold/italic/fixed-pitch style metadata from OS/2/post/head.macStyle
 │   ├── MathTable.cs                     — Internal OpenType MATH table reader (constants, glyph info, variants)
 │   ├── OpenTypeCoverage.cs              — Internal OpenType Coverage (formats 1 and 2) glyph-to-index lookup
-│   ├── SystemFontCatalog.cs             — OS font discovery, best-effort matching, cached font load, bundled fallback
-│   ├── FontDirectoryScanner.cs          — Deterministic, bounded, link-safe header-only font directory scan
-│   ├── FontScanLimits.cs                — Bounds (directories, entries, font files, faces) of a font directory scan
-│   ├── GenericFontFamilies.cs           — Generic-family keyword/alias classification and CSS font-family list splitting
-│   ├── FontResolver.cs                  — Resolves a CSS font-family list to a loaded font (plus ResolvedFont, FontSource)
-│   ├── FontResolverOptions.cs           — Directories, installed-font and alias options of a FontResolver
-│   ├── GlyphFallback.cs                 — Per-character fallback to bundled Noto fonts (and the still-missing list)
-│   ├── BundledFonts/                    — Embedded Liberation Sans/Serif/Mono plus Noto Symbol/ZapfDingbats substitute
-│   │                                       .ttf files and OFL.txt license(s)
+│   ├── FontFaceCache.cs                 — Internal bounded, thread-safe cache: a DemaConsulting.Fonts FontFace to its parsed font
+│   ├── FontChain.cs                     — Internal standard fallback chain, resolver and per-character glyph resolution
 │   └── NamespaceDoc.cs                  — Namespace-level XML documentation
 ├── Geometry/
 │   ├── Rect.cs                    — Axis-aligned bounding rectangle (position plus size)
@@ -1125,7 +1121,7 @@ src/DemaConsulting.CanvasNet.Pdf/
 │                                        `CCITTFaxDecode` via `PdfDocument.CcittFax.cs`, or raw samples) and placement
 ├── PdfDocument.Fonts.cs              — Substitute-font selection and `/FontFile3` shape sniffing
 ├── PdfDocument.FontFallback.cs       — Standard-14/system-font substitution when no embedded font program is present,
-│                                        plus a bundled Noto substitute-font union for `Symbol`/`ZapfDingbats` (any
+│                                        plus a Noto substitute-font union (DemaConsulting.Fonts) for `Symbol`/`ZapfDingbats` (any
 │                                        other symbolic font still fails closed)
 ├── PdfDocument.Text.cs               — Text-state painting helpers (text clip accumulation) and glyph painting
 ├── PdfDocument.CcittFax.cs           — `CCITTFaxDecode` (Group 3/T.4 and Group 4/T.6) image-XObject decoding
@@ -1158,7 +1154,7 @@ src/DemaConsulting.CanvasNet.Pdf/
 `PdfDocument`'s dependencies span the `CanvasNet` system's `Canvas` (`Surface`/`Rgba32`), `Geometry`
 (`PathBuilder`/`Path`), `Drawing` (`PathFiller`/`PathStroker`/`StrokeStyle`/
 `Gradient`/`LinearGradient`/`RadialGradient`/`GradientStop`/`GradientSpread`/`TilePaint`), `Fonts` (`TrueTypeFont`,
-`SystemFontCatalog`), and `Codecs` (`UnsupportedImageFeatureException`, `JpegCodec`, `Jpeg2000Codec`, `PngCodec`)
+`FontChain`), and `Codecs` (`UnsupportedImageFeatureException`, `JpegCodec`, `Jpeg2000Codec`, `PngCodec`)
 subsystems, and the PdfKit Shared Package — see *CanvasNetPdf System Design* (`canvas-net-pdf.md`).
 
 `VsdxDocument` lives in the `src/DemaConsulting.CanvasNet.Vsdx/` project folder (namespace
@@ -1220,7 +1216,7 @@ src/DemaConsulting.CanvasNet.Vsdx/
 
 `VsdxDocument`'s dependencies span the `CanvasNet` system's `Canvas` (`Surface`/`Rgba32`),
 `Geometry` (`PathBuilder`/`Path`), `Drawing` (`PathFiller`/`PathStroker`/`StrokeStyle`), and
-`Fonts` (`TrueTypeFont`, `SystemFontCatalog`) subsystems — see *CanvasNetVsdx System Design*
+`Fonts` (`TrueTypeFont`, `FontChain`) subsystems — see *CanvasNetVsdx System Design*
 (`canvas-net-vsdx.md`) for exactly which file introduced each dependency.
 
 `PptxDocument` lives in the `src/DemaConsulting.CanvasNet.Pptx/` project folder (namespace
@@ -1285,7 +1281,7 @@ src/DemaConsulting.CanvasNet.Pptx/
 
 `PptxDocument`'s dependencies span the `CanvasNet` system's `Canvas` (`Surface`/`Rgba32`),
 `Geometry` (`PathBuilder`/`Path`), `Drawing` (`PathFiller`/`PathStroker`/`StrokeStyle`/
-`LinearGradient`), `Fonts` (`TrueTypeFont`, `SystemFontCatalog`), and `Codecs` subsystems, plus the
+`LinearGradient`), `Fonts` (`TrueTypeFont`, `FontChain`), and `Codecs` subsystems, plus the
 sibling `CanvasNetSvg` system (SVG pictures) and the sibling `CanvasNetCharts` system
 (`OpenXmlChartParser`, `ChartRenderer`) — see *CanvasNetPptx System Design* (`canvas-net-pptx.md`)
 for exactly which phase introduced each dependency.
@@ -1531,7 +1527,7 @@ src/DemaConsulting.CanvasNet.Scad/
 
 `CanvasNetScad` uses the `CanvasNet` system (`Surface`, `Rgba32`, and `CssColor` of `Canvas`; for `text`,
 `TrueTypeFont` and
-`SystemFontCatalog` of `Fonts` and `Path` of `Geometry`) and `CanvasNetRender3D` (scene model,
+`FontChain` of `Fonts` and `Path` of `Geometry`) and `CanvasNetRender3D` (scene model,
 tessellation, rendering) through their public API from the `ScadGeometry` subsystem (the `ScadTextGeometry` unit
 for `Fonts` and `Geometry`) and the `BuildScene` and
 `Render` methods of `ScadDocument`, and declares both packages as its dependencies — see
@@ -1750,7 +1746,7 @@ src/DemaConsulting.CanvasNet.VegaLite/
 ```
 
 `CanvasNetVegaLite` uses the `CanvasNet` system (`Surface`, `Rgba32`, and `CssColor` of `Canvas`, `Path` of `Geometry`,
-`PathFiller` and `PathStroker` of `Drawing`, `TrueTypeFont` and `SystemFontCatalog` of `Fonts`, and `TextRenderer` of
+`PathFiller` and `PathStroker` of `Drawing`, `TrueTypeFont` and `FontChain` of `Fonts`, and `TextRenderer` of
 `Rendering`) through its public API, and declares it as its package dependency, with the `CanvasNetSvg` project
 reference of the `SceneSvgBuilder` unit (public API); the `ScenePainter`, `ArcGeometry`, `SymbolPathParser`,
 and `TextMeasurer` units use the core — see *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`).
@@ -1917,7 +1913,7 @@ src/DemaConsulting.CanvasNet.PlantUml/
 │   └── SkinParams*.cs             — SkinParams: the skinparam statements, the supported subset, and the colors
 ├── Scenegraph/                    — Scenegraph subsystem
 │   ├── SceneModel*.cs             — SceneModel: the scene records, the shape builders, and the page texts
-│   ├── TextLayout*.cs             — TextLayout: text metrics with the bundled fonts, line breaks, and creole
+│   ├── TextLayout*.cs             — TextLayout: text metrics with the standard fonts of DemaConsulting.Fonts, line breaks, and creole
 │   ├── ScenePainter*.cs           — ScenePainter: the placement and the painting of a scene
 │   └── SceneSvgBuilder.cs         — SceneSvgBuilder: the typed SVG document of a scene (paths and text)
 ├── Sequence/                      — Sequence subsystem
@@ -1996,7 +1992,7 @@ src/DemaConsulting.CanvasNet.MathMl/
     ├── LayoutEngine.cs            — LayoutEngine: the walk, the dispatch, the reports, and the bounds
     ├── LayoutEngine.Elements.cs   — LayoutEngine: fractions, radicals, scripts, tables, in-flow children, child counts
     ├── StyleResolver.cs           — StyleResolver: the computed styles
-    ├── MathFont.cs                — MathFont: the bundled Noto Sans Math and its MATH data
+    ├── MathFont.cs                — MathFont: the Noto Sans Math font (DemaConsulting.Fonts.NotoMath) and its MATH data
     ├── MathBox.cs                 — MathBox: the boxes and the paint items
     ├── TokenLayout.cs             — TokenLayout: the token elements
     ├── MathVariants.cs            — TokenLayout: the automatic italic and the mathvariant mappings
@@ -2052,9 +2048,9 @@ src/DemaConsulting.CanvasNet.Viewer/
     ├── ImagePipeline.cs           — ImagePipeline: applying the ordered operations to a surface
     ├── ImagePipeline.Anchors.cs   — ImagePipeline: the mapping of model anchors through the applied steps
     ├── ImagePipeline.Positions.cs — ImagePipeline: the mapping of feature positions through the applied steps
-    ├── GridOverlay.cs             — GridOverlay: the labeled coordinate grid, drawn with the bundled font
+    ├── GridOverlay.cs             — GridOverlay: the labeled coordinate grid, drawn with the default font
     ├── ImageComparison.cs         — ImageComparison: the thresholds of a comparison and the defaults of its options
-    ├── ContactSheet.cs            — ContactSheet: layout and composition of a contact sheet, with bundled-font labels
+    ├── ContactSheet.cs            — ContactSheet: layout and composition of a contact sheet, with default-font labels
     ├── ImageWriter.cs             — ImageWriter: PNG, JPEG, BMP, and TIFF output, atomic and with the overwrite policy
     ├── ImageRenderer.cs           — ImageRenderer: the render operation (load, transform, and write the pages of a source)
     ├── ImageInspector.cs          — ImageInspector: the inspect operation (colors and pixels after the pipeline)

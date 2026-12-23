@@ -589,9 +589,9 @@ PdfKit's graphics state carries the constant opacities (`/ca`, `/CA`), the blend
   exception the readers throw for an unsupported feature and the DCT and JPX pixel decoders
 - `Geometry.PathBuilder`/`Path` and `Drawing.PathFiller`/`PathStroker`/`StrokeStyle`, `Drawing.Gradient` types and
   `Drawing.TilePaint` (core `CanvasNet`) — path construction, fills, strokes, gradients and tiles
-- `Fonts.TrueTypeFont`, `Fonts.SystemFontCatalog`, `Fonts.GlyphFallback` (core `CanvasNet`) — glyph outlines of
-  embedded TrueType, Type 1, Type 1C and CFF programs, installed or bundled fallback fonts and per-character glyph
-  fallback
+- `Fonts.TrueTypeFont`, `Fonts.FontChain` (core `CanvasNet`, over the `DemaConsulting.Fonts` packages) — glyph outlines
+  of embedded TrueType, Type 1, Type 1C and CFF programs, installed or standard-chain fallback fonts and per-character
+  glyph fallback
 - BCL `System.Numerics.Matrix3x2`/`Vector2` — transformation math
 
 ### Callers

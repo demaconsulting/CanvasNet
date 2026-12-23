@@ -2,10 +2,10 @@
 # Software Unit Requirements for TextMeasurer
 #
 # These requirements describe the design-level behavior of the TextMeasurer unit of the Guides subsystem
-# (internal namespace DemaConsulting.CanvasNet.VegaLite.Guides): font-family resolution against the bundled
-# Liberation fonts (and, only when the caller opts in, additional directories and installed fonts), text
-# measurement with the real advance widths, line splitting, truncation with an ellipsis, and the Vega baseline
-# and text-bounds rules. See docs/verification/canvas-net-vega-lite/guides/text-measurer.md for the
+# (internal namespace DemaConsulting.CanvasNet.VegaLite.Guides): font-family resolution against the Liberation
+# fonts of the standard DemaConsulting.Fonts chain (and, only when the caller opts in, additional directories and
+# installed fonts), text measurement with the real advance widths, line splitting, truncation with an ellipsis, and the
+# Vega baseline and text-bounds rules. See docs/verification/canvas-net-vega-lite/guides/text-measurer.md for the
 # test-evidence mapping.
 
 sections:
@@ -18,9 +18,10 @@ sections:
               - id: CanvasNetVegaLite-Guides-TextMeasurer-BundledFonts
                 title: >-
                   The TextMeasurer unit shall resolve generic and Arial-like family names (sans-serif,
-                  Helvetica, Arial, Verdana, and similar) to the bundled Liberation Sans, serif names to
+                  Helvetica, Arial, Verdana, and similar) to the Liberation Sans of the standard
+                  DemaConsulting.Fonts chain, serif names to
                   Liberation Serif, and monospace names to Liberation Mono, without consulting installed
-                  fonts, and shall resolve an empty or unresolvable family list to the bundled sans font.
+                  fonts, and shall resolve an empty or unresolvable family list to the Liberation Sans.
                 justification: |
                   The default result must not depend on the fonts installed on the machine.
                 tests:
@@ -29,11 +30,11 @@ sections:
 
               - id: CanvasNetVegaLite-Guides-TextMeasurer-FontSelection
                 title: >-
-                  The TextMeasurer unit shall select the bold face for a weight of 600 or more or the word
-                  bold and the italic face for italic or oblique, and shall find a named family in the
-                  additional font directories of the caller, which it searches before any installed font,
-                  scanning them recursively with the core font scanner under its default bounds (a bounded,
-                  deterministic scan that reads only the font headers).
+                  The TextMeasurer unit shall select the bold face for a weight of 600 or more or the word bold and the
+                  italic face for italic or oblique, and shall find a named family in the additional font directories of
+                  the caller, which it searches before any installed font, scanning them recursively with the directory
+                  scanner of DemaConsulting.Fonts under its default bounds (a bounded, deterministic scan that reads
+                  only the font headers).
                 justification: |
                   Weight and style are part of the font of every title and label, and callers who need a
                   corporate font must be able to supply it explicitly.
@@ -62,11 +63,11 @@ sections:
 
               - id: CanvasNetVegaLite-Guides-TextMeasurer-MissingGlyphs
                 title: >-
-                  The TextMeasurer unit shall measure text with the core text renderer so that a character
-                  that the resolved font lacks is measured with its bundled fallback glyph, and shall list
-                  the characters of a text item as it is drawn (each line trimmed and truncated at its
-                  limit) - distinct, in ascending order - that neither the resolved font nor the bundled
-                  fallback fonts cover, none for an item without lines.
+                  The TextMeasurer unit shall measure text with the core text renderer so that a character that the
+                  resolved font lacks is measured with its fallback glyph from the standard chain, and shall list the
+                  characters of a text item as it is drawn (each line trimmed and truncated at its limit) - distinct, in
+                  ascending order - that neither the resolved font nor the fallback fonts of the chain cover, none for
+                  an item without lines.
                 justification: |
                   The width of a label decides the layout, so it must agree with what is drawn, and the
                   renderer can only warn about characters that it can name.

@@ -12,8 +12,8 @@ reads (the class box, state, and entity box inputs of `LayoutNode` are verified 
 The unit is verified by laying out small flowcharts with `ClusterLayout.Render` and asserting the structure and
 geometry of the drawn graph. The test helper `RenderingTestContext` parses the text, maps it to layout data with the
 `Flowchart` subsystem, builds the `ShapeContext` of the text (its configuration, style sheet, and the real
-`LabelBuilder` with the bundled fonts), and runs the layout with a `MermaidLayoutWorkMeter` of a given budget; the drawn
-graph is read with `SceneQuery` (nodes, subgraph rectangles, edges, edge labels, and terminal labels in absolute
+`LabelBuilder` with the standard fonts), and runs the layout with a `MermaidLayoutWorkMeter` of a given budget; the
+drawn graph is read with `SceneQuery` (nodes, subgraph rectangles, edges, edge labels, and terminal labels in absolute
 coordinates, by their Mermaid ids and roles). The class diagram behavior is verified with layout data built in the
 test (rectangular class nodes and solid class relations with cardinalities as terminal labels, under a chosen diagram
 type), laid out with the `ShapeContext` of a class diagram text (`RenderingTestContext.CreateClass`) through
@@ -37,7 +37,7 @@ Unit tests reside in `ClusterLayoutTests.cs` within the `DemaConsulting.CanvasNe
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required
-- **Fonts**: The bundled Liberation fonts for the label measurement
+- **Fonts**: The Liberation fonts for the label measurement
 - **Isolation**: Each test lays out its own text with its own meter; no files are read
 
 #### Acceptance Criteria

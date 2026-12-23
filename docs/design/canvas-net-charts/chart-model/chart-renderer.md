@@ -90,8 +90,8 @@ explicit `ChartSeries.Color`/`PointColors` entry, else `Chart.ColorPalette`, els
 `ChartRenderOptions.ColorPalette`, else `ChartColorPalette.Default` — each resolved by index with
 modulo wraparound, so a chart with more series/points than palette entries still renders every
 one with a distinct (repeating) color rather than throwing or leaving a gap. Text is measured and
-drawn via `ChartRenderOptions.Font`, falling back to the bundled Liberation Sans Regular font
-(the same fallback font the core `CanvasNet` `Rendering` subsystem already bundles) when omitted.
+drawn via `ChartRenderOptions.Font`, falling back to the Liberation Sans Regular font
+of the standard `DemaConsulting.Fonts` chain (`FontChain.LoadDefault`) when omitted.
 
 `ChartColorPalette.Default` is a fixed 10-entry array of `Rgba32` values (a standard qualitative
 categorical palette), documented inline with its exact RGB values and the fallback-by-index

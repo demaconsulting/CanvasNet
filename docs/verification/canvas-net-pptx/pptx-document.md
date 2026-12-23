@@ -966,7 +966,7 @@ descender - a shape a symmetric square glyph cannot substitute for, since flippi
 shape about its own center is visually/structurally identical either way) is painted above the
 baseline and not below it, catching a regression where a positive (rather than negated) Y scale on
 the glyph-outline transform would vertically invert every glyph, and proves `ResolveTextFont`
-resolves a non-null `TrueTypeFont` for an arbitrary family-name hint (falling back to the bundled
+resolves a non-null `TrueTypeFont` for an arbitrary family-name hint (falling back to Liberation Sans
 font); the two system-integration tests additionally prove `PaintTextLayout` paints at least one
 non-background pixel end-to-end, from a full in-memory package opened via `PptxDocument.Open`
 through `ResolveTextLayout` to a test `Surface`.
@@ -988,9 +988,9 @@ outline so a resolved glyph index can be asserted exactly, not merely "non-zero 
 - `ResolveTextLayout_PlusMinusAlone_ResolvesFallbackGlyph`: a baseline/control case isolating
   single-character fallback behavior (a run containing only the fallback-triggering character,
   with no following character to interact with).
-- `ResolveTextLayout_CharacterOutsideBothFonts_ResolvesBundledNotoChainGlyph`: with the same synthetic
-  primary and fallback fonts, the proportional-to sign (covered by neither) resolves to the Noto Sans
-  Math font of the core `GlyphFallback` with a non-zero glyph index, while a private-use character
+- `ResolveTextLayout_CharacterOutsideBothFonts_ResolvesBundledNotoChainGlyph`: with the same synthetic primary and
+  fallback fonts, the proportional-to sign (covered by neither) resolves to the Noto Sans Math font of the standard
+  chain (DemaConsulting.Fonts, through `FontChain.Resolve`) with a non-zero glyph index, while a private-use character
   that no font covers keeps the primary font and glyph 0.
 - `ResolveTextLayout_VariationSelectorBetweenLetters_SameGlyphsAndPositionsAsPlainText`,
   `ResolveTextLayout_ZeroWidthJoinerBetweenLetters_DoesNotConsultFallbackAndAddsNoGlyph`, and

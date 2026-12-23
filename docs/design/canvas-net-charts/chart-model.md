@@ -31,16 +31,14 @@ parser and `CanvasNetPptx` integration need not duplicate any of that logic.
 
 ### Dependencies
 
-The `ChartModel` subsystem depends on the core `CanvasNet` system's `Canvas` subsystem (its
-`Rgba32` unit, for series/point/palette color, and, for `ChartRenderer` only, its `Surface` unit,
-the pixel buffer it paints onto and returns), and, for `ChartRenderer` only, the `Drawing`,
-`Geometry`, and `Fonts` subsystems (path filling/stroking, transforms/rectangles, and TrueType
-text layout/metrics, respectively) and the `Rendering` subsystem (the bundled Liberation Sans
-fallback font) — see *CanvasNetCharts System Design* (`../canvas-net-charts.md`)'s Dependencies
-section. Beyond this, `ChartDocument` uses only the .NET base class library
-(`System.Collections.ObjectModel`'s `ReadOnlyCollection<T>`, for defensive-copy immutable
-snapshots), available on every one of `CanvasNetCharts`'s target frameworks with no new runtime
-NuGet dependency.
+The `ChartModel` subsystem depends on the core `CanvasNet` system's `Canvas` subsystem (its `Rgba32` unit, for
+series/point/palette color, and, for `ChartRenderer` only, its `Surface` unit, the pixel buffer it paints onto and
+returns), and, for `ChartRenderer` only, the `Drawing`, `Geometry`, and `Fonts` subsystems (path filling/stroking,
+transforms/rectangles, and TrueType text layout/metrics, respectively, including the standard `DemaConsulting.Fonts`
+chain behind the Liberation Sans default font) and the `Rendering` subsystem (the text renderer) — see *CanvasNetCharts
+System Design* (`../canvas-net-charts.md`)'s Dependencies section. Beyond this, `ChartDocument` uses only the .NET base
+class library (`System.Collections.ObjectModel`'s `ReadOnlyCollection<T>`, for defensive-copy immutable snapshots),
+available on every one of `CanvasNetCharts`'s target frameworks with no new runtime NuGet dependency.
 
 ### Callers
 

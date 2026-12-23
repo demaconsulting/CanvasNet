@@ -45,5 +45,8 @@ package CanvasNet {
         // Runtime OTS shipped with the package
         part systemNumericsTensors : OtsDependencies::SystemNumericsTensors;
         part fileScope : OtsDependencies::FileScope;
+
+        // Shared Package consumed by the package: the fonts, the font selection and the glyph fallback
+        part fontsPackage : SharedPackages::Fonts;
     }
 }

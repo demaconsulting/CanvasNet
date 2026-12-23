@@ -131,13 +131,13 @@ sections:
           - id: CanvasNetMermaid-Rendering-Labels
             title: >-
               The Rendering subsystem shall lay out and measure the text of node, subgraph, and edge labels as
-              Mermaid does with the bundled fonts - plain and markdown strings, HTML labels with Mermaid's supported
+              Mermaid does with the standard fonts - plain and markdown strings, HTML labels with Mermaid's supported
               elements, and SVG labels, wrapped at the wrapping width - and shall report each HTML element it does
-              not support and each character that no bundled font can draw, and shall find for the diagrams that
-              report them the labels that hold a Font Awesome icon; shall draw an SVG label in the font weight it
-              inherits, as the bold name of a class box, with each of its runs advanced on the browser's grid and its
-              background measured in the size it inherits; and shall wrap and measure the texts of sequence diagrams as
-              Mermaid's text utilities do.
+              not support and each character that no font of the standard chain can draw, and shall find for the
+              diagrams that report them the labels that hold a Font Awesome icon; shall draw an SVG label in the font
+              weight it inherits, as the bold name of a class box, with each of its runs advanced on the browser's grid
+              and its background measured in the size it inherits; and shall wrap and measure the texts of sequence
+              diagrams as Mermaid's text utilities do.
             justification: |
               The measured label decides the size of every node and the spacing that edge labels add between ranks;
               a construct that is not drawn as Mermaid draws it must be reported rather than silently changed. The

@@ -35,7 +35,8 @@ made by the code of the painter (`ScenePainter.SegmentsPath`, `SymbolPath`, `Arc
   root group in the units of the scene, with the placement as its `transform` (omitted when it is the identity).
 - `SansFamilies`, `SerifFamilies`, and `MonospaceFamilies` - the font-family chains (Liberation first, its installed
   equivalents, the CSS generic family last); `Families(face)` chooses the chain from the face the measurer resolved the
-  text to, and puts the family of a face that is not a bundled one first.
+  text to, and puts the family of any face that is not Liberation (a directory or installed font, or a Noto face of the
+  standard chain) first.
 - Clip paths are keyed by their rectangle (`vl-clip-{n}`), gradients by their vector and stops (`vl-gradient-{n}`), both
   numbered in the order they were first needed; styles are interned per document.
 

@@ -208,7 +208,8 @@ documented in `Fixtures/README.md` beside them.
   `05/03/2024`, `15/03/2024`, and `25/03/2024` in the CSV file). The line, area, trail, text, and arc scenarios use
   inline specifications only (charts of 300 by 200 and of 200 by 200 pixels with made-up numbers) and add no fixture
   file; `unsupported.vl.json` names a `geoshape` mark, a mark that is reported permanently
-- **Fonts**: Rendering uses the Liberation fonts bundled with the core `DemaConsulting.CanvasNet` package; no
+- **Fonts**: Rendering uses the Liberation fonts of the `DemaConsulting.Fonts.Liberation` package (the standard chain of
+  `DemaConsulting.CanvasNet`); no
   installed font is required, and the font scenario proves that installed fonts are not consulted by default
 - **Time zone and culture**: Output does not depend on the machine's time zone or culture. The default time zone
   of the render options is UTC, the time scenarios build their zones from `TimeZoneInfo.CreateCustomTimeZone` (a fixed
@@ -1179,13 +1180,13 @@ capture them again after a deliberate change, set `CANVASNET_DETERMINISM_DIR` to
 
 **Test**: `CanvasNetVegaLite_SystemIntegration_Fonts_DefaultUsesBundledLiberation`
 
-Asserts that the default font options consult no system font and scan no extra directory; that opting in to system
-fonts or extra directories does not change a chart without text; that titles in sans-serif, serif, and monospace
-(and the Arial-like, Times-like, and Courier-like names that map to them) render the three bundled families,
-look different from each other, and render byte-identical bytes whether or not system fonts are allowed; that a
-named family that is not generic is ignored unless allowed, even when it exists in a directory that is not
-searched; that the same family is used once its directory is allowed, and then the text differs from the bundled
-one; and that a family list falls through unknown names to the next family.
+Asserts that the default font options consult no system font and scan no extra directory; that opting in to system fonts
+or extra directories does not change a chart without text; that titles in sans-serif, serif, and monospace (and the
+Arial-like, Times-like, and Courier-like names that map to them) render the three Liberation families, look different
+from each other, and render byte-identical bytes whether or not system fonts are allowed; that `Noto Sans` is the real
+Noto Sans of the standard chain (it differs from the sans-serif text, with or without system fonts); that a directory
+that holds the same font file gives the same text and is deterministic; and that a family list falls through unknown
+names to the next family.
 
 ### Time Zone: UTC Is The Default
 

@@ -39,16 +39,16 @@ sections:
 
               - id: CanvasNetScad-ScadGeometry-ScadTextGeometry-FontResolution
                 title: >-
-                  The ScadTextGeometry unit shall use the bundled Liberation Sans Regular font when no font is
-                  named, whatever fonts the host has, and shall resolve a font argument of the form Family or
-                  Family:style=Bold Italic (case-insensitive style words) through the core font resolver, by
-                  searching the additional directories (searched recursively, in the order given and in a
-                  deterministic order within a directory, skipping missing directories and font files that do
-                  not parse), then the installed fonts when enabled, then the bundled Liberation families and
-                  the generic names sans-serif, sans, serif, monospace, and mono, accepting only an exact family
-                  match (case aside, the closest bold and italic style, the first face winning a tie), and shall
-                  fall back to the bundled sans font with one located warning when the
-                  family is missing or its face cannot be loaded.
+                  The ScadTextGeometry unit shall use the Liberation Sans Regular font of DemaConsulting.Fonts when no
+                  font is named, whatever fonts the host has, and shall resolve a font argument of the form Family or
+                  Family:style=Bold Italic (case-insensitive style words) through the font resolver of
+                  DemaConsulting.Fonts, by searching the additional directories (searched recursively, in the order
+                  given and in a deterministic order within a directory, skipping missing directories and font files
+                  that do not parse), then the installed fonts when enabled, then the families of the standard chain and
+                  the generic names sans-serif, sans, serif, monospace, and mono, accepting only an exact family match
+                  (case aside, the closest bold and italic style, the first face winning a tie), and shall fall back to
+                  the default sans font with one located warning when the family is missing or its face cannot be
+                  loaded.
                 justification: |
                   A model that names no font must render identically on every machine; an explicit font must
                   be found where the author put it, and a missing font must be said out loud rather than
@@ -112,21 +112,20 @@ sections:
 
               - id: CanvasNetScad-ScadGeometry-ScadTextGeometry-Glyphs
                 title: >-
-                  The ScadTextGeometry unit shall take a character that the font does not map from the
-                  bundled fallback fonts of the core GlyphFallback (scaled by the em size of the font that
-                  supplies the glyph, so that the size rule is unchanged, and kerned only against a neighbor
-                  from the same font) without a report, shall draw a character that no bundled font covers with
-                  the font's .notdef glyph, or skip it and draw no region when .notdef has no outline, in
-                  both cases with exactly one located warning per text instance that lists the code points,
-                  shall skip control characters silently, shall skip an invisible zero-width character (a
-                  variation selector, a zero-width joiner, a bidirectional mark: GlyphFallback.IsIgnorable)
-                  without a glyph, an advance, or a report and without breaking the kerning of its
-                  neighbors, and shall let a glyph without an outline
-                  (a space) advance the pen without drawing.
+                  The ScadTextGeometry unit shall take a character that the font does not map from the fallback fonts of
+                  the standard chain of DemaConsulting.Fonts (scaled by the em size of the font that supplies the glyph,
+                  so that the size rule is unchanged, and kerned only against a neighbor from the same font) without a
+                  report, shall draw a character that no font of the chain covers with the font's .notdef glyph, or skip
+                  it and draw no region when .notdef has no outline, in both cases with exactly one located warning per
+                  text instance that lists the code points, shall skip control characters silently, shall skip an
+                  invisible zero-width character (a variation selector, a zero-width joiner, a bidirectional mark:
+                  DemaConsulting.Fonts GlyphFallback.IsIgnorable) without a glyph, an advance, or a report and without
+                  breaking the kerning of its neighbors, and shall let a glyph without an outline (a space) advance the
+                  pen without drawing.
                 justification: |
                   A missing character must neither crash the model nor vanish or turn into a box
                   unexplained; the rule must be the same for every font, and mathematical signs that the
-                  bundled Noto fonts cover should be drawn.
+                  fonts of the standard chain cover should be drawn.
                 tests:
                   - ScadTextGeometry_Build_MissingGlyph_DrawsNotdefWithOneWarningAndSkipsControls
                   - ScadTextGeometry_Build_MissingGlyph_WarnsOnceAndDrawsNothingWhenNotdefIsEmpty
