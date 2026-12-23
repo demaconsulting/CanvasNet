@@ -1959,6 +1959,15 @@ overrides:
       - docs/verification/canvas-net-math-ml/tex/*.md
       - docs/reqstream/canvas-net-math-ml/tex.yaml
       - docs/reqstream/canvas-net-math-ml/tex/*.yaml
+      - src/DemaConsulting.CanvasNet.Viewer/Help/Cards/mathml/tex.md
+      - src/DemaConsulting.CanvasNet.Viewer/Help/Cards/mathml/tex/*.md
+      - src/DemaConsulting.CanvasNet.Tool/Commands/Help/mathml/tex.md
+      - docs/user_guide/canvas-net-math-ml.md
+      - fuzz/DemaConsulting.CanvasNet.Fuzz/Seeds/SeedGenerator.cs
+      - test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderTexTests.cs
+      - test/DemaConsulting.CanvasNet.Viewer.Tests/Help/CanvasNetHelpTests.MathMl.cs
+      - test/DemaConsulting.CanvasNet.Tool.Tests/Commands/RenderCommandTexTests.cs
+      - test/DemaConsulting.CanvasNet.MathMl.Tests/Fuzz/FuzzCorpusReplayTests.cs
     ignoreRegExpList:
       - "/\\\\[A-Za-z]+/g"
   # The SbomMark decoration files: the names of the copyright holders of the bundled and ported third-party content,

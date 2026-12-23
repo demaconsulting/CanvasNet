@@ -341,8 +341,11 @@ sections:
           scale, the size, the background, strict mode, the limits, and the display mode) and that the theme and the
           feature positions do not, the diagnostics and errors with their codes, what is not drawn, and the known
           differences from browsers; source examples for every authoring task that render under strict mode without a
-          diagnostic; shall quote the limits of the MathML library from the code; shall be linked from the style and
-          composition hubs; and shall list .mml among the file types an image element of an SVG file may link.
+          diagnostic; shall give a mathml/tex card for an equation written in TeX math (a .tex file) with its display
+          rules, its examples that render under strict mode without a diagnostic, its diagnostics, and every command
+          and environment that the library supports, each of which it really supports; shall quote the limits of the
+          MathML library from the code; shall be linked from the style and composition hubs; and shall list .mml among
+          the file types an image element of an SVG file may link.
         justification: |
           Engineers and agents write equations by hand; they must learn from the library itself which MathML is drawn,
           how to make an equation look right, and how to place it in a figure, and get a working equation for every
@@ -361,18 +364,22 @@ sections:
           - CanvasNetHelp_MathMlComposition_FigureBlocks_RenderStrictWithTheEquation
           - CanvasNetHelp_MathMlDiagnostics_CitedCodes_AreReportedByTheirTriggers
           - CanvasNetHelp_MathMlPitfalls_StretchyFalseParentheses_AreNarrower
+          - CanvasNetHelp_MathMlTexCard_Examples_RenderStrictWithoutDiagnostics
+          - CanvasNetHelp_MathMlTexCard_ListedCommands_AreSupported
 
       - id: CanvasNetViewer-Help-CanvasNetHelp-MathMlGuideParity
         title: >-
           The CanvasNetHelp class shall give in the mathml elements and attributes cards, row for row and in order, the
           same supported element and attribute rows, and in the mathml unsupported and diagnostics cards the same
           unsupported-feature, warning, and error codes as the MathML user guide, worded the same, code spans
-          included.
+          included, and in the mathml/tex card, item for item and in order, the same supported TeX command items as the
+          MathML user guide.
         justification: |
           People read the guide and agents read the help; both must describe the same version, and a row added to
           one and not the other would tell one of them something untrue.
         tests:
           - CanvasNetHelp_MathMlCards_ElementAttributeAndCodeItems_MatchUserGuide
+          - CanvasNetHelp_MathMlTexCard_CommandItems_MatchUserGuide
 
       - id: CanvasNetViewer-Help-CanvasNetHelp-MathMlEquations
         title: >-

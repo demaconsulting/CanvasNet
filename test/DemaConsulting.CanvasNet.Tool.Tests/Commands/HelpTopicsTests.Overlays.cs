@@ -139,7 +139,7 @@ public partial class HelpTopicsTests
         var pandocTerms = HelpCardText.Items("pandoc").Select(i => i.Term).ToList();
 
         // Assert: every MathML overlay adds its command-line section
-        foreach (var id in new[] { "mathml", "mathml/options", "mathml/composition", "mathml/diagnostics" })
+        foreach (var id in new[] { "mathml", "mathml/options", "mathml/composition", "mathml/diagnostics", "mathml/tex" })
         {
             Assert.Contains("Command line", HelpCardText.Headings(HelpView.Get(id).CommandBody));
         }

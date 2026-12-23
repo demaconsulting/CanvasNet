@@ -137,12 +137,14 @@ the overlay's `## Command line` section maps it to the tool:
   `threshold-failed`, and `pandoc-filter-error`), and the meaning of `usage-error` on the command line;
 - `files`: the `--file-access` and `--allow-root` options and the Pandoc filter's variables;
 - `limits`: the flags that set or reach the limits and the `formats` listing;
-- the MathML cards `mathml`, `mathml/options`, `mathml/composition`, and `mathml/diagnostics`: the `render` and
-  `info` commands of an equation, the `display=` fragment, the refused `--theme` and `--positions`, how a warning
-  and an error print, and the Pandoc filter's natural display width of an equation in em (`width="8.625em"` for the
-  quadratic formula of the `mathml/fractions` card, a width a test measures) and its place on the baseline in a
-  sentence, with `json/results` (the `equation` object of `info`), `json/diagnostics` (the `mathml` source), and the
-  `pandoc` card (the `mathml` class and `.mml`).
+- the MathML cards `mathml`, `mathml/options`, `mathml/composition`, `mathml/diagnostics`, and `mathml/tex` (the
+  `render` and `info` commands of a `.tex` equation, the display its delimiters and fragment choose, and how a syntax
+  error and an unsupported command print), and the first four: the `render` and `info` commands of an equation, the
+  `display=` fragment, the refused `--theme` and `--positions`, how a warning and an error print, and the Pandoc
+  filter's natural display width of an equation in em (`width="8.625em"` for the quadratic formula of the
+  `mathml/fractions` card, a width a test measures) and its place on the baseline in a sentence, with `json/results`
+  (the `equation` object of `info`), `json/diagnostics` (the `mathml` source), and the `pandoc` card (the `mathml` class
+  and `.mml`).
 
 The CLI user therefore reads one card per topic, the library text first and the command line after it (HelpCards appends
 the body of an overlay to the card it extends). The parity of

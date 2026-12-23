@@ -382,7 +382,8 @@ public partial class CanvasNetHelpTests
             Assert.False(example.Content.EndsWith('\n'));
             Assert.True(example.Kind is HelpExample.SourceKind or HelpExample.SnippetKind, $"'{card.Id}' has the example kind '{example.Kind}'.");
             Assert.NotNull(example.FileName);
-            if (extensions.TryGetValue(HelpCardText.RootOf(card), out var extension))
+            // An equation is written in MathML (.mml) or in TeX math (.tex)
+            if (extensions.TryGetValue(HelpCardText.RootOf(card), out var extension) && !(extension == ".mml" && example.FileName.EndsWith(".tex", StringComparison.Ordinal)))
             {
                 Assert.EndsWith(extension, example.FileName);
             }
@@ -415,7 +416,15 @@ public partial class CanvasNetHelpTests
         File.WriteAllText(input, example.Content);
         var size = HelpCardText.RootOf(card) == "scad" ? 64 : (int?)null;
 
-        // Act: render in strict mode
+        // Act: render in strict mode (a TeX equation is read by the loader, which the link-based facade does not offer)
+        if (input.EndsWith(".tex", StringComparison.Ordinal))
+        {
+            using var loaded = SourceLoader.Load(input, new SourceOptions { Strict = true });
+            Assert.Empty(loaded.Diagnostics);
+            Assert.True(loaded.Surface.Width > 0 && loaded.Surface.Height > 0);
+            return;
+        }
+
         using var image = CanvasNetViewer.Render(input, new ViewerRenderOptions { ThrowOnUnsupportedFeature = true, Width = size, Height = size });
 
         // Assert: it drew a picture without a diagnostic

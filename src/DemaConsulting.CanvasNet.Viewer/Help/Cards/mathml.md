@@ -1,6 +1,6 @@
 ---
 title: MathML equations (.mml)
-summary: MathML Core equations (.mml) drawn as one picture.
+summary: MathML Core and TeX math equations as one picture.
 tags:
   - mathml
   - authoring
@@ -9,6 +9,7 @@ aliases:
   - equation
 children:
   - basics
+  - tex
   - fractions
   - scripts
   - large-operators

@@ -68,13 +68,16 @@ The entries of `ImageSources` are the viewer's own adapters over the loader that
 (`SourceLoader`), so a linked file and a file given to `Render` are drawn by the same code; they have the names,
 extensions, and order listed above, and they are not the stand-alone `PdfImageSource`, `SvgImageSource`, ... classes of
 the format packages (which stay public for use without the viewer). The file types a link can point to are the
-extensions in `CanvasNetViewer.Extensions`: `.png`, `.jpg`, `.jpeg`, `.bmp`,
-`.tif`, `.tiff`, `.gif`, `.jp2`, `.j2k`, `.j2c` (rasters), `.svg`, `.scad` (an OpenSCAD model), `.vl.json` and `.vl`
-(a Vega-Lite chart), `.mmd` and `.mermaid` (a Mermaid diagram), `.puml`, `.plantuml`, and `.pu` (a PlantUML
-diagram), `.mml` (a MathML equation), and `.pdf`, `.pptx`, and `.vsdx` (a page of the
-document: page 1, or the page the fragment of the
-link names, see *Choosing a page, slide, or view with a fragment* below). The type is decided by the
-file name; a chart in a plain `.json` file is not linked.
+extensions in `CanvasNetViewer.Extensions`: `.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`, `.gif`, `.jp2`, `.j2k`,
+`.j2c` (rasters), `.svg`, `.scad` (an OpenSCAD model), `.vl.json` and `.vl` (a Vega-Lite chart), `.mmd` and `.mermaid`
+(a Mermaid diagram), `.puml`, `.plantuml`, and `.pu` (a PlantUML diagram), `.mml` (a MathML equation), and `.pdf`,
+`.pptx`, and `.vsdx` (a page of the document: page 1, or the page the fragment of the link names, see *Choosing a page,
+slide, or view with a fragment* below). The type is decided by the file name; a chart in a plain `.json` file is not
+linked. `SourceLoader` (and so the tool) also reads a file named `.tex` as an equation written in TeX math: the kind is
+`SourceKind.MathMl`, the text is read by `MathMlDocument.ParseTex` (one pair of `$...$`, `$$...$$`, `\(...\)`, or
+`\[...\]` around it is allowed and sets the display mode, and no delimiters mean a block equation), and the same
+options, notes, and errors apply, with the position of an error in the TeX file. A `.tex` file is an input only: no link
+names it, so an `<image href="eq.tex">` is not drawn (see the MathML user guide).
 
 #### Embedding files in an SVG document
 
@@ -197,8 +200,9 @@ of RFC 8118 (`report.pdf#page=3`). A document link draws **page 1 unless the fra
 - a PlantUML diagram (`flow.puml`) takes no parameter: `flow.puml#theme=dark` is drawn in the default look with the
   warning `image-fragment-unknown-parameter`;
 - `eq.mml#display=inline` lays a MathML equation out in inline style (smaller fractions, limits beside a sum) and
-  `display=block` in display style, whatever the `display` attribute of its `math` element says (`block` or `inline`,
-  in any letter case; another value is `image-fragment-invalid`);
+  `display=block` in display style, whatever the `display` attribute of its `math` element says (`block` or `inline`, in
+  any letter case; another value is `image-fragment-invalid`); the same fragment on an input path `eq.tex` replaces the
+  display mode of a TeX math file;
 - a raster and an SVG file take no parameter.
 
 The `def.` and `param.` prefixes keep the names a link author chooses from colliding with `view=` and `page=`; the
@@ -765,21 +769,20 @@ with an initializer, `new WriteOptions { Format = OutputFormat.Jpeg, Quality = 8
 pictures). You never need to render a PNG and re-encode it with a codec to get a JPEG of a given quality.
 
 **Writing SVG.** An output named `*.svg` (or `Format = OutputFormat.Svg`) is the SVG text of the source instead of its
-pixels: `ImageRenderer.Execute` writes it for a MathML equation (drawn through the internal typed SVG model at the size
-of its raster picture, transparent unless `SourceOptions.Background` is set), for a Mermaid diagram (its paths, text,
-shadow filters, and the pictures of its nodes embedded as PNG, at the size of its raster picture, transparent unless
-`SourceOptions.Background` is set; feature positions are refused with `usage-error`), for a PlantUML diagram (its paths
-and text, at the size of its raster picture, over its own background unless `SourceOptions.Background` replaces it), for
-a Vega-Lite chart (its marks, text, clip paths, gradients, and the pictures of its image marks embedded as PNG, at the
-size of its raster picture, over the background of the chart unless `SourceOptions.Background` replaces it; feature
-positions are refused with `usage-error`), and for an SVG drawing (read and written back through the model; each element
-the model does not represent (`foreignObject`, scripts, metadata, animation, an unknown or foreign element) that is
-dropped is an `unsupported` note, and an error under `SourceOptions.Strict`). Every other kind fails with
+pixels: `ImageRenderer.Execute` writes it for a MathML or TeX math equation (drawn through the typed SVG model at the
+size of its raster picture, transparent unless `SourceOptions.Background` is set), for a Mermaid diagram (its paths,
+text, shadow filters, and the pictures of its nodes embedded as PNG, at the size of its raster picture, transparent
+unless `SourceOptions.Background` is set; feature positions are refused with `usage-error`), for a PlantUML diagram (its
+paths and text, at the size of its raster picture, over its own background unless `SourceOptions.Background` replaces
+it), for a Vega-Lite chart (its marks, text, clip paths, gradients, and the pictures of its image marks embedded as PNG,
+at the size of its raster picture, over the background of the chart unless `SourceOptions.Background` replaces it;
+feature positions are refused with `usage-error`), and for an SVG drawing (read and written back through the model; each
+element the model does not represent (`foreignObject`, scripts, metadata, animation, an unknown or foreign element) that
+is dropped is an `unsupported` note, and an error under `SourceOptions.Strict`). Every other kind fails with
 `unsupported-format` before anything is loaded, `Operations` are refused with `usage-error` (they work on pixels),
 `WriteResult.Format` is `OutputFormat.Svg`, and the pixel writers (`ImageWriter.Write` and `ImageComparer`) refuse an
-`.svg` output or the format `Svg` with `usage-error`. `MontageBuilder` writes an SVG contact sheet instead (see
-*Contact sheets as SVG*). `OutputFormat.Svg` is also the
-`--format svg` name of the tool.
+`.svg` output or the format `Svg` with `usage-error`. `MontageBuilder` writes an SVG contact sheet instead (see *Contact
+sheets as SVG*). `OutputFormat.Svg` is also the `--format svg` name of the tool.
 
 The command verbs are these operations: `crop` is `CropOperation(GeometrySpec)`, `resize` is `ResizeOperation(width,
 height)`, `fit` is `FitOperation(width, height)` (add `allowUpscale: true` to enlarge), `rotate` is

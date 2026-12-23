@@ -30,6 +30,7 @@ needs-review:
   - "docs/sysml2/**/*.sysml"     # SysML2 architecture model
   - "docs/user_guide/examples/*.mmd"   # User guide gallery diagram sources (Mermaid)
   - "docs/user_guide/examples/*.puml"  # User guide gallery diagram sources (PlantUML)
+  - "docs/user_guide/examples/tex-*.tex"  # User guide gallery equations (TeX math)
   - "docs/user_guide/examples/embedding/*"  # Example sources of the chapter "Embedding Pictures in Markdown"
   - "src/Directory.Build.props"   # Shared build, SBOM, and reviewed license-conclusion settings of every package
   - "src/**/sbom-decoration*.yaml"  # SBOM decorations (third-party content that a package bundles or ports)
@@ -6408,6 +6409,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlHardeningTests.cs"  # hardening tests (limits, fuzzer)
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlGalleryTests.cs"  # documentation gallery tests
       - "docs/user_guide/examples/mathml-*.mml"                       # user guide gallery equations
+      - "docs/user_guide/examples/tex-*.tex"                          # user guide gallery equations (TeX math)
       - "docs/images/mathml/*.mml"                                    # README gallery equations
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlTestHelpers.cs"  # shared test helpers
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/**"  # original fixtures and reference goldens

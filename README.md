@@ -13,9 +13,9 @@
 [![NuGet][badge-nuget]][link-nuget]
 
 CanvasNet draws SVG, PDF, PowerPoint, Visio, OpenSCAD 3D models, Vega-Lite charts, Mermaid and PlantUML diagrams, and
-MathML equations to pixels in pure .NET, with no browser, Java, TeX, native libraries, or network. It is a family of
-libraries and the `canvasnet` command-line tool, built for people, scripts, and AI agents; the banner above is itself
-one SVG file that CanvasNet drew from the files it shows.
+MathML and TeX math equations to pixels or SVG in pure .NET, with no browser, Java, TeX installation, native libraries,
+or network. It is a family of libraries and the `canvasnet` command-line tool, built for people, scripts, and AI agents;
+the banner above is itself one SVG file that CanvasNet drew from the files it shows.
 
 The diagram shows the packages: a core canvas, a package for each format, a Viewer that opens any of them, and the
 `canvasnet` tool that bundles them all.
@@ -31,7 +31,8 @@ CanvasNet provides:
 - 📄 **Documents and Drawings**: SVG, PDF pages, PowerPoint slides with charts, and Visio pages
 - 🧊 **OpenSCAD and 3D**: `.scad` models with a clean-room interpreter, CSG engine, and 3D renderer
 - 📊 **Charts and Diagrams**: Vega-Lite charts, and Mermaid and PlantUML diagrams, with no browser or Java
-- 🧮 **MathML Equations**: MathML Core laid out as a browser does, with the Noto Sans Math font
+- 🧮 **MathML and TeX Equations**: MathML Core laid out as a browser does, and TeX math (`.tex`, or `ParseTex`), with
+  the Noto Sans Math font, as pixels or as SVG
 - 🧩 **Composition**: Any format can be a picture in an SVG, a Mermaid node, or a Vega-Lite chart
 - 🔭 **Viewer**: One library call renders any supported file, page, slide, or view
 - 🖥️ **Command-Line Tool**: `canvasnet` renders, converts, compares, montages, inspects, and flattens
@@ -64,6 +65,7 @@ canvasnet render flow.mmd --theme dark --scale 2 -o flow.png   # a Mermaid diagr
 canvasnet render part.scad --view iso -o part.png              # an OpenSCAD model
 canvasnet render report.pdf --page 2 --dpi 150 -o page2.png    # a document page
 canvasnet render quadratic.mml --scale 3 -o quadratic.png      # a MathML equation
+canvasnet render euler.tex --scale 3 -o euler.png              # a TeX math equation
 canvasnet compare ref.png redraw.svg --resize-to a --json      # how close is a redraw?
 canvasnet help topics                                          # everything else, with examples
 ```
