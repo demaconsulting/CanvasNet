@@ -162,6 +162,31 @@ public static class CanvasNetViewer
     }
 
     /// <summary>
+    ///     Creates a resolver in resolver mode whose built-in sources hand the SVG of the links of a kind that can be written
+    ///     as SVG to a sink when it is armed, for the flatten of a drawing in memory.
+    /// </summary>
+    /// <param name="resources">The resolver that supplies the linked files.</param>
+    /// <param name="referrer">The logical location of the drawing.</param>
+    /// <param name="options">The limits and switches.</param>
+    /// <param name="sink">The sink.</param>
+    /// <param name="limits">The resource limits of a chart or a diagram the sources draw, or <see langword="null"/> for the library defaults.</param>
+    /// <returns>A new resolver; it serves one flatten and is not thread-safe.</returns>
+    internal static FolderImageResolver CreateImageResolver(
+        IResourceResolver resources,
+        ContentLocation referrer,
+        FolderImageResolverOptions options,
+        VectorSink sink,
+        SourceLoader.SourceLimits? limits = null)
+    {
+        ArgumentNullException.ThrowIfNull(resources);
+        return new FolderImageResolver(
+            resources,
+            referrer,
+            BuiltInSources.Cast<LoaderImageSource>().Select(source => (limits is null ? source : source.WithLimits(limits)).WithVectorSink(sink)),
+            options);
+    }
+
+    /// <summary>
     ///     Creates a resolver that embeds every built-in format and your own sources from a folder.
     /// </summary>
     /// <remarks>
@@ -403,11 +428,22 @@ public static class CanvasNetViewer
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         <b>Vector or pixels.</b> A Mermaid diagram, a PlantUML diagram, a Vega-Lite chart and a MathML equation come
-    ///         back as <see cref="ViewerPictureKind.Vector"/> (deterministic SVG text, its text kept as text); a PDF page, a
-    ///         slide, a Visio page, an OpenSCAD model, a raster file, and in this version an SVG drawing, come back as
+    ///         <b>Vector or pixels.</b> A Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, a MathML equation and an SVG
+    ///         drawing come back as <see cref="ViewerPictureKind.Vector"/> (deterministic SVG text, its text kept as text); a
+    ///         PDF page, a slide, a Visio page, an OpenSCAD model and a raster file come back as
     ///         <see cref="ViewerPictureKind.Pixels"/>. The kind is decided by the extension of <paramref name="location"/>
     ///         alone, so a host can rely on it.
+    ///     </para>
+    ///     <para>
+    ///         <b>An SVG drawing is flattened in memory.</b> Every <c>&lt;image href&gt;</c> of the drawing is read through
+    ///         <see cref="ViewerRenderOptions.Resources"/> relative to the location of the file that holds it (a nested SVG
+    ///         file relative to itself, at most four levels deep). A linked Mermaid, PlantUML, Vega-Lite, MathML or SVG file
+    ///         is spliced in as vector graphics; a PDF page, a slide, a Visio page, an OpenSCAD model and a raster file are
+    ///         embedded as a PNG picture at the size of the placement times <see cref="ViewerRenderOptions.RasterScale"/>, so
+    ///         the result needs no other file. A link the resolver refuses or does not have is left as written and is a
+    ///         note in <see cref="ViewerPicture.Diagnostics"/>, with the wording of the file route. The text keeps the
+    ///         natural size of the drawing: <see cref="ViewerRenderOptions.Scale"/>, the size and the background of the
+    ///         options apply to the pixels of a render, not to the SVG text of a drawing.
     ///     </para>
     ///     <para>
     ///         <b>Inputs.</b> The extension of <paramref name="location"/> chooses the source (no sniffing), its path names the
@@ -459,7 +495,8 @@ public static class CanvasNetViewer
     /// </summary>
     /// <remarks>
     ///     The same rules as <see cref="RenderPicture(Stream, ContentLocation, ViewerRenderOptions?)"/>, for the vector sources
-    ///     only: a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart and a MathML equation. A source that is pixels is
+    ///     only: a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, a MathML equation and an SVG drawing (flattened in
+    ///     memory). A source that is pixels is
     ///     <c>unsupported-format</c>, so a caller that wants either asks for the picture.
     /// </remarks>
     /// <param name="content">The bytes of the file, read to the end (at most 16 MiB); not closed.</param>
@@ -553,7 +590,7 @@ public static class CanvasNetViewer
         {
             throw new ViewerException(
                 ErrorCodes.UnsupportedFormat,
-                $"'{name}' cannot be written as SVG: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml) and a Vega-Lite chart (.vl.json or .vl) can be.",
+                $"'{name}' cannot be written as SVG: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml), a Vega-Lite chart (.vl.json or .vl) and an SVG drawing (.svg) can be.",
                 "Ask for the picture (CanvasNetViewer.RenderPicture) to get pixels for any other source.");
         }
 
@@ -611,6 +648,26 @@ public static class CanvasNetViewer
     {
         settings.CancellationToken.ThrowIfCancellationRequested();
         var bytes = ReadContent(content, name);
+
+        // A drawing is composed in memory: the pictures it links are drawn through the resolver and spliced into it
+        if (kind == SourceKind.Svg)
+        {
+            try
+            {
+                var composition = SourceLoader.RenderCompositionFromMemory(bytes, name, location, settings, mapped.Fragment);
+                ImageSourceDiagnostic[] notes =
+                [
+                    .. mapped.Notes.Select(LoaderImageSource.ToDiagnostic),
+                    .. composition.Notes.Select(LoaderImageSource.ToDiagnostic),
+                ];
+                return new ViewerPicture(composition.Format, composition.Width, composition.Height, composition.Svg, notes, composition.Echo);
+            }
+            catch (ImageSourceBudgetException ex)
+            {
+                throw BudgetExceeded(ex);
+            }
+        }
+
         var resolver = CreateResolver(null, settings, location);
         SourceLoader.VectorPictureOutput output;
         try
@@ -646,9 +703,7 @@ public static class CanvasNetViewer
     private static SourceKind? FindVectorKind(string name, ViewerRenderOptions settings)
     {
         var sources = new ImageSourceSet([.. BuiltInSources, .. settings.ExtraSources ?? []]);
-
-        // SVG itself is a drawing that may link other files: until it is flattened from memory it is drawn as pixels
-        return sources.FindByExtension(name) is LoaderImageSource { SingleKind: { } kind } && SourceLoader.CanWriteSvg(kind) && kind != SourceKind.Svg
+        return sources.FindByExtension(name) is LoaderImageSource { SingleKind: { } kind } && SourceLoader.CanWriteSvg(kind)
             ? kind
             : null;
     }

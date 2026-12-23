@@ -47,7 +47,7 @@ internal static class PictureFixtures
         yield return ("docs/figures/seq.puml", Bytes(PlantUml), true);
         yield return ("docs/figures/eq.mml", Bytes(MathMl), true);
         yield return ("docs/figures/chart.vl.json", Bytes(FixtureFactory.TwoBarChart), true);
-        yield return ("docs/figures/drawing.svg", Bytes(Svg), false);
+        yield return ("docs/figures/drawing.svg", Bytes(Svg), true);
         yield return ("docs/figures/report.pdf", FixtureFactory.CreatePdf(), false);
         yield return ("docs/figures/deck.pptx", FixtureFactory.CreatePptx(), false);
         yield return ("docs/figures/plan.vsdx", FixtureFactory.CreateVsdx(), false);

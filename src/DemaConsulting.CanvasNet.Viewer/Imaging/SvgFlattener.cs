@@ -396,16 +396,17 @@ public static partial class SvgFlattener
     /// <param name="info">The facts about the drawing, probed under the policy of the request.</param>
     /// <param name="request">The request; the output path is only used to rebase the relative links that are left.</param>
     /// <param name="nested">The chain of files this drawing is linked through, or <see langword="null"/> for the drawing the caller named.</param>
+    /// <param name="memory">Where the drawing and its links come from when it is flattened in memory, or <see langword="null"/> for a file.</param>
     /// <returns>The result and the model of the copy; <see cref="RunOutput.Written"/> is <see langword="false"/> when nothing was replaced.</returns>
     /// <exception cref="ViewerException">See <see cref="Execute"/>.</exception>
-    private static RunOutput Run(SourceInfo info, FlattenRequest request, NestedContext? nested)
+    private static RunOutput Run(SourceInfo info, FlattenRequest request, NestedContext? nested, MemoryRun? memory = null)
     {
         // Read the drawing into the typed model, draw it once to learn which links are shown and draw each picture to
         // replace, and apply the --strict policy of render to what the resolver reported (a self-contained copy embeds a
         // WebP file itself, so the resolver's note that it cannot draw one does not apply)
-        var context = nested ?? new NestedContext(0, [Path.GetFullPath(info.Path)], new int[1]);
-        var drawing = ReadDrawing(info.Path);
-        var fileName = Path.GetFileName(info.Path);
+        var context = nested ?? new NestedContext(0, [memory is null ? Path.GetFullPath(info.Path) : memory.Location.Path], new int[1]);
+        var drawing = memory is null ? ReadDrawing(info.Path) : ReadDrawing(memory.Bytes, info.Path);
+        var fileName = memory is null ? Path.GetFileName(info.Path) : info.Path;
         var modelNotes = SourceLoader.SvgFlattenNotes(drawing.Model, fileName);
         if (nested is null && request.Strict && modelNotes.Count > 0)
         {
@@ -413,7 +414,9 @@ public static partial class SvgFlattener
         }
 
         var sink = new VectorSink();
-        var images = new SourceLoader.SvgImages(info.Path, new SourceOptions { Strict = request.Strict, FileAccess = request.FileAccess }, sink);
+        var images = memory is null
+            ? new SourceLoader.SvgImages(info.Path, new SourceOptions { Strict = request.Strict, FileAccess = request.FileAccess }, sink)
+            : new SourceLoader.SvgImages(info.Path, memory.Resources, memory.Location, request.Strict, memory.CancellationToken, memory.MaxDecodedPixels, memory.Limits, sink);
         var links = FindImageLinks(drawing.Model);
         var recorder = Detect(
             info,
@@ -422,11 +425,12 @@ public static partial class SvgFlattener
             images,
             sink,
             NeedsPixels(drawing.Model),
-            (path, width, height) => FlattenNested(path, width, height, request, context));
+            (path, width, height) => FlattenNested(path, width, height, request, context, memory),
+            memory is not null);
         var resolverNotes = ResolverNotes(images, request.SelfContained);
         if (request.Strict)
         {
-            SourceLoader.SvgImages.ThrowForUnresolved(resolverNotes, Path.GetFileName(Path.GetFullPath(info.Path)), nameHolder: false);
+            SourceLoader.SvgImages.ThrowForUnresolved(resolverNotes, memory is null ? Path.GetFileName(Path.GetFullPath(info.Path)) : info.Path, nameHolder: false);
         }
 
         // Resolve the position bindings from the captured pictures (their sizes and the positions recorded when they were
@@ -435,14 +439,14 @@ public static partial class SvgFlattener
         var bindingNotes = SourceLoader.BindingNotes(bindings);
         if (request.Strict)
         {
-            SourceLoader.ThrowForFailedBindings(bindingNotes, Path.GetFileName(info.Path));
+            SourceLoader.ThrowForFailedBindings(bindingNotes, fileName);
         }
 
         // Report the links only CanvasNet draws that were never drawn
         var diagnostics = resolverNotes.ConvertAll(SourceLoader.SvgImages.ToImageDiagnostic);
         diagnostics.AddRange(recorder.Notes);
-        diagnostics.AddRange(NotDrawn(info.Path, links, recorder.Requested));
-        diagnostics.AddRange(NotDrawnNested(info.Path, images.Resolver.Requested));
+        diagnostics.AddRange(NotDrawn(fileName, links, recorder.Requested));
+        diagnostics.AddRange(NotDrawnNested(info.Path, images.Resolver.Requested, memory));
         diagnostics.AddRange(bindingNotes);
         diagnostics.AddRange(modelNotes);
         var echo = images.Resolver.Echo.ToList();
@@ -456,13 +460,13 @@ public static partial class SvgFlattener
         var linksLocalFile = false;
         if (request.SelfContained)
         {
-            var inliner = new Inliner(info, request, images, recorder.DataBytes);
+            var inliner = new Inliner(info, request, images, recorder.DataBytes, memory);
             embedded = inliner.EmbedTopLevel(links, recorder.Captures);
             linksLocalFile = links.Exists(link => IsLocalLink(link.Href));
             inliner.AddNotesTo(diagnostics);
             if (request.Strict)
             {
-                SourceLoader.SvgImages.ThrowForUnresolved(inliner.SourceNotes, Path.GetFileName(info.Path), nameHolder: true);
+                SourceLoader.SvgImages.ThrowForUnresolved(inliner.SourceNotes, fileName, nameHolder: true);
                 if (inliner.ModelNotes.Count > 0)
                 {
                     throw DroppedContent(info.Path, inliner.ModelNotes);
@@ -472,7 +476,9 @@ public static partial class SvgFlattener
 
         // Edit the model: replace the pictures, embed the files, rebase the links, and bake the bindings; nothing is written
         // when nothing changed (a self-contained copy is written whenever the drawing links a local file)
-        var composed = Compose(drawing.Model, info.Path, request, recorder, embedded, bindings, new FileInfo(info.Path).Length);
+        var composed = memory is null
+            ? Compose(drawing.Model, info.Path, request, recorder, embedded, bindings, new FileInfo(info.Path).Length)
+            : Compose(drawing.Model, null, request, recorder, embedded, bindings, memory.Bytes.Length);
         diagnostics.AddRange(composed.Notes);
         if (composed.Replaced.Count == 0 && resolved == 0 && !linksLocalFile)
         {
@@ -643,6 +649,7 @@ public static partial class SvgFlattener
     /// <param name="sink">The sink the sources of the resolver hand the picture to.</param>
     /// <param name="needsPixels">Tells whether the picture of a link that is kept as vector is also drawn as pixels, for the size of the picture.</param>
     /// <param name="nested">Flattens a linked SVG file for splicing.</param>
+    /// <param name="inMemory">Whether the drawing is flattened in memory, so its links are logical locations and no folder is involved.</param>
     /// <returns>The recorder, with what the drawing asked for and the pictures it kept.</returns>
     /// <exception cref="ViewerException">Thrown with the codes of <c>canvasnet render</c> for a broken drawing or linked file, and <c>size-limit</c> for pictures over the output limit.</exception>
     private static Recorder Detect(
@@ -652,10 +659,11 @@ public static partial class SvgFlattener
         SourceLoader.SvgImages images,
         VectorSink sink,
         Func<string, SvgPictureSplicer.SpliceSize, bool> needsPixels,
-        Func<string, int, int, NestedOutcome> nested)
+        Func<string, int, int, NestedOutcome> nested,
+        bool inMemory)
     {
         var (width, height, enlarge) = DetectionCanvas(info.Width, info.Height, request.Scale);
-        var recorder = new Recorder(images.Resolver, sink, needsPixels, enlarge, request.MaxOutputBytes, FolderOf(info.Path), request.SelfContained, nested);
+        var recorder = new Recorder(images.Resolver, sink, needsPixels, enlarge, request.MaxOutputBytes, inMemory ? null : FolderOf(info.Path), request.SelfContained, nested);
         try
         {
             SourceLoader.Read(info.Path, SourceKind.Svg, () =>
@@ -697,13 +705,13 @@ public static partial class SvgFlattener
     /// <summary>
     ///     Reports the links to files only CanvasNet draws that the drawing never asked for.
     /// </summary>
-    /// <param name="path">The path of the drawing.</param>
+    /// <param name="fileName">The name of the drawing for the location of a note.</param>
     /// <param name="links">The links of the drawing.</param>
     /// <param name="requested">The links the drawing asked the resolver for.</param>
     /// <returns>One <see cref="ImageNotDrawnCode"/> warning for each such link, with its line and column.</returns>
-    private static IEnumerable<ImageDiagnostic> NotDrawn(string path, IReadOnlyList<ImageLink> links, IReadOnlySet<string> requested)
+    private static IEnumerable<ImageDiagnostic> NotDrawn(string fileName, IReadOnlyList<ImageLink> links, IReadOnlySet<string> requested)
     {
-        return NotShown(links, requested, Path.GetFileName(path), [], "the drawing", "it was left as a link");
+        return NotShown(links, requested, fileName, [], "the drawing", "it was left as a link");
     }
 
     /// <summary>
@@ -712,6 +720,7 @@ public static partial class SvgFlattener
     /// </summary>
     /// <param name="path">The path of the drawing; its folder is the folder of the resolver.</param>
     /// <param name="requested">Every link the resolver was asked for, at every level (<see cref="FolderImageResolver.Requested"/>).</param>
+    /// <param name="memory">Where the files come from when the drawing is flattened in memory, or <see langword="null"/> for the folder of the drawing.</param>
     /// <returns>
     ///     One <see cref="ImageNotDrawnCode"/> warning for each such link, with the folder-relative name of the file, the
     ///     line and column, and the files that contain the link as its <see cref="ImageDiagnostic.Origin"/>; each nested
@@ -721,9 +730,9 @@ public static partial class SvgFlattener
     ///     A nested file is read again only to find its links; one that cannot be read or is not well-formed (which the
     ///     SVG library, having drawn it, already accepted) is skipped.
     /// </remarks>
-    private static List<ImageDiagnostic> NotDrawnNested(string path, IReadOnlyList<RequestedImage> requested)
+    private static List<ImageDiagnostic> NotDrawnNested(string path, IReadOnlyList<RequestedImage> requested, MemoryRun? memory)
     {
-        var folder = FolderOf(path);
+        var folder = memory is null ? FolderOf(path) : string.Empty;
         var checkedFiles = new List<IReadOnlyList<string>>();
         var diagnostics = new List<ImageDiagnostic>();
         foreach (var shown in requested)
@@ -744,7 +753,7 @@ public static partial class SvgFlattener
             List<ImageLink> links;
             try
             {
-                links = FindImageLinks(ReadDrawing(Path.Combine(folder, name)).Model);
+                links = FindImageLinks((memory is null ? ReadDrawing(Path.Combine(folder, name)) : ReadDrawing(ReadLinkedBytes(memory.Resources, name), name)).Model);
             }
             catch (ViewerException)
             {

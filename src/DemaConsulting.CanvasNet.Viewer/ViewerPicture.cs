@@ -10,14 +10,14 @@ namespace DemaConsulting.CanvasNet.Viewer;
 public enum ViewerPictureKind
 {
     /// <summary>
-    ///     SVG text (<see cref="ViewerPicture.Svg"/>): the source is vector (Mermaid, PlantUML, Vega-Lite, MathML) and is
-    ///     returned without being rasterized, with its text kept as text.
+    ///     SVG text (<see cref="ViewerPicture.Svg"/>): the source is vector (Mermaid, PlantUML, Vega-Lite, MathML, or an SVG
+    ///     drawing flattened in memory) and is returned without being rasterized, with its text kept as text.
     /// </summary>
     Vector,
 
     /// <summary>
     ///     Pixels (<see cref="ViewerPicture.Surface"/>): the source is pixels by nature (a PDF page, a slide, a Visio page,
-    ///     a shaded OpenSCAD model, a raster file) or has no vector form yet.
+    ///     a shaded OpenSCAD model, a raster file).
     /// </summary>
     Pixels,
 }

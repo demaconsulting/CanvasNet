@@ -421,4 +421,66 @@ public static partial class SourceLoader
         notes.AddRange(page.Diagnostics);
         return new VectorPictureOutput(page.Svg, page.Width, page.Height, kind.ToFormatName(), notes);
     }
+
+    /// <summary>
+    ///     The SVG of a drawing that was flattened from memory.
+    /// </summary>
+    /// <param name="Svg">The SVG text of the copy, with the pictures its links name spliced in or embedded.</param>
+    /// <param name="Width">The natural width of the drawing in pixels.</param>
+    /// <param name="Height">The natural height of the drawing in pixels.</param>
+    /// <param name="Format">The format name, <c>svg</c>.</param>
+    /// <param name="Notes">What was reported: the notes of the fragment, of the drawing, and of the files it links.</param>
+    /// <param name="Echo">The text the linked models printed.</param>
+    internal sealed record CompositionOutput(string Svg, int Width, int Height, string Format, IReadOnlyList<ImageDiagnostic> Notes, IReadOnlyList<string> Echo);
+
+    /// <summary>
+    ///     Flattens an SVG drawing from memory: every file it links is read through the resolver of the options, relative to the
+    ///     location of the drawing (a nested drawing relative to itself), and spliced in as vector graphics or embedded.
+    /// </summary>
+    /// <param name="content">The bytes of the drawing.</param>
+    /// <param name="name">The name of the drawing, which names it in messages.</param>
+    /// <param name="location">The logical location of the drawing.</param>
+    /// <param name="settings">The options after <see cref="ResolvePictureSettings(ViewerRenderOptions)"/>; <see cref="ViewerRenderOptions.Resources"/> is set.</param>
+    /// <param name="fragment">The text of the fragment to apply against the drawing; empty for none.</param>
+    /// <returns>The copy as SVG, its natural size and the notes.</returns>
+    /// <exception cref="ViewerException">Thrown with the codes of <see cref="SvgFlattener.Execute"/> for a drawing or a linked file that cannot be read or drawn, and for a fragment or a page that cannot be used.</exception>
+    /// <remarks>
+    ///     The copy keeps the natural size of the drawing: the scale, the size and the background of the options apply to
+    ///     the pixels of a render, not to the SVG text of a drawing. The pictures that stay pixels inside it are drawn at
+    ///     <see cref="ViewerRenderOptions.RasterScale"/> times their placement.
+    /// </remarks>
+    internal static CompositionOutput RenderCompositionFromMemory(
+        byte[] content,
+        string name,
+        ContentLocation location,
+        ViewerRenderOptions settings,
+        string fragment)
+    {
+        var notes = new List<ImageDiagnostic>();
+        var limits = new SourceLimits(settings.VegaLiteLimits, settings.MermaidLimits, settings.PlantUmlLimits, settings.MathMlLimits);
+        var input = SourceInput.FromResources(content, name, settings.Resources!, location);
+        var info = ProbeInput(input, SourceKind.Svg, FileAccessPolicy.AllowAll);
+        var page = settings.Page;
+        if (fragment.Length > 0)
+        {
+            var selection = InputSelection.Create(fragment, name, name + "#" + fragment, info);
+            info = info with { Selection = selection };
+            page = selection.ApplyTo(new SourceOptions { Page = page, FileAccess = FileAccessPolicy.AllowAll }).Page;
+            notes.AddRange(selection.Diagnostics);
+        }
+
+        CheckPage(info, page);
+        var flat = SvgFlattener.FlattenInMemory(
+            content,
+            name,
+            location,
+            settings.Resources!,
+            settings.RasterScale,
+            settings.ThrowOnUnsupportedFeature,
+            settings.MaxDecodedPixels,
+            limits,
+            settings.CancellationToken);
+        notes.AddRange(flat.Diagnostics);
+        return new CompositionOutput(flat.Svg, flat.Width, flat.Height, SourceKind.Svg.ToFormatName(), notes, flat.Echo);
+    }
 }

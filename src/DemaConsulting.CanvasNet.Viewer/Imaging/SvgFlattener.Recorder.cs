@@ -148,9 +148,10 @@ public static partial class SvgFlattener
         private readonly List<string> _echo = [];
 
         /// <summary>
-        ///     The full path of the folder of the drawing.
+        ///     The full path of the folder of the drawing, or <see langword="null"/> when the drawing is flattened in memory
+        ///     and the names of the linked files are logical locations.
         /// </summary>
-        private readonly string _folder;
+        private readonly string? _folder;
 
         /// <summary>
         ///     Whether the copy is self-contained.
@@ -170,7 +171,7 @@ public static partial class SvgFlattener
         /// <param name="needsPixels">Tells whether the picture of a link is also drawn as pixels, because an element places it where a splice cannot or the copy could not hold the splice; called once the drawing has been drawn.</param>
         /// <param name="enlarge">The factor that turns a placement on the canvas into the size to draw.</param>
         /// <param name="maxOutputBytes">The output limit.</param>
-        /// <param name="folder">The full path of the folder of the drawing, which the names of the linked files are relative to.</param>
+        /// <param name="folder">The full path of the folder of the drawing, which the names of the linked files are relative to; <see langword="null"/> in memory, where the names are logical locations.</param>
         /// <param name="selfContained">Whether the copy is self-contained, so an SVG file the drawing shows is spliced too.</param>
         /// <param name="nested">Flattens a linked SVG file (its full path and the size of its placement) for splicing.</param>
         public Recorder(
@@ -179,7 +180,7 @@ public static partial class SvgFlattener
             Func<string, SvgPictureSplicer.SpliceSize, bool> needsPixels,
             double enlarge,
             long maxOutputBytes,
-            string folder,
+            string? folder,
             bool selfContained,
             Func<string, int, int, NestedOutcome> nested)
         {
@@ -440,7 +441,7 @@ public static partial class SvgFlattener
                 return false;
             }
 
-            var outcome = _nested(Path.Combine(_folder, name), width, height);
+            var outcome = _nested(_folder is null ? name : Path.Combine(_folder, name), width, height);
 
             // The notes of the flatten of the file are added, with the file in front of their origin
             _notes.AddRange(outcome.Notes.Select(note => note with { Origin = [name, .. note.Origin] }));
