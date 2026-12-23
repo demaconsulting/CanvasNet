@@ -97,7 +97,7 @@ canvasnet montage "assembly.scad#def.explode=0" "assembly.scad#def.explode=0.5" 
 
 | Parameter | Applies to | Meaning |
 | --- | --- | --- |
-| `page=N` (`slide=N` for `.pptx`) | `.pdf`, `.pptx`, `.vsdx`, `.vsdm` | The page or slide, counted from 1; replaces `--page` |
+| `page=N` (`slide=N` for `.pptx`) | `.pdf`, `.pptx`, `.vsdx`, `.vsdm` | The page or slide from 1; replaces `--page` |
 | `view=NAME` | `.scad` | `iso`, `front`, `back`, `left`, `right`, `top`, or `bottom`; replaces `--view` |
 | `azimuth=DEGREES` | `.scad` | Turns the view about the Z axis, like `--azimuth`; replaces `--azimuth` |
 | `elevation=DEGREES` | `.scad` | -90 to 90, like `--elevation`; replaces `--elevation` |
@@ -255,7 +255,7 @@ are available to all of these commands too, and `inspect` accepts them as well.
 | SVG | `.svg` | A common subset of SVG; the size is the intrinsic size of the drawing; `image` can embed files |
 | PDF | `.pdf` | Multi-page; text uses the embedded font or a substituted font |
 | PowerPoint | `.pptx` | Multi-page (slides) |
-| Visio | `.vsdx`, `.vsdm` | Multi-page (drawing pages); `.vsdm`, the macro-enabled package, is read like `.vsdx` and its macros are never read |
+| Visio | `.vsdx`, `.vsdm` | Multi-page (drawing pages); `.vsdm` is read as `.vsdx` |
 | OpenSCAD | `.scad` | A model, drawn from one viewpoint |
 | Vega-Lite | `.vl.json`, `.vl` | A chart, drawn at its laid-out size (also a `.json` file with a Vega-Lite `$schema`) |
 | Mermaid | `.mmd`, `.mermaid` | A flowchart, sequence, class, state, ER, pie, gantt, mindmap, packet, or git graph |

@@ -404,8 +404,8 @@ sections:
               CreateImageResolver; and shall reject Resources combined with a folder or a file-access policy, a scale
               outside its range, a scale with a size, and a stream that cannot be read.
             justification: |
-              Rendering from memory is only as safe as the one resolver it reads through, and the options that name another
-              source of files would contradict it.
+              Rendering from memory is only as safe as the one resolver it reads through, and the options that name
+              another source of files would contradict it.
             tests:
               - CanvasNetViewer_RenderPicture_Links_AreReadOnlyThroughTheResolver
               - CanvasNetViewer_RenderPicture_SvgComposition_LinksAreResolvedThroughTheResolver
@@ -425,8 +425,8 @@ sections:
               warning, unknown parameter warning, image-fragment-invalid, page-out-of-range); and shall report size
               together with scale and an unusable attribute value as usage-error.
             justification: |
-              The pictures of a Markdown document are chosen by the same attributes a link has; the host must not translate
-              them, and each source of a choice must be one grammar.
+              The pictures of a Markdown document are chosen by the same attributes a link has; the host must not
+              translate them, and each source of a choice must be one grammar.
             tests:
               - CanvasNetViewer_RenderPicture_PageByFragmentBraceFormAndAttributes_IsTheSame
               - CanvasNetViewer_RenderPicture_Precedence_TypedThenAttributesThenFragment

@@ -187,7 +187,7 @@ no test claims otherwise. A component swapped for a link around the open cannot 
 judges the real path of the file it opened, which is covered at the core unit
 (`CanvasNet-Files-FileReferenceResolver-RaceFree`).
 
-##### Resolver Mode
+##### Resolver Mode Through The Open Options
 
 **Tests**: `DataFileResolverResourcesTests.DataFileResolver_Load_ResourcesMode_ReadsRelativeToTheSpecification`,
 `DataFileResolverResourcesTests.DataFileResolver_Load_ResourcesMode_AboveTheRootAndRemoteAreRefused`,

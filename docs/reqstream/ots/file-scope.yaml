@@ -81,10 +81,10 @@ sections:
               file) and layered (Overlay, Filter, WithLimits, Recording), and shall report the identity of every
               resource it opens.
             justification: |
-              Rendering from memory reads every referenced file through a resolver the host chooses; the confinement, the
-              miss and the refusal have to come from the resolver, not from a path of the file system, so that a host can
-              hold its files in memory or confine them to folders. The tests of the units that use it assert the observable
-              results for each fault.
+              Rendering from memory reads every referenced file through a resolver the host chooses; the confinement,
+              the miss and the refusal have to come from the resolver, not from a path of the file system, so that a
+              host can hold its files in memory or confine them to folders. The tests of the units that use it assert
+              the observable results for each fault.
             tags: [ots]
             tests:
               - FileReferenceResolver_Resolve_ResourcesMode_FoundAndMissing

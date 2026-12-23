@@ -366,3 +366,32 @@ sections:
           - CanvasNetViewer-Help-Content
         tests:
           - CanvasNetViewer_SystemIntegration_Help_FilterResolveAndRead
+
+      - id: CanvasNetViewer-RenderFromMemory
+        title: >-
+          The library shall render a source that an application holds in memory, given as a stream and a logical
+          location, without reading the file system: as vector SVG text for a Mermaid diagram, a PlantUML diagram, a
+          Vega-Lite chart, a MathML equation and an SVG drawing (whose linked files are read through the resolver and
+          flattened into one self-contained picture), and as pixels for every other format; shall read every file the
+          source names only through a resolver the application chooses, so that a file outside the roots of a confined
+          scope, a remote reference and a network path are never read, in either link mode; shall choose the page,
+          view, theme and parameters of a render by a fragment or by Pandoc attributes; and shall read the macro-enabled
+          Visio extension .vsdm like .vsdx.
+        tags: [system]
+        justification: |
+          A document compiler holds its figures in memory, not in files; it needs one call that returns vector where it
+          exists and pixels otherwise, with every linked file read through the one resolver that confines it, and the
+          composition of a drawing as the file route makes it.
+        children:
+          - CanvasNetViewer-CanvasNetViewer-RenderPicture
+          - CanvasNetViewer-CanvasNetViewer-RenderSvg
+          - CanvasNetViewer-CanvasNetViewer-Resources
+          - CanvasNetViewer-CanvasNetViewer-PictureFragments
+          - CanvasNetViewer-CanvasNetViewer-RenderComposition
+          - CanvasNetViewer-CanvasNetViewer-CompositionConfinement
+          - CanvasNetViewer-Imaging-SourceLoader-ResourceInput
+          - CanvasNetViewer-Imaging-SourceLoader-VsdmAlias
+          - CanvasNetViewer-Imaging-SvgFlattener-InMemory
+        tests:
+          - CanvasNetViewer_RenderPicture_EveryFormatFromMemory_KindFormatAndSize
+          - CanvasNetViewer_RenderPicture_SvgCompositionOfEveryKind_IsVectorWithMixedPictures

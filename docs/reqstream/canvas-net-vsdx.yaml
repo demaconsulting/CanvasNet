@@ -284,5 +284,6 @@ sections:
           one of the pluggable sources of the shared image resolver.
         children:
           - CanvasNetVsdx-VsdxDocument-ImageSource
+          - CanvasNetVsdx-VsdxDocument-ImageSourceVsdm
         tests:
           - VsdxImageSource_Render_RequestedBox_FitsPageInsideBox

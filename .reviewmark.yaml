@@ -1028,7 +1028,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverNaturalSizeTests.cs"  # unit tests (kind)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverPositionTests.cs"  # unit tests (positions)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverFileAccessTests.cs"  # unit tests (policy)
-      - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverResourcesTests.cs"  # unit tests (resolver mode)
+      - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverResourcesTests.cs"  # resolver mode tests
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverReducedGuaranteesTests.cs"
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/ImageFragmentPrefixTests.cs"  # unit tests (prefixes)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/PngHeaderFixtures.cs"  # test support (header-only PNG)
@@ -2011,11 +2011,11 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerSingleParseTests.cs"  # unit tests (single parse)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPositionTests.cs"  # unit tests (feature positions)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerBindingTests.cs"  # unit tests (position bindings)
-      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureTests.cs"  # unit tests (rendering from memory)
-      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureFragmentTests.cs"  # unit tests (fragments and attributes)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureTests.cs"  # in-memory render tests
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureFragmentTests.cs"  # fragment tests
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureScopeTests.cs"  # unit tests (confinement)
-      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureCompositionTests.cs"  # unit tests (SVG compositions in memory)
-      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureLinkTests.cs"  # unit tests (directory links under a scope)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureCompositionTests.cs"  # composition tests
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureLinkTests.cs"  # directory link tests
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerVsdmTests.cs"  # unit tests (the .vsdm alias)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/ViewerFixtures.cs"  # unit test fixtures
 
@@ -3396,7 +3396,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.VegaLite/Data/DataFileResolver*.cs"  # unit source (over the core sandbox)
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverLinkTests.cs"  # unit tests (real links)
-      - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverResourcesTests.cs"  # unit tests (resolver mode)
+      - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverResourcesTests.cs"  # resolver mode tests
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataTestSupport.cs"  # shared test support (files, links)
 
   # CanvasNetVegaLite-Data-DelimitedTextParser Review (one per unit)
@@ -5818,7 +5818,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.PlantUml/Syntax/Preprocessor.MappedText.cs"  # unit source (location map)
       - "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorIncludeTests.cs"  # unit tests (include files)
-      - "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlIncludeResourcesTests.cs"  # system tests (include files, resolver mode)
+      - "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlIncludeResourcesTests.cs"  # resolver mode system tests
 
   # CanvasNetPlantUml-Syntax-DiagramDetector Review (one per unit)
   - id: CanvasNetPlantUml-Syntax-DiagramDetector

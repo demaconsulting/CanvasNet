@@ -459,12 +459,12 @@ nothing is marked obsolete in this version. New code gives the render a resolver
 
 | Before | Now |
 | --- | --- |
-| `FileAccess = FileAccessPolicy.AllowAll` | `Resources = Scope.Trusted(folder)` |
-| `FileAccessPolicy.UnderRoots(folders)` | `Scope.Contained(folder, folders, LinkMode.Within)` |
-| `FileAccessPolicy.NoSymlinks` | `Scope.Contained(folder, [folder], LinkMode.Block)` |
-| `FileAccessPolicy.FromDelegate(name, check)` | `Scope.Trusted(folder).Filter(info => reason-or-null)` |
-| a `FileResolver` callback of the model or chart options | a resolver of your own (`IResourceResolver`) or a `MemoryResources` |
-| a folder of the file system and a stream | `RenderPicture(stream, location, Resources = ...)` |
+| `FileAccess = AllowAll` | `Resources = Scope.Trusted(folder)` |
+| `UnderRoots(folders)` | `Scope.Contained(folder, folders, LinkMode.Within)` |
+| `NoSymlinks` | `Scope.Contained(folder, [folder], LinkMode.Block)` |
+| `FromDelegate(name, check)` | `Scope.Trusted(folder).Filter(deny)` |
+| a `FileResolver` callback | an `IResourceResolver` of your own, or `MemoryResources` |
+| a `Folder` and a stream | `RenderPicture(stream, location)` with `Resources` |
 
 `FileAccessPolicy.ToResolver(baseDirectory)` returns a resolver (a `PolicyResourceResolver`, which owns the scope it
 created: dispose it) that applies a policy you already have, for the policies above; it is an approximation where a
