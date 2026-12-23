@@ -230,7 +230,7 @@ public sealed partial class VegaLiteDocument
         // Apply the documented defaults: the path names the source and its folder is the base directory
         var given = options ?? new VegaLiteOpenOptions();
         var effective = given.WithEffective(
-            given.BaseDirectory ?? Path.GetDirectoryName(Path.GetFullPath(path)),
+            given.Resources is not null ? given.BaseDirectory : given.BaseDirectory ?? Path.GetDirectoryName(Path.GetFullPath(path)),
             given.SourceName ?? path);
 
         using var stream = File.OpenRead(path);

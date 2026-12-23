@@ -36,7 +36,10 @@ namespace DemaConsulting.CanvasNet.Scad;
 ///         <see cref="ScadEvaluationException"/>); a directive whose file is missing is reported as a <c>scad-warning</c>
 ///         note, not an error. A
 ///         request without a <see cref="ImageSourceRequest.Directory"/> has no place to look, so a model that uses
-///         <c>include</c> or <c>use</c> then fails with <see cref="ScadEvaluationException"/>.
+///         <c>include</c> or <c>use</c> then fails with <see cref="ScadEvaluationException"/>. When the request carries a
+///         resolver (<see cref="ImageSourceRequest.Resources"/>, set by a resolver-mode <see cref="FolderImageResolver"/>),
+///         the directives are resolved through it relative to <see cref="ImageSourceRequest.Referrer"/> instead, and the
+///         resolver decides what may be read.
 ///     </para>
 ///     <para>
 ///         The warnings, unsupported features and <c>echo</c> output of the model are returned as
@@ -136,7 +139,14 @@ public sealed class ScadImageSource : IImageSource, IFragmentImageSource
         {
             document = ScadDocument.Open(
                 stream,
-                new ScadOpenOptions { BaseDirectory = request.Directory, SourceName = request.FileName, FileAccess = request.FileAccess });
+                new ScadOpenOptions
+                {
+                    BaseDirectory = request.Directory,
+                    SourceName = request.FileName,
+                    FileAccess = request.FileAccess,
+                    Resources = request.Resources,
+                    Referrer = request.Referrer,
+                });
         }
 
         // No view is chosen here: the library picks it (isometric for 3D, top-down for flat 2D, or the model's own $vp*

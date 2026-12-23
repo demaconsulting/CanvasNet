@@ -99,3 +99,15 @@ The unit uses the root namespace's `PlantUmlLimits`, `PlantUmlLocation`, `PlantU
 `PlantUmlDocument` runs the preprocessor on every text it opens, with an `IncludeResolver` built from its open options
 (the folder of an opened file by default); `DiagramDetector` reads its result; the diagram
 parsers read its statements and locate their errors with `SourceStatement`.
+
+#### Resolver Mode
+
+`PlantUmlOpenOptions.Resources` with `Referrer` (the logical location of the diagram) lets the include directives read
+through a FileScope `IResourceResolver`. `IncludeResolver` takes the resolver and the referrer as optional constructor
+arguments and creates the engine with `FileReferenceOptions { Resources, Referrer }`; the core engine rejects the
+combination with `BaseDirectory` and a non-default `FileAccess` with `ArgumentException`. File keys are logical
+locations: `RootIdentity` is the referrer's path (so the diagram's own file is recognized as included), the display name
+of an included file is its location, and `IncludedFile.Identity` is `FileReference.Identity`. A refusal is translated by
+the same `Translate` as in the other modes, with the `FileReferenceException` and its `Fault` as the inner exception.
+`PlantUmlDocument.Open(path)` uses the folder of the path as the base directory only without `Resources`. The text is
+still read before the includes: only the files named by the directives come from the resolver.

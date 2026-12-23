@@ -109,3 +109,15 @@ missing file; a control character is still `char.IsControl` (C0, DEL and C1).
 `DataLoader` creates one resolver per call (through its constructor) and calls `Load`. The tests in
 `test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverTests.cs` and `DataFileResolverLinkTests.cs` call it
 directly through `InternalsVisibleTo`, with the helpers of `DataTestSupport.cs`.
+
+#### Resolver Mode
+
+`VegaLiteOpenOptions.Resources` with `Referrer` (the logical location of the specification) is the third way to find
+data files. The engine is created with `FileReferenceOptions { Resources, Referrer }`; a relative `url` is looked up in the
+folder of the referrer and the resolver decides what may be read, so `BaseDirectory`, `DataPaths`, `FileResolver` and a
+non-default `FileAccess` cannot be combined with it (`ArgumentException` from the core engine). `HasFileSource` is true,
+the cache is keyed by the logical location, and a refusal is translated by the same `Translate` as in the other modes
+(`AccessDenied` for a denial of the scope, `NetworkPath` for a remote URL), with the `FileReferenceException` and its
+`Fault` as the inner exception. Remote data is still never fetched: the engine never sees a remote URL that the catalog
+already refused, and one that reaches it is refused by the resolver. `VegaLiteDocument.Open(path)` uses the folder of the
+path as the base directory only without `Resources`.

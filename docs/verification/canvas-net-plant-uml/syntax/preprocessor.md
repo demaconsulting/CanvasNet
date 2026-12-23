@@ -123,3 +123,17 @@ errors.
 
 Asserts that a substituted character is located at the variable it replaces, and that the line table locates the
 lines after a carriage return and line feed, a lone carriage return, and a line feed.
+
+##### CanvasNetPlantUml-Syntax-Preprocessor-ResourceIncludes: Includes Through A Resolver
+
+**Tests**: `PlantUmlIncludeResourcesTests.CanvasNetPlantUml_ResourcesMode_IncludesAreReadFromMemoryRelativeToTheIncludingFile`,
+`PlantUmlIncludeResourcesTests.CanvasNetPlantUml_ResourcesMode_FailuresAreLocatedAndCarryTheFault`,
+`PlantUmlIncludeResourcesTests.CanvasNetPlantUml_ResourcesMode_ConfinedScopeKeepsOutsideFilesUnread`,
+`PlantUmlIncludeResourcesTests.CanvasNetPlantUml_ResourcesMode_ExclusiveWithOtherModesAndWorksFromAStream`
+
+Over FileScope's `MemoryResources` includes are read relative to the including file, a repeated include and an include of
+the diagram's own file are skipped, and the diagram's nodes are those of the included fragments; a missing file and a
+`..` above the root are `plantuml-include-failed` errors at the directive (the second with the fault `Escapes` in the inner
+`FileReferenceException`); over a `Scope.Contained` in both link modes an include inside the root is read, one outside is
+refused and no access to the sentinel is allowed; a diagram opened from a stream reads through the resolver and the other
+modes combined with `Resources` are an `ArgumentException`.

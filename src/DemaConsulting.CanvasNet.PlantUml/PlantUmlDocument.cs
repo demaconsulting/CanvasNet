@@ -163,7 +163,9 @@ public sealed partial class PlantUmlDocument
 
         // The includes of a file start in its folder unless the caller names another one
         var fullPath = Path.GetFullPath(path);
-        var includes = Includes(effective, effective.BaseDirectory ?? Path.GetDirectoryName(fullPath), fullPath);
+        var includes = effective.Resources is not null
+            ? Includes(effective, effective.BaseDirectory, null)
+            : Includes(effective, effective.BaseDirectory ?? Path.GetDirectoryName(fullPath), fullPath);
         return Create(text, effective.SourceName ?? path, effective.EffectiveLimits, includes);
     }
 
@@ -220,7 +222,7 @@ public sealed partial class PlantUmlDocument
     /// <param name="referrerPath">The full path of the opened file, or null.</param>
     /// <returns>The resolver.</returns>
     private static IncludeResolver Includes(PlantUmlOpenOptions options, string? baseDirectory, string? referrerPath) =>
-        new(baseDirectory, referrerPath, options.FileAccess, options.EffectiveLimits);
+        new(baseDirectory, referrerPath, options.FileAccess, options.EffectiveLimits, options.Resources, options.Referrer);
 
     /// <summary>
     ///     Reads a whole stream as strict UTF-8, stopping with an error once the size limit is certainly exceeded.

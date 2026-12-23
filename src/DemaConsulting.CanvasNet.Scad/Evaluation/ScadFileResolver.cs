@@ -95,6 +95,8 @@ internal sealed partial class ScadFileResolver
                 SearchPaths = options.LibraryPaths,
                 FileResolver = options.FileResolver,
                 FileAccess = options.FileAccess,
+                Resources = options.Resources,
+                Referrer = options.Referrer,
                 MaxFileBytes = MaxSourceBytes,
             },
             cancellation);
@@ -307,7 +309,7 @@ internal sealed partial class ScadFileResolver
     /// <param name="Source">The file as read, whose directory is the context for the file's own directives.</param>
     private sealed record LoadedFile(string Key, string Display, ScadProgram Program, FileReference Source)
     {
-        /// <summary>Gets the identity of the file: its real path, or its path when the real path is unknown.</summary>
-        public string Identity => Source.RealPath ?? Key;
+        /// <summary>Gets the identity of the file: its real path (the identity the resolver gave it in resolver mode), or its path when the real path is unknown.</summary>
+        public string Identity => Source.Identity;
     }
 }

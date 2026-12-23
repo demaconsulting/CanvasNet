@@ -134,7 +134,7 @@ public sealed partial class ScadDocument
 
         // Apply the documented defaults: the path names the source and its folder is the base directory
         var effective = (options ?? new ScadOpenOptions()).WithEffective(
-            options?.BaseDirectory ?? Path.GetDirectoryName(Path.GetFullPath(path)),
+            options?.Resources is not null ? options.BaseDirectory : options?.BaseDirectory ?? Path.GetDirectoryName(Path.GetFullPath(path)),
             options?.SourceName ?? path);
 
         using var stream = File.OpenRead(path);

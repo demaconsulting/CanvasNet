@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Scad;
 
@@ -20,6 +21,12 @@ namespace DemaConsulting.CanvasNet.Scad;
 ///         <c>include</c> and <c>use</c>; parsing never accesses another file. Only the directories given here (and
 ///         the folder of an opened file) are searched; environment variables are ignored. Which of the files found
 ///         may be read is decided by <see cref="FileAccess"/>, which by default allows every regular local file.
+///     </para>
+///     <para>
+///         <see cref="Resources"/> is the third way to find files: a FileScope resolver that supplies every file and decides
+///         what may be read, relative to the logical location <see cref="Referrer"/> of the document. It supersedes
+///         <see cref="BaseDirectory"/>, <see cref="LibraryPaths"/>, <see cref="FileResolver"/> and <see cref="FileAccess"/>,
+///         which stay supported, and cannot be combined with them (evaluation throws <see cref="ArgumentException"/>).
 ///     </para>
 /// </remarks>
 public sealed class ScadOpenOptions
@@ -113,6 +120,26 @@ public sealed class ScadOpenOptions
     }
 
     /// <summary>
+    ///     Gets the FileScope resolver that supplies the files named by <c>include</c> and <c>use</c> and decides what may be
+    ///     read, or <see langword="null"/> (the default) to use <see cref="BaseDirectory"/>, <see cref="LibraryPaths"/>,
+    ///     <see cref="FileResolver"/> and <see cref="FileAccess"/>. A relative path is looked up in the folder of the file that
+    ///     contains the directive, starting at <see cref="Referrer"/>; nothing outside the resolver is read.
+    /// </summary>
+    /// <remarks>
+    ///     Mutually exclusive with <see cref="BaseDirectory"/>, <see cref="LibraryPaths"/>, <see cref="FileResolver"/> and a
+    ///     <see cref="FileAccess"/> other than the default: evaluating a document with both throws
+    ///     <see cref="ArgumentException"/>. A refusal by the resolver is a <see cref="ScadEvaluationException"/> whose inner
+    ///     exception is the <see cref="FileReferenceException"/>, with its <see cref="FileReferenceException.Fault"/>.
+    /// </remarks>
+    public IResourceResolver? Resources { get; init; }
+
+    /// <summary>
+    ///     Gets the logical location of the document being evaluated in resolver mode (the file, not its folder); the root
+    ///     by default. Ignored without <see cref="Resources"/>.
+    /// </summary>
+    public ContentLocation Referrer { get; init; }
+
+    /// <summary>
     ///     Creates a copy with the effective base directory and source name filled in.
     /// </summary>
     /// <param name="baseDirectory">The effective base directory.</param>
@@ -125,6 +152,8 @@ public sealed class ScadOpenOptions
         FileResolver = FileResolver,
         SourceName = sourceName,
         FileAccess = _fileAccess,
+        Resources = Resources,
+        Referrer = Referrer,
     };
 
     /// <summary>

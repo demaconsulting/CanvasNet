@@ -3389,6 +3389,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.VegaLite/Data/DataFileResolver*.cs"  # unit source (over the core sandbox)
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverLinkTests.cs"  # unit tests (real links)
+      - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverResourcesTests.cs"  # unit tests (resolver mode)
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataTestSupport.cs"  # shared test support (files, links)
 
   # CanvasNetVegaLite-Data-DelimitedTextParser Review (one per unit)
@@ -5810,6 +5811,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.PlantUml/Syntax/Preprocessor.MappedText.cs"  # unit source (location map)
       - "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorIncludeTests.cs"  # unit tests (include files)
+      - "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlIncludeResourcesTests.cs"  # system tests (include files, resolver mode)
 
   # CanvasNetPlantUml-Syntax-DiagramDetector Review (one per unit)
   - id: CanvasNetPlantUml-Syntax-DiagramDetector

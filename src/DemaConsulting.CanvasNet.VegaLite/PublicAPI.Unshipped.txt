@@ -1,1 +1,5 @@
 #nullable enable
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.Referrer.get -> DemaConsulting.FileScope.ContentLocation
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.Referrer.init -> void
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.Resources.get -> DemaConsulting.FileScope.IResourceResolver?
+DemaConsulting.CanvasNet.VegaLite.VegaLiteOpenOptions.Resources.init -> void

@@ -1,1 +1,5 @@
 #nullable enable
+DemaConsulting.CanvasNet.PlantUml.PlantUmlOpenOptions.Referrer.get -> DemaConsulting.FileScope.ContentLocation
+DemaConsulting.CanvasNet.PlantUml.PlantUmlOpenOptions.Referrer.init -> void
+DemaConsulting.CanvasNet.PlantUml.PlantUmlOpenOptions.Resources.get -> DemaConsulting.FileScope.IResourceResolver?
+DemaConsulting.CanvasNet.PlantUml.PlantUmlOpenOptions.Resources.init -> void

@@ -1,4 +1,5 @@
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.VegaLite;
 
@@ -19,6 +20,13 @@ namespace DemaConsulting.CanvasNet.VegaLite;
 ///         rendered, and opening never accesses another file. Only the directories given here (and the folder of an
 ///         opened file) are searched for a relative path. The current directory and environment variables are never
 ///         used implicitly, and a data <c>url</c> that names a remote resource is never fetched.
+///     </para>
+///     <para>
+///         <see cref="Resources"/> is the third way to find data files: a FileScope resolver that supplies every file and
+///         decides what may be read, relative to the logical location <see cref="Referrer"/> of the specification. It
+///         supersedes <see cref="BaseDirectory"/>, <see cref="DataPaths"/>, <see cref="FileResolver"/> and
+///         <see cref="FileAccess"/>, which stay supported, and cannot be combined with them (rendering throws
+///         <see cref="ArgumentException"/>).
 ///     </para>
 /// </remarks>
 public sealed class VegaLiteOpenOptions
@@ -116,6 +124,26 @@ public sealed class VegaLiteOpenOptions
     }
 
     /// <summary>
+    ///     Gets the FileScope resolver that supplies the data files (and lookup sources) and decides what may be read, or
+    ///     <see langword="null"/> (the default) to use <see cref="BaseDirectory"/>, <see cref="DataPaths"/>,
+    ///     <see cref="FileResolver"/> and <see cref="FileAccess"/>. A relative data <c>url</c> is looked up in the folder of
+    ///     <see cref="Referrer"/>; nothing outside the resolver is read, and remote data is still never fetched.
+    /// </summary>
+    /// <remarks>
+    ///     Mutually exclusive with <see cref="BaseDirectory"/>, <see cref="DataPaths"/>, <see cref="FileResolver"/> and a
+    ///     <see cref="FileAccess"/> other than the default: rendering a chart that reads a data file with both throws
+    ///     <see cref="ArgumentException"/>. A refusal by the resolver is a <see cref="VegaLiteRenderException"/> whose inner
+    ///     exception is the <see cref="FileReferenceException"/>, with its <see cref="FileReferenceException.Fault"/>.
+    /// </remarks>
+    public IResourceResolver? Resources { get; init; }
+
+    /// <summary>
+    ///     Gets the logical location of the specification in resolver mode (the file, not its folder); the root by default.
+    ///     Ignored without <see cref="Resources"/>.
+    /// </summary>
+    public ContentLocation Referrer { get; init; }
+
+    /// <summary>
     ///     Gets the limits that apply while the specification is read (source length and JSON depth), or
     ///     <see langword="null"/> to use <see cref="VegaLiteLimits.Default"/>.
     /// </summary>
@@ -144,6 +172,8 @@ public sealed class VegaLiteOpenOptions
         SourceName = sourceName,
         Limits = Limits,
         FileAccess = _fileAccess,
+        Resources = Resources,
+        Referrer = Referrer,
     };
 
     /// <summary>

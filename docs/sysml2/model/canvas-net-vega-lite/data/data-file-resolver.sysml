@@ -9,6 +9,7 @@ package CanvasNetVegaLite_DataFileResolver {
             testFiles = (
                 "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverTests.cs",
                 "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverLinkTests.cs",
+                "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverResourcesTests.cs",
                 "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataTestSupport.cs"
             );
             designFiles = ("docs/design/canvas-net-vega-lite/data/data-file-resolver.md");

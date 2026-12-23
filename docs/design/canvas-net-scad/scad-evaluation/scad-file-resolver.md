@@ -212,3 +212,16 @@ this unit's tests prove the wording, location and inner exception of each refusa
 not permit creating one), that the default policy follows a link, `NoSymlinks` and `UnderRoots` deny it as a located
 error,
 a dangling link is missing, and an include cycle through a link is found by real path.
+
+#### Resolver Mode
+
+`ScadOpenOptions.Resources` (a FileScope `IResourceResolver`) with `Referrer` (the logical location of the main
+document) is the third way to find files, next to the base directory with library paths and the callback. The engine is
+created with `FileReferenceOptions { Resources, Referrer }`, so a relative `include` or `use` is looked up in the folder of
+the file that contains it, starting at the referrer, and the resolver decides what may be read; the core engine rejects
+the combination with the other options with `ArgumentException` (`CanvasNet-Files-FileReferenceResolver-Resources`).
+File keys are logical locations (`IsLogical` covers the callback and the resolver), so display names, include stacks
+and cycle detection use them directly; the key of the main document is the referrer's path, so a file that includes it
+is a cycle. The identity of a loaded file is `FileReference.Identity`, the same value in every mode. A refusal is
+translated as in the other modes, with the `FileReferenceException` (and its `Fault`) as the inner exception.
+`ScadDocument.Open(path)` uses the folder of the path as the base directory only without `Resources`.
