@@ -1,5 +1,6 @@
 using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 using DemaConsulting.FileScope;
 
@@ -268,6 +269,95 @@ public class CanvasNetViewerPictureTests
         // Assert
         Assert.Equal(["img/photo.png"], recording.Accesses.Select(access => access.Reference).ToArray());
         Assert.Empty(picture.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Test that the resolver of <see cref="CanvasNetViewer.CreateImageResolver(IResourceResolver, ContentLocation, IEnumerable{IImageSource}?, FolderImageResolverOptions?)"/>
+    ///     reads an SVG link (a PNG), a Mermaid diagram, a PlantUML diagram with an include and a Vega-Lite chart with a
+    ///     data file only through the resource resolver, relative to the referrer, and draws each of them.
+    /// </summary>
+    [Fact]
+    public void CanvasNetViewer_CreateImageResolver_Resources_ReadsLinksOnlyThroughTheResolver()
+    {
+        // Arrange: every file lives in memory only, beside the referrer
+        var memory = new MemoryResources()
+            .Add("docs/img/photo.png", PictureFixtures.Png())
+            .Add("docs/flow.mmd", PictureFixtures.Mermaid)
+            .Add("docs/seq.puml", "@startuml\nAlice -> Bob: hello\n!include parts/step.iuml\n@enduml\n")
+            .Add("docs/parts/step.iuml", "Bob -> Alice: done\n")
+            .Add("docs/chart.vl.json", PictureFixtures.ChartWithData)
+            .Add("docs/data.csv", "k,v\na,3\nb,5\n");
+        var recording = memory.Recording();
+        var resolver = CanvasNetViewer.CreateImageResolver(recording, ContentLocation.Parse("docs/figure.svg"));
+        var svg = ViewerFixtures.Svg(
+            ViewerFixtures.Cell("img/photo.png", 0)
+            + ViewerFixtures.Cell("flow.mmd", 1)
+            + ViewerFixtures.Cell("seq.puml", 2)
+            + ViewerFixtures.Cell("chart.vl.json", 3));
+
+        // Act
+        using var surface = ViewerFixtures.RenderSvg(svg, resolver);
+
+        // Assert: every picture is drawn over the gray background, without a note, and no file of the host is named
+        Assert.Empty(resolver.Diagnostics);
+        Assert.Equal(["mermaid", "plantuml", "png", "vega-lite"], resolver.Embedded.Select(e => e.Format).Distinct().Order(StringComparer.Ordinal));
+        for (var cell = 0; cell < 4; cell++)
+        {
+            Assert.Contains(
+                Enumerable.Range(0, 100),
+                y => Enumerable.Range(cell * 100, 100).Any(x => surface[x, y] != ViewerFixtures.Gray));
+        }
+
+        // Assert: the resolver was asked for each link and for what the files include, and every access was allowed
+        var references = recording.Accesses.Select(access => access.Reference).Distinct().ToArray();
+        Assert.Contains("img/photo.png", references);
+        Assert.Contains("flow.mmd", references);
+        Assert.Contains("seq.puml", references);
+        Assert.Contains("chart.vl.json", references);
+        Assert.Contains("parts/step.iuml", references);
+        Assert.Contains("data.csv", references);
+        Assert.All(recording.Accesses, access => Assert.True(access.Decision.IsAllowed));
+    }
+
+    /// <summary>
+    ///     Test that a link the resource resolver does not have is left unresolved with a note of the resolver, and that
+    ///     the refusal is recorded as an access that was not allowed.
+    /// </summary>
+    [Fact]
+    public void CanvasNetViewer_CreateImageResolver_Resources_MissingLinkIsReportedNotRead()
+    {
+        // Arrange
+        var recording = new MemoryResources().Recording();
+        var resolver = CanvasNetViewer.CreateImageResolver(
+            recording,
+            ContentLocation.Parse("docs/figure.svg"),
+            extraSources: [],
+            options: new FolderImageResolverOptions { MaxImages = 1 });
+
+        // Act
+        using var surface = ViewerFixtures.RenderSvg(ViewerFixtures.Svg(ViewerFixtures.Cell("missing.png", 0)), resolver);
+
+        // Assert
+        Assert.Equal(FolderImageResolver.UnresolvedCode, Assert.Single(resolver.Diagnostics).Code);
+        Assert.Empty(resolver.Embedded);
+        Assert.Equal(ViewerFixtures.Gray, surface[50, 50]);
+        Assert.Contains(recording.Accesses, access => access.Reference == "missing.png" && !access.Decision.IsAllowed);
+    }
+
+    /// <summary>
+    ///     Test that the resource resolver of
+    ///     <see cref="CanvasNetViewer.CreateImageResolver(IResourceResolver, ContentLocation, IEnumerable{IImageSource}?, FolderImageResolverOptions?)"/>
+    ///     must not be null.
+    /// </summary>
+    [Fact]
+    public void CanvasNetViewer_CreateImageResolver_NullResources_Throws()
+    {
+        // Act
+        var thrown = Assert.Throws<ArgumentNullException>(
+            () => CanvasNetViewer.CreateImageResolver((IResourceResolver)null!, ContentLocation.Parse("docs/figure.svg")));
+
+        // Assert
+        Assert.Equal("resources", thrown.ParamName);
     }
 
     /// <summary>

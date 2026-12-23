@@ -413,6 +413,9 @@ sections:
               - CanvasNetViewer_RenderPicture_MemoryResolver_IgnoresTheFileSystem
               - CanvasNetViewer_RenderPicture_NoResolver_ReadsNoFile
               - CanvasNetViewer_RenderPicture_InvalidOptions_Throw
+              - CanvasNetViewer_CreateImageResolver_Resources_ReadsLinksOnlyThroughTheResolver
+              - CanvasNetViewer_CreateImageResolver_Resources_MissingLinkIsReportedNotRead
+              - CanvasNetViewer_CreateImageResolver_NullResources_Throws
 
           - id: CanvasNetViewer-CanvasNetViewer-PictureFragments
             title: >-

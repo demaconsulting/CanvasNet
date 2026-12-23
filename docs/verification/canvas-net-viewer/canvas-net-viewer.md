@@ -398,7 +398,10 @@ composition gives the same text, size and format as `RenderPicture` and no link 
 `CanvasNetViewer_RenderPicture_SvgComposition_LinksAreResolvedThroughTheResolver`,
 `CanvasNetViewer_RenderPicture_NoResolver_ReadsNoFile`, `CanvasNetViewer_RenderPicture_InvalidOptions_Throw`
 (`CanvasNetViewerPictureTests.cs`), `CanvasNetViewer_RenderPicture_ConfinedScope_ReadsInsideAndRefusesOutside`,
-`CanvasNetViewer_RenderPicture_MemoryResolver_IgnoresTheFileSystem` (`CanvasNetViewerPictureScopeTests.cs`)
+`CanvasNetViewer_RenderPicture_MemoryResolver_IgnoresTheFileSystem` (`CanvasNetViewerPictureScopeTests.cs`),
+`CanvasNetViewer_CreateImageResolver_Resources_ReadsLinksOnlyThroughTheResolver`,
+`CanvasNetViewer_CreateImageResolver_Resources_MissingLinkIsReportedNotRead`,
+`CanvasNetViewer_CreateImageResolver_NullResources_Throws` (`CanvasNetViewerPictureTests.cs`)
 
 A chart's `data.csv`, a diagram's `!include`, a model's `include` and a drawing's picture are each read from
 `MemoryResources` (with `Recording`) relative to the folder of the location, and the recording lists exactly those
@@ -407,6 +410,13 @@ the file inside the root is read, a `..` and a rooted path to a sentinel outside
 network reference is ever allowed and the sentinel is never opened. A render whose resolver is memory ignores a file of
 the same name in a temporary folder; without a resolver a chart's data file is not found. `Resources` with a folder or a
 policy, a scale of 0, a raster scale of 0, a scale with a width, an unreadable stream and a null stream are rejected.
+
+The resolver of the `CreateImageResolver` overload that takes a resource resolver and a referrer is built over a
+recording `MemoryResources` and draws an SVG document that links a PNG, a Mermaid diagram, a PlantUML diagram with an
+`!include` and a Vega-Lite chart with a data file: every cell shows its picture, the resolver reports no note and lists
+the four formats, and the recording holds each link, the include and the data file, every access allowed. A link the
+resolver does not have gives the `svg-image-unresolved` note, an empty list of embedded images and a recorded access
+that was not allowed. A null resource resolver is an `ArgumentNullException` for `resources`.
 
 ##### CanvasNetViewer-CanvasNetViewer-PictureFragments: Fragments, Attributes And Precedence
 

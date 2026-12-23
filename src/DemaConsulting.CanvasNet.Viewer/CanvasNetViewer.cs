@@ -418,10 +418,6 @@ public static class CanvasNetViewer
         return RenderStream(content, location.Path, location, settings);
     }
 
-
-
-
-
     /// <summary>
     ///     Renders a file in memory, whatever its format, as SVG text for a vector source and as pixels for every other,
     ///     reading nothing from the file system.
@@ -469,7 +465,6 @@ public static class CanvasNetViewer
         return RenderPictureCore(content, location.Path, location, options);
     }
 
-
     /// <summary>
     ///     Renders a file in memory, named by a file name, as SVG text for a vector source and as pixels for every other.
     /// </summary>
@@ -515,7 +510,6 @@ public static class CanvasNetViewer
     {
         return RenderSvgCore(content, location.Path, location, options);
     }
-
 
     /// <summary>
     ///     Renders a file in memory, named by a file name, as SVG text, for a source that can be written as SVG.
