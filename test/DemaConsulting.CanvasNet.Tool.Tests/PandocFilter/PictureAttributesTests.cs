@@ -18,6 +18,8 @@ public class PictureAttributesTests
     [InlineData("chart.vl", "vegalite")]
     [InlineData("C:/models/part.scad", "scad")]
     [InlineData("wiring.vsdx", "vsdx")]
+    [InlineData("wiring.vsdm", "vsdx")]
+    [InlineData("Wiring.VSDM", "vsdx")]
     [InlineData("deck.pptx", "pptx")]
     [InlineData("report.pdf", "pdf")]
     [InlineData("flow.mmd", "mermaid")]
@@ -52,7 +54,7 @@ public class PictureAttributesTests
     public void PictureAttributes_PictureSuffixesAndBlockClasses_AreWhatTheEngineDraws()
     {
         // Assert: the lists
-        Assert.Equal([".svg", ".vl.json", ".vl", ".scad", ".vsdx", ".pptx", ".pdf", ".mmd", ".mermaid", ".puml", ".plantuml", ".pu", ".mml"], PictureAttributes.PictureSuffixes);
+        Assert.Equal([".svg", ".vl.json", ".vl", ".scad", ".vsdx", ".vsdm", ".pptx", ".pdf", ".mmd", ".mermaid", ".puml", ".plantuml", ".pu", ".mml"], PictureAttributes.PictureSuffixes);
         Assert.Equal(["mermaid", "plantuml", "mathml", "vega-lite", "vegalite"], PictureAttributes.BlockClasses);
         Assert.Equal(["openscad"], PictureAttributes.DrawBlockClasses);
         Assert.Equal("draw", PictureAttributes.DrawClass);

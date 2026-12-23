@@ -46,7 +46,7 @@ public class PandocFilterShimTests
         Assert.Contains("local DRAW_CLASSES = { \"openscad\" }\n", text, StringComparison.Ordinal);
         Assert.Contains($"if class == \"{PictureAttributes.DrawClass}\" then opted = true end", text, StringComparison.Ordinal);
         Assert.Contains(
-            "local SUFFIXES = { \".svg\", \".vl.json\", \".vl\", \".scad\", \".vsdx\", \".pptx\", \".pdf\", \".mmd\", \".mermaid\", \".puml\", \".plantuml\", \".pu\", \".mml\" }\n",
+            "local SUFFIXES = { \".svg\", \".vl.json\", \".vl\", \".scad\", \".vsdx\", \".vsdm\", \".pptx\", \".pdf\", \".mmd\", \".mermaid\", \".puml\", \".plantuml\", \".pu\", \".mml\" }\n",
             text,
             StringComparison.Ordinal);
         Assert.DoesNotContain(PandocFilterShim.ClassesPlaceholder, text, StringComparison.Ordinal);

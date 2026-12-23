@@ -43,13 +43,14 @@ Lua shim docs/filters/canvasnet.lua, which sends the whole document to
   (mathml, vega-lite, or openscad .draw blocks) never starts the tool.
 - `fast path`: The shim starts the tool only for a code block of class mermaid,
   plantuml, mathml, vega-lite, vegalite, or openscad with draw (exact), or a
-  local picture whose name ends in .svg, .vl.json, .vl, .scad, .vsdx, .pptx,
-  .pdf, .mmd, .mermaid, .puml, .plantuml, .pu, or .mml in any letter case (a
-  name with a #fragment or ?query does not).
+  local picture whose name ends in .svg, .vl.json, .vl, .scad, .vsdx, .vsdm,
+  .pptx, .pdf, .mmd, .mermaid, .puml, .plantuml, .pu, or .mml in any letter case
+  (a name with a #fragment or ?query does not).
   Any other document is left as it is without starting the tool, so code-only
   documents build without it.
-- `pictures`: A picture of a .scad model, a .vl.json or .vl chart, a .vsdx,
-  .pptx, or .pdf page, a .mmd or .mermaid diagram, a .puml, .plantuml, or .pu
+- `pictures`: A picture of a .scad model, a .vl.json or .vl chart, a .vsdx (or
+  .vsdm), .pptx, or .pdf page, a .mmd or .mermaid diagram, a .puml,
+  .plantuml, or .pu
   diagram, or a .mml equation is drawn as a PNG picture, for example
   ![Part](part.scad){view=iso}. An .svg drawing that links a local file gets
   a self-contained copy (photos and .svg files embedded). Other pictures are

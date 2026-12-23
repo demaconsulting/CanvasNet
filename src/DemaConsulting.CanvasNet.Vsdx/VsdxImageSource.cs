@@ -5,7 +5,8 @@ using DemaConsulting.CanvasNet.ImageSources;
 namespace DemaConsulting.CanvasNet.Vsdx;
 
 /// <summary>
-///     The <see cref="IImageSource"/> for Visio files: it draws one page of a <c>.vsdx</c> file that another
+///     The <see cref="IImageSource"/> for Visio files: it draws one page of a <c>.vsdx</c> file (or a <c>.vsdm</c> file, the
+///     macro-enabled package of the same format, whose macros are never read) that another
 ///     document links to (an SVG <c>image</c>, for example): the <b>first page</b>, unless the link has a fragment such
 ///     as <c>drawing.vsdx#page=2</c>.
 /// </summary>
@@ -42,7 +43,7 @@ public sealed class VsdxImageSource : IImageSource, IFragmentImageSource
     /// <summary>
     ///     The extensions this source claims.
     /// </summary>
-    private static readonly ReadOnlyCollection<string> ClaimedExtensions = new([".vsdx"]);
+    private static readonly ReadOnlyCollection<string> ClaimedExtensions = new([".vsdx", ".vsdm"]);
 
     /// <summary>
     ///     The schemes this source claims: none. Read-only, so a caller cannot change what is shared.

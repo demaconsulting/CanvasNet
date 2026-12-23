@@ -92,7 +92,7 @@ internal static class PictureAttributes
     /// </summary>
     private static readonly (string Suffix, string Kind)[] Suffixes =
     [
-        (".vl.json", VegaLite), (".vl", VegaLite), (".scad", Scad), (".vsdx", Vsdx), (".pptx", Pptx), (".pdf", Pdf),
+        (".vl.json", VegaLite), (".vl", VegaLite), (".scad", Scad), (".vsdx", Vsdx), (".vsdm", Vsdx), (".pptx", Pptx), (".pdf", Pdf),
         (".mmd", Mermaid), (".mermaid", Mermaid), (".puml", PlantUml), (".plantuml", PlantUml), (".pu", PlantUml),
         (".mml", MathMl)
     ];

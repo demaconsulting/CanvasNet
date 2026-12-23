@@ -33,7 +33,7 @@ public partial class DiscoveryCommandsTests
         + "{\"format\":\"svg\",\"kind\":\"vector\",\"extensions\":[\".svg\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"svg\"},"
         + "{\"format\":\"pdf\",\"kind\":\"document\",\"extensions\":[\".pdf\"],\"multiPage\":true,\"vector\":true,\"helpTopic\":\"pdf\"},"
         + "{\"format\":\"pptx\",\"kind\":\"document\",\"extensions\":[\".pptx\"],\"multiPage\":true,\"vector\":true,\"helpTopic\":\"pptx\"},"
-        + "{\"format\":\"vsdx\",\"kind\":\"document\",\"extensions\":[\".vsdx\"],\"multiPage\":true,\"vector\":true,\"helpTopic\":\"vsdx\"},"
+        + "{\"format\":\"vsdx\",\"kind\":\"document\",\"extensions\":[\".vsdx\",\".vsdm\"],\"multiPage\":true,\"vector\":true,\"helpTopic\":\"vsdx\"},"
         + "{\"format\":\"scad\",\"kind\":\"model\",\"extensions\":[\".scad\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"scad\"},"
         + "{\"format\":\"vega-lite\",\"kind\":\"chart\",\"extensions\":[\".vl.json\",\".vl\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"vega-lite\"},"
         + "{\"format\":\"mermaid\",\"kind\":\"diagram\",\"extensions\":[\".mmd\",\".mermaid\"],\"multiPage\":false,\"vector\":true,\"helpTopic\":\"mermaid\"},"

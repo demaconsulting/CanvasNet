@@ -19,6 +19,8 @@ Each drawing page is a page, drawn as an image.
 - Pages: `Page` (from 1), and every page with `RenderRequest.AllPages` of the
   Imaging namespace; a probe (`SourceLoader.Probe`) lists the page names in
   `SourceInfo.Pages`. `Dpi` must be a whole number.
+- File types: `.vsdx`, and `.vsdm`, the macro-enabled package of the same
+  format, drawn exactly like a `.vsdx` file; its macros are never read or run.
 - Embedding: `<image href="drawing.vsdx#page=2" .../>` in an SVG file draws page
   2 (page 1 without the fragment); a page that does not exist is
   image-page-out-of-range. See [[svg]]. The same fragment on an

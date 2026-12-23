@@ -40,7 +40,7 @@ internal static class DiscoveryCommands
         new("svg", "vector", [".svg"], false, true, "svg"),
         new("pdf", "document", [".pdf"], true, true, "pdf"),
         new("pptx", "document", [".pptx"], true, true, "pptx"),
-        new("vsdx", "document", [".vsdx"], true, true, "vsdx"),
+        new("vsdx", "document", [".vsdx", ".vsdm"], true, true, "vsdx"),
         new("scad", "model", [".scad"], false, true, "scad"),
         new("vega-lite", "chart", [".vl.json", ".vl"], false, true, "vega-lite"),
         new("mermaid", "diagram", [".mmd", ".mermaid"], false, true, "mermaid"),

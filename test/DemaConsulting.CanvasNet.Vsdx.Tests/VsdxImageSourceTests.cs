@@ -185,6 +185,30 @@ public class VsdxImageSourceTests
     }
 
     /// <summary>
+    ///     Test that the macro-enabled extension <c>.vsdm</c> is claimed like <c>.vsdx</c> (in any case) and draws the same
+    ///     page: the package of the two is the same format and the macros are never read.
+    /// </summary>
+    [Fact]
+    public void VsdxImageSource_Vsdm_IsClaimedAndDrawnLikeVsdx()
+    {
+        // Arrange
+        var bytes = Package(RectangleShape);
+        var sources = new ImageSourceSet([new VsdxImageSource()]);
+
+        // Act
+        var claimed = sources.FindByExtension("plan.vsdm");
+        var claimedInCapitals = sources.FindByExtension("PLAN.VSDM");
+        using var asVsdx = new VsdxImageSource().Render(Request(bytes)).Surface;
+        using var asVsdm = new VsdxImageSource().Render(
+            new ImageSourceRequest { Href = "plan.vsdm", FileName = "plan.vsdm", Content = bytes, Budget = new ImageBudget(long.MaxValue) }).Surface;
+
+        // Assert
+        Assert.IsType<VsdxImageSource>(claimed);
+        Assert.IsType<VsdxImageSource>(claimedInCapitals);
+        Assert.Equal((asVsdx.Width, asVsdx.Height), (asVsdm.Width, asVsdm.Height));
+    }
+
+    /// <summary>
     ///     Test the identity of the source: its name, its extension, and that it claims no scheme.
     /// </summary>
     [Fact]
@@ -195,7 +219,7 @@ public class VsdxImageSourceTests
 
         // Act / Assert
         Assert.Equal("vsdx", source.Name);
-        Assert.Equal([".vsdx"], source.Extensions);
+        Assert.Equal([".vsdx", ".vsdm"], source.Extensions);
         Assert.Empty(source.Schemes);
     }
 

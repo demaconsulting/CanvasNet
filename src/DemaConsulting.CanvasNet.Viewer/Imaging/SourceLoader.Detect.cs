@@ -40,6 +40,7 @@ public static partial class SourceLoader
             [".pdf"] = SourceKind.Pdf,
             [".pptx"] = SourceKind.Pptx,
             [".vsdx"] = SourceKind.Vsdx,
+            [".vsdm"] = SourceKind.Vsdx,
             [".scad"] = SourceKind.Scad,
             [".vl"] = SourceKind.VegaLite,
             [".mmd"] = SourceKind.Mermaid,

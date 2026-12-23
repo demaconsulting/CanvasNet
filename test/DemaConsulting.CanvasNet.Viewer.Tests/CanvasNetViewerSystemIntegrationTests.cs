@@ -29,7 +29,7 @@ public class CanvasNetViewerSystemIntegrationTests
         // Assert: one source per format, and the extensions are exactly the union of what they claim
         Assert.Equal(["raster", "svg", "pdf", "pptx", "vsdx", "scad", "vega-lite", "mermaid", "plantuml", "mathml"], sources.Select(s => s.Name));
         Assert.Equal(
-            [".bmp", ".gif", ".j2c", ".j2k", ".jp2", ".jpeg", ".jpg", ".mermaid", ".mmd", ".mml", ".pdf", ".plantuml", ".png", ".pptx", ".pu", ".puml", ".scad", ".svg", ".tif", ".tiff", ".vl", ".vl.json", ".vsdx"],
+            [".bmp", ".gif", ".j2c", ".j2k", ".jp2", ".jpeg", ".jpg", ".mermaid", ".mmd", ".mml", ".pdf", ".plantuml", ".png", ".pptx", ".pu", ".puml", ".scad", ".svg", ".tif", ".tiff", ".vl", ".vl.json", ".vsdm", ".vsdx"],
             CanvasNetViewer.Extensions);
         Assert.Equal(sources.SelectMany(s => s.Extensions).Order(StringComparer.Ordinal), CanvasNetViewer.Extensions);
         Assert.All(sources, s => Assert.Empty(s.Schemes));
