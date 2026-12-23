@@ -940,6 +940,7 @@ layers 1, 2 and `1;2` hide it. A group on a hidden layer hides its child. Text w
 `GlyphFallback_NoFontCoversCodePoint_KeepsPrimaryGlyph`,
 `GlyphFallback_DefaultResolver_ReturnsCoveringFontOrNull`,
 `VsdxDocument_ResolveGlyphFallbackFont_CodePointOnlyInstalledFontsCover_SweepsInstalledFonts`,
+`VsdxDocument_ResolveGlyphFallbackFont_CodePointNoFontCovers_ReturnsNullAndCachesTheNegativeResult`,
 `VsdxDocument_ResolveTextFont_InstalledFamily_UsesTheInstalledFace`,
 `GlyphFallback_DefaultResolver_MathSignIsAlwaysCoveredByTheBundledChain`,
 `GlyphFallback_IgnorableCharacter_HasNoGlyphAndNoAdvance`,

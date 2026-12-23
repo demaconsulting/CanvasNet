@@ -62,6 +62,7 @@ sections:
                   - ScadTextGeometry_FontResolver_AdditionalDirectory_SkipsMissingAndUnparseableFiles
                   - ScadTextGeometry_FontResolver_AdditionalDirectory_SelectedFacesAreLoadedAndShared
                   - ScadTextGeometry_FontResolver_AdditionalDirectory_RemovedFileAfterScanFallsBackWithWarning
+                  - ScadTextGeometry_FontResolver_AdditionalDirectory_CollectionReplacedByFewerFacesFallsBackWithWarning
                   - ScadRenderOptions_FontResolution_DefaultsAndCopiesDirectories
                   - ScadRenderSystem_Text_BundledFontMetricsAreStableWhenSystemFontsAreDisabled
 

@@ -422,18 +422,11 @@ public class FontFaceCacheTests
         for (var i = 0; i < threadCount; i++)
         {
             var index = i;
-            threads[i] = new Thread(() =>
+            threads[i] = new Thread(() => failures[index] = Record.Exception(() =>
             {
-                try
-                {
-                    barrier.SignalAndWait(token);
-                    body(index);
-                }
-                catch (Exception e)
-                {
-                    failures[index] = e;
-                }
-            });
+                barrier.SignalAndWait(token);
+                body(index);
+            }));
             threads[i].Start();
         }
 

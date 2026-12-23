@@ -270,9 +270,8 @@ public class FontsPackageTests
         var families = SystemFontCatalog.Faces.Select(face => face.Family).Distinct().Take(25).ToList();
 
         // Act and assert: no family of an installed font resolves to a system face
-        foreach (var family in families)
+        foreach (var resolved in families.Select(family => resolver.Resolve(family, false, false, out _)))
         {
-            var resolved = resolver.Resolve(family, false, false, out _);
             Assert.NotEqual(FontSource.System, resolved.Source);
         }
     }

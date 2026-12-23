@@ -36,6 +36,25 @@ public class VsdxInstalledFontTests
     }
 
     /// <summary>
+    ///     A code point that no font covers (U+10FFFF, a non-character) gives a missing-glyph result (null) without an
+    ///     exception, and the negative result is cached, so the second lookup is answered from the cache.
+    /// </summary>
+    [Fact]
+    public void VsdxDocument_ResolveGlyphFallbackFont_CodePointNoFontCovers_ReturnsNullAndCachesTheNegativeResult()
+    {
+        // The style flags make the key unique to this test (bold and italic together; no other test uses them here)
+        Assert.False(VsdxDocument.IsFallbackResultCached(0x10FFFF, true, true));
+
+        var first = Record.Exception(() => VsdxDocument.ResolveGlyphFallbackFont(0x10FFFF, true, true));
+        var cachedAfterFirst = VsdxDocument.IsFallbackResultCached(0x10FFFF, true, true);
+        var second = VsdxDocument.ResolveGlyphFallbackFont(0x10FFFF, true, true);
+
+        Assert.Null(first);
+        Assert.True(cachedAfterFirst);
+        Assert.Null(second);
+    }
+
+    /// <summary>
     ///     A code point that only an installed font covers is found by the sweep of the installed fonts when such a font
     ///     exists, and is not found (null) when none does.
     /// </summary>

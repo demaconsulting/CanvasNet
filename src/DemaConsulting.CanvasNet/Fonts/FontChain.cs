@@ -77,7 +77,7 @@ internal static class FontChain
         {
             return Load(resolved.Face);
         }
-        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             return LoadDefault(serif: false, fixedPitch: false, resolved.Bold, resolved.Italic);
         }

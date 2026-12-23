@@ -92,8 +92,18 @@ public sealed partial class VsdxDocument
     /// </summary>
     private const int MaxCachedFallbackResults = 4096;
 
-    /// <summary>Per-(code point, bold, italic) fallback results (null = nothing covers it), shared by all documents; bounded by <see cref="MaxCachedFallbackResults"/>.</summary>
+    /// <summary>Per-(code point, bold, italic) fallback results (null = nothing covers it), shared by all documents; bounded by <see cref="MaxCachedFallbackResults"/>. A <see cref="System.Collections.Concurrent.ConcurrentDictionary{TKey, TValue}"/> rejects a null key only; a null value (a negative result) is stored as it is.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int CodePoint, bool Bold, bool Italic), TrueTypeFont?> FallbackResults = new();
+
+    /// <summary>
+    ///     Tells whether the result for a code point and style is cached (a test seam: a negative result is cached too).
+    /// </summary>
+    /// <param name="codePoint">The code point.</param>
+    /// <param name="bold">Whether bold is requested.</param>
+    /// <param name="italic">Whether italic is requested.</param>
+    /// <returns><see langword="true"/> when the result is in the cache.</returns>
+    internal static bool IsFallbackResultCached(int codePoint, bool bold, bool italic) =>
+        FallbackResults.ContainsKey((codePoint, bold, italic));
 
     /// <summary>
     ///     Default per-glyph fallback: finds an installed font (preferred symbol/Unicode families

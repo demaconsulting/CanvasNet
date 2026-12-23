@@ -1133,12 +1133,47 @@ public class ScadTextGeometryTests
     }
 
     /// <summary>
+    ///     Proves that a scanned face that is no longer in its file (a collection replaced by one with fewer faces after the
+    ///     scan, so the old face index is out of range) falls back to the default font with the warning, never throwing.
+    /// </summary>
+    [Fact]
+    public void ScadTextGeometry_FontResolver_AdditionalDirectory_CollectionReplacedByFewerFacesFallsBackWithWarning()
+    {
+        // Arrange: a two-face collection in the directory; the scan sees both faces
+        using var directory = new ScadTempDirectory();
+        var collection = directory.Combine("c.ttc");
+        File.WriteAllBytes(
+            collection,
+            SyntheticFontBuilder.Ttc([SyntheticFontBytes("Synthetic Stale First"), SyntheticFontBytes("Synthetic Stale Second")]));
+        var options = new ScadFontResolutionOptions { UseSystemFonts = false, AdditionalDirectories = [directory.Path] };
+        var resolver = new ScadFontResolver(options);
+        var resolvedFirst = resolver.Resolve(new ScadFontSpec("Synthetic Stale First", false, false));
+
+        // Act: the file becomes a single-face font, then the face that is gone is requested
+        File.WriteAllBytes(collection, SyntheticFontBytes("Synthetic Stale First"));
+        var resolvedSecond = resolver.Resolve(new ScadFontSpec("Synthetic Stale Second", false, false));
+
+        // Assert
+        Assert.Equal(ScadFontSource.AdditionalDirectory, resolvedFirst.Source);
+        Assert.Equal(ScadFontSource.Bundled, resolvedSecond.Source);
+        Assert.Contains("could not be loaded", resolvedSecond.Warning);
+    }
+
+    /// <summary>
     ///     Writes a small, clean-room TrueType font to a file: a box <c>H</c> (600 by 700 units, advance 700), a
     ///     mapped <c>D</c> whose only contour is collinear (no area, advance 700) and an unmapped, empty .notdef.
     /// </summary>
     /// <param name="path">The path of the file.</param>
     /// <param name="family">The family name of the font.</param>
-    private static void WriteSyntheticFont(string path, string family)
+    private static void WriteSyntheticFont(string path, string family) =>
+        File.WriteAllBytes(path, SyntheticFontBytes(family));
+
+    /// <summary>
+    ///     Builds the bytes of the small, clean-room TrueType font of <see cref="WriteSyntheticFont"/>.
+    /// </summary>
+    /// <param name="family">The family name of the font.</param>
+    /// <returns>The font data.</returns>
+    private static byte[] SyntheticFontBytes(string family)
     {
         var notdef = SyntheticFontBuilder.SimpleGlyph();
         var box = SyntheticFontBuilder.SimpleGlyph([(0, 0, true), (600, 0, true), (600, 700, true), (0, 700, true)]);
@@ -1153,7 +1188,7 @@ public class ScadTextGeometryTests
             .AddTable("cmap", SyntheticFontBuilder.CmapFormat4(3, 1, [('H', 1), ('D', 2)]))
             .AddTable("name", NameTable(family))
             .Build();
-        File.WriteAllBytes(path, data);
+        return data;
     }
 
     /// <summary>

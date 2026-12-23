@@ -115,16 +115,21 @@ internal sealed class FontFaceCache
         ArgumentNullException.ThrowIfNull(face);
 
         var entry = GetOrAddEntry(face);
+        var parsed = false;
         try
         {
-            return entry.Font.Value;
+            var font = entry.Font.Value;
+            parsed = true;
+            return font;
         }
-        catch
+        finally
         {
             // A failed parse must not stay cached (Lazy keeps the exception): drop this entry, if it is still the
-            // one that is cached for the face, so that a later request tries again.
-            Remove(face, entry);
-            throw;
+            // one that is cached for the face, so that a later request tries again. The exception itself propagates.
+            if (!parsed)
+            {
+                Remove(face, entry);
+            }
         }
     }
 

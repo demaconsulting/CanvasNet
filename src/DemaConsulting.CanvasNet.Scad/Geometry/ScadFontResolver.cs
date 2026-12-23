@@ -155,13 +155,14 @@ internal sealed class ScadFontResolver
         var resolved = _resolver.Resolve(family, spec.Bold, spec.Italic, out var failure);
         if (failure is null)
         {
-            // The resolver selects a face without opening it: a font file that vanished or is damaged after the scan is
-            // reported here, as a family that is not found, and the default sans font answers
+            // The resolver selects a face without opening it: a font file that vanished, is damaged, or no longer has the
+            // face (a collection replaced by one with fewer faces: ArgumentOutOfRangeException for the old face index)
+            // after the scan is reported here, as a family that is not found, and the default sans font answers
             try
             {
                 return new ScadResolvedFont(FontChain.Load(resolved.Face), resolved.Source, null);
             }
-            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
             {
                 failure = $"the font file '{resolved.Face.FilePath ?? resolved.Face.FileName}' could not be loaded";
                 resolved = _resolver.Resolve(string.Empty, spec.Bold, spec.Italic, out _);
