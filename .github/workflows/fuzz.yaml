@@ -23,6 +23,7 @@ on:
           - office
           - pdf
           - svg
+          - tex
       duration:
         description: 'Fuzzing time per target, in minutes'
         type: number
@@ -50,7 +51,7 @@ jobs:
           INPUT_TARGET: ${{ inputs.target || 'all' }}
           INPUT_DURATION: ${{ inputs.duration || '20' }}
         run: |
-          $all = @('codecs', 'fonts', 'office', 'pdf', 'svg')
+          $all = @('codecs', 'fonts', 'office', 'pdf', 'svg', 'tex')
           $targets = if ($env:INPUT_TARGET -eq 'all') { $all } else { @($env:INPUT_TARGET) }
           if ($targets | Where-Object { $_ -notin $all }) { throw "Unknown fuzz target '$($env:INPUT_TARGET)'" }
 

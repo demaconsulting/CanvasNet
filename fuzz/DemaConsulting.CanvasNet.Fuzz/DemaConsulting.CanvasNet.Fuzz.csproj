@@ -43,13 +43,14 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- Project References: the code under test (the PDF bridge brings in PdfKit) -->
+  <!-- Project References: the code under test (the PDF bridge brings in PdfKit; the MathMl project brings the TeX front end) -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\DemaConsulting.CanvasNet\DemaConsulting.CanvasNet.csproj" />
     <ProjectReference Include="..\..\src\DemaConsulting.CanvasNet.Svg\DemaConsulting.CanvasNet.Svg.csproj" />
     <ProjectReference Include="..\..\src\DemaConsulting.CanvasNet.Pdf\DemaConsulting.CanvasNet.Pdf.csproj" />
     <ProjectReference Include="..\..\src\DemaConsulting.CanvasNet.Pptx\DemaConsulting.CanvasNet.Pptx.csproj" />
     <ProjectReference Include="..\..\src\DemaConsulting.CanvasNet.Vsdx\DemaConsulting.CanvasNet.Vsdx.csproj" />
+    <ProjectReference Include="..\..\src\DemaConsulting.CanvasNet.MathMl\DemaConsulting.CanvasNet.MathMl.csproj" />
   </ItemGroup>
 
 </Project>

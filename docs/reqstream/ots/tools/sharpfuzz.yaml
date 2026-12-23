@@ -21,7 +21,7 @@ sections:
               every fuzz target, the code that SharpFuzz instruments, runs over its committed corpus without a
               defect, and that no target is left without a corpus.
             tags: [ots]
-            # Test IDs below are CanvasNet's own tests (Fuzz/FuzzCorpusReplayTests.cs in five test projects), which
+            # Test IDs below are CanvasNet's own tests (Fuzz/FuzzCorpusReplayTests.cs in six test projects), which
             # compile the fuzz targets into the test assemblies and replay the committed seed corpora. Each ID
             # matches a TestCase Name in the test TRX output (artifacts/**/*.trx in CI); ReqStream consumes the
             # artifacts/**/*.trx glob.
@@ -32,5 +32,6 @@ sections:
               - FuzzCorpus_Replay_OfficePptx_EveryInputIsHandled
               - FuzzCorpus_Replay_OfficeVsdx_EveryInputIsHandled
               - FuzzCorpus_Replay_Pdf_EveryInputIsHandled
+              - FuzzCorpus_Replay_Tex_EveryInputIsHandled
               - FuzzCorpus_Seeds_Codecs_CoverEveryFormat
               - FuzzCorpus_Replay_TargetThrows_ReportsDefectNamingSeed

@@ -22,7 +22,7 @@ sections:
               this form, including the regression seeds of earlier findings, are replayed through every fuzz target
               without a defect.
             tags: [ots]
-            # Test IDs below are CanvasNet's own tests (Fuzz/FuzzCorpusReplayTests.cs in five test projects), which
+            # Test IDs below are CanvasNet's own tests (Fuzz/FuzzCorpusReplayTests.cs in six test projects), which
             # replay the committed seed corpora through the fuzz targets. Each ID matches a TestCase Name in the
             # test TRX output (artifacts/**/*.trx in CI); ReqStream consumes the artifacts/**/*.trx glob.
             tests:
@@ -32,3 +32,4 @@ sections:
               - FuzzCorpus_Replay_OfficePptx_EveryInputIsHandled
               - FuzzCorpus_Replay_OfficeVsdx_EveryInputIsHandled
               - FuzzCorpus_Replay_Pdf_EveryInputIsHandled
+              - FuzzCorpus_Replay_Tex_EveryInputIsHandled
