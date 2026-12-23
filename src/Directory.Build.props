@@ -16,6 +16,12 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
   </PropertyGroup>
 
+  <!-- The FileScope version that the core library references (the only project that references it directly).
+       TODO(release): swap to the released 0.2.1 (a one-line change here) and delete the local feed of nuget.config. -->
+  <PropertyGroup>
+    <FileScopeVersion>0.2.1-dev.2</FileScopeVersion>
+  </PropertyGroup>
+
   <!-- Public API baseline (Microsoft.CodeAnalysis.PublicApiAnalyzers, referenced by each library with its
        PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt): RS0016 and RS0017 stay errors, so every public API change is a
        deliberate edit of the baseline. RS0026 and RS0027 guard against ambiguity when optional parameters are added to
