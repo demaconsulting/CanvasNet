@@ -367,3 +367,62 @@ The resolver of `CreateImageResolver` asked through `ResolveWithPositions` repor
 the two bars of a chart, the anchor `corner` of a model, and no positions for a PNG file. An SVG file whose binding
 matches nothing renders with the warning `svg-binding-unmatched`, and with `ThrowOnUnsupportedFeature` fails with
 `svg-binding-failed`.
+
+##### CanvasNetViewer-CanvasNetViewer-RenderPicture: Every Format From Memory
+
+**Tests**: `CanvasNetViewer_RenderPicture_EveryFormatFromMemory_KindFormatAndSize`,
+`CanvasNetViewer_RenderPicture_VectorText_IsKeptAndDeterministic`,
+`CanvasNetViewer_RenderPicture_PixelsAndConcurrentCalls_AreDeterministic`,
+`CanvasNetViewer_RenderPicture_Failure_NamesTheLogicalLocation`, `CanvasNetViewer_RenderPicture_Pdf_IsParsedOnce`,
+`CanvasNetViewer_RenderPicture_FileName_NamesTheFileAndUnknownExtensionIsUnsupported` (`CanvasNetViewerPictureTests.cs`)
+
+Each format is rendered from bytes with a logical location: Mermaid, PlantUML, Vega-Lite and MathML are `Vector` with SVG
+text that starts with `<svg` and holds no temporary path, a diagram and a chart keep `<text>`, and PDF, PPTX, VSDX,
+OpenSCAD, PNG and SVG are `Pixels`; the format and the size equal those of `Render` of the same options. Two renders of a
+source give the same text and the same pixels, also from four concurrent calls; a broken diagram fails with
+`mermaid-error` and names `docs/figures/bad.mmd`; a PDF is parsed once (the thread's parse counter); a name that is a
+path of the file system names the file and gives it the root as referrer, and an unknown extension is
+`unsupported-format`.
+
+##### CanvasNetViewer-CanvasNetViewer-RenderSvg: Vector Only
+
+**Tests**: `CanvasNetViewer_RenderSvg_VectorGivesText_PixelsAreUnsupported` (`CanvasNetViewerPictureTests.cs`)
+
+A Mermaid diagram gives SVG text, a positive size and the format `mermaid`; a PDF is `unsupported-format`.
+
+##### CanvasNetViewer-CanvasNetViewer-Resources: Files Only Through The Resolver
+
+**Tests**: `CanvasNetViewer_RenderPicture_Links_AreReadOnlyThroughTheResolver`,
+`CanvasNetViewer_RenderPicture_SvgComposition_LinksAreResolvedThroughTheResolver`,
+`CanvasNetViewer_RenderPicture_NoResolver_ReadsNoFile`, `CanvasNetViewer_RenderPicture_InvalidOptions_Throw`
+(`CanvasNetViewerPictureTests.cs`), `CanvasNetViewer_RenderPicture_ConfinedScope_ReadsInsideAndRefusesOutside`,
+`CanvasNetViewer_RenderPicture_MemoryResolver_IgnoresTheFileSystem` (`CanvasNetViewerPictureScopeTests.cs`)
+
+A chart's `data.csv`, a diagram's `!include`, a model's `include` and a drawing's picture are each read from
+`MemoryResources` (with `Recording`) relative to the folder of the location, and the recording lists exactly those
+references, each allowed. Over a `Scope.Contained` in both link modes, for a drawing, a model, a chart and a diagram, the
+file inside the root is read, a `..` and a rooted path to a sentinel outside the root are refused, no remote or network
+reference is ever allowed and the sentinel is never opened. A render whose resolver is memory ignores a file of the same
+name in a temporary folder; without a resolver a chart's data file is not found. `Resources` with a folder or a policy, a
+scale of 0, a raster scale of 0, a scale with a width, an unreadable stream and a null stream are rejected.
+
+##### CanvasNetViewer-CanvasNetViewer-PictureFragments: Fragments, Attributes And Precedence
+
+**Tests**: `CanvasNetViewer_RenderPicture_PageByFragmentBraceFormAndAttributes_IsTheSame`,
+`CanvasNetViewer_RenderPicture_Precedence_TypedThenAttributesThenFragment`,
+`CanvasNetViewer_RenderPicture_ThemeAndDisplay_ByEveryRoute`,
+`CanvasNetViewer_RenderPicture_ModelVariableAndView_ByEveryRoute`,
+`CanvasNetViewer_RenderPicture_ScaleSizeAndBackground_ByAttributesAndTypedOptions`,
+`CanvasNetViewer_RenderPicture_FragmentProblems_AreCodedErrorsAndWarnings`,
+`CanvasNetViewer_RenderPicture_FragmentOnEveryFormat_UnknownParameterIsReported`,
+`SourceLoader_ResolvePictureSettings_MapsAttributesToOneFragmentAndTypedOptions`,
+`SourceLoader_ResolvePictureSettings_HashFragmentWinsAndIsNotReinterpreted` (`CanvasNetViewerPictureFragmentTests.cs`)
+
+`page=2`, `#page=2`, `{page=2}` and the attribute `page=2` give the same second page of a PDF (a different picture from
+page 1), a slide is chosen by `slide`, and the precedence of typed, attribute and fragment is checked for the page without
+a duplicate warning. A Mermaid theme (also `%64ark` and an upper-case name), a MathML display mode, a model variable
+(`def.` and `define-`) and a view give the same output from the typed option, the attribute and the fragment, and differ
+from the default. `scale`, `size`, `background` and `dpi` change the size or the picture as asked; a page the file lacks
+is `page-out-of-range`, an unusable value, an over-long fragment and an unclosed brace are `image-fragment-invalid`,
+`size` with `scale` and a bad color are `usage-error`, an unknown and a repeated parameter are warnings on every format,
+and the mapper tests assert the canonical fragment text, the typed members and the percent-encoding directly.

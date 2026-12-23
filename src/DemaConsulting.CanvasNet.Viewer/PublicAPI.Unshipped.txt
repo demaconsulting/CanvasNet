@@ -1,1 +1,48 @@
 #nullable enable
+static DemaConsulting.CanvasNet.Viewer.CanvasNetViewer.CreateImageResolver(DemaConsulting.FileScope.IResourceResolver! resources, DemaConsulting.FileScope.ContentLocation referrer, System.Collections.Generic.IEnumerable<DemaConsulting.CanvasNet.ImageSources.IImageSource!>? extraSources = null, DemaConsulting.CanvasNet.ImageSources.FolderImageResolverOptions? options = null) -> DemaConsulting.CanvasNet.ImageSources.FolderImageResolver!
+static DemaConsulting.CanvasNet.Viewer.CanvasNetViewer.Render(System.IO.Stream! content, DemaConsulting.FileScope.ContentLocation location, DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions? options = null) -> DemaConsulting.CanvasNet.Viewer.ViewerImage!
+static DemaConsulting.CanvasNet.Viewer.CanvasNetViewer.RenderPicture(System.IO.Stream! content, DemaConsulting.FileScope.ContentLocation location, DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions? options = null) -> DemaConsulting.CanvasNet.Viewer.ViewerPicture!
+static DemaConsulting.CanvasNet.Viewer.CanvasNetViewer.RenderPicture(System.IO.Stream! content, string! fileName, DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions? options = null) -> DemaConsulting.CanvasNet.Viewer.ViewerPicture!
+static DemaConsulting.CanvasNet.Viewer.CanvasNetViewer.RenderSvg(System.IO.Stream! content, DemaConsulting.FileScope.ContentLocation location, DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions? options = null) -> DemaConsulting.CanvasNet.Viewer.ViewerSvg!
+static DemaConsulting.CanvasNet.Viewer.CanvasNetViewer.RenderSvg(System.IO.Stream! content, string! fileName, DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions? options = null) -> DemaConsulting.CanvasNet.Viewer.ViewerSvg!
+DemaConsulting.CanvasNet.Viewer.ViewerPicture
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.ImageSources.ImageSourceDiagnostic!>!
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Dispose() -> void
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Echo.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Format.get -> string!
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Height.get -> int
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Kind.get -> DemaConsulting.CanvasNet.Viewer.ViewerPictureKind
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Page.get -> int
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.PageCount.get -> int
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Surface.get -> DemaConsulting.CanvasNet.Canvas.Surface?
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Svg.get -> string?
+DemaConsulting.CanvasNet.Viewer.ViewerPicture.Width.get -> int
+DemaConsulting.CanvasNet.Viewer.ViewerPictureKind
+DemaConsulting.CanvasNet.Viewer.ViewerPictureKind.Pixels = 1 -> DemaConsulting.CanvasNet.Viewer.ViewerPictureKind
+DemaConsulting.CanvasNet.Viewer.ViewerPictureKind.Vector = 0 -> DemaConsulting.CanvasNet.Viewer.ViewerPictureKind
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Attributes.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>?
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Attributes.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Fragment.get -> string?
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Fragment.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Mermaid.get -> DemaConsulting.CanvasNet.Viewer.Imaging.DiagramOptions?
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Mermaid.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.MathMl.get -> DemaConsulting.CanvasNet.Viewer.Imaging.EquationOptions?
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.MathMl.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.RasterScale.get -> double
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.RasterScale.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Resources.get -> DemaConsulting.FileScope.IResourceResolver?
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Resources.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Scale.get -> double?
+DemaConsulting.CanvasNet.Viewer.ViewerRenderOptions.Scale.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerSvg
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.ImageSources.ImageSourceDiagnostic!>!
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Diagnostics.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Format.get -> string!
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Format.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Height.get -> int
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Height.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Text.get -> string!
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Text.init -> void
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.ViewerSvg(string! Text, int Width, int Height, string! Format, System.Collections.Generic.IReadOnlyList<DemaConsulting.CanvasNet.ImageSources.ImageSourceDiagnostic!>! Diagnostics) -> void
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Width.get -> int
+DemaConsulting.CanvasNet.Viewer.ViewerSvg.Width.init -> void

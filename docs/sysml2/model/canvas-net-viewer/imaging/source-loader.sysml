@@ -22,6 +22,7 @@ package CanvasNetViewer_SourceLoader {
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.MathMl.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.SvgOutput.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.Input.cs",
+                "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.Picture.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.Positions.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/InputReference.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/InputSelection.cs",

@@ -970,3 +970,16 @@ position handler cannot occur, because the handler only offers the position to t
 - **ImageWriter** - uses the core `Surface.FlattenOver` and `Surface.HasTransparency` for JPEG output.
 - **ContactSheet** and the compare operation - use `BoxOptions` and the core `Surface.FitInto` to load images into
   one size.
+
+#### Rendering From Memory (SourceLoader.Picture.cs)
+
+`SourceInput.FromResources(content, name, resources, referrer)` is the input of a source whose own references are read
+through a FileScope resolver: `Resources` and `Referrer` replace `Directory` (null) and the file-access policy (the default,
+so `RequireProbePolicy` still compares the same instance) at the three open sites that read files (`OpenScad`,
+`OpenVegaLite`, `OpenPlantUml`); the pictures a diagram or a drawing links go through the scoped resolver of the render
+(`LoadContext.UseScopedResolver`). `InputSelection.Create(fragmentText, path, text, info)` is the core of
+`Create(InputReference, SourceInfo)` and serves both. `ResolvePictureSettings` maps the attributes and the brace fragment
+of a caller (`ViewerRenderOptions`) onto typed options and the text of a fragment, and `RenderVectorFromMemory` renders a
+Mermaid, PlantUML, Vega-Lite or MathML source to SVG: open the source (`OpenInput`), read the fragment against its facts,
+re-probe an equation in the display mode the fragment names, check the page, and call `LoadSvgOutput` with the scoped
+resolver. `ReprobeMathMl` takes the input and the limits so that it also serves a source in memory.

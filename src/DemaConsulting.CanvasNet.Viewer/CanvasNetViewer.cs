@@ -13,6 +13,7 @@ using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.VegaLite;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 using DemaConsulting.CanvasNet.Vsdx;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer;
 
@@ -195,6 +196,32 @@ public static class CanvasNetViewer
     }
 
     /// <summary>
+    ///     Creates a resolver that embeds every built-in format, reading each linked file through a FileScope resolver.
+    /// </summary>
+    /// <remarks>
+    ///     The resolver never touches the file system: a link is resolved relative to the folder of the file that contains
+    ///     it, starting at <paramref name="referrer"/>, and <paramref name="resources"/> decides what may be read (roots,
+    ///     links, remote references, size). A refusal is a warning of the resolver, never a read. Like the folder overloads
+    ///     it serves one top-level render, is not thread-safe and holds nothing to dispose.
+    /// </remarks>
+    /// <param name="resources">The resolver that supplies the linked files. Must not be null.</param>
+    /// <param name="referrer">The logical location of the document being rendered (a file, not its folder).</param>
+    /// <param name="extraSources">Your own sources, placed after the built-in ones (a later source wins), or <see langword="null"/> for none.</param>
+    /// <param name="options">The limits and switches, or <see langword="null"/> for the defaults.</param>
+    /// <returns>A new resolver.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="resources"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when a source makes an invalid claim (see <see cref="ImageSourceSet"/>).</exception>
+    public static FolderImageResolver CreateImageResolver(
+        IResourceResolver resources,
+        ContentLocation referrer,
+        IEnumerable<IImageSource>? extraSources = null,
+        FolderImageResolverOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(resources);
+        return new FolderImageResolver(resources, referrer, [.. BuiltInSources, .. extraSources ?? []], options);
+    }
+
+    /// <summary>
     ///     Renders a file, whatever its format, as a picture.
     /// </summary>
     /// <param name="path">The path of the file; it must exist and its extension must be one of <see cref="Extensions"/> (or claimed by an extra source).</param>
@@ -253,8 +280,16 @@ public static class CanvasNetViewer
     public static ViewerImage Render(string path, ViewerRenderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var settings = options ?? new ViewerRenderOptions();
-        ValidateOptions(settings);
+        var requested = options ?? new ViewerRenderOptions();
+        ValidateOptions(requested);
+        if (requested.Resources is not null)
+        {
+            throw new ArgumentException("A file that is rendered by path is read from the file system; use a Render overload of a stream and a location to read through ViewerRenderOptions.Resources.", nameof(options));
+        }
+
+        var mapped = SourceLoader.ResolvePictureSettings(requested);
+        var settings = mapped.Options;
+        ValidateEffectiveOptions(settings);
 
         // The file is the caller's choice: it is read wherever it lies, through the same engine (size limit, regular
         // file), and only the files it references are judged by the policy, from its own folder
@@ -263,13 +298,13 @@ public static class CanvasNetViewer
             ? Path.GetDirectoryName(fullPath) ?? Path.GetPathRoot(fullPath) ?? fullPath
             : Path.GetFullPath(settings.Folder);
         var resolver = CreateResolver(folder, settings);
-        var direct = CreateDirectOptions(settings);
+        var direct = CreateDirectOptions(settings, mapped.Fragment);
         var result = RenderDirect(
             () => resolver.Render(fullPath, settings.Width, settings.Height, direct),
             path,
             resolver,
             readsStream: false);
-        return CreateImage(resolver, result, settings, direct, Path.GetFileName(fullPath));
+        return CreateImage(resolver, result, settings, direct, Path.GetFileName(fullPath), [.. mapped.Notes.Select(LoaderImageSource.ToDiagnostic)]);
     }
 
     /// <summary>
@@ -311,8 +346,238 @@ public static class CanvasNetViewer
         var settings = options ?? new ViewerRenderOptions();
         ValidateOptions(settings);
 
-        var resolver = CreateResolver(settings.Folder, settings);
-        var direct = CreateDirectOptions(settings);
+        // A name that is not a valid logical location (a path of the file system, say) only names the file: its links start at
+        // the root of the resolver, when there is one
+        var referrer = ContentLocation.TryParse(fileName, out var parsed, out _) ? parsed : ContentLocation.Root;
+        return RenderStream(content, fileName, referrer, settings);
+    }
+
+    /// <summary>
+    ///     Renders a file that is given as a stream and named by a logical location, whatever its format, as pixels.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The location is the name of the file in memory, not a path of the file system: its extension chooses the source
+    ///         (no sniffing), its path names the file in every message and in <see cref="ViewerException.Location"/>, and its
+    ///         folder is the referrer of the file's own links, which are read through
+    ///         <see cref="ViewerRenderOptions.Resources"/> (an empty set of resources when none is given: no file of the file
+    ///         system is ever read). <see cref="ViewerRenderOptions.Fragment"/> and <see cref="ViewerRenderOptions.Attributes"/>
+    ///         choose the page, the view and the like, and <see cref="ViewerRenderOptions.Scale"/> scales the natural size.
+    ///         A vector source is drawn as pixels here, over the same default background as <c>Render</c> of a file; use
+    ///         <see cref="RenderPicture(Stream, ContentLocation, ViewerRenderOptions?)"/> for its SVG.
+    ///     </para>
+    /// </remarks>
+    /// <param name="content">The bytes of the file, read to the end (at most 16 MiB); not closed.</param>
+    /// <param name="location">The logical location of the file, such as <c>docs/figures/flow.mmd</c>.</param>
+    /// <param name="options">What to render and how, or <see langword="null"/> for the natural size.</param>
+    /// <returns>The picture with its notes, text, format, page and embedded images; the caller disposes it.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="content"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown, before anything is read, when <paramref name="content"/> cannot be read, or when the options combine
+    ///     <see cref="ViewerRenderOptions.Resources"/> (or the empty resources of this overload) with
+    ///     <see cref="ViewerRenderOptions.Folder"/> or a <see cref="ViewerRenderOptions.FileAccess"/> other than the default.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">See <see cref="Render(Stream, string, ViewerRenderOptions?)"/>; also for a <see cref="ViewerRenderOptions.Scale"/> outside 0.001 to 8192.</exception>
+    /// <exception cref="ViewerException">See <see cref="Render(string, ViewerRenderOptions?)"/>; also <c>image-fragment-invalid</c> and <c>usage-error</c> for a fragment or an attribute that cannot be used.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <see cref="ViewerRenderOptions.CancellationToken"/> is canceled.</exception>
+    public static ViewerImage Render(Stream content, ContentLocation location, ViewerRenderOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (!content.CanRead)
+        {
+            throw new ArgumentException("The stream cannot be read.", nameof(content));
+        }
+
+        var settings = WithMemoryResources(options ?? new ViewerRenderOptions());
+        ValidateOptions(settings);
+        return RenderStream(content, location.Path, location, settings);
+    }
+
+
+
+
+
+    /// <summary>
+    ///     Renders a file in memory, whatever its format, as SVG text for a vector source and as pixels for every other,
+    ///     reading nothing from the file system.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         <b>Vector or pixels.</b> A Mermaid diagram, a PlantUML diagram, a Vega-Lite chart and a MathML equation come
+    ///         back as <see cref="ViewerPictureKind.Vector"/> (deterministic SVG text, its text kept as text); a PDF page, a
+    ///         slide, a Visio page, an OpenSCAD model, a raster file, and in this version an SVG drawing, come back as
+    ///         <see cref="ViewerPictureKind.Pixels"/>. The kind is decided by the extension of <paramref name="location"/>
+    ///         alone, so a host can rely on it.
+    ///     </para>
+    ///     <para>
+    ///         <b>Inputs.</b> The extension of <paramref name="location"/> chooses the source (no sniffing), its path names the
+    ///         file in every message, and its folder is the referrer of the file's own links (a picture of a drawing, a
+    ///         model's <c>include</c>, a chart's <c>data.url</c>, a diagram's <c>!include</c>), which are read only through
+    ///         <see cref="ViewerRenderOptions.Resources"/>: without it every link is a miss, and the file system is never
+    ///         read. The bytes are bounded to 16 MiB before they are parsed. <see cref="ViewerRenderOptions.Fragment"/> and
+    ///         <see cref="ViewerRenderOptions.Attributes"/> choose the page, view, theme and the like with the grammar of a
+    ///         link, over the typed options; the notes of the fragment are in <see cref="ViewerPicture.Diagnostics"/>.
+    ///     </para>
+    /// </remarks>
+    /// <param name="content">The bytes of the file, read to the end (at most 16 MiB); not closed.</param>
+    /// <param name="location">The logical location of the file, such as <c>docs/figures/flow.mmd</c>.</param>
+    /// <param name="options">What to render and how, or <see langword="null"/> for the natural size.</param>
+    /// <returns>The picture; the caller disposes it.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="content"/> is null.</exception>
+    /// <exception cref="ArgumentException">See <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">See <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    /// <exception cref="ViewerException">See <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <see cref="ViewerRenderOptions.CancellationToken"/> is canceled.</exception>
+    public static ViewerPicture RenderPicture(Stream content, ContentLocation location, ViewerRenderOptions? options = null)
+    {
+        return RenderPictureCore(content, location.Path, location, options);
+    }
+
+
+    /// <summary>
+    ///     Renders a file in memory, named by a file name, as SVG text for a vector source and as pixels for every other.
+    /// </summary>
+    /// <param name="content">The bytes of the file, read to the end (at most 16 MiB); not closed.</param>
+    /// <param name="fileName">
+    ///     The name of the file; its extension chooses the source and it names the file in messages. A name that is not a
+    ///     valid logical location (a drive, a <c>..</c> above the root) names the file but gives it the root as referrer.
+    /// </param>
+    /// <param name="options">What to render and how, or <see langword="null"/> for the natural size.</param>
+    /// <returns>The picture; the caller disposes it.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    /// <exception cref="ArgumentException">See <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    /// <exception cref="ViewerException">See <see cref="RenderPicture(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    public static ViewerPicture RenderPicture(Stream content, string fileName, ViewerRenderOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(fileName);
+        return RenderPictureCore(content, fileName, ContentLocation.TryParse(fileName, out var parsed, out _) ? parsed : ContentLocation.Root, options);
+    }
+
+    /// <summary>
+    ///     Renders a file in memory as SVG text, for a source that can be written as SVG, reading nothing from the file
+    ///     system.
+    /// </summary>
+    /// <remarks>
+    ///     The same rules as <see cref="RenderPicture(Stream, ContentLocation, ViewerRenderOptions?)"/>, for the vector sources
+    ///     only: a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart and a MathML equation. A source that is pixels is
+    ///     <c>unsupported-format</c>, so a caller that wants either asks for the picture.
+    /// </remarks>
+    /// <param name="content">The bytes of the file, read to the end (at most 16 MiB); not closed.</param>
+    /// <param name="location">The logical location of the file, such as <c>docs/figures/flow.mmd</c>.</param>
+    /// <param name="options">What to render and how, or <see langword="null"/> for the natural size.</param>
+    /// <returns>The SVG text, its size, its format and its notes.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="content"/> is null.</exception>
+    /// <exception cref="ArgumentException">See <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">See <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    /// <exception cref="ViewerException">
+    ///     See <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>; <c>unsupported-format</c> when the
+    ///     source cannot be written as SVG.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">Thrown when <see cref="ViewerRenderOptions.CancellationToken"/> is canceled.</exception>
+    public static ViewerSvg RenderSvg(Stream content, ContentLocation location, ViewerRenderOptions? options = null)
+    {
+        return RenderSvgCore(content, location.Path, location, options);
+    }
+
+
+    /// <summary>
+    ///     Renders a file in memory, named by a file name, as SVG text, for a source that can be written as SVG.
+    /// </summary>
+    /// <param name="content">The bytes of the file, read to the end (at most 16 MiB); not closed.</param>
+    /// <param name="fileName">The name of the file; see <see cref="RenderPicture(Stream, string, ViewerRenderOptions?)"/>.</param>
+    /// <param name="options">What to render and how, or <see langword="null"/> for the natural size.</param>
+    /// <returns>The SVG text, its size, its format and its notes.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    /// <exception cref="ArgumentException">See <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    /// <exception cref="ViewerException">See <see cref="RenderSvg(Stream, ContentLocation, ViewerRenderOptions?)"/>.</exception>
+    public static ViewerSvg RenderSvg(Stream content, string fileName, ViewerRenderOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(fileName);
+        return RenderSvgCore(content, fileName, ContentLocation.TryParse(fileName, out var parsed, out _) ? parsed : ContentLocation.Root, options);
+    }
+
+    /// <summary>
+    ///     Renders a file in memory as a picture, given the name that chooses the source and the referrer of its links.
+    /// </summary>
+    /// <param name="content">The stream of the caller.</param>
+    /// <param name="name">The name of the file: its extension chooses the source and it names the file in messages.</param>
+    /// <param name="location">The logical location of the file, the referrer of its links.</param>
+    /// <param name="options">The options of the caller.</param>
+    /// <returns>The picture.</returns>
+    private static ViewerPicture RenderPictureCore(Stream content, string name, ContentLocation location, ViewerRenderOptions? options)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (!content.CanRead)
+        {
+            throw new ArgumentException("The stream cannot be read.", nameof(content));
+        }
+
+        var settings = WithMemoryResources(options ?? new ViewerRenderOptions());
+        ValidateOptions(settings);
+
+        // The mapper turns the attributes and the fragment into one set of options before anything is read
+        var mapped = SourceLoader.ResolvePictureSettings(settings);
+        var effective = mapped.Options;
+        ValidateEffectiveOptions(effective);
+        if (FindVectorKind(name, effective) is not { } kind)
+        {
+            var image = RenderStream(content, name, location, settings);
+            return new ViewerPicture(image);
+        }
+
+        return RenderVectorPicture(content, name, location, kind, effective, mapped);
+    }
+
+    /// <summary>
+    ///     Renders a file in memory as SVG text, given the name that chooses the source and the referrer of its links.
+    /// </summary>
+    /// <param name="content">The stream of the caller.</param>
+    /// <param name="name">The name of the file: its extension chooses the source and it names the file in messages.</param>
+    /// <param name="location">The logical location of the file, the referrer of its links.</param>
+    /// <param name="options">The options of the caller.</param>
+    /// <returns>The SVG.</returns>
+    private static ViewerSvg RenderSvgCore(Stream content, string name, ContentLocation location, ViewerRenderOptions? options)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (!content.CanRead)
+        {
+            throw new ArgumentException("The stream cannot be read.", nameof(content));
+        }
+
+        var settings = WithMemoryResources(options ?? new ViewerRenderOptions());
+        ValidateOptions(settings);
+        var mapped = SourceLoader.ResolvePictureSettings(settings);
+        var effective = mapped.Options;
+        ValidateEffectiveOptions(effective);
+        if (FindVectorKind(name, effective) is not { } kind)
+        {
+            throw new ViewerException(
+                ErrorCodes.UnsupportedFormat,
+                $"'{name}' cannot be written as SVG: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml) and a Vega-Lite chart (.vl.json or .vl) can be.",
+                "Ask for the picture (CanvasNetViewer.RenderPicture) to get pixels for any other source.");
+        }
+
+        using var picture = RenderVectorPicture(content, name, location, kind, effective, mapped);
+        return new ViewerSvg(picture.Svg!, picture.Width, picture.Height, picture.Format, picture.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Renders a stream of the caller as pixels through a resolver of this render.
+    /// </summary>
+    /// <param name="content">The stream.</param>
+    /// <param name="fileName">The name of the file; its extension chooses the source.</param>
+    /// <param name="referrer">The logical location of the file, the referrer of its links in resolver mode.</param>
+    /// <param name="settings">The validated options.</param>
+    /// <returns>The image; the caller disposes it.</returns>
+    private static ViewerImage RenderStream(Stream content, string fileName, ContentLocation referrer, ViewerRenderOptions settings)
+    {
+        // The attributes and the fragment of the caller become typed options and the text of a fragment for the kind of the file
+        var mapped = SourceLoader.ResolvePictureSettings(settings);
+        var effective = mapped.Options;
+        ValidateEffectiveOptions(effective);
+
+        var resolver = CreateResolver(effective.Folder, effective, referrer);
+        var direct = CreateDirectOptions(effective, mapped.Fragment);
         var result = RenderDirect(
             () =>
             {
@@ -323,20 +588,121 @@ public static class CanvasNetViewer
                         $"No image source draws '{fileName}'. The file name extensions that are handled: {string.Join(' ', resolver.Extensions)}.");
                 }
 
-                return resolver.Render(content, fileName, settings.Width, settings.Height, direct);
+                return resolver.Render(content, fileName, effective.Width, effective.Height, direct);
             },
             fileName,
             resolver,
             readsStream: true);
-        return CreateImage(resolver, result, settings, direct, fileName);
+        return CreateImage(resolver, result, effective, direct, fileName, [.. mapped.Notes.Select(LoaderImageSource.ToDiagnostic)]);
     }
+
+    /// <summary>
+    ///     Renders a source that can be written as SVG into a vector picture.
+    /// </summary>
+    /// <param name="content">The stream of the caller.</param>
+    /// <param name="name">The name of the source, which names it in messages.</param>
+    /// <param name="location">The logical location of the source, the referrer of its links.</param>
+    /// <param name="kind">The kind of the source.</param>
+    /// <param name="settings">The options after the mapping of the attributes and the fragment.</param>
+    /// <param name="mapped">The mapped settings, holding the fragment text and the notes of the attributes.</param>
+    /// <returns>The picture.</returns>
+    private static ViewerPicture RenderVectorPicture(
+        Stream content, string name, ContentLocation location, SourceKind kind, ViewerRenderOptions settings, SourceLoader.PictureSettings mapped)
+    {
+        settings.CancellationToken.ThrowIfCancellationRequested();
+        var bytes = ReadContent(content, name);
+        var resolver = CreateResolver(null, settings, location);
+        SourceLoader.VectorPictureOutput output;
+        try
+        {
+            output = SourceLoader.RenderVectorFromMemory(bytes, name, location, kind, settings, mapped.Fragment, resolver);
+        }
+        catch (ImageSourceBudgetException ex)
+        {
+            throw BudgetExceeded(ex);
+        }
+
+        // A strict render treats a link that was not drawn as an error, once, at the end, as the render of pixels does
+        if (settings.ThrowOnUnsupportedFeature)
+        {
+            SourceLoader.SvgImages.ThrowForUnresolved(resolver.Diagnostics, name);
+        }
+
+        ImageSourceDiagnostic[] diagnostics =
+        [
+            .. mapped.Notes.Select(LoaderImageSource.ToDiagnostic),
+            .. output.Notes.Select(LoaderImageSource.ToDiagnostic),
+            .. resolver.Diagnostics,
+        ];
+        return new ViewerPicture(output.Format, output.Width, output.Height, output.Svg, diagnostics, resolver.Echo);
+    }
+
+    /// <summary>
+    ///     Finds the kind of a source that is rendered as SVG text, by the extension of its name.
+    /// </summary>
+    /// <param name="name">The name of the file.</param>
+    /// <param name="settings">The options, whose extra sources take precedence.</param>
+    /// <returns>The kind, or <see langword="null"/> for a source that is pixels (or that an extra source draws).</returns>
+    private static SourceKind? FindVectorKind(string name, ViewerRenderOptions settings)
+    {
+        var sources = new ImageSourceSet([.. BuiltInSources, .. settings.ExtraSources ?? []]);
+
+        // SVG itself is a drawing that may link other files: until it is flattened from memory it is drawn as pixels
+        return sources.FindByExtension(name) is LoaderImageSource { SingleKind: { } kind } && SourceLoader.CanWriteSvg(kind) && kind != SourceKind.Svg
+            ? kind
+            : null;
+    }
+
+    /// <summary>
+    ///     Reads the whole stream of the caller, at most 16 MiB.
+    /// </summary>
+    /// <param name="content">The stream; it is not closed.</param>
+    /// <param name="name">The name of the file, for the message.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="ViewerException">Thrown with code <c>input-unreadable</c> when the stream is longer than the limit or cannot be read.</exception>
+    private static byte[] ReadContent(Stream content, string name)
+    {
+        try
+        {
+            using var bytes = new MemoryStream();
+            var buffer = new byte[81920];
+            int count;
+            while ((count = content.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (bytes.Length + count > FileReferenceOptions.DefaultMaxFileBytes)
+                {
+                    throw new ViewerException(
+                        ErrorCodes.InputUnreadable,
+                        $"'{name}' is larger than the allowed {FileReferenceOptions.DefaultMaxFileBytes / (1024 * 1024)} MiB.",
+                        null);
+                }
+
+                bytes.Write(buffer, 0, count);
+            }
+
+            return bytes.ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            throw new ViewerException(ErrorCodes.InputUnreadable, $"'{name}' cannot be read: {ex.Message}", null, ex);
+        }
+    }
+
+    /// <summary>
+    ///     Gives options that name no resolver an empty one, so that a render of a file in memory never reads the file system.
+    /// </summary>
+    /// <param name="options">The options of the caller.</param>
+    /// <returns>The options with a resolver.</returns>
+    private static ViewerRenderOptions WithMemoryResources(ViewerRenderOptions options) =>
+        options.Resources is null ? options with { Resources = new MemoryResources() } : options;
 
     /// <summary>
     ///     Creates the options of the built-in sources for a direct render.
     /// </summary>
     /// <param name="settings">The render options.</param>
+    /// <param name="fragment">The text of the fragment to read against the kind of the file, or an empty text.</param>
     /// <returns>The options; the source fills in the page that was drawn and the page count.</returns>
-    private static DirectRenderOptions CreateDirectOptions(ViewerRenderOptions settings)
+    private static DirectRenderOptions CreateDirectOptions(ViewerRenderOptions settings, string fragment)
     {
         return new DirectRenderOptions
         {
@@ -345,6 +711,10 @@ public static class CanvasNetViewer
             Background = settings.Background,
             Scad = settings.Scad,
             VegaLite = settings.VegaLite,
+            Mermaid = settings.Mermaid,
+            MathMl = settings.MathMl,
+            Scale = settings.Scale,
+            FragmentText = fragment,
             Positions = settings.Positions
         };
     }
@@ -474,13 +844,15 @@ public static class CanvasNetViewer
     /// </summary>
     /// <param name="folder">The base folder of the links, or <see langword="null"/> for none.</param>
     /// <param name="settings">The render options.</param>
+    /// <param name="referrer">The logical location of the rendered file, the referrer of its links in resolver mode.</param>
     /// <returns>A new resolver.</returns>
     /// <remarks>
     ///     When the options set a limit of a chart or a diagram, the built-in sources of this render are new instances that
     ///     carry the limits, so the file and every file drawn through the resolver use them; otherwise the shared sources
-    ///     are used.
+    ///     are used. With <see cref="ViewerRenderOptions.Resources"/> the resolver reads every linked file through it and
+    ///     never touches the file system.
     /// </remarks>
-    private static FolderImageResolver CreateResolver(string? folder, ViewerRenderOptions settings)
+    private static FolderImageResolver CreateResolver(string? folder, ViewerRenderOptions settings, ContentLocation referrer = default)
     {
         var limits = new FolderImageResolverOptions
         {
@@ -503,7 +875,9 @@ public static class CanvasNetViewer
             builtIn = BuiltInSources.Cast<LoaderImageSource>().Select(source => source.WithLimits(sourceLimits));
         }
 
-        return new FolderImageResolver(folder, [.. builtIn, .. settings.ExtraSources ?? []], limits);
+        return settings.Resources is { } resources
+            ? new FolderImageResolver(resources, referrer, [.. builtIn, .. settings.ExtraSources ?? []], limits)
+            : new FolderImageResolver(folder, [.. builtIn, .. settings.ExtraSources ?? []], limits);
     }
 
     /// <summary>
@@ -514,6 +888,7 @@ public static class CanvasNetViewer
     /// <param name="settings">The render options.</param>
     /// <param name="direct">The options of the render, in which a built-in source reported the page and the anchors.</param>
     /// <param name="fileName">The name of the rendered file, for the message of a strict failure.</param>
+    /// <param name="firstNotes">The notes that come before the others: those of the attributes the caller gave.</param>
     /// <returns>The viewer image; it owns the surface.</returns>
     /// <exception cref="ViewerException">
     ///     Thrown with code <c>unsupported-feature</c>, when <see cref="ViewerRenderOptions.ThrowOnUnsupportedFeature"/> is
@@ -526,7 +901,8 @@ public static class CanvasNetViewer
         ImageSourceResult result,
         ViewerRenderOptions settings,
         DirectRenderOptions direct,
-        string fileName)
+        string fileName,
+        IReadOnlyList<ImageSourceDiagnostic> firstNotes)
     {
         // A nested SVG file is drawn through the resolver of this render, which only records the links it could not draw;
         // the strict policy of the tool (a link that was not drawn is an error) is applied here, once, to all of them
@@ -559,6 +935,17 @@ public static class CanvasNetViewer
                     surface.Dispose();
                     surface = fitted;
                 }
+            }
+            else if (settings.Scale is { } factor && settings.Width is null && settings.Height is null && !direct.IsVector && Math.Abs(factor - 1) > 1e-9)
+            {
+                // A source that is pixels by nature is resampled by the factor (a vector source drew itself at the scaled size)
+                var scaledWidth = Math.Clamp((int)Math.Round(surface.Width * factor), 1, Surface.MaxDimension);
+                var scaledHeight = Math.Clamp((int)Math.Round(surface.Height * factor), 1, Surface.MaxDimension);
+                EnsureFinalBufferFits(resolver, scaledWidth, scaledHeight);
+                var scaled = surface.Resize(scaledWidth, scaledHeight);
+                surface.Dispose();
+                surface = scaled;
+                steps.Add(SourceLoader.Operation("resize", ("width", scaledWidth), ("height", scaledHeight)));
             }
             else if (settings.Width is not null || settings.Height is not null)
             {
@@ -595,7 +982,7 @@ public static class CanvasNetViewer
         return new ViewerImage(
             surface,
             result.Format ?? "unknown",
-            [.. result.Diagnostics, .. resolver.Diagnostics],
+            [.. firstNotes, .. result.Diagnostics, .. resolver.Diagnostics],
             [.. result.Echo, .. resolver.Echo],
             resolver.Embedded,
             direct.DrawnPage,
@@ -654,10 +1041,51 @@ public static class CanvasNetViewer
             throw new ArgumentOutOfRangeException(nameof(options), options.Page, "ViewerRenderOptions.Page must be at least 1.");
         }
 
-        // The loader owns the ranges of the resolution and of the model options, so every route gives the same answer
-        if (SourceLoader.FindOptionProblem(new SourceOptions { Dpi = options.Dpi, Scad = options.Scad, VegaLite = options.VegaLite }) is { } problem)
+        // A resolver is the source and the policy, so the folder and a policy of the options would contradict it
+        if (options.Resources is not null && (options.Folder is not null || !ReferenceEquals(options.FileAccess, FileAccessPolicy.AllowAll)))
         {
-            throw new ArgumentOutOfRangeException(nameof(options), options, problem.Message);
+            throw new ArgumentException(
+                "ViewerRenderOptions.Resources cannot be combined with Folder or a FileAccess policy: the resolver is the source and the policy.",
+                nameof(options));
+        }
+
+        if (options.Scale is { } scale && (!double.IsFinite(scale) || scale < 0.001 || scale > Surface.MaxDimension))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), scale, $"ViewerRenderOptions.Scale must be from 0.001 to {Surface.MaxDimension}.");
+        }
+
+        if (options.Scale is not null && (options.Width is not null || options.Height is not null))
+        {
+            throw new ArgumentException("ViewerRenderOptions.Scale cannot be combined with Width or Height.", nameof(options));
+        }
+
+        if (!double.IsFinite(options.RasterScale) || options.RasterScale <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.RasterScale, "ViewerRenderOptions.RasterScale must be a finite number greater than 0.");
+        }
+
+        // The loader owns the ranges of the resolution and of the model options, so every route gives the same answer
+        var problem = SourceLoader.FindOptionProblem(new SourceOptions { Dpi = options.Dpi, Scad = options.Scad, VegaLite = options.VegaLite, Mermaid = options.Mermaid, MathMl = options.MathMl });
+        if (problem is not null)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options, problem.Value.Message);
+        }
+    }
+
+    /// <summary>
+    ///     Checks the options after the attributes and the fragment of the caller were mapped onto them.
+    /// </summary>
+    /// <param name="options">The effective options.</param>
+    /// <exception cref="ViewerException">Thrown with code <c>usage-error</c> when an attribute made the options unusable (a size or scale out of range, a resolution above the limit).</exception>
+    private static void ValidateEffectiveOptions(ViewerRenderOptions options)
+    {
+        try
+        {
+            ValidateOptions(options);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            throw new ViewerException(ErrorCodes.UsageError, ex.Message, "Check the attributes of the picture: size, scale, dpi.", ex);
         }
     }
 

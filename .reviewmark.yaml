@@ -2001,6 +2001,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Viewer/CanvasNetViewer.cs"      # unit source
       - "src/DemaConsulting.CanvasNet.Viewer/LoaderImageSource.cs"    # unit source (adapter over the SourceLoader)
       - "src/DemaConsulting.CanvasNet.Viewer/ViewerImage.cs"          # unit source (result type)
+      - "src/DemaConsulting.CanvasNet.Viewer/ViewerPicture.cs"        # unit source (picture and SVG result types)
       - "src/DemaConsulting.CanvasNet.Viewer/ViewerRenderOptions.cs"  # unit source (options type)
       - "src/DemaConsulting.CanvasNet.Viewer/NamespaceDoc.cs"         # namespace documentation
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerTests.cs"  # unit tests
@@ -2010,6 +2011,9 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerSingleParseTests.cs"  # unit tests (single parse)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPositionTests.cs"  # unit tests (feature positions)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerBindingTests.cs"  # unit tests (position bindings)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureTests.cs"  # unit tests (rendering from memory)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureFragmentTests.cs"  # unit tests (fragments and attributes)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureScopeTests.cs"  # unit tests (confinement)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/ViewerFixtures.cs"  # unit test fixtures
 
   # CanvasNetViewer-ViewerException Review (one per direct unit)

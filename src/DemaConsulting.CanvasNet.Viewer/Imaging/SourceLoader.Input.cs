@@ -6,6 +6,7 @@ using DemaConsulting.CanvasNet.Mermaid;
 using DemaConsulting.CanvasNet.PlantUml;
 using DemaConsulting.CanvasNet.Scad;
 using DemaConsulting.CanvasNet.VegaLite;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -72,12 +73,22 @@ public static partial class SourceLoader
         /// <param name="directory">The folder of the source, or <see langword="null"/>.</param>
         /// <param name="path">The path of the file, or <see langword="null"/> for memory.</param>
         /// <param name="content">The bytes of a source in memory.</param>
-        private SourceInput(string name, string? directory, string? path, ReadOnlyMemory<byte> content)
+        /// <param name="resources">The resolver of resolver mode, or <see langword="null"/>.</param>
+        /// <param name="referrer">The logical location of the source in resolver mode.</param>
+        private SourceInput(
+            string name,
+            string? directory,
+            string? path,
+            ReadOnlyMemory<byte> content,
+            IResourceResolver? resources = null,
+            ContentLocation referrer = default)
         {
             Name = name;
             Directory = directory;
             _path = path;
             _content = content;
+            Resources = resources;
+            Referrer = referrer;
         }
 
         /// <summary>
@@ -89,6 +100,19 @@ public static partial class SourceLoader
         ///     Gets the full path of the folder that holds the source, or <see langword="null"/> when there is none.
         /// </summary>
         public string? Directory { get; }
+
+        /// <summary>
+        ///     Gets the FileScope resolver that reads the files the source names itself (an include, a data file), or
+        ///     <see langword="null"/> for the file system under <see cref="Directory"/>. A source in resolver mode has no
+        ///     <see cref="Directory"/>.
+        /// </summary>
+        public IResourceResolver? Resources { get; }
+
+        /// <summary>
+        ///     Gets the logical location of the source in resolver mode; relative references of the source are looked up in its
+        ///     folder.
+        /// </summary>
+        public ContentLocation Referrer { get; }
 
         /// <summary>
         ///     Gets the size of the source in bytes.
@@ -116,6 +140,20 @@ public static partial class SourceLoader
         public static SourceInput FromMemory(ReadOnlyMemory<byte> content, string name, string? directory)
         {
             return new SourceInput(name, directory, null, content);
+        }
+
+        /// <summary>
+        ///     Creates the input for bytes in memory whose own references are read through a FileScope resolver.
+        /// </summary>
+        /// <param name="content">The bytes; they are shared and never modified.</param>
+        /// <param name="name">The name of the source for messages: its logical location.</param>
+        /// <param name="resources">The resolver that reads includes and data files; it decides what may be read.</param>
+        /// <param name="referrer">The logical location of the source.</param>
+        /// <returns>The input; it has no directory.</returns>
+        public static SourceInput FromResources(ReadOnlyMemory<byte> content, string name, IResourceResolver resources, ContentLocation referrer)
+        {
+            ArgumentNullException.ThrowIfNull(resources);
+            return new SourceInput(name, null, null, content, resources, referrer);
         }
 
         /// <summary>

@@ -108,7 +108,15 @@ public static partial class SourceLoader
         using var stream = input.Open();
         return VegaLiteDocument.Open(
             stream,
-            new VegaLiteOpenOptions { BaseDirectory = input.Directory, SourceName = input.Name, FileAccess = fileAccess, Limits = limits });
+            new VegaLiteOpenOptions
+            {
+                BaseDirectory = input.Directory,
+                SourceName = input.Name,
+                FileAccess = fileAccess,
+                Limits = limits,
+                Resources = input.Resources,
+                Referrer = input.Referrer,
+            });
     }
 
     /// <summary>

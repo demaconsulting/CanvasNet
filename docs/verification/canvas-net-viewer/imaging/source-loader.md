@@ -1132,3 +1132,18 @@ white background, with its title), a Mermaid diagram as SVG of its natural size 
 a Vega-Lite chart as SVG of its natural size through the chart library (with the white background of the chart, its
 parameters, and the pictures of its image marks embedded as PNG), an SVG drawing with an unknown element is written back
 clean with `svg` notes of severity `unsupported`, and a PNG is refused with `unsupported-format` that names the kind.
+
+##### CanvasNetViewer-Imaging-SourceLoader-ResourceInput: Sources Read From Memory Through A Resolver
+
+**Tests**: `CanvasNetViewer_RenderPicture_Links_AreReadOnlyThroughTheResolver`,
+`CanvasNetViewer_RenderPicture_FragmentOnEveryFormat_UnknownParameterIsReported` (`CanvasNetViewerPictureTests.cs`,
+`CanvasNetViewerPictureFragmentTests.cs`),
+`SourceLoader_ResolvePictureSettings_MapsAttributesToOneFragmentAndTypedOptions`,
+`SourceLoader_ResolvePictureSettings_HashFragmentWinsAndIsNotReinterpreted` (`CanvasNetViewerPictureFragmentTests.cs`)
+
+A chart's data file, a diagram's include and a model's include are each read from `MemoryResources` through the
+`SourceInput` of resolver mode (the recording of the resolver lists the references relative to the folder of the location),
+and every format reads the fragment of the render through `InputSelection.Create(fragmentText, ...)`. The mapper is asserted
+directly: the brace form wins over the attribute list, a class and an identifier are skipped, `define-` and `param-` become
+`def.` and `param.`, values are percent-encoded, `scale` replaces a typed size, and a `#` fragment follows the attributes
+as written and drops the attribute names it sets itself.

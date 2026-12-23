@@ -10,6 +10,7 @@ package CanvasNetViewer_CanvasNetViewer {
                 "src/DemaConsulting.CanvasNet.Viewer/LoaderImageSource.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/ViewerRenderOptions.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/ViewerImage.cs",
+                "src/DemaConsulting.CanvasNet.Viewer/ViewerPicture.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/NamespaceDoc.cs"
             );
             testFiles = (
@@ -20,7 +21,10 @@ package CanvasNetViewer_CanvasNetViewer {
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerRenderOptionsTests.cs",
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPositionTests.cs",
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/ViewerFixtures.cs",
-                "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerBindingTests.cs"
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerBindingTests.cs",
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureTests.cs",
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureFragmentTests.cs",
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureScopeTests.cs"
             );
             designFiles = ("docs/design/canvas-net-viewer/canvas-net-viewer.md");
             verificationFiles = ("docs/verification/canvas-net-viewer/canvas-net-viewer.md");
