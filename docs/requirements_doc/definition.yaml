@@ -12,3 +12,6 @@ table-of-contents: true
 number-sections: true
 filters:
   - docs/filters/canvasnet.lua
+# The requirements are prose with no equations, and many of them name a JSON "$schema" property: two such words would
+# pair their dollar signs into a formula (drawn by the filter, as MathML otherwise). The reader keeps the dollar text.
+from: markdown-tex_math_dollars
