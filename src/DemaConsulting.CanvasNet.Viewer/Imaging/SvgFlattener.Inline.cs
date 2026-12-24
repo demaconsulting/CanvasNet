@@ -154,6 +154,11 @@ public static partial class SvgFlattener
         private readonly SourceLoader.SvgImages _images;
 
         /// <summary>
+        ///     Where the drawing and its links come from when it is flattened in memory, or <see langword="null"/> for a file.
+        /// </summary>
+        private readonly MemoryRun? _memory;
+
+        /// <summary>
         ///     The full path of the folder of the drawing, which the names of the files are relative to.
         /// </summary>
         private readonly string _root;
@@ -212,24 +217,36 @@ public static partial class SvgFlattener
         /// <param name="request">The request, whose policy and output limit apply.</param>
         /// <param name="images">The embedded pictures of the drawing, with the notes the resolver gave.</param>
         /// <param name="dataBytes">The total length of the data URIs of the pictures already kept.</param>
-        public Inliner(SourceInfo info, FlattenRequest request, SourceLoader.SvgImages images, long dataBytes)
+        /// <param name="memory">Where the drawing and its links come from when it is flattened in memory, or <see langword="null"/> for a file.</param>
+        public Inliner(SourceInfo info, FlattenRequest request, SourceLoader.SvgImages images, long dataBytes, MemoryRun? memory = null)
         {
             _images = images;
-            _root = FolderOf(info.Path);
-            _drawingName = Path.GetFileName(info.Path);
+            _memory = memory;
+            _root = memory is null ? FolderOf(info.Path) : string.Empty;
+            _drawingName = memory is null ? Path.GetFileName(info.Path) : info.Path;
             _maxOutputBytes = request.MaxOutputBytes;
             _dataBytes = dataBytes;
             _remainingPixels = _limits.MaxDecodedPixels;
 
-            // One slot more than the files that may be embedded, for the drawing itself, as the resolver counts it
-            _files = new FileReferenceResolver(
-                new FileReferenceOptions
-                {
-                    BaseDirectory = _root,
-                    FileAccess = request.FileAccess,
-                    MaxFiles = _limits.MaxImages + 1
-                });
-            _drawingIdentity = IdentityOfDrawing(info.Path);
+            // One slot more than the files that may be embedded, for the drawing itself, as the resolver counts it when it
+            // reads the drawing; a drawing in memory is given as bytes and is not opened, so it takes no slot
+            _files = memory is null
+                ? new FileReferenceResolver(
+                    new FileReferenceOptions
+                    {
+                        BaseDirectory = _root,
+                        FileAccess = request.FileAccess,
+                        MaxFiles = _limits.MaxImages + 1
+                    })
+                : new FileReferenceResolver(
+                    new FileReferenceOptions
+                    {
+                        Resources = memory.Resources,
+                        Referrer = memory.Location,
+                        MaxFiles = _limits.MaxImages
+                    },
+                    memory.CancellationToken);
+            _drawingIdentity = memory is null ? IdentityOfDrawing(info.Path) : memory.Location.Path;
         }
 
         /// <summary>
@@ -355,17 +372,17 @@ public static partial class SvgFlattener
         /// </summary>
         /// <param name="file">The file.</param>
         /// <returns>The identity.</returns>
-        private static string Identity(FileReference file) => file.RealPath ?? file.Key;
+        private static string Identity(FileReference file) => file.Identity;
 
         /// <summary>
         ///     Gets the name of a file relative to the folder of the drawing, with forward slashes, as the resolver names it in
-        ///     the origin of a note.
+        ///     the origin of a note; in memory the name is the logical location of the file.
         /// </summary>
         /// <param name="file">The file.</param>
         /// <returns>The name.</returns>
         private string RelativeName(FileReference file)
         {
-            return Path.GetRelativePath(_root, file.Key).Replace('\\', '/');
+            return _memory is null ? Path.GetRelativePath(_root, file.Key).Replace('\\', '/') : file.Location.Path;
         }
 
         /// <summary>

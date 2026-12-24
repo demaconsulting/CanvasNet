@@ -54,6 +54,7 @@ sections:
               - CanvasNet-ImageSources-FolderImageResolver-FileUri
               - CanvasNet-ImageSources-FolderImageResolver-UriReference
               - CanvasNet-ImageSources-FolderImageResolver-PolicyPropagation
+              - CanvasNet-ImageSources-FolderImageResolver-ResourceMode
               - CanvasNet-ImageSources-ImageSourceContract-Request
             tests:
               - FolderImageResolver_Resolve_FileRequest_CarriesThePolicyAnchoredAtTheChainOrigin

@@ -1512,6 +1512,65 @@ words:
   - overlines
   - reprobe
   - ilas
+  # The names of the TeX math commands and environments that the TeX front end of the MathML package reads (as in
+  # the TeX documentation: operatorname, bmatrix, qquad, and so on)
+  - bigg
+  - biggm
+  - bigl
+  - bigr
+  - binom
+  - bmatrix
+  - bmod
+  - cdots
+  - cfrac
+  - dbinom
+  - ddot
+  - ddots
+  - dfrac
+  - hphantom
+  - infty
+  - injlim
+  - ldots
+  - liminf
+  - limsup
+  - lvert
+  - mathbb
+  - mathbf
+  - mathcal
+  - mathfrak
+  - mathit
+  - mathrm
+  - mathsf
+  - mathtt
+  - mbox
+  - nolimits
+  - nonumber
+  - notag
+  - operatorname
+  - pmod
+  - projlim
+  - qquad
+  - scriptscriptstyle
+  - scriptstyle
+  - smallmatrix
+  - stackrel
+  - substack
+  - tbinom
+  - textbackslash
+  - textbf
+  - textrm
+  - textstyle
+  - tfrac
+  - tikz
+  - tikzpicture
+  - vdots
+  - vmatrix
+  - vphantom
+  - widehat
+  - xleftarrow
+  - xrightarrow
+  - pmatrix
+  - texmath
 # Percent-escapes in URL and file-name examples (such as "flow%2Emmd" for "flow.mmd"): the escape and the letters
 # glued to it are not words
 ignoreRegExpList:
@@ -1551,6 +1610,10 @@ ignorePaths:
   - "src/DemaConsulting.CanvasNet.MathMl/Layout/MathVariants.Data.cs"
   - "src/DemaConsulting.CanvasNet.MathMl/Layout/OperatorDictionary.Data.cs"
   - "src/DemaConsulting.CanvasNet.MathMl/Layout/StretchyGlyphs.Fallback.cs"
+  # The tables of the TeX commands of the MathML package: the names of the commands and the code points they stand for,
+  # and the corpus of TeX equations with the MathML that draws the same. Data, not prose.
+  - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexSymbols.Data.cs"
+  - "test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/tex/corpus.txt"
   # The git graph vectors: the texts of Mermaid's git graph tests, with branch names that are not words, case names
   # made from the test names, and Mermaid's entity-encoding markers. Data, not prose.
   - "test/DemaConsulting.CanvasNet.Mermaid.Tests/Fixtures/upstream-vectors/gitgraph-parser.json"
@@ -1882,6 +1945,32 @@ overrides:
       - docs/verification/canvas-net-viewer/imaging/image-pipeline.md
     ignoreRegExpList:
       - '/`[^`\n]*`/g'
+  # TeX control sequences (a backslash and a command name, such as the commands of the MathML TeX front end): the letter
+  # after the backslash reads as an escape, so the rest of the name is not a word. The names are TeX commands.
+  - filename:
+      - src/DemaConsulting.CanvasNet.MathMl/MathMlDocument.Tex.cs
+      - src/DemaConsulting.CanvasNet.MathMl/Tex/*.cs
+      - test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlTex*.cs
+      - test/DemaConsulting.CanvasNet.MathMl.Tests/Tex/*.cs
+      - docs/design/canvas-net-math-ml.md
+      - docs/design/canvas-net-math-ml/tex.md
+      - docs/design/canvas-net-math-ml/tex/*.md
+      - docs/verification/canvas-net-math-ml/tex.md
+      - docs/verification/canvas-net-math-ml/tex/*.md
+      - docs/reqstream/canvas-net-math-ml/tex.yaml
+      - docs/reqstream/canvas-net-math-ml/tex/*.yaml
+      - src/DemaConsulting.CanvasNet.Viewer/Help/Cards/mathml/tex.md
+      - src/DemaConsulting.CanvasNet.Viewer/Help/Cards/mathml/tex/*.md
+      - src/DemaConsulting.CanvasNet.Tool/Commands/Help/mathml/tex.md
+      - docs/user_guide/canvas-net-math-ml.md
+      - fuzz/DemaConsulting.CanvasNet.Fuzz/Seeds/SeedGenerator.cs
+      - test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderTexTests.cs
+      - test/DemaConsulting.CanvasNet.Viewer.Tests/Help/CanvasNetHelpTests.MathMl.cs
+      - test/DemaConsulting.CanvasNet.Tool.Tests/Commands/RenderCommandTexTests.cs
+      - test/DemaConsulting.CanvasNet.MathMl.Tests/Fuzz/FuzzCorpusReplayTests.cs
+      - test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/tex/pandoc/*.txt
+    ignoreRegExpList:
+      - "/\\\\[A-Za-z]+/g"
   # The SbomMark decoration files: the names of the copyright holders of the bundled and ported third-party content,
   # and the identifier of the cmaputil license reference
   - filename:

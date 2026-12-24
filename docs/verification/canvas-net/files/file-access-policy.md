@@ -144,3 +144,29 @@ a null or white-space name and a null function are rejected.
 
 A denial keeps its reason and hint, a white-space hint becomes none, the allow decision is one instance without a
 reason, and a null or empty reason is rejected.
+
+##### CanvasNet-Files-FileAccessPolicy-ToResolver: Policy as a Resolver
+
+**Tests**: `FileAccessPolicy_ToResolver_AllowAll_ReadsInsideAndOutsideTheBase`,
+`FileAccessPolicy_ToResolver_UnderRoots_ConfinesToTheRoots`,
+`FileAccessPolicy_ToResolver_NoSymlinks_RefusesALinkBelowTheBase`,
+`FileAccessPolicy_ToResolver_Combine_RootsAndNoLinks`,
+`FileAccessPolicy_ToResolver_CombineOfTwoRootSets_IsTheIntersection`,
+`FileAccessPolicy_ToResolver_CustomPolicy_IsAskedAfterTheOpenWithTheRealPath`,
+`FileAccessPolicy_ToResolver_FailingPolicy_Denies`,
+`FileAccessPolicy_ToResolver_RootsThatDoNotExist_AllowNothing`,
+`FileAccessPolicy_ToResolver_BuiltIns_AgreeWithTheFileMode`,
+`FileAccessPolicy_ToResolver_ReducedGuarantees_AreAcceptedOnlyForNamedRoots`,
+`FileAccessPolicy_ToResolver_NoSymlinks_RefusesANetworkBaseAsTheFileModeDoes`,
+`FileAccessPolicy_ToResolver_NullBaseDirectory_ThrowsAndDisposeIsIdempotent`
+
+The scenarios are in `FileAccessPolicyResolverTests.cs` and read a real temporary tree through the resolver mode of
+`FileReferenceResolver`. Each built-in policy reads what it allows and refuses what it does not (a sibling folder, `..`,
+a rooted path, a directory link), a custom policy receives the reference as written, the logical referrer and the real
+path of the open file, a throwing or silent policy denies, a roots policy without an existing root allows nothing, and
+the allowed and denied sets of all four built-in policies are compared with the file mode over the same references (the
+single documented difference, `..` above the base directory under no-symlinks, is asserted explicitly). The scope that
+each policy maps to accepts reduced guarantees only for a policy that names its roots (no-symlinks never does, alone or
+in a combination without a roots policy), and where the machine has an administrative network share of its own temporary
+folder (Windows) the no-symlinks resolver refuses a reference under that share exactly as the file mode does, while a
+root the host named there is read by both; the scenario is skipped where there is no such share.

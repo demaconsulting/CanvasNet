@@ -22,6 +22,16 @@ namespace DemaConsulting.CanvasNet.MathMl;
 ///         exception. Untrusted text is bounded by <see cref="MathMlLimits"/>.
 ///     </para>
 ///     <para>
+///         <see cref="MathMlDocument.ParseTex(string, MathMlDisplay, MathMlOpenOptions?)"/> reads an equation written in TeX
+///         math (fractions, radicals, scripts, limits, delimiters, fonts, text, spaces and the matrix, cases, aligned, and
+///         gathered environments) into the same tree as <c>Parse</c> reads MathML, so that it is measured and rendered
+///         exactly as the equivalent MathML. A malformed text throws a located
+///         <see cref="MathMlSyntaxException"/>, and an unknown command is drawn as an error marker and reported.
+///         <see cref="MathMlDocument.RenderSvg(MathMlRenderOptions?, CancellationToken)"/> (and the overload that fits a
+///         box) draws any equation, from MathML or TeX, as a vector <see cref="MathMlSvgPicture"/> whose text stays text, with
+///         the size and baseline of <see cref="MathMlDocument.Measure(MathMlRenderOptions?, CancellationToken)"/>.
+///     </para>
+///     <para>
 ///         <see cref="MathMlImageSource"/> draws a <c>.mml</c> file that another document links to (an SVG
 ///         <c>image</c>, a picture of a diagram), with the fragment <c>#display=block</c> or <c>#display=inline</c>.
 ///     </para>

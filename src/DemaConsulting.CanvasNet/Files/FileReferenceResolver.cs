@@ -121,7 +121,9 @@ public sealed partial class FileReferenceResolver
         ArgumentNullException.ThrowIfNull(options.FileAccess);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(options.MaxFileBytes, 0L);
         ArgumentOutOfRangeException.ThrowIfNegative(options.MaxFiles ?? 0);
+        ValidateResourceMode(options);
         _options = options;
+        _resources = options.Resources;
 
         // The caller's list may be mutable; a later change must not change where a running resolver looks
         _searchPaths = [.. options.SearchPaths];
@@ -154,7 +156,7 @@ public sealed partial class FileReferenceResolver
     ///     directory or a search path. <see cref="Resolve(string, FileReference?)"/> returns <see langword="null"/> for
     ///     every reference when it is <see langword="false"/>.
     /// </summary>
-    public bool HasSource => UsesCallback || _options.BaseDirectory is not null || _searchPaths.Length > 0;
+    public bool HasSource => UsesCallback || UsesResources || _options.BaseDirectory is not null || _searchPaths.Length > 0;
 
     /// <summary>
     ///     Gets a value indicating whether the caller supplied a resolver callback (logical-path mode).
@@ -193,14 +195,15 @@ public sealed partial class FileReferenceResolver
         // The text is validated before anything is touched, so a hostile reference never causes an access or a request
         var shown = Shown(reference);
         var text = ValidateText(reference, shown);
-        if (relativeTo is not null && relativeTo.IsLogical != UsesCallback)
+        if (relativeTo is not null && (relativeTo.IsLogical != UsesCallback || relativeTo.IsResource != UsesResources))
         {
-            throw new ArgumentException("The file was resolved in the other mode (file system or callback).", nameof(relativeTo));
+            throw new ArgumentException("The file was resolved in another mode (file system, callback or resolver).", nameof(relativeTo));
         }
 
-        // Only a file this instance handed out carries a trusted origin; the cache holds the one instance per key
+        // Only a file this instance handed out carries a trusted origin; the cache holds the one instance per key (per
+        // identity in resolver mode, where two names of one file are one file)
         if (relativeTo is not null
-            && !(_outcomes.TryGetValue(relativeTo.Key, out var own) && ReferenceEquals(own?.File, relativeTo)))
+            && !(_outcomes.TryGetValue(UsesResources ? relativeTo.Identity : relativeTo.Key, out var own) && ReferenceEquals(own?.File, relativeTo)))
         {
             throw new ArgumentException("The file was not returned by this resolver.", nameof(relativeTo));
         }
@@ -208,6 +211,12 @@ public sealed partial class FileReferenceResolver
         if (!HasSource)
         {
             return null;
+        }
+
+        // Resolver mode: the FileScope resolver finds the file and decides; no candidates are generated here
+        if (UsesResources)
+        {
+            return ResolveResource(reference, shown, relativeTo);
         }
 
         // Candidates are produced lazily: the first one that exists wins, so later ones are only examined on a miss
@@ -247,6 +256,12 @@ public sealed partial class FileReferenceResolver
     {
         ArgumentNullException.ThrowIfNull(path);
         _cancellation.ThrowIfCancellationRequested();
+        if (UsesResources)
+        {
+            // The host named this document itself: its logical location is the path, relative to the root
+            return ResolveResource(path, Shown(path), null);
+        }
+
         if (UsesCallback)
         {
             throw new InvalidOperationException("A top-level file is read from the file system, not from the resolver callback.");

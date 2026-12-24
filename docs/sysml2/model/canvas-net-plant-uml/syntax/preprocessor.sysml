@@ -13,7 +13,8 @@ package CanvasNetPlantUml_PlantUmlPreprocessor {
             );
             testFiles = (
                 "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorTests.cs",
-                "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorIncludeTests.cs"
+                "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorIncludeTests.cs",
+                "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlIncludeResourcesTests.cs"
             );
             designFiles = ("docs/design/canvas-net-plant-uml/syntax/preprocessor.md");
             verificationFiles = ("docs/verification/canvas-net-plant-uml/syntax/preprocessor.md");

@@ -367,16 +367,21 @@ sections:
 
       - id: CanvasNetMathMl-SvgExport
         title: >-
-          The library shall be able to write a laid-out equation as an SVG document of the typed model of the Svg
-          package, at the size and with the layout of its raster render, as text for the glyphs of characters, paths for
-          the other glyphs, and rectangles for rules, backgrounds, and borders, so that the SVG, drawn by the SVG
-          renderer with the bundled math font, has the pixels of the raster render within a stated tolerance.
+          The library shall provide, as public API, the vector output of an equation: an SVG document of the typed model
+          of the Svg package at the size and with the layout of its raster render (natural, or fitted to an exact size),
+          returned with the width, the height, and the baseline row of the picture (so that a host can place it in a
+          line of text by its ascent and descent, as it places the raster picture), as text for the glyphs of
+          characters, paths for the other glyphs, and rectangles for rules, backgrounds, and borders, so that the SVG,
+          drawn by the SVG renderer with the bundled math font, has the pixels of the raster render within a stated
+          tolerance, and writes the same SVG text for the same equation and options.
         tags: [system]
         justification: |
           SVG is the intermediate format of the project: an equation that leaves the library as scalable, searchable
-          vector text and shapes can be placed in documents, themed, and checked, and its parity with the raster picture
-          is the proof that nothing of the layout is lost on the way.
+          vector text and shapes can be placed in documents, themed, and checked, its parity with the raster picture is
+          the proof that nothing of the layout is lost on the way, and a document or PDF generator needs the baseline to
+          align an inline equation with its text.
         children:
+          - CanvasNetMathMl-MathMlDocument-VectorOutput
           - CanvasNetMathMl-MathMlSvgBuilder-Text
           - CanvasNetMathMl-MathMlSvgBuilder-Paths
           - CanvasNetMathMl-MathMlSvgBuilder-Rectangles
@@ -386,6 +391,80 @@ sections:
         tests:
           - CanvasNetMathMl_SvgExport_MatchesRasterAtNaturalScale
           - CanvasNetMathMl_SvgExport_MatchesRasterInAFittedBox
+          - MathMlSvgPicture_RenderSvg_Natural_SizeAndBaselineEqualMeasure
+          - MathMlSvgPicture_ToSvgText_IsDeterministicWithoutDeclaration
+
+      - id: CanvasNetMathMl-TexInput
+        title: >-
+          The library shall parse TeX math text (an equation as written between dollar signs, without them) with a
+          display mode and optional open options into a MathMlDocument that is measured and rendered, as raster and as
+          vector, exactly as the equivalent MathML document, that keeps the TeX text as an annotation, and that rejects
+          a null text and a text longer than the size limit with the documented exceptions.
+        tags: [system]
+        justification: |
+          Documents and tools hold equations as TeX (the input of Pandoc, LaTeX, and Markdown); drawing them with the
+          same layout, fonts, and output as the MathML equations gives a vector equation with no browser and no TeX
+          installation.
+        children:
+          - CanvasNetMathMl-MathMlDocument-ParseTex
+          - CanvasNetMathMl-Tex-Reading
+        tests:
+          - MathMlTex_ParseTex_NullText_ThrowsArgumentNullException
+          - MathMlTex_ParseTex_Description_HasDisplaySourceAnnotationAndCount
+          - MathMlTex_Corpus_DrawsTheSameAsHandWrittenMathMl
+          - MathMlTex_RenderSvg_SizeAndBaseline_EqualMeasureAndRaster
+
+      - id: CanvasNetMathMl-TexCoverage
+        title: >-
+          The library shall draw the constructs of TeX math that documents use (fractions, radicals, nested scripts and
+          primes, Greek letters, the font commands, text, the named functions and the large operators with limits,
+          relations, arrows, set and logic symbols, accents and braces, delimiters with their sizes, the matrix, cases,
+          aligned, and array environments, and the spaces and escapes) with characters of the Noto Sans Math font.
+        tags: [system]
+        justification: |
+          A TeX front end is only useful when the equations of real documents draw; the coverage is stated and tested so
+          that what is left out is known.
+        children:
+          - CanvasNetMathMl-Tex-Constructs
+          - CanvasNetMathMl-Tex-PandocParity
+          - CanvasNetMathMl-Tex-Symbols
+        tests:
+          - MathMlTex_Corpus_CoversTheRequestedConstructs
+          - MathMlTex_Corpus_DrawsTheSameAsHandWrittenMathMl
+          - MathMlTex_PandocOracle_TreeEqualsTheTreeOfPandoc
+          - TexSymbols_CodePoints_AllHaveAGlyphInTheMathFont
+
+      - id: CanvasNetMathMl-TexDiagnostics
+        title: >-
+          The library shall refuse malformed TeX with a syntax exception that carries a stable mathml-tex-syntax-error
+          code, the line and column in the TeX text, and a hint, shall draw an unknown command or environment as a
+          visible error marker and report it once with the stable mathml-tex-command-unsupported code and its location
+          (an exception in strict mode), and shall never drop TeX input silently.
+        tags: [system]
+        justification: |
+          An author can only fix an error that points into the text that was written, and a picture that silently lacks
+          part of the equation is wrong in a way nobody sees.
+        children:
+          - CanvasNetMathMl-Tex-Diagnostics
+        tests:
+          - MathMlTex_ParseTex_MalformedText_ThrowsLocatedSyntaxException
+          - MathMlTex_Measure_UnknownCommand_IsDrawnAndReportedOnce
+          - MathMlTex_RenderSvg_StrictMode_ThrowsForUnsupportedCommands
+
+      - id: CanvasNetMathMl-TexLimits
+        title: >-
+          The library shall bound the resources that reading untrusted TeX can consume (the text, the elements, the
+          nesting, a token, the table cells, and the reports) with the limits of MathMlLimits, without expanding macros
+          and without overflowing the stack, and shall throw no exception other than the documented ones for any text.
+        tags: [system]
+        justification: |
+          TeX text arrives from documents and builds that the library does not control.
+        children:
+          - CanvasNetMathMl-Tex-Limits
+        tests:
+          - MathMlTex_ParseTex_HostileInput_FailsWithTheLimitErrors
+          - MathMlTexHardening_MutatedCorpus_ThrowsOnlyDocumentedExceptions
+          - MathMlTexHardening_RandomText_ThrowsOnlyDocumentedExceptions
 
       - id: CanvasNetMathMl-Limits
         title: >-
@@ -447,8 +526,10 @@ sections:
         children:
           - CanvasNetMathMl-Layout-MathFont
           - CanvasNetMathMl-MathMlDocument-MeasureRender
+          - CanvasNetMathMl-Tex-Reading
         tests:
           - CanvasNetMathMl_Render_IsDeterministicAcrossCallsAndThreads
+          - MathMlTex_RenderSvg_IsDeterministicAcrossCultureAndThreads
 
       - id: CanvasNetMathMl-UnsupportedFeatures
         title: >-

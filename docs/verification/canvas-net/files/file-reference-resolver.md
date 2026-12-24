@@ -367,3 +367,49 @@ seam) nor the base directory, which stay in the properties; an invalid base dire
 `InvalidBaseDirectory` naming the configured text (control characters replaced); null options, a null search-path list,
 a null policy, a non-positive
 byte limit, and a negative file limit are rejected at construction.
+
+##### CanvasNet-Files-FileReferenceResolver-Resources: Resolver Mode
+
+**Tests**: `FileReferenceResolver_Resolve_ResourcesMode_FoundAndMissing`,
+`FileReferenceResolver_Resolve_ResourcesMode_NestedReferenceIsRelativeToTheFoundFile`,
+`FileReferenceResolver_Resolve_ResourcesMode_SearchFolderAndCache`,
+`FileReferenceResolver_Resolve_ResourcesMode_ThrowingResolverIsCannotRead`,
+`FileReferenceResolver_Resolve_ResourcesMode_MaxFileBytesWithKnownAndUnknownLength`,
+`FileReferenceResolver_Resolve_ResourcesMode_MaxFilesRefusesBeforeTheOpen`,
+`FileReferenceResolver_Resolve_ResourcesMode_TwoNamesOfOneIdentityAreOneFile`,
+`FileReferenceResolver_Resolve_ResourcesMode_TwoDifferentFilesAreNeverConflated`,
+`FileReferenceResolver_Resolve_ResourcesMode_AliasedFileIsAValidReferrerAtItsFirstLocation`,
+`FileReferenceResolver_Resolve_ResourcesMode_RootedReferenceAtTheLimitIsJudgedByIdentity`,
+`FileReferenceResolver_Resolve_ResourcesMode_DisposesEveryOpenedResource`,
+`FileReferenceResolver_Constructor_ResourcesWithAnotherMode_Throws`,
+`FileReferenceResolver_Resolve_ResourcesMode_RelativeToFromAnotherModeThrows`
+
+The scenarios run over FileScope's `MemoryResources` (with `WithSearchFolders` and `Recording`) and over a resolver
+whose function the test controls (tracked and endless streams, a throwing resolver, and resources that map two names to
+one identity). A found file carries its location, key, identity and folder, a miss is `null`, a nested reference is
+resolved relative to the file that was found, a search folder is consulted and the same file is one cached instance, a
+length above the limit is refused without reading and an endless stream stops at the limit, the file limit refuses a
+location that was never opened before the resolver is asked (the recorded accesses do not grow) and a miss does not
+count. One file with two names is one instance with the location of the first name, read once (the stream of the alias
+is disposed unread) and counted once, so that the second file still fits under a limit of two, an alias that was seen
+before is still served at the limit and a new location is refused before the open (which fails closed); a reference that
+is relative to the alias starts from the first location; two files with the same bytes in different places are two
+instances with two identities and two slots of the limit; and a rooted reference, which has no lexical location, is
+judged after the open by identity (an alias of a counted file is served, a new file is refused with its stream disposed
+unread). Every opened stream is disposed (also when the limit refuses it after the open), a throwing resolver is
+`CannotRead` with the cause and a canceled token throws `OperationCanceledException`, each other mode combined with
+`Resources` is an `ArgumentException`, and a file of another mode is rejected as a starting point.
+
+##### CanvasNet-Files-FileReferenceResolver-ResourceRefusals: Resolver Refusals
+
+**Tests**: `FileReferenceResolver_Resolve_ResourcesMode_RefusalIsMapped`,
+`FileReferenceResolver_Resolve_ResourcesMode_TextRulesApplyBeforeTheResolver`,
+`FileReferenceResolver_Resolve_ResourcesMode_ConfinedScopeKeepsOutsideFilesUnread`,
+`FileReferenceResolver_Resolve_ResourcesMode_LinkOutOfTheRootsIsRefused`
+
+A remote URL, a UNC path, a device path, an alternate stream and a `..` above the root each map to the expected kind
+with the FileScope fault and CanvasNet's wording, and no access is recorded as allowed; an empty reference and one with
+a NUL or a C1 control character fail with their kind and no fault before the resolver is asked. Over a real temporary
+tree and a `Scope.Contained` in both link modes, a file inside the root is read, a `..` and a rooted reference to a
+sentinel file outside the root are `AccessDenied` with a fault and the sentinel is never opened, a directory link out of
+the root is refused in both modes, and a link that stays inside is read in `Within` and refused in `Block`.

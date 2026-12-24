@@ -91,7 +91,15 @@ public static partial class SourceLoader
         using var stream = input.Open();
         return PlantUmlDocument.Open(
             stream,
-            new PlantUmlOpenOptions { SourceName = input.Name, BaseDirectory = input.Directory, FileAccess = fileAccess, Limits = limits });
+            new PlantUmlOpenOptions
+            {
+                SourceName = input.Name,
+                BaseDirectory = input.Directory,
+                FileAccess = fileAccess,
+                Limits = limits,
+                Resources = input.Resources,
+                Referrer = input.Referrer,
+            });
     }
 
     /// <summary>

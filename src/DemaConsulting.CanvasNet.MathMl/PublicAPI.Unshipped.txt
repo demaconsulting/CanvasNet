@@ -1,1 +1,20 @@
 #nullable enable
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.RenderSvg(DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture!
+DemaConsulting.CanvasNet.MathMl.MathMlDocument.RenderSvg(int width, int height, DemaConsulting.CanvasNet.MathMl.MathMlRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture!
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Ascent.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Baseline.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Baseline.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Descent.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Document.get -> DemaConsulting.CanvasNet.Svg.Model.SvgDocument!
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Document.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Height.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Height.init -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.MathMlSvgPicture(DemaConsulting.CanvasNet.Svg.Model.SvgDocument! Document, int Width, int Height, int Baseline) -> void
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Size.get -> DemaConsulting.CanvasNet.MathMl.MathMlSize
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.ToSvgText() -> string!
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Width.get -> int
+DemaConsulting.CanvasNet.MathMl.MathMlSvgPicture.Width.init -> void
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.TexCommandUnsupported = "mathml-tex-command-unsupported" -> string!
+const DemaConsulting.CanvasNet.MathMl.MathMlDiagnosticCodes.TexSyntaxError = "mathml-tex-syntax-error" -> string!
+static DemaConsulting.CanvasNet.MathMl.MathMlDocument.ParseTex(string! tex, DemaConsulting.CanvasNet.MathMl.MathMlDisplay display = DemaConsulting.CanvasNet.MathMl.MathMlDisplay.Inline, DemaConsulting.CanvasNet.MathMl.MathMlOpenOptions? options = null) -> DemaConsulting.CanvasNet.MathMl.MathMlDocument!

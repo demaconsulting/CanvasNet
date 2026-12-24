@@ -21,6 +21,7 @@ children:
   - limits
   - files
   - shares
+  - memory
 ---
 
 The help cards of the CanvasNet Viewer library: what to write in each format,

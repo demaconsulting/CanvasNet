@@ -59,6 +59,8 @@ sections:
               - CanvasNet-Files-FileReferenceResolver-MissingFiles
               - CanvasNet-Files-FileReferenceResolver-Cache
               - CanvasNet-Files-FileReferenceResolver-TopLevelFile
+              - CanvasNet-Files-FileReferenceResolver-Resources
+              - CanvasNet-Files-FileReferenceResolver-ResourceRefusals
             tests:
               - Files_ReferenceResolution_RelativeDotDotAndAbsoluteReferences_AreReadUnderTheDefaultPolicy
 
@@ -87,6 +89,7 @@ sections:
               - CanvasNet-Files-FileReferenceResolver-NetworkSharesNoSymlinks
               - CanvasNet-Files-FileAccessPolicy-FromDelegate
               - CanvasNet-Files-FileAccessPolicy-Decision
+              - CanvasNet-Files-FileAccessPolicy-ToResolver
             tests:
               - Files_AccessPolicy_RootsAndNoSymlinksCombined_ReadsInsideAndDeniesEscapeAndLink
 

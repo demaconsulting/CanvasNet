@@ -38,6 +38,7 @@ sections:
               - CanvasNetPlantUml-Syntax-Preprocessor-Directives
               - CanvasNetPlantUml-Syntax-Preprocessor-UnsupportedDirectives
               - CanvasNetPlantUml-Syntax-Preprocessor-Includes
+              - CanvasNetPlantUml-Syntax-Preprocessor-ResourceIncludes
               - CanvasNetPlantUml-Syntax-Preprocessor-Limits
             tests:
               - PlantUmlSyntax_Detect_ReadsSubstitutedStatements

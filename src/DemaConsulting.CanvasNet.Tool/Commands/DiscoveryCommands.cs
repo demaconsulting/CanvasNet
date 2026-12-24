@@ -27,7 +27,7 @@ internal static class DiscoveryCommands
     ///     requested size), <c>document</c> (pages or slides rendered at any requested size), <c>model</c>
     ///     (a 3D model rendered from a viewpoint), <c>chart</c> (a Vega-Lite chart rendered at any requested size), or
     ///     <c>diagram</c> (a Mermaid or PlantUML diagram rendered at any requested size), or <c>equation</c> (a MathML
-    ///     equation laid out at any requested size).
+    ///     or TeX math equation laid out at any requested size).
     /// </remarks>
     internal static readonly IReadOnlyList<InputFormat> InputFormats =
     [
@@ -40,12 +40,12 @@ internal static class DiscoveryCommands
         new("svg", "vector", [".svg"], false, true, "svg"),
         new("pdf", "document", [".pdf"], true, true, "pdf"),
         new("pptx", "document", [".pptx"], true, true, "pptx"),
-        new("vsdx", "document", [".vsdx"], true, true, "vsdx"),
+        new("vsdx", "document", [".vsdx", ".vsdm"], true, true, "vsdx"),
         new("scad", "model", [".scad"], false, true, "scad"),
         new("vega-lite", "chart", [".vl.json", ".vl"], false, true, "vega-lite"),
         new("mermaid", "diagram", [".mmd", ".mermaid"], false, true, "mermaid"),
         new("plantuml", "diagram", [".puml", ".plantuml", ".pu"], false, true, "plantuml"),
-        new("mathml", "equation", [".mml"], false, true, "mathml")
+        new("mathml", "equation", [".mml", ".tex"], false, true, "mathml")
     ];
 
     /// <summary>
@@ -127,7 +127,8 @@ internal static class DiscoveryCommands
             + "of nodes, edges, and subgraphs ('canvasnet help plantuml options' says what they count). A MathML equation (.mml)" + Environment.NewLine
             + "is parsed and measured (not drawn) and reports its natural size at the 16 px font size, its display (block or" + Environment.NewLine
             + "inline, or the one eq.mml#display=inline names), its number of elements, the row of its baseline, its alttext," + Environment.NewLine
-            + "and the encodings of its annotations ('canvasnet help mathml options'). The input may end in a" + Environment.NewLine
+            + "and the encodings of its annotations ('canvasnet help mathml options'); a TeX math file (.tex) is read the same way and reports" + Environment.NewLine
+            + "block unless its delimiters or the fragment say inline. The input may end in a" + Environment.NewLine
             + "fragment (report.pdf#page=2) as for 'render'; only the page is used here: the other parameters are checked" + Environment.NewLine
             + "(a value that cannot be used is an error) and otherwise ignored, and an unknown or repeated parameter is a" + Environment.NewLine
             + "warning on standard error." + Environment.NewLine
@@ -139,6 +140,7 @@ internal static class DiscoveryCommands
             + "  canvasnet info chart.vl.json --json" + Environment.NewLine
             + "  canvasnet info flow.mmd --json" + Environment.NewLine
             + "  canvasnet info quadratic.mml --json" + Environment.NewLine
+            + "  canvasnet info euler.tex --json" + Environment.NewLine
             + "  canvasnet info drawing.svg --json";
 
         /// <inheritdoc />

@@ -35,6 +35,9 @@ internal sealed partial class ScadFileResolver
     /// </summary>
     private const long MaxSourceBytes = (4L * ScadParser.MaxSourceLength) + 4;
 
+    /// <summary>Gets a value indicating whether file keys are logical paths (a callback or a resolver) rather than full paths.</summary>
+    private bool IsLogical => _options.FileResolver is not null || _options.Resources is not null;
+
     /// <summary>The core engine that finds, checks and reads the files.</summary>
     private readonly FileReferenceResolver _engine;
 
@@ -51,6 +54,12 @@ internal sealed partial class ScadFileResolver
     /// <returns>The full path in file-system mode when the name is a valid path; otherwise <see langword="null"/>.</returns>
     private string? MainKey(string? mainName)
     {
+        // In resolver mode the main file is the referrer, whose location is the key every file found by the resolver has
+        if (_options.Resources is not null)
+        {
+            return _options.Referrer.IsRoot ? null : _options.Referrer.Path;
+        }
+
         if (mainName is null || _options.FileResolver is not null)
         {
             return null;
@@ -150,7 +159,7 @@ internal sealed partial class ScadFileResolver
             return ex.Reference;
         }
 
-        if (_options.FileResolver is not null)
+        if (IsLogical)
         {
             return requested;
         }
@@ -178,7 +187,7 @@ internal sealed partial class ScadFileResolver
     /// <returns>The logical path in resolver mode; otherwise the path relative to the base directory (forward slashes), or the file name.</returns>
     private string DisplayName(string key)
     {
-        if (_options.FileResolver is not null)
+        if (IsLogical)
         {
             return key;
         }

@@ -32,7 +32,7 @@ end
 -- updating the tool.
 local CLASSES = { "mermaid", "plantuml", "mathml", "vega-lite", "vegalite" }
 local DRAW_CLASSES = { "openscad" }
-local SUFFIXES = { ".svg", ".vl.json", ".vl", ".scad", ".vsdx", ".pptx", ".pdf", ".mmd", ".mermaid", ".puml", ".plantuml", ".pu", ".mml" }
+local SUFFIXES = { ".svg", ".vl.json", ".vl", ".scad", ".vsdx", ".vsdm", ".pptx", ".pdf", ".mmd", ".mermaid", ".puml", ".plantuml", ".pu", ".mml" }
 local function has_suffix(name)
   for _, suffix in ipairs(SUFFIXES) do if name:sub(-#suffix) == suffix then return true end end
   return false

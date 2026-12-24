@@ -83,6 +83,8 @@ internal sealed class DataFileResolver
                 SearchPaths = options.DataPaths,
                 FileResolver = options.FileResolver,
                 FileAccess = options.FileAccess,
+                Resources = options.Resources,
+                Referrer = options.Referrer,
                 MaxFileBytes = limits.MaxDataBytes,
                 MaxFiles = limits.MaxDataFiles,
             },

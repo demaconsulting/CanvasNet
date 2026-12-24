@@ -1063,7 +1063,7 @@ include <lib.scad>
         $shimSource = [System.IO.File]::ReadAllText((Join-Path $tree 'docs/filters/canvasnet.lua'))
         $suffixLine = [regex]::Match($shimSource, 'local SUFFIXES = \{([^}]*)\}')
         $suffixes = @([regex]::Matches($suffixLine.Groups[1].Value, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-        Write-Result (($suffixes -join ' ') -ceq '.svg .vl.json .vl .scad .vsdx .pptx .pdf .mmd .mermaid .puml .plantuml .pu .mml') `
+        Write-Result (($suffixes -join ' ') -ceq '.svg .vl.json .vl .scad .vsdx .vsdm .pptx .pdf .mmd .mermaid .puml .plantuml .pu .mml') `
             'the shim lists the picture suffixes the tool draws' ($suffixes -join ' ')
         $notStarted = @()
         foreach ($suffix in $suffixes) {

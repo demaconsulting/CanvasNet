@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -71,6 +72,45 @@ public static partial class SourceLoader
             Resolver = vectorSink is null
                 ? CanvasNetViewer.CreateImageResolver(folder, resolverOptions)
                 : CanvasNetViewer.CreateImageResolver(folder, resolverOptions, vectorSink);
+        }
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="SvgImages"/> class for a drawing whose links are read through a
+        ///     FileScope resolver.
+        /// </summary>
+        /// <param name="svgName">The name of the drawing, for messages (its logical location).</param>
+        /// <param name="resources">The resolver that reads the linked files.</param>
+        /// <param name="referrer">The logical location of the drawing: its folder is the base of its links.</param>
+        /// <param name="strict">Whether a feature a linked file uses that cannot be drawn is an error.</param>
+        /// <param name="cancellationToken">The token that stops the resolver.</param>
+        /// <param name="vectorSink">The sink that takes the SVG of the links the flatten keeps as vector.</param>
+        /// <param name="maxDecodedPixels">The pixel budget of the pictures the resolver draws, or <see langword="null"/> for its default.</param>
+        /// <param name="limits">The resource limits of a chart or a diagram, or <see langword="null"/> for the library defaults.</param>
+        public SvgImages(
+            string svgName,
+            IResourceResolver resources,
+            ContentLocation referrer,
+            bool strict,
+            CancellationToken cancellationToken,
+            long? maxDecodedPixels,
+            SourceLimits? limits,
+            VectorSink vectorSink)
+        {
+            _svgName = svgName;
+
+            // The resolver reads every file, so the policy of the options is not used (it stays the default)
+            var options = new FolderImageResolverOptions
+            {
+                ThrowOnUnsupportedFeature = strict,
+                CancellationToken = cancellationToken,
+                FileAccess = Files.FileAccessPolicy.AllowAll
+            };
+            if (maxDecodedPixels is { } pixels)
+            {
+                options = options with { MaxDecodedPixels = pixels };
+            }
+
+            Resolver = CanvasNetViewer.CreateImageResolver(resources, referrer, options, vectorSink, limits);
         }
 
         /// <summary>
@@ -252,7 +292,7 @@ public static partial class SourceLoader
         ///     Gets the kind of a file by its name, which is not a link: nothing is cut off or decoded.
         /// </summary>
         /// <param name="name">The file name or path.</param>
-        /// <returns>The kind, or <see langword="null"/> when the name is not one of a known kind.</returns>
+        /// <returns>The kind, or <see langword="null"/> when the name is not one of a known kind (a <c>.tex</c> equation is not: no link names it).</returns>
         internal static SourceKind? KindOfFile(string name)
         {
             if (name.EndsWith(VegaLiteJsonSuffix, StringComparison.OrdinalIgnoreCase))
@@ -260,7 +300,14 @@ public static partial class SourceLoader
                 return SourceKind.VegaLite;
             }
 
-            return ExtensionKinds.TryGetValue(Path.GetExtension(name), out var kind) ? kind : null;
+            // A TeX equation is an input of its own: no image source draws a link to it, so a link never names it
+            var extension = Path.GetExtension(name);
+            if (extension.Equals(TexExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            return ExtensionKinds.TryGetValue(extension, out var kind) ? kind : null;
         }
     }
 }

@@ -97,7 +97,7 @@ canvasnet montage "assembly.scad#def.explode=0" "assembly.scad#def.explode=0.5" 
 
 | Parameter | Applies to | Meaning |
 | --- | --- | --- |
-| `page=N` (`slide=N` for `.pptx`) | `.pdf`, `.pptx`, `.vsdx` | The page or slide, counted from 1; replaces `--page` |
+| `page=N` (`slide=N` for `.pptx`) | `.pdf`, `.pptx`, `.vsdx`, `.vsdm` | The page or slide from 1; replaces `--page` |
 | `view=NAME` | `.scad` | `iso`, `front`, `back`, `left`, `right`, `top`, or `bottom`; replaces `--view` |
 | `azimuth=DEGREES` | `.scad` | Turns the view about the Z axis, like `--azimuth`; replaces `--azimuth` |
 | `elevation=DEGREES` | `.scad` | -90 to 90, like `--elevation`; replaces `--elevation` |
@@ -255,12 +255,12 @@ are available to all of these commands too, and `inspect` accepts them as well.
 | SVG | `.svg` | A common subset of SVG; the size is the intrinsic size of the drawing; `image` can embed files |
 | PDF | `.pdf` | Multi-page; text uses the embedded font or a substituted font |
 | PowerPoint | `.pptx` | Multi-page (slides) |
-| Visio | `.vsdx` | Multi-page (drawing pages) |
+| Visio | `.vsdx`, `.vsdm` | Multi-page (drawing pages); `.vsdm` is read as `.vsdx` |
 | OpenSCAD | `.scad` | A model, drawn from one viewpoint |
 | Vega-Lite | `.vl.json`, `.vl` | A chart, drawn at its laid-out size (also a `.json` file with a Vega-Lite `$schema`) |
 | Mermaid | `.mmd`, `.mermaid` | A flowchart, sequence, class, state, ER, pie, gantt, mindmap, packet, or git graph |
 | PlantUML | `.puml`, `.plantuml`, `.pu` | Sequence, activity, class, object, state, use case, component, deployment |
-| MathML | `.mml` | An equation of MathML Core, drawn at its laid-out size (`#display=inline` or `block`) |
+| MathML | `.mml`, `.tex` | An equation of MathML Core or TeX math (`#display=inline` or `block` chooses the display) |
 
 | Output | Extensions | Notes |
 | --- | --- | --- |
@@ -272,15 +272,15 @@ are available to all of these commands too, and `inspect` accepts them as well.
 The format of an input is recognized from its content (signature bytes, or the document structure inside a ZIP package),
 and the extension is used only when the content is not conclusive. A model, a chart, and a diagram are text without a
 signature: a model is recognized by `.scad`, a Mermaid diagram by `.mmd` or `.mermaid`, a PlantUML diagram by `.puml`,
-`.plantuml`, or `.pu`, a MathML equation by `.mml`, and a chart by the file name suffix `.vl.json` or `.vl`, or, for a
-`.json` file, by a top-level Vega-Lite `$schema` property (an address under `vega.github.io/schema/vega-lite/`) in the
-first 4 KiB of the file; the address in any other property does not count. A `.json` file with the schema of plain Vega
-is refused as `unsupported-format` (Vega is not supported), and so is any other `.json` file; name a chart
-`chart.vl.json` to have it recognized without a schema. The output format is selected by the output extension, or by
-`--format png|jpeg|jpg|bmp|tiff|tif|svg`, which overrides the extension. The extension `.svg` selects SVG output (see
-*Writing SVG*), as does `--format svg`. An output with neither a known extension nor `--format` is a
-`usage-error`. The largest image side the tool reads or writes is **8192 pixels**; a larger size is refused with
-`size-limit` before any pixels are allocated.
+`.plantuml`, or `.pu`, a MathML equation by `.mml`, an equation written in TeX math by `.tex`, and a chart by the file
+name suffix `.vl.json` or `.vl`, or, for a `.json` file, by a top-level Vega-Lite `$schema` property (an address under
+`vega.github.io/schema/vega-lite/`) in the first 4 KiB of the file; the address in any other property does not count. A
+`.json` file with the schema of plain Vega is refused as `unsupported-format` (Vega is not supported), and so is any
+other `.json` file; name a chart `chart.vl.json` to have it recognized without a schema. The output format is selected
+by the output extension, or by `--format png|jpeg|jpg|bmp|tiff|tif|svg`, which overrides the extension. The extension
+`.svg` selects SVG output (see *Writing SVG*), as does `--format svg`. An output with neither a known extension nor
+`--format` is a `usage-error`. The largest image side the tool reads or writes is **8192 pixels**; a larger size is
+refused with `size-limit` before any pixels are allocated.
 
 ### formats
 
@@ -303,7 +303,7 @@ Input formats:
   vega-lite  chart     .vl.json .vl         single    yes       help vega-lite
   mermaid    diagram   .mmd .mermaid        single    yes       help mermaid
   plantuml   diagram   .puml .plantuml .pu  single    yes       help plantuml
-  mathml     equation  .mml                 single    yes       help mathml
+  mathml     equation  .mml .tex            single    yes       help mathml
 
 Output formats:
   Format  Extensions  Alpha  Quality
@@ -370,11 +370,12 @@ result has a `fragment` member (see *Fragments on Input Paths*).
   transitions, and composite states for a state diagram; elements, links, and containers for a use case, component, or
   deployment diagram). Its `!include` files are read to lay it out (see *PlantUML Diagrams* below).
 - A **MathML equation** reports its natural size (laid out at the 16 pixel font size of a browser and scale 1), 4
-  channels with transparency, and what the markup declares: the display it is laid out in (`block` or `inline`: the
-  one `eq.mml#display=inline` names, or else the `display` attribute of its `math` element), the number of MathML
-  elements, the baseline (the row of the alphabetic baseline in the natural picture, for placing it in a line of text),
-  the text alternative (`alttext`), and the encodings of its annotations. No other file is read (see *MathML Equations*
-  below).
+  channels with transparency, and what the markup declares: the display it is laid out in (`block` or `inline`: the one
+  `eq.mml#display=inline` names, or else the `display` attribute of its `math` element), the number of MathML elements,
+  the baseline (the row of the alphabetic baseline in the natural picture, for placing it in a line of text), the text
+  alternative (`alttext`), and the encodings of its annotations. No other file is read (see *MathML Equations* below). A
+  TeX math file (`.tex`) is read the same way: it is `block` unless its delimiters or the fragment say `inline`, and its
+  annotation is `application/x-tex`.
 
 ```text
 $ canvasnet info shapes.svg
@@ -1111,7 +1112,7 @@ saved as UTF-8) is drawn as one still picture, laid out as a browser lays it out
 DemaConsulting.Fonts: fractions, roots, scripts, sums and integrals with their limits, stretchy fences, matrices,
 aligned derivations, accents, and colors (`canvasnet help mathml` lists a card for each authoring task, with worked
 examples). The library `DemaConsulting.CanvasNet.MathMl` that the tool bundles reads and draws MathML Core in .NET, with
-no browser, no TeX, and nothing read from the network or from another file.
+no browser, no TeX installation, and nothing read from the network or from another file.
 
 **Size.** Without a size option the equation is drawn at its **natural size**, the size a browser shows it at with its
 default font size of 16 pixels (`info` reports it, and the baseline). `--scale` lays the equation out again at that
@@ -1149,9 +1150,24 @@ An equation that exceeds a limit of the library (elements, nesting, table cells,
 `canvasnet help limits`) fails with `budget-exceeded`, a text longer than 1,048,576 characters is `corrupt-input`, and
 a target size larger than 8192 pixels on a side is `size-limit`.
 
+**TeX math.** An equation can also be written in TeX math: a file named `.tex` holds the text of one equation, as
+written between dollar signs in a TeX document, and is drawn like a MathML equation (the same size, look, SVG output,
+and `--strict` rules; `canvasnet help mathml tex` lists the commands that are read, and the MathML user guide has the
+tables). One pair of delimiters around the whole text is allowed and is not part of the equation: `$...$` and `\(...\)`
+make it inline, `$$...$$` and `\[...\]` a display (block) equation, and a file without delimiters is **block**, because
+a file of its own is a formula of its own; the `#display=inline` or `#display=block` fragment of the input path replaces
+the display mode either way. Malformed TeX is the error `mathml-error` with the code `mathml-tex-syntax-error` and the
+line and column in the TeX file; a command that is not supported is drawn as an error marker and reported in
+`diagnostics` as `mathml-tex-command-unsupported` (an `unsupported-feature` failure with `--strict`). A `.tex` file can
+be the input of `render`, `info`, and `montage`; it cannot be linked from an SVG drawing (`<image href>` links a
+`.mml`), and the Pandoc filter draws the math of a document from the MathML that Pandoc writes for it (see *Equations*
+below).
+
 ```bash
 canvasnet info quadratic.mml --json
+canvasnet info euler.tex --json
 canvasnet render quadratic.mml --scale 3 -o quadratic.png
+canvasnet render euler.tex --scale 3 -o euler.png
 canvasnet render "sum.mml#display=inline" --strict -o sum.png --json
 canvasnet help mathml fractions --example quadratic > quadratic.mml
 ```
@@ -1274,7 +1290,7 @@ accepts):
 | Mermaid diagram (`#theme=NAME` chooses the theme) | `.mmd`, `.mermaid` |
 | PlantUML diagram (no fragment parameters) | `.puml`, `.plantuml`, `.pu` |
 | MathML equation (`#display=inline` or `block` chooses the display mode) | `.mml` |
-| A document page (page 1, or `#page=N`; PDF, PowerPoint, Visio) | `.pdf`, `.pptx`, `.vsdx` |
+| A document page (page 1, or `#page=N`; PDF, PowerPoint, Visio) | `.pdf`, `.pptx`, `.vsdx`, `.vsdm` |
 
 The format is decided by the **file name** (its extension), not by the content: a Vega-Lite chart must be named
 `.vl.json`
@@ -2879,7 +2895,8 @@ For each Pandoc run, the shim sends the whole document to `dotnet canvasnet pand
 Pandoc continues with the document the tool writes back, so a document of many pictures starts the tool once. The tool
 is not started at all for a document without a code block of class `mermaid`, `plantuml`, `mathml`, `vega-lite`, or
 `vegalite`, without a code block of class `openscad` that also has the class `draw`, and without a local picture whose
-name ends in `.svg`, `.vl.json`, `.vl`, `.scad`, `.vsdx`, `.pptx`, `.pdf`, `.mmd`, `.mermaid`, `.puml`, `.plantuml`,
+name ends in `.svg`, `.vl.json`, `.vl`, `.scad`, `.vsdx`, `.vsdm`, `.pptx`, `.pdf`, `.mmd`, `.mermaid`, `.puml`,
+`.plantuml`,
 `.pu`, or `.mml` (in any letter case; a name followed by a `#` fragment or a `?` query does not count, as the filter
 leaves such a picture alone). Code blocks of other languages (`bash`, `yaml`, `csharp`, `json`, `openscad` without
 `draw`, and so on), raster pictures (PNG, JPEG, BMP, TIFF, ICO, AVIF, and so on), and remote pictures therefore never
@@ -2904,7 +2921,7 @@ Pictures in Markdown* for the formulas that work. The shim reads the flag itself
 after updating the tool to get this feature.
 
 A picture whose file name ends in `.scad`, `.vl.json`, `.vl`, `.mmd`, `.mermaid`, `.puml`, `.plantuml`, `.pu`, `.mml`,
-`.vsdx`, `.pptx`, or `.pdf` is then
+`.vsdx`, `.vsdm`, `.pptx`, or `.pdf` is then
 drawn as a PNG, and the attributes written after it choose how. An SVG picture whose `<image>` elements link a local
 file (one of those files, a photo, or another `.svg` file) is shown through a self-contained copy, see below. Any other
 picture (a PNG, a JPEG, an SVG that links no local file, an address on the internet) is left alone.

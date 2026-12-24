@@ -75,6 +75,16 @@
     </None>
   </ItemGroup>
 
+  <!-- Fuzz Corpus Replay: the tex target of the fuzz harness (fuzz/DemaConsulting.CanvasNet.Fuzz) is compiled into this
+       assembly from its source file, so its seed corpus is replayed on every test run through the same code the
+       fuzzer drives, without a dependency on the fuzzing libraries. The seeds are copied next to the tests. -->
+  <ItemGroup>
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\FuzzTargetAction.cs" Link="Fuzz\Targets\FuzzTargetAction.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\CorpusReplay.cs" Link="Fuzz\Targets\CorpusReplay.cs" />
+    <Compile Include="..\..\fuzz\DemaConsulting.CanvasNet.Fuzz\Targets\TexTarget.cs" Link="Fuzz\Targets\TexTarget.cs" />
+    <None Include="..\..\fuzz\corpus\tex\**\*.seed" Link="Fuzz\Corpus\tex\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The documentation galleries (original equations of the user guide and of the README), copied so that a test renders
        each of them -->
   <ItemGroup>

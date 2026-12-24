@@ -272,3 +272,18 @@ Asserts that an included file longer than 4,194,304 characters throws `InvalidDa
 
 Asserts that an already canceled token throws before any request and that cancellation by the resolver while a
 file is loading stops before the next file is requested.
+
+##### CanvasNetScad-ScadEvaluation-ScadFileResolver-Resources: Resolver Mode
+
+**Tests**:
+`ScadFileResolverResourcesTests.ScadFileResolver_Load_ResourcesMode_IncludeAndUseAreRelativeToTheContainingFile`,
+`ScadFileResolverResourcesTests.ScadFileResolver_Load_ResourcesMode_AboveTheRootIsRefusedAndSelfIncludeIsACycle`,
+`ScadFileResolverResourcesTests.ScadFileResolver_Load_ResourcesMode_ConfinedScopeKeepsOutsideFilesUnread`,
+`ScadFileResolverResourcesTests.ScadFileResolver_Load_ResourcesWithAnotherMode_ThrowsArgumentException`
+
+Over FileScope's `MemoryResources` (with `Recording`) nested includes and a used library are found relative to the file
+that contains each directive and named by their logical locations; a `..` above the root is a located evaluation error
+whose inner `FileReferenceException` has the fault `Escapes`, and a main document that includes itself is a cycle. Over
+a `Scope.Contained` in both link modes an include inside the root is read, one outside and a rooted path to a sentinel
+file are refused, and no access to the sentinel is recorded as allowed. Each other mode combined with `Resources` is an
+`ArgumentException`.

@@ -32,12 +32,12 @@ without the children MathML Core requires is laid out as a row too, stray childr
 rows and cells, and both are reported as the `mathml-child-count` warning. The `MathMlImageSource` draws `.mml` files
 that other documents link to.
 
-The system is decomposed into three direct units and two internal subsystems:
+The system is decomposed into three direct units and three internal subsystems:
 
 - **MathMlDocument** (direct unit, public API) - the entry points `Parse`, `Open(path)`, and `Open(stream)`, the
-  description properties, `Measure` and `Render`, the internal SVG export `RenderSvg`, the options, limits, records,
-  codes, and exceptions, the internal report sink with the pending reports that reading keeps for every call, and the
-  image source `MathMlImageSource`; see *MathMlDocument Unit Design*.
+  description properties, `Measure` and `Render`, the public vector output `RenderSvg` with `MathMlSvgPicture`, the TeX
+  entry point `ParseTex`, the options, limits, records, codes, and exceptions, the internal report sink with the pending
+  reports that reading keeps for every call, and the image source `MathMlImageSource`; see *MathMlDocument Unit Design*.
 - **MathMlPainter** (direct unit) - the painter of a laid-out equation: backgrounds, glyph outlines, rules, and
   borders, bounded and cancelable, and the plan of the paint items that the SVG export reads too; see *MathMlPainter
   Unit Design*.
@@ -47,6 +47,9 @@ The system is decomposed into three direct units and two internal subsystems:
 - **Syntax** (subsystem) - the `CharacterReferences` unit (the named character references and the location map), the
   `MathMlReader` unit (the text into the equation tree), the `MathTree` unit (the equation model), and the
   `AttributeValues` unit (the parsers of attribute values and of the inline style); see *Syntax Subsystem Design*.
+- **Tex** (subsystem) - the `TexLexer` unit (the tokens of TeX math text with their positions), the `TexSymbols` unit
+  (the tables of the commands and the characters of the math font they stand for), and the `TexParser` unit (the text
+  into the same equation tree); see *Tex Subsystem Design*.
 - **Layout** (subsystem) - the `LayoutEngine` unit (the walk and dispatch), the `StyleResolver` unit (the computed
   styles), the `MathFont` unit (the Noto Sans Math of DemaConsulting.Fonts and its `MATH` data), the `MathBox` unit (the
   box model), the `TokenLayout` unit (the token elements, the properties of operators, and the `mathvariant` tables),
@@ -58,19 +61,22 @@ The system is decomposed into three direct units and two internal subsystems:
 
 The SysML2 model names the system `CanvasNetMathMlSystem` and prefixes the names of its subsystems and units with
 `MathMl` (`MathMlDocument`, `MathMlPainter`, `MathMlSvgBuilder`, `MathMlSyntax`, `MathMlReader`,
-`MathMlCharacterReferences`, `MathMlMathTree`, `MathMlAttributeValues`, `MathMlLayout`, `MathMlLayoutEngine`,
-`MathMlStyleResolver`, `MathMlMathFont`, `MathMlMathBox`, `MathMlTokenLayout`, `MathMlRowLayout`,
-`MathMlFractionLayout`, `MathMlRadicalLayout`, `MathMlScriptLayout`, `MathMlUnderOverLayout`, `MathMlTableLayout`,
-`MathMlOperatorDictionary`, and `MathMlStretchyGlyphs`), because part def names stay unique across the model and the
-other systems already use `Syntax`, `Layout`, and similar short names.
+`MathMlCharacterReferences`, `MathMlMathTree`, `MathMlAttributeValues`, `MathMlTex`, `MathMlTexLexer`,
+`MathMlTexSymbols`, `MathMlTexParser`, `MathMlLayout`, `MathMlLayoutEngine`, `MathMlStyleResolver`, `MathMlMathFont`,
+`MathMlMathBox`, `MathMlTokenLayout`, `MathMlRowLayout`, `MathMlFractionLayout`, `MathMlRadicalLayout`,
+`MathMlScriptLayout`, `MathMlUnderOverLayout`, `MathMlTableLayout`, `MathMlOperatorDictionary`, and
+`MathMlStretchyGlyphs`), because part def names stay unique across the model and the other systems already use `Syntax`,
+`Layout`, and similar short names.
 
 The pipeline is:
 
 ```mermaid
 flowchart LR
+    tex[TeX text] --> parser[TexParser]
     text[MathML text] --> refs[CharacterReferences]
     refs --> reader[MathMlReader]
     reader --> tree[MathTree]
+    parser --> tree
     tree --> doc[MathMlDocument]
     doc --> engine[LayoutEngine]
     engine --> boxes[MathBox tree]
@@ -84,6 +90,12 @@ flowchart LR
 
 ## External Interfaces
 
+- **`MathMlDocument.ParseTex(string, MathMlDisplay, MathMlOpenOptions?)`** (in, TeX math text) - at most `MaxTextSize`
+  characters; an equation as written between dollar signs, without them; the display mode (inline by default) is written
+  to the `display` attribute of the `math` element; the TeX text is kept as an `application/x-tex` annotation; malformed
+  text is a `MathMlSyntaxException` with `mathml-tex-syntax-error` and the line and column in the TeX text, and an
+  unknown command or environment is drawn as an error marker and reported as `mathml-tex-command-unsupported` (see *Tex
+  Subsystem Design*).
 - **`MathMlDocument.Parse(string, MathMlOpenOptions?)`** (in, MathML text) - at most `MaxTextSize` characters; one
   `math` element in the MathML namespace or in no namespace.
 - **`MathMlDocument.Open(string path, ...)`** (in, UTF-8 file) - strict UTF-8, byte-order mark dropped, read in
@@ -95,9 +107,12 @@ flowchart LR
   the size a render gives and the row of the alphabetic baseline; the reports of the call are delivered.
 - **`MathMlDocument.Render(...)`** (out, `Surface`) - at the natural size times the scale, or fitted and centered into
   an exact size of 1 to `Surface.MaxDimension` on each side; the caller owns the surface.
-- **`MathMlDocument.RenderSvg(...)`** (internal, out, `MathMlSvgPicture(Document, Width, Height)`) - the same layout and
-  sizes as `Render`, written as an `SvgDocument` of the public SVG model (and as SVG text by `ToSvgText`) instead of
-  onto a surface; reached by the viewer for the `.svg` output of the tool through friend access.
+- **`MathMlDocument.RenderSvg(...)`** (public, out, `MathMlSvgPicture(Document, Width, Height, Baseline)`) - the same
+  layout and sizes as `Render` (at the natural size times the scale, or fitted into an exact size), written as an
+  `SvgDocument` of the public SVG model (and as SVG text by `ToSvgText`) instead of onto a surface; the picture also
+  gives the baseline row, so a host can place the vector equation in a line of text (`Ascent` is the rows above the
+  baseline, `Descent` the rows below it, `Size` the `MathMlSize` that `Measure` gives); the viewer uses it for the
+  `.svg` output of the tool.
 - **`MathMlRenderOptions`** (in) - `FontSize` (16 CSS pixels by default), `Scale`, `Display` (overrides the `display`
   attribute), `Color` (black), `Background` (transparent), `Limits`, the two report handlers, and
   `ThrowOnUnsupportedFeature`.
@@ -219,6 +234,16 @@ package's `licenses\` folder. The package is not affiliated with the W3C or Unic
 its license belong to the DemaConsulting.Fonts.NotoMath package.
 
 ### Known Differences
+
+- **TeX** - TeX is read directly into the equation tree (there is no macro expansion, so `\def` and `\newcommand` are
+  unknown commands, and no package is loaded); an unknown command or environment is drawn as an error marker and
+  reported as `mathml-tex-command-unsupported`. The negative thin space `\!` cannot be drawn (the layout has no negative
+  space, as `mspace` and `mpadded` ignore a negative width) and is reported; `\nonumber`, `\notag`, and `\label{...}`
+  are accepted and have no effect in a picture. The spacing around a relation or an operator is that of the operator
+  dictionary of MathML Core, not the exact inter-atom glue of TeX, and the spacing after a named function is the thin
+  space TeX sets unless an opening delimiter follows. A table row of an `array` takes `l`, `c`, and `r` columns and `|`
+  rules only; a rule above the first row or below the last row alone cannot be drawn. The accents are the combining
+  marks of the math font, centered over the base.
 
 - **Picture box** - the picture is the content box united with the ink grown by an antialiasing allowance of one CSS
   pixel (at least one device pixel), so ink that overhangs its box (an italic *f*, a stretched fence, the tail of a

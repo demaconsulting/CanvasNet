@@ -73,7 +73,7 @@ internal sealed partial class RenderCommand : ICommand
         "canvasnet render <input> -o <output> [options]" + Environment.NewLine
         + Environment.NewLine
         + "Reads PNG, JPEG, BMP, TIFF, GIF, JPEG 2000, SVG, PDF, PPTX, VSDX, SCAD, Vega-Lite (.vl.json, .vl), Mermaid" + Environment.NewLine
-        + "(.mmd, .mermaid), PlantUML (.puml, .plantuml, .pu), or MathML (.mml) and writes the format of the output" + Environment.NewLine
+        + "(.mmd, .mermaid), PlantUML (.puml, .plantuml, .pu), MathML (.mml), or TeX math (.tex) and writes the format of the output" + Environment.NewLine
         + "extension. Vector sources are flattened over white; a JPEG is turned upright by its EXIF orientation." + Environment.NewLine
         + "A PDF page, PPTX slide, or VSDX page is 96 dpi by default; choose it with --page and the size with --dpi." + Environment.NewLine
         + "An OpenSCAD model is drawn from one viewpoint (--view, --azimuth, --elevation, --projection) at 800x800" + Environment.NewLine
@@ -100,7 +100,10 @@ internal sealed partial class RenderCommand : ICommand
         + "A MathML equation (.mml, MathML Core) is drawn at its natural size at a 16 px font size (--scale, --width, and" + Environment.NewLine
         + "--height draw it sharply at another size) over white, with the Noto Sans Math font of DemaConsulting.Fonts; eq.mml#display=inline lays it" + Environment.NewLine
         + "out inline instead of in its own display. --theme and --positions do not apply; run 'canvasnet help mathml'." + Environment.NewLine
-        + "An output that ends in .svg writes SVG instead of pixels, for a MathML equation (drawn as text, paths, and rectangles at the size" + Environment.NewLine
+        + "A TeX math file (.tex) holds the text of one equation, as written between $ signs ($..$, $$..$$, \\(..\\), and \\[..\\] around it" + Environment.NewLine
+        + "are optional); it is a display equation unless the delimiters or eq.tex#display=inline say inline, and is drawn like a MathML equation;" + Environment.NewLine
+        + "run 'canvasnet help mathml/tex' for the commands that are supported." + Environment.NewLine
+        + "An output that ends in .svg writes SVG instead of pixels, for a MathML or TeX equation (drawn as text, paths, and rectangles at the size" + Environment.NewLine
         + "its picture would have, transparent unless --background is given), for a Mermaid diagram (drawn as paths, text, and its pictures at" + Environment.NewLine
         + "the size its picture would have, transparent unless --background is given; --theme applies and --positions does not)," + Environment.NewLine
         + "for a PlantUML diagram (drawn as paths and text at the size" + Environment.NewLine
@@ -144,6 +147,7 @@ internal sealed partial class RenderCommand : ICommand
         + "  canvasnet render seq.puml --scale 2 -o seq.png" + Environment.NewLine
         + "  canvasnet render quadratic.mml --scale 3 -o quadratic.png" + Environment.NewLine
         + "  canvasnet render quadratic.mml -o quadratic.svg" + Environment.NewLine
+        + "  canvasnet render euler.tex --scale 3 -o euler.png" + Environment.NewLine
         + "  canvasnet render flow.mmd -o flow.svg" + Environment.NewLine
         + "  canvasnet render seq.puml -o seq.svg" + Environment.NewLine
         + "  canvasnet render chart.vl.json -o chart.svg" + Environment.NewLine

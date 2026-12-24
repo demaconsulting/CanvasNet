@@ -94,6 +94,7 @@ sections:
               - CanvasNetVegaLite-Data-DataFileResolver-FileAccess
               - CanvasNetVegaLite-Data-DataFileResolver-Links
               - CanvasNetVegaLite-Data-DataFileResolver-ResolverCallback
+              - CanvasNetVegaLite-Data-DataFileResolver-Resources
             tests:
               - DataLoader_Load_MissingLocalFileIsHardFailure
               - DataFileResolver_Load_HostilePathTextIsRejectedWithoutAnyAccess

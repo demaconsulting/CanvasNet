@@ -73,12 +73,19 @@ requirements in
   exact. The allowance keeps the ink, antialiasing included, off the outermost rows and columns of the picture, so a
   stretched fence, the tail of a radical, or the limit of an integral that reaches the edge of the content box is
   never cut; a side grows only where the ink comes within the allowance of the content box.
+- `ParseTex(tex, display, options)` (public; in the partial file `MathMlDocument.Tex.cs`) - rejects a null text, refuses
+  a text over `MaxTextSize` with an `InvalidDataException`, reads the text with `TexParser.Parse` into the same
+  `MathReadResult` that `Create` gets from the MathML reader, and builds the document from it (the display mode is the
+  `display` attribute that the parser writes); every measure and render then works as for a document read from MathML.
 - `Render(options, token)` - the same frame, painted with `MathMlPainter` at the scale of the options.
-- `RenderSvg(options, token)` and `RenderSvg(width, height, options, token)` (internal; in the partial file
+- `RenderSvg(options, token)` and `RenderSvg(width, height, options, token)` (public; in the partial file
   `MathMlDocument.Svg.cs`) - the same `Run` pipeline, the same `Frame` or `Fit` placement and the same argument checks
   as the two `Render` overloads, finished by `MathMlSvgBuilder` instead of `MathMlPainter`: they return a
-  `MathMlSvgPicture(Document, Width, Height)` whose size is the size of the surface `Render` would return, with
-  `ToSvgText()` writing the document with `SvgDocument.ToSvgString`. The reports, the glyph limit, and the
+  `MathMlSvgPicture(Document, Width, Height, Baseline)` (the public record of `MathMlSvgPicture.cs`) whose size is
+  the size of the surface `Render` would return and whose `Baseline` is the baseline row of the frame (for the fitted
+  overload, the rounded device row of the origin of the placement, clamped to the picture); `Ascent` is the baseline,
+  `Descent` the height less the baseline, `Size` the `MathMlSize` that `Measure` gives, and `ToSvgText()` writes the
+  document with `SvgDocument.ToSvgString`. The reports, the glyph limit, and the
   cancellation behave as for a render, because only the last step of the pipeline differs.
 - `Render(width, height, options, token)` - validates the size first, then fits the picture extent into the size with
   the smaller of the two ratios, centered (an empty picture keeps scale 1). The scale is chosen with the allowance of

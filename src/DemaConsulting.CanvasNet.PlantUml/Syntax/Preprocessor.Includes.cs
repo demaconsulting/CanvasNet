@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Text;
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.PlantUml.Syntax;
 
@@ -251,7 +252,7 @@ internal sealed record IncludedFile(SourceLines Lines, FileReference File)
     /// <summary>
     ///     Gets the identity of the file: its real path, or its path when the real path is unknown.
     /// </summary>
-    public string Identity => File.RealPath ?? File.Key;
+    public string Identity => File.Identity;
 }
 
 /// <summary>
@@ -288,6 +289,9 @@ internal sealed class IncludeResolver
     /// <summary>The base directory, or null.</summary>
     private readonly string? _baseDirectory;
 
+    /// <summary>Whether the files come from a FileScope resolver, so their keys are logical paths.</summary>
+    private readonly bool _resources;
+
     /// <summary>The files read so far, by key.</summary>
     private readonly Dictionary<string, IncludedFile> _files;
 
@@ -298,18 +302,35 @@ internal sealed class IncludeResolver
     /// <param name="referrerPath">The full path of the diagram's own file, or null.</param>
     /// <param name="fileAccess">The policy that decides which files may be read.</param>
     /// <param name="limits">The limits of the open call.</param>
-    public IncludeResolver(string? baseDirectory, string? referrerPath, FileAccessPolicy fileAccess, PlantUmlLimits limits)
+    /// <param name="resources">The FileScope resolver of resolver mode, or null (then the file system is used).</param>
+    /// <param name="referrer">The logical location of the diagram in resolver mode.</param>
+    public IncludeResolver(
+        string? baseDirectory,
+        string? referrerPath,
+        FileAccessPolicy fileAccess,
+        PlantUmlLimits limits,
+        IResourceResolver? resources = null,
+        ContentLocation referrer = default)
     {
         ArgumentNullException.ThrowIfNull(fileAccess);
         ArgumentNullException.ThrowIfNull(limits);
         _limits = limits;
         _baseDirectory = baseDirectory;
+        _resources = resources is not null;
+
+        // In resolver mode the diagram's own file is the referrer, whose location is the key every file the resolver finds has
         RootIdentity = referrerPath;
+        if (resources is not null)
+        {
+            RootIdentity = referrer.IsRoot ? null : referrer.Path;
+        }
         _engine = new FileReferenceResolver(new FileReferenceOptions
         {
             BaseDirectory = baseDirectory,
             ReferrerPath = referrerPath,
             FileAccess = fileAccess,
+            Resources = resources,
+            Referrer = referrer,
 
             // Three bytes per character of the text limit (the widest UTF-8 of a UTF-16 unit) and a byte-order mark
             MaxFileBytes = (3L * limits.MaxTextSize * Preprocessor.SourceLengthFactor) + 3,
@@ -439,9 +460,9 @@ internal sealed class IncludeResolver
     /// <summary>
     ///     Gets the name of a file in locations.
     /// </summary>
-    /// <param name="key">The full path of the file.</param>
-    /// <returns>The path relative to the base directory with forward slashes, or the file name.</returns>
-    private string DisplayName(string key) => RelativeToBase(key) ?? Path.GetFileName(key);
+    /// <param name="key">The full path of the file, or its logical path in resolver mode.</param>
+    /// <returns>The path relative to the base directory with forward slashes, or the file name; the logical path in resolver mode.</returns>
+    private string DisplayName(string key) => _resources ? key : RelativeToBase(key) ?? Path.GetFileName(key);
 
     /// <summary>
     ///     Computes the path of a file relative to the base directory, with forward slashes.

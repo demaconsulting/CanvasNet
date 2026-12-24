@@ -1,6 +1,8 @@
+using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Packaging;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -84,6 +86,7 @@ public static partial class SvgFlattener
     /// <param name="height">The height in pixels of its largest placement.</param>
     /// <param name="request">The request of the drawing that links it.</param>
     /// <param name="context">The chain of files it is linked through.</param>
+    /// <param name="parent">The drawing that links the file when it is flattened in memory (the path is then a logical location, read through its resolver), or <see langword="null"/> for files.</param>
     /// <returns>The picture, or the reason the file is not spliced (the drawing then keeps today's embedding of it).</returns>
     /// <exception cref="ViewerException">Thrown with code <c>unsupported-feature</c> or <c>file-access-denied</c> under <see cref="FlattenRequest.Strict"/> when the file loses content or a link of it is refused.</exception>
     /// <remarks>
@@ -92,11 +95,17 @@ public static partial class SvgFlattener
     ///     allows, and more than the resolver's number of files are reasons not to splice, not errors: the embedding of
     ///     today then reports them as <c>canvasnet render</c> does.
     /// </remarks>
-    private static NestedOutcome FlattenNested(string path, int width, int height, FlattenRequest request, NestedContext context)
+    private static NestedOutcome FlattenNested(
+        string path,
+        int width,
+        int height,
+        FlattenRequest request,
+        NestedContext context,
+        MemoryRun? parent = null)
     {
         FolderImageResolverOptions limits = new();
-        var full = Path.GetFullPath(path);
-        var comparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var full = parent is null ? Path.GetFullPath(path) : path;
+        var comparer = parent is null && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()) ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         if (context.Depth >= limits.MaxDepth)
         {
             return Failed($"files are embedded in each other more than {limits.MaxDepth} levels deep", true);
@@ -115,7 +124,24 @@ public static partial class SvgFlattener
         context.Counter[0]++;
         try
         {
-            var info = SourceLoader.Probe(full, request.FileAccess);
+            MemoryRun? memory = null;
+            SourceInfo info;
+            if (parent is null)
+            {
+                info = SourceLoader.Probe(full, request.FileAccess);
+            }
+            else
+            {
+                // A file of the resolver is read as its own drawing: its links start at its own location
+                var bytes = ReadLinkedBytes(parent.Resources, path, parent.CancellationToken);
+                var location = ContentLocation.TryParse(path, out var parsed, out _) ? parsed : ContentLocation.Root;
+                memory = parent with { Location = location, Bytes = bytes };
+                info = SourceLoader.ProbeInput(
+                    SourceLoader.SourceInput.FromResources(bytes, path, parent.Resources, location),
+                    SourceKind.Svg,
+                    FileAccessPolicy.AllowAll);
+            }
+
             if (info.Format != SourceKind.Svg)
             {
                 return Failed("the file is not an SVG file", true);
@@ -131,7 +157,7 @@ public static partial class SvgFlattener
                 MaxOutputBytes = request.MaxOutputBytes,
                 SelfContained = true
             };
-            var run = Run(info, nestedRequest, new NestedContext(context.Depth + 1, [.. context.Chain, full], context.Counter));
+            var run = Run(info, nestedRequest, new NestedContext(context.Depth + 1, [.. context.Chain, full], context.Counter), memory);
 
             // The typed model drops what a picture may not carry; under --strict that loss is an error, as it is for render
             var notes = run.ModelNotes;

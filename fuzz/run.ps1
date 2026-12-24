@@ -66,19 +66,19 @@ $HeapHardLimit = '0x60000000'
 $NotInstrumentable = @()
 
 # The longest input per target, in bytes; the seeds of every target are shorter
-$MaxLenByTarget = @{ codecs = 65536; svg = 65536; office = 262144; fonts = 393216; pdf = 131072 }
+$MaxLenByTarget = @{ codecs = 65536; svg = 65536; office = 262144; fonts = 393216; pdf = 131072; tex = 4096 }
 
 function Show-Usage {
     @'
 run.ps1 - build, instrument, and run ONE CanvasNet fuzz target (SharpFuzz + libFuzzer).
 
-  -Target <name>        The fuzz target: codecs svg office fonts pdf (-Mode List prints them). Required for Fuzz mode,
+  -Target <name>        The fuzz target: codecs svg office fonts pdf tex (-Mode List prints them). Required for Fuzz mode,
                         which runs ONE target per call; Replay mode also accepts All.
   -Mode <mode>          Fuzz (default): fuzz with libFuzzer, then report crash artifacts.
                         Replay: run the committed seeds and any saved crashes once, with no fuzzer (any OS).
                         Build: only build and instrument the harness.   List: print the target names.
   -MaxTotalTime <sec>   Fuzzing time (libFuzzer -max_total_time), default 180. Alias: -Duration.
-  -MaxLen <bytes>       Override the longest input (default per target: 64 KiB, office 256 KiB, fonts 384 KiB, pdf 128 KiB).
+  -MaxLen <bytes>       Override the longest input (default per target: 64 KiB, office 256 KiB, fonts 384 KiB, pdf 128 KiB, tex 4 KiB).
   -WorkDir <folder>     Working corpus, crash artifacts, and log (default fuzz/work).
   -LibFuzzerPath <exe>  Use this libfuzzer-dotnet instead of downloading the pinned release.
   -Instrument <dlls>    File names to instrument instead of every library (for example DemaConsulting.CanvasNet.dll).

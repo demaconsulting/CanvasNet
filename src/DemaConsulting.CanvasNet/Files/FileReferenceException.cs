@@ -1,3 +1,5 @@
+using DemaConsulting.FileScope;
+
 namespace DemaConsulting.CanvasNet.Files;
 
 /// <summary>
@@ -88,6 +90,13 @@ public sealed class FileReferenceException : Exception
     ///     Gets how the failure can be resolved (the hint of a policy denial), or <see langword="null"/>.
     /// </summary>
     public string? Hint { get; init; }
+
+    /// <summary>
+    ///     Gets the FileScope fault that caused the failure in resolver mode (<see cref="FileReferenceOptions.Resources"/>):
+    ///     the resolver's own refusal, so a host can tell a link refusal from a missing root; <see langword="null"/> when
+    ///     the failure did not come from a resolver. <see cref="Reason"/> keeps CanvasNet's wording.
+    /// </summary>
+    public PathFault? Fault { get; init; }
 
     /// <summary>
     ///     Gets the message: a complete English sentence that echoes the reference as written and, for a denial, names

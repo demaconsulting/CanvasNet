@@ -24,10 +24,12 @@ examples:
   .jpg, .jpeg, .bmp, .tif, .tiff, .gif, .jp2, .j2k, or .j2c (a raster picture),
   .svg (another SVG file), .scad (an OpenSCAD model), .vl.json or .vl (a
   Vega-Lite chart), .mmd or .mermaid (a Mermaid diagram), .puml, .plantuml, or
-  .pu (a PlantUML diagram), .mml (a MathML equation), or .pdf, .pptx, or .vsdx
-  (a page of a document: a PDF page, a PowerPoint slide, or a Visio page; page 1
-  unless the href chooses another one, see page fragment below). The format is
-  decided by the file name, not by the content, so a Vega-Lite chart in a file
+  .pu (a PlantUML diagram), .mml (a MathML equation), or .pdf, .pptx, .vsdx, or
+  .vsdm (a page of a document: a PDF page, a PowerPoint slide, or a Visio page,
+  the macro-enabled Visio package being read like the other and never run;
+  page 1 unless the href chooses another one, see page fragment below). The
+  format is decided by the file name, not by the content, so a Vega-Lite chart
+  in a file
   whose extension is only json is not linked; a raster file is still decoded by
   its content. Any other file is not drawn.
 - **size**: A model, a chart, a Mermaid or PlantUML diagram, a MathML

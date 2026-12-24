@@ -1,5 +1,6 @@
 using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.ImageSources;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.Viewer;
 
@@ -306,4 +307,102 @@ public sealed record ViewerRenderOptions
     ///     Gets the token that cancels the render. The default is <see cref="CancellationToken.None"/>.
     /// </summary>
     public CancellationToken CancellationToken { get; init; }
+
+    /// <summary>
+    ///     Gets the FileScope resolver that reads the files the rendered source names itself (the pictures of an SVG file, a
+    ///     model's <c>include</c> and <c>use</c>, a chart's <c>data.url</c>, a diagram's <c>!include</c>, and the files
+    ///     those read in turn), or <see langword="null"/> (the default) to read them from the file system under
+    ///     <see cref="Folder"/> and <see cref="FileAccess"/>.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         With a resolver the file system is never touched: a relative reference is looked up in the folder of the
+    ///         file that contains it, starting at the logical location of the rendered file (the
+    ///         <see cref="ContentLocation"/> given to <see cref="CanvasNetViewer.Render(Stream, ContentLocation, ViewerRenderOptions?)"/>
+    ///         and <see cref="CanvasNetViewer.RenderPicture(Stream, ContentLocation, ViewerRenderOptions?)"/>), and the
+    ///         resolver decides what may be read (roots, links, remote references). A refusal is the same note or
+    ///         <see cref="ViewerException"/> as under a policy.
+    ///     </para>
+    ///     <para>
+    ///         Mutually exclusive with <see cref="Folder"/> and a <see cref="FileAccess"/> other than the default: the
+    ///         render methods throw <see cref="ArgumentException"/> before anything is read. The render of a file by
+    ///         path (<see cref="CanvasNetViewer.Render(string, ViewerRenderOptions?)"/>) reads the file itself from the file
+    ///         system and does not accept a resolver.
+    ///     </para>
+    /// </remarks>
+    public IResourceResolver? Resources { get; init; }
+
+    /// <summary>
+    ///     Gets the fragment of the link that names the rendered source: the parameters after the <c>#</c>
+    ///     (<c>page=2</c>, <c>slide=3&amp;view=front</c>, <c>theme=dark</c>, <c>def.width=20</c>, <c>param.cutoff=5</c>,
+    ///     <c>display=inline</c>), or the Pandoc attribute form in braces (<c>{page=2 view=front define-width=20}</c>).
+    ///     <see langword="null"/> or empty for none.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The text of a <c>#</c> fragment (a leading <c>#</c> is allowed) is read by <see cref="ImageFragment.Parse(string?)"/>
+    ///         and the per-format rules of a link: names are case-insensitive, <c>%XX</c> is decoded after the split, the
+    ///         last duplicate wins with the warning <c>image-fragment-duplicate-parameter</c>, an unknown parameter is
+    ///         the warning <c>image-fragment-unknown-parameter</c>, an unusable value is the error
+    ///         <c>image-fragment-invalid</c>, and a page the file lacks is the error <c>page-out-of-range</c>. The brace
+    ///         form is read as <see cref="Attributes"/> (and may also carry <c>size</c>, <c>scale</c> and
+    ///         <c>background</c>).
+    ///     </para>
+    ///     <para>
+    ///         <b>Precedence</b>, from lowest to highest: the typed options (<see cref="Page"/>, <see cref="Dpi"/>,
+    ///         <see cref="Scad"/>, <see cref="VegaLite"/>, <see cref="Mermaid"/>, <see cref="MathMl"/>,
+    ///         <see cref="Scale"/>, <see cref="Width"/>, <see cref="Height"/>, <see cref="Background"/>), then
+    ///         <see cref="Attributes"/>, then the fragment.
+    ///     </para>
+    /// </remarks>
+    public string? Fragment { get; init; }
+
+    /// <summary>
+    ///     Gets Pandoc-style attributes that choose what to render, already split into names and values, or
+    ///     <see langword="null"/> for none: <c>page</c>, <c>slide</c>, <c>dpi</c>, <c>view</c>, <c>azimuth</c>,
+    ///     <c>elevation</c>, <c>projection</c>, <c>theme</c>, <c>display</c>, <c>define-NAME</c> (a model variable),
+    ///     <c>param-NAME</c> (a chart parameter), <c>scale</c> (a factor of the natural size), <c>size</c> (<c>WxH</c> in
+    ///     pixels) and <c>background</c> (a CSS color).
+    /// </summary>
+    /// <remarks>
+    ///     <c>page</c>, <c>slide</c>, <c>view</c>, <c>azimuth</c>, <c>elevation</c>, <c>projection</c>, <c>theme</c>,
+    ///     <c>display</c>, <c>define-NAME</c> and <c>param-NAME</c> become one fragment text that is read like
+    ///     <see cref="Fragment"/>; <c>dpi</c>, <c>scale</c>, <c>size</c> and <c>background</c> set <see cref="Dpi"/>,
+    ///     <see cref="Scale"/>, <see cref="Width"/> with <see cref="Height"/>, and <see cref="Background"/>. Names are
+    ///     case-insensitive. <c>size</c> together with <c>scale</c> is the error <c>usage-error</c>, as for the earlier
+    ///     filter. An unknown name is the warning <c>image-fragment-unknown-parameter</c>. Values are raw text (not
+    ///     percent-encoded).
+    /// </remarks>
+    public IReadOnlyList<KeyValuePair<string, string>>? Attributes { get; init; }
+
+    /// <summary>
+    ///     Gets the factor applied to the natural size of the picture (the <c>--scale</c> of the tool), or
+    ///     <see langword="null"/> for 1. From 0.001 to 8192; <see cref="CanvasNetViewer"/> throws
+    ///     <see cref="ArgumentOutOfRangeException"/> for any other value, and <see cref="ArgumentException"/> when it is
+    ///     given together with <see cref="Width"/> or <see cref="Height"/>.
+    /// </summary>
+    /// <remarks>
+    ///     A vector source (Mermaid, PlantUML, Vega-Lite, MathML, SVG) is drawn at the scaled size; a picture that is
+    ///     pixels (PDF, PPTX, VSDX, OpenSCAD, a raster) is resampled by the factor after it is drawn, so for a sharper
+    ///     result ask for <see cref="Dpi"/> or a <see cref="Width"/>.
+    /// </remarks>
+    public double? Scale { get; init; }
+
+    /// <summary>
+    ///     Gets the options of a Mermaid diagram (its theme), or <see langword="null"/> for the default; the typed form of
+    ///     <c>theme=</c>.
+    /// </summary>
+    public Imaging.DiagramOptions? Mermaid { get; init; }
+
+    /// <summary>
+    ///     Gets the options of a MathML equation (its display mode), or <see langword="null"/> for the document's own; the
+    ///     typed form of <c>display=</c>.
+    /// </summary>
+    public Imaging.EquationOptions? MathMl { get; init; }
+
+    /// <summary>
+    ///     Gets the pixels per placement unit for a picture that stays pixels inside a vector result (a PDF page linked
+    ///     from an SVG composition), or 1 (the default). Must be greater than 0 and finite.
+    /// </summary>
+    public double RasterScale { get; init; } = 1;
 }

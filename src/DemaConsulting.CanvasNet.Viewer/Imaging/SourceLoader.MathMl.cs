@@ -5,7 +5,8 @@ using DemaConsulting.CanvasNet.MathMl;
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
 /// <summary>
-///     MathML sources of <see cref="SourceLoader"/>: an equation of MathML Core drawn from its markup.
+///     MathML sources of <see cref="SourceLoader"/>: an equation of MathML Core drawn from its markup, or from TeX math
+///     text (a file named <c>.tex</c>, see <c>SourceLoader.Tex.cs</c>), which is read into the same equation.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -74,16 +75,18 @@ public static partial class SourceLoader
     /// </summary>
     /// <param name="info">The facts of the first probe, with the selection of the input.</param>
     /// <param name="display">The display mode the fragment names.</param>
+    /// <param name="input">Where the bytes come from, or <see langword="null"/> to read the file of <paramref name="info"/>.</param>
+    /// <param name="limits">The limits of the equation, or <see langword="null"/> for the library defaults.</param>
     /// <returns>The facts in that display mode; the same facts when the first probe already used it.</returns>
     /// <exception cref="ViewerException">Thrown for the failures of the first probe (the file may have changed since).</exception>
-    private static SourceInfo ReprobeMathMl(SourceInfo info, MathMlDisplay display)
+    private static SourceInfo ReprobeMathMl(SourceInfo info, MathMlDisplay display, SourceInput? input = null, MathMlLimits? limits = null)
     {
         if (info.Format != SourceKind.MathMl || info.Equation?.Display == DisplayName(display))
         {
             return info;
         }
 
-        var probed = ProbeMathMl(SourceInput.FromFile(info.Path), info.Bytes, display, null);
+        var probed = ProbeMathMl(input ?? SourceInput.FromFile(info.Path), info.Bytes, display, limits);
         return probed with { Selection = info.Selection, FileAccess = info.FileAccess };
     }
 
@@ -98,13 +101,19 @@ public static partial class SourceLoader
     }
 
     /// <summary>
-    ///     Parses an equation from its source; the name of the source is the file name of the library's locations.
+    ///     Parses an equation from its source (MathML markup, or TeX math text for a file named <c>.tex</c>, see
+    ///     <see cref="OpenTex"/>); the name of the source is the file name of the library's locations.
     /// </summary>
     /// <param name="input">Where the bytes of the file come from.</param>
     /// <param name="limits">The resource limits of the equation, or <see langword="null"/> for <see cref="MathMlLimits.Default"/>.</param>
     /// <returns>The parsed equation.</returns>
     private static MathMlDocument OpenMathMl(SourceInput input, MathMlLimits? limits)
     {
+        if (IsTexName(input.Name))
+        {
+            return OpenTex(input, limits);
+        }
+
         using var stream = input.Open();
         return MathMlDocument.Open(stream, new MathMlOpenOptions { SourceName = input.Name, Limits = limits });
     }

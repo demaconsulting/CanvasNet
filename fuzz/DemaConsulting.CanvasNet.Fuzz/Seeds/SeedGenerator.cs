@@ -1,3 +1,4 @@
+using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 
@@ -59,6 +60,48 @@ internal static class SeedGenerator
     ];
 
     /// <summary>
+    ///     The seeds of the <c>tex</c> target: small equations that between them use every construct of the TeX front end.
+    ///     The first byte of a text also selects the display mode in the target (even: inline, odd: block), so both modes
+    ///     are among the seeds.
+    /// </summary>
+    private static readonly (string Name, string Text)[] TexTexts =
+    [
+        ("letter", "x"),
+        ("scripts", "x_i^2 + y'' - z_{n+1}^{k}"),
+        ("fraction", @"\frac{a+b}{c-d} + \dfrac12 + \tfrac{x}{y}"),
+        ("binomial", @"\binom{n}{k} = \frac{n!}{k!(n-k)!}"),
+        ("infix-fraction", @"{a \over b} + {n \choose k}"),
+        ("roots", @"\sqrt{x^2 + y^2} + \sqrt[3]{\frac{1}{2}}"),
+        ("sum-limits", @"\sum_{i=0}^{n} i^2 = \frac{n(n+1)(2n+1)}{6}"),
+        ("integral", @"\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}"),
+        ("product-limits", @"\prod\limits_{k=1}^{n} k \quad \lim_{x \to 0} \frac{\sin x}{x} = 1"),
+        ("functions", @"\sin^2\theta + \cos^2\theta = 1 \qquad \log_2 8 = 3"),
+        ("operatorname", @"\operatorname{rank}(A) + \operatorname*{argmax}_{x} f(x)"),
+        ("greek", @"\alpha \beta \gamma \Delta \Omega \varepsilon \varphi \vartheta"),
+        ("relations", @"a \leq b \neq c \approx d \in S \subseteq T \to U \Rightarrow V"),
+        ("fonts", @"\mathbb{R}^n \mathcal{L} \mathfrak{g} \mathbf{v} \mathrm{d} \mathsf{A} \mathtt{x} \boldsymbol{\mu}"),
+        ("text", @"x = 1 \text{ for } n \ge 0 \text{ and } $y$"),
+        ("accents", @"\hat{x} + \bar{y} + \vec{v} + \dot{a} + \tilde{b} + \widehat{xyz} + \overline{AB} + \underline{CD}"),
+        ("braces", @"\overbrace{a+b+c}^{3} + \underbrace{x+y}_{2}"),
+        ("delimiters", @"\left( \frac{a}{b} \right) \left[ x \middle| y \right] \left. z \right\} \bigl( u \bigr) \Bigg| v"),
+        ("matrix", @"\begin{pmatrix} a & b \\ c & d \end{pmatrix} \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}"),
+        ("determinant", @"\begin{vmatrix} a & b \\ c & d \end{vmatrix} = ad - bc"),
+        ("cases", @"f(x) = \begin{cases} 1 & x > 0 \\ 0 & x \le 0 \end{cases}"),
+        ("aligned", @"\begin{aligned} a &= b + c \\ &= d \\[2pt] e &= f \end{aligned}"),
+        ("array", @"\begin{array}{c|lr} a & b & c \\ \hline d & e & f \end{array}"),
+        ("spacing", @"a\,b\:c\;d\quad e\qquad f \! g ~ h \phantom{x} \displaystyle \sum"),
+        ("arrows", @"\overset{a}{\to} \underset{b}{\Rightarrow} \xrightarrow[low]{high} \mapsto"),
+        ("unsupported", @"\color{red} x \boxed{y} \unknown \def\a{b}"),
+        ("escapes", @"\{ \} \% \$ \& \# \_ \| 100\% % a comment"),
+        ("malformed-group", @"\frac{a}{b"),
+        ("malformed-left", @"\left( x"),
+        ("malformed-environment", @"\begin{matrix} a & b \end{pmatrix}"),
+        ("double-script", "x^2^3 _"),
+        ("empty-and-white-space", "  \n\t "),
+        ("non-ascii", "\u00E9 \u2211 \uD83D\uDE00 \u03B1")
+    ];
+
+    /// <summary>
     ///     Writes the seeds.
     /// </summary>
     /// <param name="repositoryRoot">The root folder of the repository, which holds the source files.</param>
@@ -74,6 +117,11 @@ internal static class SeedGenerator
         }
 
         count += WriteBmpSeeds(corpusRoot);
+        foreach (var (name, text) in TexTexts)
+        {
+            count += Write(corpusRoot, "tex", name, Encoding.UTF8.GetBytes(text));
+        }
+
         return count;
     }
 

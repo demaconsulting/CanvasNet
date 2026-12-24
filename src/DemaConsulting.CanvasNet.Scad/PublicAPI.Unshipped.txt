@@ -1,1 +1,5 @@
 #nullable enable
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.Referrer.get -> DemaConsulting.FileScope.ContentLocation
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.Referrer.init -> void
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.Resources.get -> DemaConsulting.FileScope.IResourceResolver?
+DemaConsulting.CanvasNet.Scad.ScadOpenOptions.Resources.init -> void

@@ -132,7 +132,14 @@ public sealed class VegaLiteImageSource : IImageSource, IFragmentImageSource
         {
             document = VegaLiteDocument.Open(
                 stream,
-                new VegaLiteOpenOptions { BaseDirectory = request.Directory, SourceName = request.FileName, FileAccess = request.FileAccess });
+                new VegaLiteOpenOptions
+                {
+                    BaseDirectory = request.Directory,
+                    SourceName = request.FileName,
+                    FileAccess = request.FileAccess,
+                    Resources = request.Resources,
+                    Referrer = request.Referrer,
+                });
         }
 
         var diagnostics = new List<ImageSourceDiagnostic>();

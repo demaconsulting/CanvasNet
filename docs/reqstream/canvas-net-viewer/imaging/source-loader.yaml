@@ -827,6 +827,59 @@ sections:
           - SourceLoader_Load_MathMlTruncatedOrDamaged_IsExpectedErrorOrLoads
           - SourceLoader_Load_GarbageWithKnownExtension_ThrowsCorruptInput
 
+      - id: CanvasNetViewer-Imaging-SourceLoader-TexDetection
+        title: >-
+          The SourceLoader class shall recognize an equation written in TeX math by the file name extension .tex (in
+          any case) as the equation kind of MathML, never take such a file for an SVG drawing whatever its text
+          mentions, and never name a TeX equation as the kind of an image link, because no image source draws one.
+        justification: |
+          TeX math is text without a signature, and a .tex file is also what a whole LaTeX document is called, so only
+          the name can say it is an equation. A link to such a file would be taken for a picture that no resolver
+          draws, so the loader and the flattener must agree that a link never names it.
+        tests:
+          - SourceLoader_Detect_TexExtension_ReturnsMathMl
+          - SourceLoader_KindOfFile_TexEquation_IsNotALinkKind
+
+      - id: CanvasNetViewer-Imaging-SourceLoader-TexRender
+        title: >-
+          The SourceLoader class shall probe, draw, and write as SVG an equation written in TeX math like a MathML
+          equation (the same natural size, display, scale, box, background, notes, and strict mode, the probe
+          reporting the TeX text as an annotation of the encoding application/x-tex), reading the text through the TeX
+          front end of the equation library; shall take one pair of delimiters ($...$ and \(...\) inline, $$...$$ and
+          \[...\] block) off the whole text without moving any position, take a file without delimiters for a block
+          equation, and let the display fragment of the input replace the display mode of either.
+        justification: |
+          A TeX equation is the most common way to write math, and a script that has one should draw it with the one
+          command that draws every other equation, with the display the author wrote it for, and the same SVG and
+          size rules. Replacing the delimiters by spaces keeps every error at its place in the file.
+        tests:
+          - SourceLoader_Probe_TexEquation_ReportsEquationFacts
+          - SourceLoader_Probe_TexDelimiters_SetTheDisplay
+          - SourceLoader_StripMathDelimiters_KeepsEveryPosition
+          - SourceLoader_Load_TexDisplayFragment_OverridesTheDisplay
+          - SourceLoader_Load_TexEquation_DrawsAtTheNaturalSizeOverWhite
+          - ImageRenderer_Execute_TexToSvg_WritesTheEquationAtThePictureSize
+          - SourceLoader_Load_TexGalleryExamples_RenderStrictWithoutDiagnostics
+
+      - id: CanvasNetViewer-Imaging-SourceLoader-TexErrors
+        title: >-
+          The SourceLoader class shall report malformed TeX math as a mathml-error that names the file and keeps the
+          code mathml-tex-syntax-error, the hint, and the line and column in the TeX file, report a TeX file that is not
+          valid UTF-8 as a mathml-error located at the first malformed byte (never as replacement characters), report a
+          command or an
+          environment that is not supported as the unsupported note of its feature with its position (an
+          unsupported-feature error in strict mode), report a TeX text longer than the text limit as corrupt-input, and
+          report a structural limit of the library as budget-exceeded.
+        justification: |
+          TeX written by hand or by a model fails in many ways; every failure must be a concise, located, coded error
+          that a script can branch on, and a command the library does not draw must never disappear from the picture
+          without a trace.
+        tests:
+          - SourceLoader_Probe_TexSyntaxError_IsMathMlErrorLocatedInTheFile
+          - SourceLoader_Probe_TexInvalidUtf8_IsMathMlErrorLocatedAtTheMalformedByte
+          - SourceLoader_Load_TexUnsupportedCommand_IsNoteOrStrictError
+          - SourceLoader_Probe_TexLimits_AreCorruptInputAndBudgetExceeded
+
       - id: CanvasNetViewer-Imaging-SourceLoader-Sizing
         title: >-
           The SourceLoader class shall derive the target size from the natural size and the scale,
@@ -1237,3 +1290,37 @@ sections:
           - ImageRenderer_Execute_VegaLiteToSvg_EmbedsThePicturesOfItsImageMarks
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_OtherSources_AreUnsupportedFormat
+
+      - id: CanvasNetViewer-Imaging-SourceLoader-ResourceInput
+        title: >-
+          The SourceLoader class shall read a source from bytes together with a FileScope resolver and the logical
+          location of the source (SourceInput.FromResources), so that the include and use files of a model, the
+          data of a chart and the includes of a PlantUML diagram are read through that resolver relative to the
+          folder of the location with no directory and no file-access policy, shall read the fragment of such a
+          render with the grammar and the per-kind readers of an input (InputSelection.Create from a fragment text),
+          and shall map the attributes and the fragment of a caller onto typed options and one fragment text
+          (ResolvePictureSettings) so that a link, an input and a caller's attributes share one grammar.
+        justification: |
+          Rendering from memory must reuse the loader of the tool, with the resolver as the only source of files and
+          one set of rules for the choices of the author.
+        tests:
+          - CanvasNetViewer_RenderPicture_Links_AreReadOnlyThroughTheResolver
+          - CanvasNetViewer_RenderPicture_FragmentOnEveryFormat_UnknownParameterIsReported
+          - SourceLoader_ResolvePictureSettings_MapsAttributesToOneFragmentAndTypedOptions
+          - SourceLoader_ResolvePictureSettings_HashFragmentWinsAndIsNotReinterpreted
+
+      - id: CanvasNetViewer-Imaging-SourceLoader-VsdmAlias
+        title: >-
+          The SourceLoader class shall treat the extension .vsdm (the macro-enabled Visio package, which has the same
+          parts as .vsdx and whose macros are never read) as an alias of .vsdx: it shall be listed among the extensions
+          of the loader and of the viewer, a file named .vsdm shall be detected and rendered as a Visio drawing, bytes
+          named .vsdm shall render from memory as pixels of the format vsdx with the size of the same bytes named .vsdx,
+          and an SVG drawing that links a .vsdm file shall embed its page.
+        justification: |
+          A Visio drawing that a team keeps as a macro-enabled file must be usable as a figure without a copy under
+          another name; the format is the same and nothing of the macros is executed or read.
+        tests:
+          - CanvasNetViewer_Extensions_ListVsdmBesideVsdx
+          - CanvasNetViewer_Render_VsdmFile_IsRenderedAsVisio
+          - CanvasNetViewer_RenderPicture_VsdmName_IsPixelsOfVisio
+          - CanvasNetViewer_RenderPicture_SvgLinkingVsdm_EmbedsThePage

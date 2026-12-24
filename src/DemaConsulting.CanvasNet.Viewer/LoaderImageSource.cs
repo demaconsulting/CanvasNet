@@ -53,6 +53,27 @@ internal sealed class DirectRenderOptions : IImageSourceOptions
     public ChartOptions? VegaLite { get; init; }
 
     /// <summary>
+    ///     Gets the options of a Mermaid diagram (its theme), or <see langword="null"/> for the default.
+    /// </summary>
+    public DiagramOptions? Mermaid { get; init; }
+
+    /// <summary>
+    ///     Gets the options of a MathML equation (its display mode), or <see langword="null"/> for the document's own.
+    /// </summary>
+    public EquationOptions? MathMl { get; init; }
+
+    /// <summary>
+    ///     Gets the factor applied to the natural size of a vector source, or <see langword="null"/> for 1.
+    /// </summary>
+    public double? Scale { get; init; }
+
+    /// <summary>
+    ///     Gets the text of the fragment that names what to draw (the text after the <c>#</c> of a link), or an empty text. It
+    ///     is read against the kind of the file once the file is opened, and what it chooses replaces the typed options above.
+    /// </summary>
+    public string FragmentText { get; init; } = string.Empty;
+
+    /// <summary>
     ///     Gets or sets the page that was drawn (set by the source).
     /// </summary>
     public int DrawnPage { get; set; } = 1;
@@ -351,7 +372,9 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
     private ImageSourceResult Draw(ImageSourceRequest request)
     {
         // The file is read from memory, in the folder the resolver found it in, so its includes resolve beside it under the policy of the request
-        var input = SourceLoader.SourceInput.FromMemory(request.Content, request.FileName!, request.Directory);
+        var input = request.Resources is { } resources
+            ? SourceLoader.SourceInput.FromResources(request.Content, request.FileName!, resources, request.Referrer)
+            : SourceLoader.SourceInput.FromMemory(request.Content, request.FileName!, request.Directory);
         var kind = FindKind(request);
         var direct = request.Options as DirectRenderOptions;
         var options = CreateOptions(request, kind, direct);
@@ -370,6 +393,15 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
 
         using var opened = SourceLoader.OpenInput(input, kind, request.FileAccess, _limits);
         var info = opened.Info;
+
+        // The fragment of a direct render is read against the kind of the file now that its facts are known, so a file is
+        // opened once; what it chooses replaces the typed options
+        if (direct is { FragmentText.Length: > 0 })
+        {
+            var named = InputSelection.Create(direct.FragmentText, request.FileName!, request.FileName! + "#" + direct.FragmentText, info);
+            info = info with { Selection = named };
+            options = named.ApplyTo(options);
+        }
         if (options.Page < 1 || options.Page > info.PageCount)
         {
             throw new ImageSourceRefusedException(FolderImageResolver.PageOutOfRangeCode, DescribeMissingPage(kind, options.Page, info.PageCount));
@@ -474,6 +506,11 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
     }
 
     /// <summary>
+    ///     Gets the only kind of file this source draws, or <see langword="null"/> for the raster source, whose kind the bytes say.
+    /// </summary>
+    internal SourceKind? SingleKind => _kinds.Length == 1 ? _kinds[0] : null;
+
+    /// <summary>
     ///     Tells whether this source draws a kind of file.
     /// </summary>
     /// <param name="kind">The kind.</param>
@@ -539,8 +576,9 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
             Background = direct is not null ? direct.Background : DefaultBackground(kind),
             Scad = scad,
             VegaLite = chart,
-            Mermaid = ReadDiagram(request.Fragment),
-            MathMl = ReadEquation(request.Fragment),
+            Mermaid = direct?.Mermaid ?? ReadDiagram(request.Fragment),
+            MathMl = direct?.MathMl ?? ReadEquation(request.Fragment),
+            Scale = vector ? direct?.Scale : null,
 
             // The file a caller renders directly reports what its --positions select; a picture a document embeds reports
             // only what the position bindings of that document select (ImageSourceRequest.Positions)
@@ -852,7 +890,7 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
     /// </summary>
     /// <param name="note">The note.</param>
     /// <returns>The note with every member kept.</returns>
-    private static ImageSourceDiagnostic ToDiagnostic(ImageDiagnostic note)
+    internal static ImageSourceDiagnostic ToDiagnostic(ImageDiagnostic note)
     {
         var severity = note.Severity switch
         {
@@ -868,4 +906,29 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
             Origin = note.Origin
         };
     }
+}
+
+/// <summary>
+///     The claim of <c>.tex</c> for the direct render of TeX math (<see cref="CanvasNetViewer"/> gives it to the resolver of
+///     a render whose own file is TeX, and to no other): <see cref="LoaderImageSource"/> takes the name and the extension
+///     from it and draws with the loader, so it never renders itself. It is not one of the built-in sources, so
+///     <c>.tex</c> is not a linkable image extension.
+/// </summary>
+internal sealed class TexMathClaim : IImageSource
+{
+    /// <summary>The one extension, <c>.tex</c>.</summary>
+    private static readonly string[] TexExtensions = [".tex"];
+
+    /// <inheritdoc/>
+    public string Name => "mathml";
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Extensions => TexExtensions;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Schemes => [];
+
+    /// <inheritdoc/>
+    public ImageSourceResult Render(ImageSourceRequest request) =>
+        throw new InvalidOperationException("The TeX claim is drawn by the loader, never by itself.");
 }

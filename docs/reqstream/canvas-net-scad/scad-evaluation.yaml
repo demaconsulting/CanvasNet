@@ -137,6 +137,7 @@ sections:
               - CanvasNetScad-ScadEvaluation-ScadFileResolver-AliasCycle
               - CanvasNetScad-ScadEvaluation-ScadFileResolver-ResolverCallback
               - CanvasNetScad-ScadEvaluation-ScadFileResolver-FileSystem
+              - CanvasNetScad-ScadEvaluation-ScadFileResolver-Resources
               - CanvasNetScad-ScadEvaluation-ScadFileResolver-MissingFiles
               - CanvasNetScad-ScadEvaluation-ScadFileResolver-NoBase
               - CanvasNetScad-ScadEvaluation-ScadFileResolver-SyntaxErrors

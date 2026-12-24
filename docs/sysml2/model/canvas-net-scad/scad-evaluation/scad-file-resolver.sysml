@@ -17,6 +17,7 @@ package CanvasNetScad_ScadFileResolver {
                 "test/DemaConsulting.CanvasNet.Scad.Tests/Evaluation/ScadFileResolverLinkTests.cs",
                 "test/DemaConsulting.CanvasNet.Scad.Tests/Evaluation/ScadFileResolverLimitTests.cs",
                 "test/DemaConsulting.CanvasNet.Scad.Tests/Evaluation/ScadFileResolverFileSystemTests.cs",
+                "test/DemaConsulting.CanvasNet.Scad.Tests/Evaluation/ScadFileResolverResourcesTests.cs",
                 "test/DemaConsulting.CanvasNet.Scad.Tests/Evaluation/ScadResolverTestSupport.cs"
             );
             designFiles = ("docs/design/canvas-net-scad/scad-evaluation/scad-file-resolver.md");

@@ -367,3 +367,165 @@ The resolver of `CreateImageResolver` asked through `ResolveWithPositions` repor
 the two bars of a chart, the anchor `corner` of a model, and no positions for a PNG file. An SVG file whose binding
 matches nothing renders with the warning `svg-binding-unmatched`, and with `ThrowOnUnsupportedFeature` fails with
 `svg-binding-failed`.
+
+##### CanvasNetViewer-CanvasNetViewer-RenderPicture: Every Format From Memory
+
+**Tests**: `CanvasNetViewer_RenderPicture_EveryFormatFromMemory_KindFormatAndSize`,
+`CanvasNetViewer_RenderPicture_VectorText_IsKeptAndDeterministic`,
+`CanvasNetViewer_RenderPicture_PixelsAndConcurrentCalls_AreDeterministic`,
+`CanvasNetViewer_RenderPicture_Failure_NamesTheLogicalLocation`, `CanvasNetViewer_RenderPicture_Pdf_IsParsedOnce`,
+`CanvasNetViewer_RenderPicture_FileName_NamesTheFileAndUnknownExtensionIsUnsupported`
+(`CanvasNetViewerPictureTests.cs`), `CanvasNetViewer_Render_TexStream_DrawsTheEquation`,
+`CanvasNetViewer_Render_TexPath_DrawsTheEquation`,
+`CanvasNetViewer_RenderPicture_TexStream_IsAVectorPictureOfTheRenderSize`,
+`CanvasNetViewer_TexStream_MalformedText_IsAMathMlErrorOnEveryRoute`, `CanvasNetViewer_TexExtension_IsNotLinkable`
+(`CanvasNetViewerTexTests.cs`)
+
+A TeX math file (`.tex`) is drawn on every route that takes a file by name: `Render` by path, by stream and name and by
+stream and location draw the equation at the size the library measures, `RenderPicture` is a `Vector` picture whose text
+stays text, with the size of the pixels of `Render`, and the delimiters set the display mode. The file of such a render
+is drawn by a source of its own that is not a built-in source, so `.tex` is not one of `CanvasNetViewer.Extensions`, the
+resolver of an embedding render does not claim it, and a link to a `.tex` file in an SVG drawing is left as written. A
+TeX file that is not valid UTF-8 and one with a syntax error are the same `mathml-error` on every route that takes a
+stream.
+
+Each format is rendered from bytes with a logical location: Mermaid, PlantUML, Vega-Lite and MathML are `Vector` with
+SVG text that starts with `<svg` and holds no temporary path, a diagram and a chart keep `<text>`, an SVG drawing is
+`Vector` too (see the composition requirement), and PDF, PPTX, VSDX, OpenSCAD and PNG are `Pixels`; the format and the
+size equal those of `Render` of the same options. Two renders of a source give the same text and the same pixels, also
+from four concurrent calls; a broken diagram fails with `mermaid-error` and names `docs/figures/bad.mmd`; a PDF is
+parsed once (the thread's parse counter); a name that is a path of the file system names the file and gives it the root
+as referrer, and an unknown extension is `unsupported-format`.
+
+##### CanvasNetViewer-CanvasNetViewer-RenderSvg: Vector Only
+
+**Tests**: `CanvasNetViewer_RenderSvg_VectorGivesText_PixelsAreUnsupported` (`CanvasNetViewerPictureTests.cs`),
+`CanvasNetViewer_RenderSvg_SvgComposition_GivesTheFlattenedText` (`CanvasNetViewerPictureCompositionTests.cs`),
+`CanvasNetViewer_RenderSvg_TexStream_WritesTheEquationAsSvg` (`CanvasNetViewerTexTests.cs`)
+
+A Mermaid diagram gives SVG text, a positive size and the format `mermaid`; a PDF is `unsupported-format`; an SVG
+composition gives the same text, size and format as `RenderPicture` and no link of it is left; a TeX math file gives the
+SVG of the equation, with its text kept as text, by location and by name.
+
+##### CanvasNetViewer-CanvasNetViewer-Resources: Files Only Through The Resolver
+
+**Tests**: `CanvasNetViewer_RenderPicture_Links_AreReadOnlyThroughTheResolver`,
+`CanvasNetViewer_RenderPicture_SvgComposition_LinksAreResolvedThroughTheResolver`,
+`CanvasNetViewer_RenderPicture_NoResolver_ReadsNoFile`, `CanvasNetViewer_RenderPicture_InvalidOptions_Throw`
+(`CanvasNetViewerPictureTests.cs`), `CanvasNetViewer_RenderPicture_ConfinedScope_ReadsInsideAndRefusesOutside`,
+`CanvasNetViewer_RenderPicture_MemoryResolver_IgnoresTheFileSystem` (`CanvasNetViewerPictureScopeTests.cs`),
+`CanvasNetViewer_CreateImageResolver_Resources_ReadsLinksOnlyThroughTheResolver`,
+`CanvasNetViewer_CreateImageResolver_Resources_MissingLinkIsReportedNotRead`,
+`CanvasNetViewer_CreateImageResolver_NullResources_Throws` (`CanvasNetViewerPictureTests.cs`)
+
+A chart's `data.csv`, a diagram's `!include`, a model's `include` and a drawing's picture are each read from
+`MemoryResources` (with `Recording`) relative to the folder of the location, and the recording lists exactly those
+references, each allowed. Over a `Scope.Contained` in both link modes, for a drawing, a model, a chart and a diagram,
+the file inside the root is read, a `..` and a rooted path to a sentinel outside the root are refused, no remote or
+network reference is ever allowed and the sentinel is never opened. A render whose resolver is memory ignores a file of
+the same name in a temporary folder; without a resolver a chart's data file is not found. `Resources` with a folder or a
+policy, a scale of 0, a raster scale of 0, a scale with a width, an unreadable stream and a null stream are rejected.
+
+The resolver of the `CreateImageResolver` overload that takes a resource resolver and a referrer is built over a
+recording `MemoryResources` and draws an SVG document that links a PNG, a Mermaid diagram, a PlantUML diagram with an
+`!include` and a Vega-Lite chart with a data file: every cell shows its picture, the resolver reports no note and lists
+the four formats, and the recording holds each link, the include and the data file, every access allowed. A link the
+resolver does not have gives the `svg-image-unresolved` note, an empty list of embedded images and a recorded access
+that was not allowed. A null resource resolver is an `ArgumentNullException` for `resources`.
+
+##### CanvasNetViewer-CanvasNetViewer-PictureFragments: Fragments, Attributes And Precedence
+
+**Tests**: `CanvasNetViewer_RenderPicture_PageByFragmentBraceFormAndAttributes_IsTheSame`,
+`CanvasNetViewer_RenderPicture_Precedence_TypedThenAttributesThenFragment`,
+`CanvasNetViewer_RenderPicture_ThemeAndDisplay_ByEveryRoute`,
+`CanvasNetViewer_RenderPicture_ModelVariableAndView_ByEveryRoute`,
+`CanvasNetViewer_RenderPicture_ScaleSizeAndBackground_ByAttributesAndTypedOptions`,
+`CanvasNetViewer_RenderPicture_FragmentProblems_AreCodedErrorsAndWarnings`,
+`CanvasNetViewer_RenderPicture_FragmentOnEveryFormat_UnknownParameterIsReported`,
+`SourceLoader_ResolvePictureSettings_MapsAttributesToOneFragmentAndTypedOptions`,
+`SourceLoader_ResolvePictureSettings_HashFragmentWinsAndIsNotReinterpreted` (`CanvasNetViewerPictureFragmentTests.cs`)
+
+`page=2`, `#page=2`, `{page=2}` and the attribute `page=2` give the same second page of a PDF (a different picture from
+page 1), a slide is chosen by `slide`, and the precedence of typed, attribute and fragment is checked for the page
+without a duplicate warning. A Mermaid theme (also `%64ark` and an upper-case name), a MathML display mode, a model
+variable (`def.` and `define-`) and a view give the same output from the typed option, the attribute and the fragment,
+and differ from the default. `scale`, `size`, `background` and `dpi` change the size or the picture as asked; a page the
+file lacks is `page-out-of-range`, an unusable value, an over-long fragment and an unclosed brace are
+`image-fragment-invalid`, `size` with `scale` and a bad color are `usage-error`, an unknown and a repeated parameter are
+warnings on every format, and the mapper tests assert the canonical fragment text, the typed members and the
+percent-encoding directly.
+
+##### CanvasNetViewer-CanvasNetViewer-RenderComposition: An SVG Drawing Flattened From Memory
+
+**Tests**: `CanvasNetViewer_RenderPicture_SvgCompositionOfEveryKind_IsVectorWithMixedPictures`,
+`CanvasNetViewer_RenderSvg_SvgComposition_GivesTheFlattenedText`,
+`CanvasNetViewer_RenderPicture_SvgWithoutLinks_IsVectorAtItsOwnSize`,
+`CanvasNetViewer_RenderPicture_NestedSvg_ResolvesLinksRelativeToItself`,
+`CanvasNetViewer_RenderPicture_MissingLink_IsWarnedAndKept`,
+`CanvasNetViewer_RenderPicture_MissingLinkWhenStrict_Throws`,
+`CanvasNetViewer_RenderPicture_BrokenLinkedFile_NamesBothFiles`,
+`CanvasNetViewer_RenderPicture_SvgComposition_IsDeterministic`,
+`CanvasNetViewer_RenderPicture_RasterScale_MakesPixelPicturesLarger`,
+`CanvasNetViewer_RenderPicture_SvgCompositionWithLowerMermaidLimits_ThrowsBudgetExceeded`,
+`CanvasNetViewer_RenderPicture_SvgCompositionFragment_UnknownParameterIsReported`
+(`CanvasNetViewerPictureCompositionTests.cs`),
+`CanvasNetViewer_RenderPicture_SvgComposition_HasTheSizeOfTheRender`,
+`CanvasNetViewer_RenderPicture_SvgComposition_SizeFollowsTheOptions`,
+`CanvasNetViewer_RenderPicture_SvgComposition_SizedCopyKeepsTheContentInItsViewBox`
+(`CanvasNetViewerPictureSizeTests.cs`),
+`CanvasNetViewer_RenderPicture_SvgCycle_StopsAtTheCycle`,
+`CanvasNetViewer_RenderPicture_SvgNestedDeeperThanTheLimit_IsRefusedAtTheLimit`,
+`CanvasNetViewer_RenderPicture_MoreFilesThanTheLimit_AreNotReadBeyondTheLimit`,
+`CanvasNetViewer_RenderPicture_OnePictureLinkedManyTimes_IsReadOnceAndCountedOnce`,
+`CanvasNetViewer_RenderPicture_NestedDrawingStream_IsStoppedByACancellationDuringTheRead`
+(`CanvasNetViewerPictureBoundsTests.cs`)
+
+A drawing in `docs/figures/` that links a Mermaid diagram, a PlantUML diagram, a MathML equation, a chart, a PDF page, a
+slide, a Visio page, an OpenSCAD model and a PNG in a sub-folder is `Vector`, at its own size of 400 by 300: its text is
+kept as text, ids are prefixed `cnv1-`, at least five PNG pictures are embedded, no link or temporary path is left and
+no note is given, and every access the recording saw was allowed. A drawing that links a drawing that links a drawing is
+read relative to each file (the photograph of the middle file is `docs/inner/shot.png`, not `docs/shot.png`) with the
+diagram of the innermost spliced as vector. A drawing that asks for no size is returned at its own size. For each way to
+ask for a size (none, a box, one dimension, a scale of 2.5 and of 0.5), with and without a `viewBox`, the `Width` and
+`Height` of the picture and of `RenderSvg` are those of `Render` of the same stream and options, the root of the text
+says that size, and a sized copy keeps the same content in a `viewBox` of the natural size (40 by 20 at a scale of 3
+gives 120 by 60). A missing link stays as written with `svg-image-unresolved` (an `unsupported-feature` error with
+strict mode), a broken diagram is `mermaid-error` naming the drawing and the link, a Mermaid limit of one node is
+`budget-exceeded`, an unknown fragment parameter is a warning, and the text is the same on every render, from another
+current directory, and from four concurrent calls. A raster scale of 3 makes the embedded picture of a PDF page larger.
+A drawing that links itself, and two drawings that link each other, have the note that the file embeds itself (an
+`unsupported-feature` error with strict mode) and are read five and twenty times, never without end; six files nested
+below the drawing have the note that `d5.svg` is more than four levels deep (an error with strict mode) and only those
+six files are ever read (forty reads); seventy linked pictures give sixty-four embedded pictures and six notes that name
+the limit of 64, with strict mode an error, and the resolver is never asked for the six files beyond the limit; one
+picture linked seventy times is read once, counted once and embedded seventy times with no note; and the nested drawing
+that a stream cancels the token of during its first read is stopped by that cancellation after that read.
+
+##### CanvasNetViewer-CanvasNetViewer-CompositionConfinement: Scope Modes And Directory Links
+
+**Tests**: `CanvasNetViewer_RenderPicture_SvgCompositionOverScope_RefusesLinksOutsideTheRoots`,
+`CanvasNetViewer_Render_ReferencesTheResolverRefuses_AreAccessDeniedOnBothRoutes`,
+`CanvasNetViewer_Render_ReferencesThatAreNotLocalFiles_AreUnresolvedAndNeverLoaded`,
+`CanvasNetViewer_Render_ARootedOrFilePathInsideTheRoots_IsRead`,
+`CanvasNetViewer_RenderPicture_MemoryOverAScope_ServesItsFilesAndTheScopeRefusesTheRest`,
+`CanvasNetViewer_RenderPicture_ScopeOverMemory_ItsRefusalsAreFinal`
+(`CanvasNetViewerPictureCompositionTests.cs` and `CanvasNetViewerPictureRefusalTests.cs`),
+`CanvasNetViewer_RenderPicture_DirectoryLinks_FollowedWithinAndRefusedWhenBlocked`,
+`CanvasNetViewer_RenderPicture_SvgThroughDirectoryLink_IsEmbeddedOnlyWhenLinksAreFollowed`
+(`CanvasNetViewerPictureLinkTests.cs`)
+
+Over `Scope.Contained` in both link modes a composition embeds the picture inside the root (by a relative link, its
+rooted path, or a `file:` path) and leaves `../secret/outside.png` and the rooted path of that file (also as a `file:`
+URI) as written with `image-access-denied` on both routes that read the pictures of a drawing (the flatten of
+`RenderPicture` and the resolver of `Render`), the error `file-access-denied` with strict mode, and no access to the
+secret folder was ever allowed. An `https:` URL, a `//server/share` path, a `\\server\share` path and a
+`file://host/share` URI are not local files: the flatten leaves each as written without a note or an error in either
+strict mode (as the flatten of a file does), the resolver route reports the warning `svg-image-unresolved` (and not
+`image-access-denied`) and with strict mode the error `unsupported-feature`, and no remote or network location was ever
+asked for. With `MemoryResources` on top of a scope the memory serves its own file and the file inside the root while
+the scope refuses the link above the roots and the rooted path outside them; with the scope on top its refusal is final
+(the `x.png` of the memory below is not reached through `../x.png`) while a file only the memory has is served. With a
+directory link under the root (a symbolic link, or a junction where the machine permits no symbolic link; the tests skip
+where neither can be created) the file behind it is read with `LinkMode.Within` and refused with `LinkMode.Block`, a
+link to a folder outside the roots is refused in both, and the three formats that read files (a drawing's picture, an
+OpenSCAD include, a chart's data) agree.

@@ -265,3 +265,17 @@ through the internal probe), the command-line tool, and applications. `SvgFlatte
 the internal static helpers `SplitHref`, `DecodeReference`, `ToReferencePath`, `DescribeFailure`, `DescribeDenial`, and
 `DescribeUnknownFormat` (the core declares `InternalsVisibleTo` for the Viewer), to read and report the links of a
 self-contained copy as the resolver does.
+
+#### Resolver Mode
+
+The constructor `FolderImageResolver(IResourceResolver resources, ContentLocation referrer, sources, options)` creates a
+resolver that never touches the file system. `GetFiles` builds the engine in resolver mode
+(`FileReferenceOptions { Resources, Referrer, MaxFiles }`), so the text rules, the file limit, the cache and the mapping
+of refusals are those of `FileReferenceResolver` (`CanvasNet-Files-FileReferenceResolver-Resources`). The link parser
+(`ToReferencePath`, `SplitHref`, the cut of the fragment and the `file:` URI rule) is the same single parser as in
+folder mode, so a link means the same in both. The differences are confined to a few places: the name of a file
+(`RelativeName`) is its logical location; the identity for the cycle check is `FileReference.Identity`; each source
+request gets `Resources` and `Referrer` (the location of the file that is drawn) in place of `Directory` (null: a folder
+is a logical location, not a path of the file system) and of the anchored policy (the default: the resolver is the
+policy); `FolderImageResolverOptions.FileAccess` is ignored. The notes, codes, limits and pixel budget are unchanged,
+and the refusal of the resolver arrives as the same `image-access-denied` note with the policy name `Resources`.

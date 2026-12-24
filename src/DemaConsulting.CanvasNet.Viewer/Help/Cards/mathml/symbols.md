@@ -8,6 +8,7 @@ see-also:
   - mathml/basics
   - mathml/units
   - mathml/accents
+  - mathml/tex
 examples:
   - name: greek
     kind: source

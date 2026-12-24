@@ -188,7 +188,8 @@ public class ScadOpenOptionsTests
             .ToList();
 
         // Assert
-        Assert.Equal(5, properties.Length);
+        // The two resolver-mode properties (Resources, Referrer) are init-only like the rest
+        Assert.Equal(7, properties.Length);
         Assert.Empty(mutable);
         Assert.True(typeof(ScadOpenOptions).IsSealed);
     }

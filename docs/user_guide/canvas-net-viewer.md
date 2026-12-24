@@ -60,6 +60,15 @@ public static class CanvasNetViewer
 
     public static ViewerImage Render(string path, ViewerRenderOptions? options = null);
     public static ViewerImage Render(Stream content, string fileName, ViewerRenderOptions? options = null);
+
+    // In memory, through a FileScope resolver (see Rendering from memory)
+    public static ViewerPicture RenderPicture(Stream content, ContentLocation location, ViewerRenderOptions? options = null);
+    public static ViewerPicture RenderPicture(Stream content, string fileName, ViewerRenderOptions? options = null);
+    public static ViewerImage Render(Stream content, ContentLocation location, ViewerRenderOptions? options = null);
+    public static ViewerSvg RenderSvg(Stream content, ContentLocation location, ViewerRenderOptions? options = null);
+    public static ViewerSvg RenderSvg(Stream content, string fileName, ViewerRenderOptions? options = null);
+    public static FolderImageResolver CreateImageResolver(IResourceResolver resources, ContentLocation referrer,
+        IEnumerable<IImageSource>? extraSources = null, FolderImageResolverOptions? options = null);
 }
 ```
 
@@ -71,10 +80,16 @@ the format packages (which stay public for use without the viewer). The file typ
 extensions in `CanvasNetViewer.Extensions`: `.png`, `.jpg`, `.jpeg`, `.bmp`,
 `.tif`, `.tiff`, `.gif`, `.jp2`, `.j2k`, `.j2c` (rasters), `.svg`, `.scad` (an OpenSCAD model), `.vl.json` and `.vl`
 (a Vega-Lite chart), `.mmd` and `.mermaid` (a Mermaid diagram), `.puml`, `.plantuml`, and `.pu` (a PlantUML
-diagram), `.mml` (a MathML equation), and `.pdf`, `.pptx`, and `.vsdx` (a page of the
+diagram), `.mml` (a MathML equation), and `.pdf`, `.pptx`, `.vsdx`, and `.vsdm` (the macro-enabled Visio package, read
+like `.vsdx` and never run; a page of the
 document: page 1, or the page the fragment of the
 link names, see *Choosing a page, slide, or view with a fragment* below). The type is decided by the
-file name; a chart in a plain `.json` file is not linked.
+file name; a chart in a plain `.json` file is not linked. `SourceLoader` (and so the tool) also reads a file named
+`.tex` as an equation written in TeX math: the kind is
+`SourceKind.MathMl`, the text is read by `MathMlDocument.ParseTex` (one pair of `$...$`, `$$...$$`, `\(...\)`, or
+`\[...\]` around it is allowed and sets the display mode, and no delimiters mean a block equation), and the same
+options, notes, and errors apply, with the position of an error in the TeX file. A `.tex` file is an input only: no link
+names it, so an `<image href="eq.tex">` is not drawn (see the MathML user guide).
 
 #### Embedding files in an SVG document
 
@@ -197,8 +212,9 @@ of RFC 8118 (`report.pdf#page=3`). A document link draws **page 1 unless the fra
 - a PlantUML diagram (`flow.puml`) takes no parameter: `flow.puml#theme=dark` is drawn in the default look with the
   warning `image-fragment-unknown-parameter`;
 - `eq.mml#display=inline` lays a MathML equation out in inline style (smaller fractions, limits beside a sum) and
-  `display=block` in display style, whatever the `display` attribute of its `math` element says (`block` or `inline`,
-  in any letter case; another value is `image-fragment-invalid`);
+  `display=block` in display style, whatever the `display` attribute of its `math` element says (`block` or `inline`, in
+  any letter case; another value is `image-fragment-invalid`); the same fragment on an input path `eq.tex` replaces the
+  display mode of a TeX math file;
 - a raster and an SVG file take no parameter.
 
 The `def.` and `param.` prefixes keep the names a link author chooses from colliding with `view=` and `page=`; the
@@ -322,6 +338,153 @@ file that is not on disk with `Render(stream, fileName)`; the extension of the f
 `SourceOptions.Width` and `Height` of the `Imaging` operations stretch a raster (see *Sizes* below). A document or model
 that the rendered file embeds chooses its own page or view, and sets its own variables or parameters, with the fragment
 of its link; it never inherits `Page`, `Dpi`, `Scad`, or `VegaLite`.
+
+#### Rendering from memory
+
+A host that keeps its documents in memory (a Markdown compiler, a web service, an editor) renders them without a file
+system: `RenderPicture` takes the bytes of a source and the **logical location** it has in the document, and returns SVG
+text for a source that is vector and pixels for every other. Every file the source names itself (the pictures of a
+drawing, an `include` of a model, the `data.url` of a chart, a PlantUML `!include`) is read through a FileScope
+`IResourceResolver` that you choose, so you decide what may be read and the file system is never touched unless your
+resolver does it.
+
+<!-- compile -->
+
+```csharp
+using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
+
+// The files of the document, as the host holds them, under the logical folder docs/figures
+var resources = new MemoryResources()
+    .Add("docs/figures/data.csv", "k,v\na,3\nb,5\n")
+    .Add("docs/figures/img/photo.png", File.ReadAllBytes("photo.png"));
+
+// A chart that reads data.csv beside it, rendered with the theme of its link
+using var chart = CanvasNetViewer.RenderPicture(
+    File.OpenRead("chart.vl.json"),
+    ContentLocation.Parse("docs/figures/chart.vl.json"),
+    new ViewerRenderOptions { Resources = resources, Attributes = [new("param-goal", "180")] });
+
+if (chart.Kind == ViewerPictureKind.Vector)
+{
+    Console.WriteLine(chart.Svg);                                    // deterministic SVG text, its text kept as text
+}
+else
+{
+    Console.WriteLine($"{chart.Surface!.Width}x{chart.Surface.Height}");   // a PDF page, a slide, a model, a raster
+}
+
+foreach (var note in chart.Diagnostics)
+{
+    Console.WriteLine($"{note.Code}: {note.Message}");
+}
+```
+
+- **`RenderPicture(Stream, ContentLocation, ViewerRenderOptions?)`** (and an overload that takes a file name, for a
+  host that has a name and no location: a name that is not a valid location names the file and gives it the root as
+  referrer) renders any format and returns a `ViewerPicture`: `Kind` is `Vector` for a Mermaid diagram, a PlantUML
+  diagram, a Vega-Lite chart, a MathML equation and an SVG drawing (`Svg` holds the text, which has no XML
+  declaration, keeps its text as `<text>`, and is the same on every render, from any current directory and from
+  several threads), and `Pixels` for a PDF page, a slide, a Visio page, an OpenSCAD model and a raster file (`Surface`
+  holds them and the picture owns it: dispose the picture). The kind follows the format, never the options, so a host
+  can rely on it. `Width` and `Height` equal what `Render` gives for the same options, `Format`, `Page`, `PageCount`,
+  `Diagnostics` and `Echo` are as for `ViewerImage`. The bytes of the stream are bounded to 16 MiB before they are
+  parsed.
+- **`RenderSvg`** is the same for the vector formats only and returns a `ViewerSvg` (the text, the size, the format and
+  the notes); a format that is pixels is a `ViewerException` with the code `unsupported-format`.
+  **`Render(Stream, ContentLocation, ...)`** is the same stream and location rendered always as pixels, with a
+  `ViewerImage`.
+- **The location** is the name of the file in memory, not a path of the file system: its extension chooses the format
+  (the content is not sniffed), its path names the file in every message and in `ViewerException.Location`, and its
+  folder is where the links of the file start (`../` and rooted references are resolved by the resolver, which may
+  refuse them). Without `Resources` every link is a miss and nothing is read; `Resources` cannot be combined with
+  `Folder` or a `FileAccess` other than the default (`ArgumentException`).
+- **`Fragment`** is the text after the hash of a link (`page=2`, `slide=3`, `view=front`, `theme=dark`,
+  `param.goal=180`) or the Pandoc attribute form in braces (`{page=2 view=front define-width=20}`). **`Attributes`** are
+  the attributes of a picture in a Markdown document, already split into pairs: `page`, `slide`, `dpi`, `view`,
+  `azimuth`, `elevation`, `projection`, `theme`, `display`, `scale`, `size` (`WxH`), `background`, `define-NAME` and
+  `param-NAME`; a host that writes Pandoc attributes (the old `canvasnet.lua` filter understood exactly these) maps them
+  onto these pairs, and the names of other attributes of the host (`width`, `height`, `alt`, ...) are the host's own.
+  The typed options of `ViewerRenderOptions` come first, then `Attributes`, then `Fragment`: the last one that names a
+  choice wins, and a hash fragment always wins. Every value is read with the grammar and the codes of a link
+  (case-insensitive names, `%XX` decoded after the split, the last duplicate wins with a warning,
+  `image-fragment-unknown-parameter`, `image-fragment-invalid`, `page-out-of-range`), and `size` together with `scale`
+  is a `usage-error`. `ViewerRenderOptions.Scale` is the factor on the natural size that the `--scale` option of the
+  tool is, `Mermaid` and `MathMl` are the typed options of a diagram and of an equation, and `RasterScale` (1 by
+  default) is how sharp the pictures that stay pixels are drawn inside a vector result, as a factor of their placement.
+- **An SVG drawing is flattened in memory.** Every `<image href>` is read through `Resources` relative to the location
+  of the file that holds it (a nested drawing relative to itself, at most four levels deep, with its own fragment): a
+  linked Mermaid, PlantUML, Vega-Lite, MathML or SVG file is spliced in as vector graphics (its text stays text, its ids
+  are prefixed `cnv1-`, `cnv2-`, ... so nothing collides), and a PDF page, a slide, a Visio page, an OpenSCAD model and
+  a raster file are embedded as a PNG picture at the size of the placement times `RasterScale` (a PNG, JPEG or GIF file
+  as its own bytes), so the result is one picture that needs no other file. A link the resolver does not have, or
+  refuses, stays as written and is a note with the wording of the file route (`svg-image-unresolved`,
+  `image-access-denied`); with `ThrowOnUnsupportedFeature` it is an error. A drawing that links no file and asks for
+  no size is returned as it is. The text has the size of the pixel render of the same options: the natural size of the
+  drawing without a size, a scale or one dimension, the scaled size with `Scale`, the aspect-preserving size with
+  `Width` or `Height` alone, and the box with both; the `viewBox` of the drawing (its natural size when it has none)
+  maps its content into that size, and `Width` and `Height` of the picture are that size, so they equal what `Render`
+  gives. `Background` applies to the pixels of `Render`, not to the SVG text of a drawing. The limits of the options
+  (`MermaidLimits`, `MaxDecodedPixels`, ...) apply to every file it links. The flatten of a file with `SvgFlattener` is
+  unchanged, and the in-memory flatten is the same code with a resolver in place of the file system.
+- **Confinement.** The resolver is the whole policy. `Scope.Contained(root, [folders], LinkMode.Within)` reads only
+  files under the folders and follows a link only when its target is inside them, `LinkMode.Block` refuses every link,
+  and a reference outside the roots and a rooted path are refused by the resolver: `image-access-denied` for a picture
+  (the error `file-access-denied` for an include or a data file, and with `ThrowOnUnsupportedFeature`). A remote URL
+  (`https:`), a network path (`//server/share`, `\\server\share`) and a `file:` URI with a host are never loaded and are
+  not a decision of the policy: a picture is the warning `svg-image-unresolved` (the error `unsupported-feature` with
+  `ThrowOnUnsupportedFeature`) and an include or a data file is an error. Nothing behind a refused or
+  unloaded reference is read. `MemoryResources` serves bytes the host holds and `Overlay` puts one over another, so a
+  host can serve the files of the document from memory and the rest from a confined scope.
+- **PDF, PPTX and VSDX** are pixels, drawn at the size of the placement of the picture (`Width` and `Height`), a model
+  from the view of its fragment; to place them in a vector document the host embeds the pixels or lets a drawing do it
+  as above.
+
+<!-- compile -->
+
+```csharp
+using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
+
+// A drawing at docs/figure.svg that links img/photo.png and flow.mmd, confined to the docs folder of a site
+var site = "/site";
+using var scope = Scope.Contained(site, [Path.Join(site, "docs")], LinkMode.Within);
+var recording = scope.Recording();      // what was asked of the resolver, and what it decided
+
+using var figure = CanvasNetViewer.RenderPicture(
+    File.OpenRead("figure.svg"),
+    ContentLocation.Parse("docs/figure.svg"),
+    new ViewerRenderOptions { Resources = recording, RasterScale = 2 });
+
+Console.WriteLine(figure.Kind);          // Vector: the diagram spliced in, the photo embedded as a PNG data URI
+foreach (var access in recording.Accesses)
+{
+    Console.WriteLine($"{access.Reference}: {(access.Decision.IsAllowed ? "read" : "refused")}");
+}
+```
+
+#### Moving from `FileAccessPolicy` to a resolver
+
+`FileAccessPolicy`, `ViewerRenderOptions.Folder` and `FileAccess`, `SourceOptions.FileAccess`, and the `FileResolver`
+callbacks of the OpenSCAD and Vega-Lite options keep working unchanged and are **superseded**: nothing is removed and
+nothing is marked obsolete in this version. New code gives the render a resolver. The nearest equivalents:
+
+| Before | Now |
+| --- | --- |
+| `FileAccess = AllowAll` | `Resources = Scope.Trusted(folder)` |
+| `UnderRoots(folders)` | `Scope.Contained(folder, folders, LinkMode.Within)` |
+| `NoSymlinks` | `Scope.Contained(folder, [folder], LinkMode.Block)` |
+| `FromDelegate(name, check)` | `Scope.Trusted(folder).Filter(deny)` |
+| a `FileResolver` callback | an `IResourceResolver` of your own, or `MemoryResources` |
+| a `Folder` and a stream | `RenderPicture(stream, location)` with `Resources` |
+
+`FileAccessPolicy.ToResolver(baseDirectory)` returns a resolver (a `PolicyResourceResolver`, which owns the scope it
+created: dispose it) that applies a policy you already have, for the policies above; it is an approximation where a
+policy depends on the file that is read (`NoSymlinks` anchors each file at its own folder), so prefer a `Scope` for a
+new host. The resolver is also available to the lower layers: `CanvasNetViewer.CreateImageResolver(resources, referrer)`
+is the image resolver of a drawing that you render yourself (the folder overloads are unchanged), and
+`ScadOpenOptions.Resources`, `VegaLiteOpenOptions.Resources` and `PlantUmlOpenOptions.Resources` (with a `Referrer`) are
+the same seam for the format packages. The tool and the Pandoc filter stay file to file and keep `--file-access`.
 
 #### Handling render errors
 
@@ -765,21 +928,20 @@ with an initializer, `new WriteOptions { Format = OutputFormat.Jpeg, Quality = 8
 pictures). You never need to render a PNG and re-encode it with a codec to get a JPEG of a given quality.
 
 **Writing SVG.** An output named `*.svg` (or `Format = OutputFormat.Svg`) is the SVG text of the source instead of its
-pixels: `ImageRenderer.Execute` writes it for a MathML equation (drawn through the internal typed SVG model at the size
-of its raster picture, transparent unless `SourceOptions.Background` is set), for a Mermaid diagram (its paths, text,
-shadow filters, and the pictures of its nodes embedded as PNG, at the size of its raster picture, transparent unless
-`SourceOptions.Background` is set; feature positions are refused with `usage-error`), for a PlantUML diagram (its paths
-and text, at the size of its raster picture, over its own background unless `SourceOptions.Background` replaces it), for
-a Vega-Lite chart (its marks, text, clip paths, gradients, and the pictures of its image marks embedded as PNG, at the
-size of its raster picture, over the background of the chart unless `SourceOptions.Background` replaces it; feature
-positions are refused with `usage-error`), and for an SVG drawing (read and written back through the model; each element
-the model does not represent (`foreignObject`, scripts, metadata, animation, an unknown or foreign element) that is
-dropped is an `unsupported` note, and an error under `SourceOptions.Strict`). Every other kind fails with
+pixels: `ImageRenderer.Execute` writes it for a MathML or TeX math equation (drawn through the typed SVG model at the
+size of its raster picture, transparent unless `SourceOptions.Background` is set), for a Mermaid diagram (its paths,
+text, shadow filters, and the pictures of its nodes embedded as PNG, at the size of its raster picture, transparent
+unless `SourceOptions.Background` is set; feature positions are refused with `usage-error`), for a PlantUML diagram (its
+paths and text, at the size of its raster picture, over its own background unless `SourceOptions.Background` replaces
+it), for a Vega-Lite chart (its marks, text, clip paths, gradients, and the pictures of its image marks embedded as PNG,
+at the size of its raster picture, over the background of the chart unless `SourceOptions.Background` replaces it;
+feature positions are refused with `usage-error`), and for an SVG drawing (read and written back through the model; each
+element the model does not represent (`foreignObject`, scripts, metadata, animation, an unknown or foreign element) that
+is dropped is an `unsupported` note, and an error under `SourceOptions.Strict`). Every other kind fails with
 `unsupported-format` before anything is loaded, `Operations` are refused with `usage-error` (they work on pixels),
 `WriteResult.Format` is `OutputFormat.Svg`, and the pixel writers (`ImageWriter.Write` and `ImageComparer`) refuse an
-`.svg` output or the format `Svg` with `usage-error`. `MontageBuilder` writes an SVG contact sheet instead (see
-*Contact sheets as SVG*). `OutputFormat.Svg` is also the
-`--format svg` name of the tool.
+`.svg` output or the format `Svg` with `usage-error`. `MontageBuilder` writes an SVG contact sheet instead (see *Contact
+sheets as SVG*). `OutputFormat.Svg` is also the `--format svg` name of the tool.
 
 The command verbs are these operations: `crop` is `CropOperation(GeometrySpec)`, `resize` is `ResizeOperation(width,
 height)`, `fit` is `FitOperation(width, height)` (add `allowUpscale: true` to enlarge), `rotate` is
@@ -1700,6 +1862,21 @@ image sources); the `canvasnet` tool follows them.
    `Width` and `Height` fit it into a box. A raster (PNG, JPEG, ...) is unchanged and keeps its transparency, and the
    pictures a file embeds are still drawn transparent, so the embedding file shows through. Migration: to keep the old
    behavior, set `Background = new Rgba32(0, 0, 0, 0)`.
+5. **New: rendering from memory through a resolver.** `CanvasNetViewer.RenderPicture`, `RenderSvg`, and
+   `Render(Stream, ContentLocation)` render a source given as bytes and a logical location, reading the files it names
+   through `ViewerRenderOptions.Resources` (a FileScope `IResourceResolver`); `ViewerRenderOptions` gains `Resources`,
+   `Fragment`, `Attributes`, `Scale`, `Mermaid`, `MathMl` and `RasterScale`, and `CreateImageResolver` an overload for a
+   resolver (see *Rendering from memory*). The format packages gain `Resources` and `Referrer` on `ScadOpenOptions`,
+   `VegaLiteOpenOptions` and the new `PlantUmlOpenOptions`, and the core `FileReferenceOptions`, `FolderImageResolver`
+   and `ImageSourceRequest` the same seam. Everything is additive: a render without `Resources` is unchanged.
+   `FileAccessPolicy`, `Folder`, the `FileResolver` callbacks and `SourceOptions.FileAccess` are superseded by the
+   resolver and documented as such, but not removed or marked obsolete (see *Moving from `FileAccessPolicy` to a
+   resolver*).
+6. **New: SVG drawings are vector from memory.** `RenderPicture` of an `.svg` location returns a vector picture: the
+   linked files are flattened in (a diagram, a chart, an equation or a drawing as vector graphics, every other picture
+   as a PNG at its placement), which the pixel render of a drawing never was. The flatten of a file is unchanged.
+7. **New: `.vsdm`.** The macro-enabled Visio extension is read as `.vsdx` by the loader, the image source, the `formats`
+   command and the Pandoc filter; its macros are never read.
 
 ## Examples
 

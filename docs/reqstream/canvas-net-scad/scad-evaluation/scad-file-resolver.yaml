@@ -282,3 +282,22 @@ sections:
                 tests:
                   - ScadFileResolver_Load_CanceledToken_ThrowsBeforeAnyRequest
                   - ScadFileResolver_Load_CancelDuringLoading_StopsBetweenFiles
+
+              - id: CanvasNetScad-ScadEvaluation-ScadFileResolver-Resources
+                title: >-
+                  The ScadFileResolver unit shall, when ScadOpenOptions.Resources is set, read every include and use
+                  file through that FileScope resolver, relative to the folder of the file that contains the directive
+                  (the Referrer option for the main document), name each file by its logical location, detect an include
+                  cycle by that location (the main document included), report a refusal of the resolver as a located
+                  ScadEvaluationException whose inner exception is the FileReferenceException with the FileScope fault,
+                  never open a file outside the roots of a confined scope in either link mode, and reject the
+                  combination with a base directory, library paths, a resolver callback or a file-access policy with
+                  ArgumentException.
+                justification: |
+                  A host that renders from memory, or confines models to a scope, needs includes and libraries to go
+                  through the one resolver, with the same located errors as for a file system.
+                tests:
+                  - ScadFileResolver_Load_ResourcesMode_IncludeAndUseAreRelativeToTheContainingFile
+                  - ScadFileResolver_Load_ResourcesMode_AboveTheRootIsRefusedAndSelfIncludeIsACycle
+                  - ScadFileResolver_Load_ResourcesMode_ConfinedScopeKeepsOutsideFilesUnread
+                  - ScadFileResolver_Load_ResourcesWithAnotherMode_ThrowsArgumentException

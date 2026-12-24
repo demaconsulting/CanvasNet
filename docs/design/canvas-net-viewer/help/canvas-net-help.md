@@ -21,8 +21,8 @@ needs no other file.
 - `SourceName` (public constant): `canvasnet-viewer`, the `name` of `Help/Cards/_source.md`, which external links and
   the `SourceName` of every library card carry.
 - `RootIds` (public, read-only): `scad`, `vega-lite`, `mermaid`, `plantuml`, `mathml`, `svg`, `pdf`, `pptx`, `vsdx`,
-  `raster`, `style`, `composition`, `positions`, `errors`, `limits`, `files`, and `shares`, the order of `children:` in
-  `_source.md`. The catalog is built with these roots expected.
+  `raster`, `style`, `composition`, `positions`, `errors`, `limits`, `files`, `shares`, and `memory`, the order of
+  `children:` in `_source.md`. The catalog is built with these roots expected.
 - `Tokens` (internal, read-only): the 36 token values, formatted with the invariant culture and without thousands
   separators: `maxDimension` (`Surface.MaxDimension`), `maxDpi` (`SourceLoader.MaxDpi`), `qualityMin`, `qualityMax`, and
   `qualityDefault` (`ImageWriter`), `scadMaxTriangles` (`ScadLimits.Default`), the seven `vlMax*` limits

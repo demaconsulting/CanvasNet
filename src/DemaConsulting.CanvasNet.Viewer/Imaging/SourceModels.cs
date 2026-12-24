@@ -57,7 +57,7 @@ public enum SourceKind
     /// <summary>A PlantUML diagram (<c>.puml</c>, <c>.plantuml</c>, <c>.pu</c>).</summary>
     PlantUml,
 
-    /// <summary>A MathML equation (<c>.mml</c>).</summary>
+    /// <summary>A MathML equation (<c>.mml</c>), or an equation written in TeX math (<c>.tex</c>).</summary>
     MathMl
 }
 

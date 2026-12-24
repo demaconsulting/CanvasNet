@@ -1,9 +1,9 @@
 # CanvasNet Fuzz Testing
 
-This folder holds the fuzz testing of CanvasNet: a harness with five targets, the seed corpora, two libFuzzer
+This folder holds the fuzz testing of CanvasNet: a harness with six targets, the seed corpora, three libFuzzer
 dictionaries, and `run.ps1`, which builds, instruments, and runs one target. The harness is deliberately outside
 `CanvasNet.slnx` and outside the project roots of `build.ps1`, so the normal build and test runs never build it. What
-the normal build does run is the replay of every committed seed (`Fuzz/FuzzCorpusReplayTests.cs` in five test
+the normal build does run is the replay of every committed seed (`Fuzz/FuzzCorpusReplayTests.cs` in six test
 projects).
 
 ## Approach
@@ -41,6 +41,9 @@ load budgets are set low, so that an execution is cheap.
   design: `InvalidDataException`.
 - `pdf`: `PdfDocument.Open` (PdfKit) and `Render` of page 0 at 36 dpi, lowered so that no side exceeds 256 pixels.
   Handled by design: `InvalidDataException` and `UnsupportedImageFeatureException`.
+- `tex`: `MathMlDocument.ParseTex` (the bytes are read as UTF-8; the first byte selects the display mode, even: inline,
+  odd: block), then the render to SVG at 10 px with `MathMlLimits` far below the defaults. Handled by design:
+  `MathMlSyntaxException`, `MathMlRenderException`, and `InvalidDataException`.
 
 ## Running one target, with the guardrails
 
@@ -88,9 +91,9 @@ driver has no macOS release.
 ## Seeds and crash inputs
 
 - `fuzz/corpus/{target}/*.seed` are the starting seeds, built from the tiny valid files of the test data of the
-  repository (PngSuite, JPEG, GIF, TIFF, JPEG 2000, SVG, PPTX, VSDX, font, and PDF fixtures). Nothing is downloaded. The
-  `office` seeds start with their selector byte. The BMP seeds are made by the BMP codec, because the repository has no
-  BMP file. Regenerate them with
+  repository (PngSuite, JPEG, GIF, TIFF, JPEG 2000, SVG, PPTX, VSDX, font, and PDF fixtures); the `tex` seeds are short
+  equations written in the seed generator. Nothing is downloaded. The `office` seeds start with their selector byte. The
+  BMP seeds are made by the BMP codec, because the repository has no BMP file. Regenerate them with
   `dotnet fuzz/bin/plain/DemaConsulting.CanvasNet.Fuzz.dll seed . fuzz/corpus` (the seeds named `regression-*` are
   kept). The seeds are binary: `.gitattributes` marks them `binary`, and they must stay small and free of secrets.
 - `fuzz/crashes/{target}/` holds the **open findings**: the input that libFuzzer saved for a defect that is not fixed
@@ -104,7 +107,8 @@ driver has no macOS release.
 The replay tests are in `test/DemaConsulting.CanvasNet.Tests/Fuzz` (`codecs`, `fonts`),
 `test/DemaConsulting.CanvasNet.Svg.Tests/Fuzz` (`svg`), `test/DemaConsulting.CanvasNet.Pptx.Tests/Fuzz` and
 `test/DemaConsulting.CanvasNet.Vsdx.Tests/Fuzz` (`office`, each its own format), and
-`test/DemaConsulting.CanvasNet.Pdf.Tests/Fuzz` (`pdf`).
+`test/DemaConsulting.CanvasNet.Pdf.Tests/Fuzz` (`pdf`), and
+`test/DemaConsulting.CanvasNet.MathMl.Tests/Fuzz` (`tex`).
 
 ## Without the script
 

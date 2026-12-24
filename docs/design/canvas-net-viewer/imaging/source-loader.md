@@ -12,6 +12,7 @@ reports a bad file as an expected error. The unit consists of the static class `
 `SourceLoader.Documents.cs`, `SourceLoader.Pdf.cs`, `SourceLoader.Pptx.cs`, `SourceLoader.Vsdx.cs`,
 `SourceLoader.Scad.cs`, `SourceLoader.VegaLite.cs`, `SourceLoader.Mermaid.cs`, `SourceLoader.PlantUml.cs`,
 `SourceLoader.MathMl.cs`,
+`SourceLoader.Tex.cs`,
 `SourceLoader.SvgOutput.cs`,
 `SourceLoader.SvgImages.cs`,
 `SourceLoader.Positions.cs`, and
@@ -524,6 +525,22 @@ the feature code, `file:line:column: message (hint)`, `DescribeMathMlUnsupported
 resolver (an equation links no file), and no feature positions (the tool refuses `--theme` and `--positions` for an
 equation). The tests are in `SourceLoaderMathMlTests.cs`.
 
+*TeX math equation* (`SourceLoader.Tex.cs`). A file named `.tex` (any case) is an equation of the `MathMl` kind:
+`ExtensionKinds` and `NamedTextExtensions` list the extension, so the file is never taken for an SVG drawing, and the
+three entry points of an equation (`ProbeMathMl`, `MathMlPageSource.Open`, and the SVG export) all open it through the
+one private function `OpenMathMl`, which hands a `.tex` name to `OpenTex`. `OpenTex` reads the text as UTF-8 through
+`ReadBounded` (at most one character more than `MathMlLimits.MaxTextSize`, so a larger file is refused by the library
+and is never read whole), calls `StripMathDelimiters`, and parses the result with `MathMlDocument.ParseTex` (the display
+mode of the delimiters, the source name of the input, and the limits of the load); everything after that (measure,
+render, notes, strict mode, SVG, error mapping) is the code of a MathML equation. `StripMathDelimiters` looks, after the
+white space, for one pair of `$$...$$`, `\[...\]`, `\(...\)`, or `$...$` around the whole text (a closing `$` that a
+backslash escapes is no delimiter) and replaces both delimiters by spaces, so every position of the text is its position
+in the file and a syntax error of the library is located in the TeX file; the display mode is `Block` for `$$` and `\[`,
+`Inline` for `$` and `\(`, and `Block` when there is no delimiter, because a file of its own is a display equation. The
+fragment `display=` replaces it through `SourceOptions.MathMl` as for MathML. A `.tex` file is an input only:
+`KindOfFile` (the rule by which a link names a kind, shared with `SvgFlattener`) returns no kind for it, because no
+image source draws a link to it. The tests are in `SourceLoaderTexTests.cs`.
+
 *Feature positions* (`SourceLoader.Positions.cs`, for a diagram and a chart alike). When `SourceOptions.Positions` is
 set, the load creates one core `PositionCollector` of the selection (`CreatePositionCollector`, with the default cap of
 `PositionCollector.MaxPositions`) and passes its `Offer` as the `PositionHandler` and its `IncludesKind` as the
@@ -970,3 +987,22 @@ position handler cannot occur, because the handler only offers the position to t
 - **ImageWriter** - uses the core `Surface.FlattenOver` and `Surface.HasTransparency` for JPEG output.
 - **ContactSheet** and the compare operation - use `BoxOptions` and the core `Surface.FitInto` to load images into
   one size.
+
+#### Rendering From Memory (SourceLoader.Picture.cs)
+
+`SourceInput.FromResources(content, name, resources, referrer)` is the input of a source whose own references are read
+through a FileScope resolver: `Resources` and `Referrer` replace `Directory` (null) and the file-access policy (the
+default, so `RequireProbePolicy` still compares the same instance) at the three open sites that read files (`OpenScad`,
+`OpenVegaLite`, `OpenPlantUml`); the pictures a diagram or a drawing links go through the scoped resolver of the render
+(`LoadContext.UseScopedResolver`). `InputSelection.Create(fragmentText, path, text, info)` is the core of
+`Create(InputReference, SourceInfo)` and serves both. `ResolvePictureSettings` maps the attributes and the brace
+fragment of a caller (`ViewerRenderOptions`) onto typed options and the text of a fragment, and `RenderVectorFromMemory`
+renders a Mermaid, PlantUML, Vega-Lite or MathML source to SVG: open the source (`OpenInput`), read the fragment against
+its facts, re-probe an equation in the display mode the fragment names, check the page, and call `LoadSvgOutput` with
+the scoped resolver. `ReprobeMathMl` takes the input and the limits so that it also serves a source in memory.
+
+`RenderCompositionFromMemory` is the same for an SVG drawing: it probes the drawing and reads its fragment against the
+facts, then calls `SvgFlattener.FlattenInMemory` (see the design of `SvgFlattener`) and returns the text, the natural
+size and the notes. The extension `.vsdm`, the macro-enabled Visio package, is an alias of `.vsdx` in `ExtensionKinds`
+(the content of a package is told apart by its entries, which are the same, so a file is detected whatever its name);
+the claims of `VsdxImageSource` and the `formats` command list it with `.vsdx`.

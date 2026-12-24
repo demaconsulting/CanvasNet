@@ -89,7 +89,14 @@ public sealed class PlantUmlImageSource : IImageSource
         {
             document = PlantUmlDocument.Open(
                 stream,
-                new PlantUmlOpenOptions { SourceName = request.FileName, BaseDirectory = request.Directory, FileAccess = request.FileAccess });
+                new PlantUmlOpenOptions
+                {
+                    SourceName = request.FileName,
+                    BaseDirectory = request.Directory,
+                    FileAccess = request.FileAccess,
+                    Resources = request.Resources,
+                    Referrer = request.Referrer,
+                });
         }
 
         // The notes keep the specific code and the location of every report

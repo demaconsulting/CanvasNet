@@ -155,7 +155,12 @@ and of every file drawn through the resolver, at any level, use the limits; othe
 the file may lie anywhere, also outside the folder and behind a link, because it is the caller's choice and the resolver
 reads it without judging it by the policy (`FileReferenceResolver.ResolveTopLevel`), while every file it references is
 judged; then build the `ViewerImage` from the picture, the notes, and the page, page count, anchors, and feature
-positions (with whether they were truncated) that the adapter left in the `DirectRenderOptions`. The file therefore goes
+positions (with whether they were truncated) that the adapter left in the `DirectRenderOptions`. A TeX math file
+(`.tex`) is drawn by a source of its own, `TexMathClaim` wrapped by `LoaderImageSource` (kind MathML), that
+`CreateResolver(..., directFile)` adds to the resolver of a direct render whose own file is `.tex` (after the built-in
+sources and before the extra ones, which win); it is not one of `BuiltInSources`, so `.tex` is not in `Extensions` and a
+link to a `.tex` file is not an image. `FindVectorKind` gives a `.tex` name the MathML kind (a vector picture) unless a
+source of the caller claims it. The file therefore goes
 through the same regular-file check, size limit, dispatch, and limits as an embedded link, but not the policy. A raster
 is asked for no size (the post-processing below keeps the documented fit rule). `RenderDirect` is the single exit of the
 failures of a direct render (see *Error Handling*).
@@ -251,3 +256,52 @@ Applications and the `CanvasNetTool` system: its `SourceLoader` (now part of the
 calls `CreateImageResolver` for every SVG file it renders, and the tool reads `Extensions` in the drift test of the
 `svg`
 help topic. The tool passes no extra sources.
+
+### Rendering From Memory
+
+`RenderPicture`, `RenderSvg` and `Render(Stream, ContentLocation, ...)` render a source given as bytes and a logical
+location without reading the file system. They share one pipeline with the existing stream render, so a source is drawn
+by the same `LoaderImageSource` and `SourceLoader` code as a file:
+
+- `ViewerRenderOptions.Resources` selects resolver mode. `CreateResolver` then builds
+  `FolderImageResolver(resources, referrer, sources, limits)`; the overloads that take a location use an empty
+  `MemoryResources` when none is given, so no file of the file system is read, and reject `Folder` or a policy together
+  with a resolver (`ArgumentException`). The location's extension chooses the source (no sniffing), its path names the
+  file in messages, and its folder is the referrer of the file's links; a file name that is not a valid location
+  (`ContentLocation.TryParse`) keeps its name and gives the root as referrer.
+- `SourceLoader.ResolvePictureSettings` (`SourceLoader.Picture.cs`) is the one mapper of the attributes and the brace
+  fragment: it produces typed options (`dpi`, `scale`, `size`, `background`) and the text of a fragment for the names
+  that a link has (`page`, `slide`, `view`, `azimuth`, `elevation`, `projection`, `theme`, `display`, `define-X` as
+  `def.X`, `param-X` as `param.X`), percent-encoding the values. A `#` fragment is not re-interpreted: it follows the
+  attributes, drops the attribute names it sets itself and so wins. The text is read against the kind of the file by
+  `InputSelection.Create(fragmentText, path, text, info)` (the core of `Create(InputReference, SourceInfo)`), the same
+  code as an input of the tool, so a link, an input and a caller's attributes have one grammar, one set of values and
+  one set of codes.
+- The pixel route is `RenderStream`: the fragment text and the typed options travel in `DirectRenderOptions`
+  (`FragmentText`, `Mermaid`, `MathMl`, `Scale`), and `LoaderImageSource.Draw` applies the selection once the file is
+  opened (one parse of a document); `SourceInput.FromResources` carries the resolver and the referrer to the OpenSCAD,
+  Vega-Lite and PlantUML open sites, and the resolver of the render is the scoped resolver of the pictures a drawing or
+  a diagram links. A scale resamples a source that is pixels by nature after the draw; a vector source draws at the
+  scaled size.
+- The vector route is `RenderVectorPicture` (Mermaid, PlantUML, Vega-Lite, MathML): the same selection, then
+  `SourceLoader.LoadSvgOutput` with the scoped resolver, giving deterministic SVG text, its size and the notes (those of
+  the attributes, of the fragment, of the source and of the links). A vector picture is transparent unless a background
+  is given. An SVG drawing takes the composition route below.
+- The composition route (`RenderComposition`, an `.svg` location) is `SourceLoader.RenderCompositionFromMemory`: the
+  drawing is probed from its bytes (the fragment is read against its facts as for any source, so an unknown parameter is
+  reported), then `SvgFlattener.FlattenInMemory` flattens it as a self-contained copy that is encoded to text instead of
+  being written to a file. The resolver of the flatten is a resolver-mode `FolderImageResolver` over the options'
+  `Resources`, built from the built-in sources with the vector sink and the resource limits of the options
+  (`CanvasNetViewer.CreateImageResolver(resources, referrer, options, sink, limits)`, internal). The copy has the size
+  of the pixel render of the same options (`SourceLoader.ComputeTargetSize` of the natural size and the `Width`,
+  `Height` and `Scale` of the options): the drawing as it is when no size is asked for, otherwise its root takes the
+  size and keeps the content in the `viewBox` of the drawing (its natural size when it has none,
+  `MontageBuilder.FitRootToBox`), so that `Width` and `Height` of the picture equal those of `Render`; `Background`
+  applies to the pixels of a render and not to the SVG text of a drawing, and `RasterScale` is the factor the pictures
+  that stay pixels are drawn at relative to their placement. A `.svg` location is therefore `Vector` in `RenderPicture`
+  and accepted by `RenderSvg`; `Render` of it is still pixels.
+
+`ViewerPicture` carries `Kind`, `Format`, `Width`, `Height`, `Svg` or `Surface` (it owns the `ViewerImage` of a pixel
+picture), `Diagnostics`, `Echo`, `Page` and `PageCount`; `ViewerSvg` is the vector result of `RenderSvg`, which refuses
+a source that is pixels with `unsupported-format`. The bytes of the caller's stream are bounded to 16 MiB before they
+are parsed.

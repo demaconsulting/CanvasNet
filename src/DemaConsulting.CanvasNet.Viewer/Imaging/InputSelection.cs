@@ -124,12 +124,26 @@ public sealed record InputSelection
     ///     Thrown with code <c>image-fragment-invalid</c> when the fragment or a value in it cannot be used, and with code
     ///     <c>page-out-of-range</c> when it names a page the file does not have.
     /// </exception>
-    internal static InputSelection Create(InputReference input, SourceInfo info)
+    internal static InputSelection Create(InputReference input, SourceInfo info) => Create(input.Fragment, input.Path, input.Text, info);
+
+    /// <summary>
+    ///     Reads a fragment against the kind of a file, wherever the fragment and the bytes of the file come from.
+    /// </summary>
+    /// <param name="fragmentText">The fragment as written (still percent-encoded), without the <c>#</c>.</param>
+    /// <param name="path">The path or location of the file, which names it in messages.</param>
+    /// <param name="text">The input or link as written, which names it in the notes about its parameters.</param>
+    /// <param name="info">The facts about the file.</param>
+    /// <returns>What the fragment chose.</returns>
+    /// <exception cref="ViewerException">
+    ///     Thrown with code <c>image-fragment-invalid</c> when the fragment or a value in it cannot be used, and with code
+    ///     <c>page-out-of-range</c> when it names a page the file does not have.
+    /// </exception>
+    internal static InputSelection Create(string fragmentText, string path, string text, SourceInfo info)
     {
-        var fragment = ImageFragment.Parse(input.Fragment);
+        var fragment = ImageFragment.Parse(fragmentText);
         if (fragment.Problem is { } problem)
         {
-            throw Invalid(input, problem);
+            throw Invalid(path, fragmentText, problem);
         }
 
         var source = CanvasNetViewer.FindBuiltIn(info.Format);
@@ -148,7 +162,7 @@ public sealed record InputSelection
         }
         catch (ImageSourceRefusedException ex)
         {
-            throw Invalid(input, ex.Message);
+            throw Invalid(path, fragmentText, ex.Message);
         }
 
         // The page is checked now, so a page the file does not have is refused before anything is drawn
@@ -157,14 +171,14 @@ public sealed record InputSelection
             SourceLoader.CheckPage(info, named);
         }
 
-        var notes = fragment.ReviewParameters("input", input.Text, source)
+        var notes = fragment.ReviewParameters("input", text, source)
             .Select(note => new ImageDiagnostic("input", "warning", note.Code, note.Message))
             .ToList();
         (chart, var unknown) = DropUnknownParameters(chart, info);
         notes.AddRange(unknown);
         return new InputSelection
         {
-            Fragment = input.Fragment,
+            Fragment = fragmentText,
             Page = page,
             Scad = scad,
             ProjectionGiven = scad is not null && fragment.GetValue(LoaderImageSource.ProjectionParameter) is not null,
@@ -204,17 +218,18 @@ public sealed record InputSelection
     /// <summary>
     ///     Creates the error for a fragment that cannot be used.
     /// </summary>
-    /// <param name="input">The input.</param>
+    /// <param name="path">The path or location of the file.</param>
+    /// <param name="fragmentText">The fragment as written.</param>
     /// <param name="reason">Why the fragment cannot be used.</param>
     /// <returns>The exception to throw.</returns>
-    private static ViewerException Invalid(InputReference input, string reason)
+    private static ViewerException Invalid(string path, string fragmentText, string reason)
     {
         // Show the file name and the fragment, each capped, so a long folder never hides the fragment that is wrong
         static string Shown(string text, int limit) =>
             new([.. text.Take(limit).Select(c => char.IsControl(c) ? '?' : c), .. text.Length > limit ? "..." : string.Empty]);
 
-        var file = Shown(System.IO.Path.GetFileName(input.Path), 80);
-        var fragment = Shown(input.Fragment, 200);
+        var file = Shown(System.IO.Path.GetFileName(path), 80);
+        var fragment = Shown(fragmentText, 200);
         return new ViewerException(
             ErrorCodes.ImageFragmentInvalid,
             $"The fragment '#{fragment}' of the input '{file}' cannot be used: {reason}",

@@ -60,10 +60,30 @@ public sealed partial class FileReferenceResolver
     /// <exception cref="FileReferenceException">Thrown when the text breaks a rule.</exception>
     private string ValidateText(string raw, string shown)
     {
-        var problem = DescribeInvalidText(raw, UsesCallback);
-        return problem is { } broken
-            ? throw new FileReferenceException(broken.Kind, shown, broken.Reason)
-            : raw.Replace('\\', '/');
+        // In resolver mode only the rules every consumer shares are applied here (empty, control character); the
+        // resolver classifies the rest (network, device, alternate stream, remote) and its refusal is mapped
+        var problem = UsesResources ? DescribeBasicInvalidText(raw) : DescribeInvalidText(raw, UsesCallback);
+        if (problem is { } broken)
+        {
+            throw new FileReferenceException(broken.Kind, shown, broken.Reason);
+        }
+
+        return UsesResources ? raw : raw.Replace('\\', '/');
+    }
+
+    /// <summary>
+    ///     Explains why the text of a reference is empty or holds a control character.
+    /// </summary>
+    /// <param name="raw">The reference as written.</param>
+    /// <returns>The broken rule, or <see langword="null"/> when the text passes.</returns>
+    private static (FileReferenceFailureKind Kind, string Reason)? DescribeBasicInvalidText(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return (FileReferenceFailureKind.EmptyPath, "the path is empty");
+        }
+
+        return raw.Any(char.IsControl) ? (FileReferenceFailureKind.ControlCharacter, "the path contains a control character") : null;
     }
 
     /// <summary>

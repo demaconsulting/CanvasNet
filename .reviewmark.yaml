@@ -30,6 +30,7 @@ needs-review:
   - "docs/sysml2/**/*.sysml"     # SysML2 architecture model
   - "docs/user_guide/examples/*.mmd"   # User guide gallery diagram sources (Mermaid)
   - "docs/user_guide/examples/*.puml"  # User guide gallery diagram sources (PlantUML)
+  - "docs/user_guide/examples/tex-*.tex"  # User guide gallery equations (TeX math)
   - "docs/user_guide/examples/embedding/*"  # Example sources of the chapter "Embedding Pictures in Markdown"
   - "src/Directory.Build.props"   # Shared build, SBOM, and reviewed license-conclusion settings of every package
   - "src/**/sbom-decoration*.yaml"  # SBOM decorations (third-party content that a package bundles or ports)
@@ -912,6 +913,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverLinkTests.cs"  # unit tests (real links)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverRaceTests.cs"  # unit tests (race-free check)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverNetworkTests.cs"  # unit tests (network shares)
+      - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverResourcesTests.cs"  # unit tests (resolver mode)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceExceptionTests.cs"     # unit tests (exception)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileTestSupport.cs"                 # shared test support
       - "test/DemaConsulting.CanvasNet.Tests/Files/SandboxTestSupport.cs"              # shared test support
@@ -930,9 +932,11 @@ reviews:
       - "docs/verification/canvas-net/files/file-access-policy.md"  # unit verification
       - "docs/sysml2/model/canvas-net/files/file-access-policy.sysml"  # unit model
       - "src/DemaConsulting.CanvasNet/Files/FileAccessPolicy*.cs"  # unit source (hook and built-in policies)
+      - "src/DemaConsulting.CanvasNet/Files/PolicyResourceResolver.cs"  # unit source (resolver adapter)
       - "src/DemaConsulting.CanvasNet/Files/FileAccessRequest.cs"  # unit source (request)
       - "src/DemaConsulting.CanvasNet/Files/FileAccessDecision.cs"  # unit source (decision)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileAccessPolicyTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Tests/Files/FileAccessPolicyResolverTests.cs"  # unit tests (resolver adapter)
 
   # CanvasNet-Files-RealPath Review (one per unit)
   - id: CanvasNet-Files-RealPath
@@ -1025,6 +1029,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverNaturalSizeTests.cs"  # unit tests (kind)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverPositionTests.cs"  # unit tests (positions)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverFileAccessTests.cs"  # unit tests (policy)
+      - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverResourcesTests.cs"  # resolver mode tests
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/FolderImageResolverReducedGuaranteesTests.cs"
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/ImageFragmentPrefixTests.cs"  # unit tests (prefixes)
       - "test/DemaConsulting.CanvasNet.Tests/ImageSources/PngHeaderFixtures.cs"  # test support (header-only PNG)
@@ -1997,6 +2002,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Viewer/CanvasNetViewer.cs"      # unit source
       - "src/DemaConsulting.CanvasNet.Viewer/LoaderImageSource.cs"    # unit source (adapter over the SourceLoader)
       - "src/DemaConsulting.CanvasNet.Viewer/ViewerImage.cs"          # unit source (result type)
+      - "src/DemaConsulting.CanvasNet.Viewer/ViewerPicture.cs"        # unit source (picture and SVG result types)
       - "src/DemaConsulting.CanvasNet.Viewer/ViewerRenderOptions.cs"  # unit source (options type)
       - "src/DemaConsulting.CanvasNet.Viewer/NamespaceDoc.cs"         # namespace documentation
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerTests.cs"  # unit tests
@@ -2006,6 +2012,12 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerSingleParseTests.cs"  # unit tests (single parse)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPositionTests.cs"  # unit tests (feature positions)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerBindingTests.cs"  # unit tests (position bindings)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureTests.cs"  # in-memory render tests
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureFragmentTests.cs"  # fragment tests
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureScopeTests.cs"  # unit tests (confinement)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureCompositionTests.cs"  # composition tests
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerPictureLinkTests.cs"  # directory link tests
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/CanvasNetViewerVsdmTests.cs"  # unit tests (the .vsdm alias)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/ViewerFixtures.cs"  # unit test fixtures
 
   # CanvasNetViewer-ViewerException Review (one per direct unit)
@@ -3385,6 +3397,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.VegaLite/Data/DataFileResolver*.cs"  # unit source (over the core sandbox)
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverLinkTests.cs"  # unit tests (real links)
+      - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataFileResolverResourcesTests.cs"  # resolver mode tests
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Data/DataTestSupport.cs"  # shared test support (files, links)
 
   # CanvasNetVegaLite-Data-DelimitedTextParser Review (one per unit)
@@ -5806,6 +5819,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.PlantUml/Syntax/Preprocessor.MappedText.cs"  # unit source (location map)
       - "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.PlantUml.Tests/Syntax/PreprocessorIncludeTests.cs"  # unit tests (include files)
+      - "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlIncludeResourcesTests.cs"  # resolver mode system tests
 
   # CanvasNetPlantUml-Syntax-DiagramDetector Review (one per unit)
   - id: CanvasNetPlantUml-Syntax-DiagramDetector
@@ -6408,6 +6422,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlHardeningTests.cs"  # hardening tests (limits, fuzzer)
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlGalleryTests.cs"  # documentation gallery tests
       - "docs/user_guide/examples/mathml-*.mml"                       # user guide gallery equations
+      - "docs/user_guide/examples/tex-*.tex"                          # user guide gallery equations (TeX math)
       - "docs/images/mathml/*.mml"                                    # README gallery equations
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlTestHelpers.cs"  # shared test helpers
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/**"  # original fixtures and reference goldens
@@ -6476,12 +6491,14 @@ reviews:
       - "src/DemaConsulting.CanvasNet.MathMl/MathMlUnsupportedFeatureException.cs"  # unit source
       - "src/DemaConsulting.CanvasNet.MathMl/MathMlReportSink.cs"  # unit source (internal report sink)
       - "src/DemaConsulting.CanvasNet.MathMl/MathMlImageSource.cs"  # unit source (image source)
+      - "src/DemaConsulting.CanvasNet.MathMl/MathMlSvgPicture.cs"  # unit source (the public vector picture)
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlDocumentTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlRenderOptionsTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlLimitsTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlRecordsAndExceptionsTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlReportSinkTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlImageSourceTests.cs"  # unit tests (image source)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlSvgPictureTests.cs"  # unit tests (the public vector output)
 
   # CanvasNetMathMl-MathMlPainter Review (one per direct unit)
   - id: CanvasNetMathMl-MathMlPainter
@@ -6592,6 +6609,72 @@ reviews:
       - "src/DemaConsulting.CanvasNet.MathMl/Syntax/StyleDeclarations.cs"  # unit source (inline style subset)
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/Syntax/AttributeValuesTests.cs"  # unit tests
 
+  # CanvasNetMathMl-Tex Review (one per subsystem)
+  - id: CanvasNetMathMl-Tex
+    title: Review that CanvasNetMathMl Tex Subsystem Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/tex.yaml"                # subsystem requirements
+      - "docs/design/canvas-net-math-ml/tex.md"                     # subsystem design
+      - "docs/verification/canvas-net-math-ml/tex.md"               # subsystem verification
+      - "docs/sysml2/model/canvas-net-math-ml/tex.sysml"            # subsystem SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/NamespaceDoc.cs"   # namespace documentation
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlTexTests*.cs"  # subsystem tests (API, limits, corpus)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlTexHardeningTests.cs"  # subsystem tests (seeded robustness)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/tex/**"  # golden corpus
+
+  # CanvasNetMathMl-Tex-TexLexer Review (one per unit)
+  - id: CanvasNetMathMl-Tex-TexLexer
+    title: Review that CanvasNetMathMl Tex TexLexer Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+      - "docs/design/canvas-net-math-ml/tex.md"
+      - "docs/reqstream/canvas-net-math-ml/tex.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/tex/tex-lexer.yaml"  # unit requirements
+      - "docs/design/canvas-net-math-ml/tex/tex-lexer.md"  # unit design
+      - "docs/verification/canvas-net-math-ml/tex/tex-lexer.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-math-ml/tex/tex-lexer.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexLexer.cs"  # unit source
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/Tex/TexLexerTests.cs"  # unit tests
+
+  # CanvasNetMathMl-Tex-TexSymbols Review (one per unit)
+  - id: CanvasNetMathMl-Tex-TexSymbols
+    title: Review that CanvasNetMathMl Tex TexSymbols Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+      - "docs/design/canvas-net-math-ml/tex.md"
+      - "docs/reqstream/canvas-net-math-ml/tex.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/tex/tex-symbols.yaml"  # unit requirements
+      - "docs/design/canvas-net-math-ml/tex/tex-symbols.md"  # unit design
+      - "docs/verification/canvas-net-math-ml/tex/tex-symbols.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-math-ml/tex/tex-symbols.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexSymbols.cs"  # unit source
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexSymbols.Data.cs"  # unit source (the data of the tables)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/Tex/TexSymbolsTests.cs"  # unit tests
+
+  # CanvasNetMathMl-Tex-TexParser Review (one per unit)
+  - id: CanvasNetMathMl-Tex-TexParser
+    title: Review that CanvasNetMathMl Tex TexParser Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+      - "docs/design/canvas-net-math-ml/tex.md"
+      - "docs/reqstream/canvas-net-math-ml/tex.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/tex/tex-parser.yaml"  # unit requirements
+      - "docs/design/canvas-net-math-ml/tex/tex-parser.md"  # unit design
+      - "docs/verification/canvas-net-math-ml/tex/tex-parser.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-math-ml/tex/tex-parser.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexParser.cs"  # unit source
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexParser.Commands.cs"  # unit source (the commands)
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexParser.Environments.cs"  # unit source (the environments)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/Tex/TexParserTests.cs"  # unit tests
   # CanvasNetMathMl-Layout Review (one per subsystem)
   - id: CanvasNetMathMl-Layout
     title: Review that CanvasNetMathMl Layout Subsystem Implementation is Correct

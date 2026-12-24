@@ -448,6 +448,17 @@ public abstract partial class FileAccessPolicy
         }
 
         /// <inheritdoc/>
+        internal override void Collect(
+            string baseDirectory, List<(FileAccessPolicy Policy, ContainmentPlan Plan)> plans, List<FileAccessPolicy> asked)
+        {
+            // Every part counts on its own: the scope gets the merged confinement and the other parts are asked
+            foreach (var part in Parts)
+            {
+                part.Collect(baseDirectory, plans, asked);
+            }
+        }
+
+        /// <inheritdoc/>
         public override FileAccessDecision Check(FileAccessRequest request)
         {
             // The first denial wins; a part that answers nothing is a failure of the policy, which the resolver denies

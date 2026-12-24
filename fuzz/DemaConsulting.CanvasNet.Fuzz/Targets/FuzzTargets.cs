@@ -19,7 +19,8 @@ internal static class FuzzTargets
         ["svg"] = SvgTarget.Run,
         ["office"] = OfficeTarget.Run,
         ["fonts"] = FontsTarget.Run,
-        ["pdf"] = PdfTarget.Run
+        ["pdf"] = PdfTarget.Run,
+        ["tex"] = TexTarget.Run
     };
 
     /// <summary>

@@ -60,6 +60,13 @@ is wrong.
 
 ### Unit-Level Test Scenarios
 
+#### CanvasNetVsdx-VsdxDocument-ImageSourceVsdm: The Macro-Enabled Alias
+
+**Tests**: `VsdxImageSource_Vsdm_IsClaimedAndDrawnLikeVsdx`, `VsdxImageSource_Properties_NameExtensionAndNoSchemes`
+
+An `ImageSourceSet` over the source finds it for `plan.vsdm` and `PLAN.VSDM` as for `.vsdx`, a request named `plan.vsdm`
+draws the same size as one named `drawing.vsdx`, and the source lists `.vsdx` and `.vsdm` and no scheme.
+
 #### CanvasNetVsdx-VsdxDocument-ImageSource: The Image Source For `.vsdx` Files
 
 **Tests**: `VsdxImageSource_Render_NoRequestedSize_DrawsNaturalSizeOnTransparentBackground`,

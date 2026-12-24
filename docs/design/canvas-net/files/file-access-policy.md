@@ -3,7 +3,7 @@
 ![Files Structure](FilesView.svg)
 
 The `FileAccessPolicy` unit is the hook through which a host decides which referenced files may be read. It comprises
-four source files in the `DemaConsulting.CanvasNet.Files` namespace:
+six source files in the `DemaConsulting.CanvasNet.Files` namespace:
 
 - `FileAccessPolicy.cs` - `FileAccessPolicy` (public abstract partial class): the contract, the factories, and the
   internal `RequiresRealPath`, `PreCheck`, `PlanFor`, `AnchorsOf`, and `AnchoredAt` members
@@ -200,3 +200,28 @@ must pass `RealPath` in its on-disk letter case.
 its policy with `AnchoredAt` for each request it hands to a source. Host applications create policies through the
 factories or subclass the type and pass them as the `FileAccess` option of `FolderImageResolverOptions`,
 `ScadOpenOptions`, `VegaLiteOpenOptions` and the Viewer options.
+
+#### Resolver Adapter
+
+`ToResolver(baseDirectory)` is the bridge from a policy to a FileScope `IResourceResolver`, for a host that holds a
+policy and wants every format library to read through a resolver. A policy is split by `Collect` (a virtual method; the
+combined policy forwards to its parts) into the confinement plans a scope enforces on the open (`PlanFor(base, base)`:
+roots and link mode) and the policies that are asked after the open. The default policy yields a trusted scope; a roots
+policy a contained scope over its existing roots (`LinkMode.Within`, with the host's naming of a root as consent to
+reduced guarantees); no-symlinks a contained scope over the base directory (`LinkMode.Block`); a combination the roots
+of its first roots policy with `Block` when any part blocks; a further roots policy, a function policy and any derived
+class are applied with `Filter` after the open, with a `FileAccessRequest` whose real path is the identity of the open
+resource (the real path of the file). A policy that throws or answers nothing denies; a roots policy without an existing
+root yields a trusted scope behind a deny-all filter. Only a policy that names its roots
+(`ContainmentPlan.AcceptReducedGuarantees`) gives its scope the consent to read a network share or a file system that is
+not known to be local with reduced guarantees (`MapToScope` copies the flag of the plan; no-symlinks alone never has
+it); when the scope cannot be made on the base directory for that reason (`PathAccessException`), the resolver is a
+trusted scope behind a filter that refuses every reference with the reason of the scope, which is the refusal of the
+file mode and not an exception of the adapter. The result, `PolicyResourceResolver`, owns the scope and disposes it.
+
+The mapping is an approximation, documented in the migration notes: no-symlinks is anchored at the base directory once
+(the file mode anchors it per file at the folder it shares with the chain's origin, so a `..` above the base directory
+is refused by the resolver and trusted by the file mode), the locations of a resolver are ordinal and case-sensitive,
+and the request a custom policy sees has the logical referrer and the full path of the location below the base
+directory. The file mode and the policy as `FileReferenceOptions.FileAccess` are unchanged; a policy cannot be derived
+from a scope, so no inverse adapter exists.

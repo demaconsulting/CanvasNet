@@ -3,9 +3,9 @@
 ![CanvasNetMathMl Structure](CanvasNetMathMlView.svg)
 
 The `MathMlSvgBuilder` unit is a direct unit of CanvasNetMathMl in the root namespace `DemaConsulting.CanvasNet.MathMl`.
-Its source file is `MathMlSvgBuilder.cs`, which defines the internal static class `MathMlSvgBuilder`; the internal entry
-points `MathMlDocument.RenderSvg` and the record `MathMlSvgPicture` are in `MathMlDocument.Svg.cs` (the
-*MathMlDocument Unit Design*).
+Its source file is `MathMlSvgBuilder.cs`, which defines the internal static class `MathMlSvgBuilder`; the public entry
+points `MathMlDocument.RenderSvg` and the public record `MathMlSvgPicture` are in `MathMlDocument.Svg.cs` and
+`MathMlSvgPicture.cs` (the *MathMlDocument Unit Design*).
 
 ### Purpose
 
@@ -71,5 +71,6 @@ core `Canvas` (`Rgba32`) and `Geometry` (`Path`) subsystems, all through the pub
 
 ### Callers
 
-`MathMlDocument.RenderSvg` builds the SVG of every export with it. The viewer reaches the export through
-`MathMlDocument.RenderSvg` for the `.svg` output of the tool.
+`MathMlDocument.RenderSvg` builds the SVG of every export with it. The export is public: a host (a document or PDF
+generator) calls `MathMlDocument.RenderSvg` and places the picture by its baseline, and the viewer uses it for the
+`.svg` output of the tool.

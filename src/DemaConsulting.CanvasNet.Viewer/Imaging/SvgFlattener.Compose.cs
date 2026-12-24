@@ -30,7 +30,7 @@ public static partial class SvgFlattener
     ///     link that is left is rebased; the resolved position bindings are baked in the same pass; all else is kept.
     /// </summary>
     /// <param name="host">The model of the drawing.</param>
-    /// <param name="inputPath">The path of the drawing.</param>
+    /// <param name="inputPath">The path of the drawing, or <see langword="null"/> when it is flattened in memory (it has no folder, so no link is rebased).</param>
     /// <param name="request">The request.</param>
     /// <param name="recorder">The recorder, with the pictures it drew.</param>
     /// <param name="embedded">The files embedded by link (<see cref="Inliner.EmbedTopLevel"/>), or <see langword="null"/> when the copy is not self-contained.</param>
@@ -41,7 +41,7 @@ public static partial class SvgFlattener
     /// <remarks>A picture that was drawn wins over an embedded file, which wins over a rebased link.</remarks>
     private static Composed Compose(
         SvgDocument host,
-        string inputPath,
+        string? inputPath,
         FlattenRequest request,
         Recorder recorder,
         IReadOnlyDictionary<string, EmbeddedLink>? embedded,
@@ -291,7 +291,7 @@ public static partial class SvgFlattener
         ///     Initializes a new instance of the <see cref="Composer"/> class.
         /// </summary>
         /// <param name="host">The model of the drawing.</param>
-        /// <param name="inputPath">The path of the drawing.</param>
+        /// <param name="inputPath">The path of the drawing, or <see langword="null"/> in memory.</param>
         /// <param name="request">The request.</param>
         /// <param name="recorder">The recorder, with the pictures it drew.</param>
         /// <param name="embedded">The files embedded by link, or <see langword="null"/>.</param>
@@ -299,7 +299,7 @@ public static partial class SvgFlattener
         /// <param name="baseBytes">The size in bytes of the file of the drawing.</param>
         public Composer(
             SvgDocument host,
-            string inputPath,
+            string? inputPath,
             FlattenRequest request,
             Recorder recorder,
             IReadOnlyDictionary<string, EmbeddedLink>? embedded,
@@ -309,9 +309,9 @@ public static partial class SvgFlattener
             _host = host;
             _recorder = recorder;
             _embedded = embedded;
-            _inputFolder = FolderOf(inputPath);
-            _outputFolder = FolderOf(request.Output);
-            _rebase = Path.GetRelativePath(_outputFolder, _inputFolder) != ".";
+            _inputFolder = inputPath is null ? string.Empty : FolderOf(inputPath);
+            _outputFolder = inputPath is null ? string.Empty : FolderOf(request.Output);
+            _rebase = inputPath is not null && Path.GetRelativePath(_outputFolder, _inputFolder) != ".";
             _maxBytes = request.MaxOutputBytes;
             _bytes = baseBytes;
             _docNotes = host.Notes.Clone();

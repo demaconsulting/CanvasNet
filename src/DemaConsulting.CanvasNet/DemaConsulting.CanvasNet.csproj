@@ -64,7 +64,7 @@
          race-safe open of a referenced file with a link policy, the real path of the open handle, and the atomic
          output writes used by the library's own tools. It is dependency-free and stable (0.2.0, API frozen); see
          docs/design/ots/file-scope.md. -->
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="$(FileScopeVersion)" />
 
     <!-- Provides the fonts and the font selection: DemaConsulting.Fonts holds FontFace, FontFallbackChain,
          GlyphFallback and FontResolver (and contains no font data), and the five data packages embed the Liberation

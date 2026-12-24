@@ -1,18 +1,18 @@
 ## MathMlSvgBuilder Unit Verification Design
 
 This document describes the unit-level verification strategy for the `MathMlSvgBuilder` unit in the
-`DemaConsulting.CanvasNet.MathMl` namespace, with the internal entry points `MathMlDocument.RenderSvg`.
+`DemaConsulting.CanvasNet.MathMl` namespace, with the public entry points `MathMlDocument.RenderSvg`.
 
 ### Verification Approach
 
-The unit is verified through the internal `MathMlDocument.RenderSvg` (the test assembly has `InternalsVisibleTo` access
-to the MathMl project, and the MathMl project uses the public document model of the Svg project): small equations are
-exported and the nodes of the typed document are inspected for their kinds, order, text, fonts, sizes, and fills. The
-written SVG is parsed as XML and read back with the SVG reader of the Svg package. The parity of the pixels is checked
-by a harness that renders each equation of the corpus the raster way and again from its SVG through `SvgCodec`, with the
-with the math font also registered under the family name of the SVG (the name resolves through the standard chain as
-well), and compares the pictures after compositing over white. The limit and cancellation scenarios use a small glyph
-limit and a pre-canceled token (no clock). Unit tests reside in `MathMlSvgBuilderTests.cs` and
+The unit is verified through the public `MathMlDocument.RenderSvg` (the test assembly also has `InternalsVisibleTo`
+access to the MathMl project, and the MathMl project uses the public document model of the Svg project): small equations
+are exported and the nodes of the typed document are inspected for their kinds, order, text, fonts, sizes, and fills.
+The written SVG is parsed as XML and read back with the SVG reader of the Svg package. The parity of the pixels is
+checked by a harness that renders each equation of the corpus the raster way and again from its SVG through `SvgCodec`,
+with the math font also registered under the family name of the SVG (the name resolves through the standard
+chain as well), and compares the pictures after compositing over white. The limit and cancellation scenarios use a small
+glyph limit and a pre-canceled token (no clock). Unit tests reside in `MathMlSvgBuilderTests.cs` and
 `MathMlSvgParityTests.cs`.
 
 ### Test Environment

@@ -32,6 +32,17 @@ public partial class CanvasNetHelpTests
         new(@"^```(?<language>[a-z-]+)\n(?<content>.*?)\n```$", RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline, TimeSpan.FromSeconds(5));
 
     /// <summary>
+    ///     The cards of the TeX commands, in the order of the list of the user guide.
+    /// </summary>
+    private static readonly string[] TexCards = ["mathml/tex", "mathml/tex/symbols", "mathml/tex/markup"];
+
+    /// <summary>
+    ///     Matches a TeX command name (<c>\frac</c>) in the text of a card: the name of letters.
+    /// </summary>
+    private static readonly Regex TexCommandName =
+        new(@"\\(?<name>[A-Za-z]+)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+
+    /// <summary>
     ///     Matches a Pandoc code block of class <c>mathml</c> (<c>```{.mathml ...}</c>) of a guide, the live block and the
     ///     copy shown inside a <c>markdown</c> block alike: its content.
     /// </summary>
@@ -238,8 +249,8 @@ public partial class CanvasNetHelpTests
 
     /// <summary>
     ///     Test that the MathML cards cover the authoring tasks: each task card exists below the root with at least one
-    ///     source example, the root links the pitfalls and the composition cards, the format cards have their five sections,
-    ///     and every example of the tree is a source example in a <c>.mml</c> file.
+    ///     source example, the root links the pitfalls and composition cards and lists the TeX card, the format cards have their five
+    ///     sections, and every example of the tree is a source example in a <c>.mml</c> or <c>.tex</c> file.
     /// </summary>
     [Fact]
     public void CanvasNetHelp_MathMlCards_CoverTheAuthoringTasks()
@@ -257,6 +268,7 @@ public partial class CanvasNetHelpTests
         // Assert: the root leads to the pitfalls and to composition, and has its aliases
         Assert.Contains("mathml/pitfalls", root.Body, StringComparison.Ordinal);
         Assert.Contains("mathml/composition", root.Body, StringComparison.Ordinal);
+        Assert.Contains("mathml/tex", root.ChildIds);
         Assert.Equal(["mml", "equation"], root.Aliases);
 
         // Assert: the reference cards and their sections
@@ -270,7 +282,7 @@ public partial class CanvasNetHelpTests
         // Assert: every example is a source example of an equation file
         var examples = HelpCardText.Subtree(root).SelectMany(c => c.Examples).ToList();
         Assert.True(examples.Count >= 25, $"Only {examples.Count} MathML examples were found.");
-        Assert.All(examples, e => Assert.Equal((HelpExample.SourceKind, true), (e.Kind, e.FileName!.EndsWith(".mml", StringComparison.Ordinal))));
+        Assert.All(examples, e => Assert.Equal((HelpExample.SourceKind, true), (e.Kind, e.FileName!.EndsWith(".mml", StringComparison.Ordinal) || e.FileName.EndsWith(".tex", StringComparison.Ordinal))));
     }
 
     /// <summary>
@@ -305,6 +317,125 @@ public partial class CanvasNetHelpTests
         // Assert: the code list has an item for every code of the library but the generic warning, and nothing differs
         Assert.True(codeItems.Count >= 11, $"Only {codeItems.Count} items were found in the code list of the guide.");
         Assert.True(differences.Count == 0, string.Join(Environment.NewLine, differences));
+    }
+
+    /// <summary>
+    ///     Test that every source example of the <c>mathml/tex</c> card (a <c>.tex</c> file) draws through
+    ///     <see cref="SourceLoader.Load(string, SourceOptions)"/> in strict mode without a diagnostic and is not blank, and
+    ///     that the card has an example with delimiters and one without.
+    /// </summary>
+    [Fact]
+    public void CanvasNetHelp_MathMlTexCard_Examples_RenderStrictWithoutDiagnostics()
+    {
+        // Arrange
+        var card = HelpCardText.Card("mathml/tex");
+        using var directory = new TempDirectory();
+
+        // Act / Assert: each source example draws strictly
+        Assert.True(card.Examples.Count >= 4, $"Only {card.Examples.Count} examples were found in the TeX card.");
+        var texts = new List<string>();
+        foreach (var example in card.Examples)
+        {
+            Assert.Equal(HelpExample.SourceKind, example.Kind);
+            var path = HelpCardText.SaveExample(directory, "mathml", example.Name, example.FileName!);
+            texts.Add(File.ReadAllText(path));
+            using var loaded = SourceLoader.Load(path, new SourceOptions { Strict = true });
+            Assert.True(loaded.Diagnostics.Count == 0, $"The TeX example '{example.Name}' reports: {string.Join("; ", loaded.Diagnostics.Select(d => d.Message))}");
+            Assert.True(loaded.Surface.Width > 0 && loaded.Surface.Height > 0);
+        }
+
+        // Assert: the examples show an inline equation (delimiters) and a display one (none)
+        Assert.Contains(texts, text => text.StartsWith('$') && !text.StartsWith("$$", StringComparison.Ordinal));
+        Assert.Contains(texts, text => !text.StartsWith('$'));
+    }
+
+    /// <summary>
+    ///     Test that the <c>## Supported</c> bullets of the <c>mathml/tex</c>, <c>mathml/tex/symbols</c>, and
+    ///     <c>mathml/tex/markup</c> cards, one after the other, are the items of the TeX command list of the MathML user
+    ///     guide, item for item and in order.
+    /// </summary>
+    [Fact]
+    public void CanvasNetHelp_MathMlTexCard_CommandItems_MatchUserGuide()
+    {
+        // Arrange
+        var guide = File.ReadAllLines(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-math-ml.md"));
+        var items = GuideItems(guide, "### Supported TeX Commands").Select(i => i.Term + i.Tail).ToList();
+
+        // Act
+        var differences = new List<string>();
+        CompareInOrder("mathml/tex ## Supported", items, TexCards.SelectMany(id => HelpCardText.Bullets(id, "Supported")).ToList(), differences);
+
+        // Assert
+        Assert.True(items.Count >= 20, $"Only {items.Count} items were found in the TeX command list of the guide.");
+        Assert.True(differences.Count == 0, string.Join(Environment.NewLine, differences));
+    }
+
+    /// <summary>
+    ///     Test that every command and environment that the TeX cards list is supported by the library: the
+    ///     command is read in some place it can stand and is never reported as a command that is not supported.
+    /// </summary>
+    [Fact]
+    public void CanvasNetHelp_MathMlTexCard_ListedCommands_AreSupported()
+    {
+        // Arrange: the commands of the Supported bullets of the TeX cards, and the environments named in the environment bullet
+        var bullets = TexCards.SelectMany(id => HelpCardText.Bullets(id, "Supported")).ToList();
+        var commands = bullets
+            .SelectMany(bullet => TexCommandName.Matches(bullet).Select(m => m.Groups["name"].Value))
+            .Where(name => name is not ("begin" or "end"))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var environments = bullets.Single(b => b.StartsWith("Environments:", StringComparison.Ordinal));
+        var names = Regex.Matches(environments, @"`(?<name>[A-Za-z]+\*?)(?:\{[^`]*\})?`", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5))
+            .Select(m => m.Groups["name"].Value)
+            .ToList();
+
+        // Act: a command is supported when it is read in some place it can stand: in a row, with arguments, before a letter,
+        // as the delimiter of \left, or in text (a delimiter and \textbackslash stand only there)
+        var notSupported = new List<string>();
+        foreach (var command in commands)
+        {
+            string[] forms = [$"x \\{command}", $"x \\{command}{{a}}{{b}}", $"x \\{command} a", $"\\left\\{command} x \\right.", $"\\text{{\\{command}}}"];
+            if (forms.All(IsReportedNotSupported))
+            {
+                notSupported.Add("\\" + command);
+            }
+        }
+
+        foreach (var name in names)
+        {
+            var text = $"\\begin{{{name}}}{(name == "array" ? "{c}" : string.Empty)} a \\end{{{name}}}";
+            if (IsReportedNotSupported(text))
+            {
+                notSupported.Add(name);
+            }
+        }
+
+        // Assert
+        Assert.True(commands.Count >= 400, $"Only {commands.Count} commands were found in the TeX cards.");
+        Assert.True(names.Count >= 12, $"Only {names.Count} environments were found in the TeX cards.");
+        Assert.True(notSupported.Count == 0, "The TeX cards list what is not supported: " + string.Join(", ", notSupported));
+    }
+
+    /// <summary>
+    ///     Reads and measures a TeX text and tells whether the library reports a command or an environment of it as not
+    ///     supported; a syntax error (a missing argument) is not that.
+    /// </summary>
+    /// <param name="text">The TeX text.</param>
+    /// <returns><see langword="true"/> when a command or an environment of the text is reported as not supported.</returns>
+    private static bool IsReportedNotSupported(string text)
+    {
+        var reports = new List<MathMlUnsupportedFeature>();
+        try
+        {
+            var options = new MathMlRenderOptions { UnsupportedFeatureHandler = reports.Add, WarningHandler = _ => { } };
+            MathMlDocument.ParseTex(text).Measure(options, TestContext.Current.CancellationToken);
+        }
+        catch (MathMlSyntaxException)
+        {
+            // A command that needs an argument: it is known
+        }
+
+        return reports.Any(r => r.Message.Contains("is not supported", StringComparison.Ordinal));
     }
 
     /// <summary>

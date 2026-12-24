@@ -101,6 +101,17 @@ another file in the same folder is not.
 
 **Requirement coverage**: `CanvasNet-OTS-FileScope-AtomicWrite`.
 
+#### Resolver of logical locations (FileReferenceResolver and the Viewer tests)
+
+**Scenario**: references are opened through `MemoryResources` and through a `Scope.Contained` in both link modes, found,
+missing, refused for each fault, nested, and outside the roots or behind a link.
+
+**Expected**: a found file reports its location and identity, a miss is a null, every refusal is mapped to the kind and
+wording of CanvasNet with the fault kept, a nested reference is relative to the file that holds it, the file outside the
+roots is never opened, and a directory link under the root is followed with `Within` and refused with `Block`.
+
+**Requirement coverage**: `CanvasNet-OTS-FileScope-ResourceResolver`.
+
 ### Requirements Coverage
 
 - **`CanvasNet-OTS-FileScope-ConfinedOpen`**: RealPath_Open_WithinMode_FollowsLinksThatStayInsideAndRefusesTheRest,
@@ -113,3 +124,10 @@ another file in the same folder is not.
 - **`CanvasNet-OTS-FileScope-SameFile`**: ImageWriter_CheckTarget_HardLinkToTheInput_IsSameFile
 - **`CanvasNet-OTS-FileScope-AtomicWrite`**:
   PictureCache_WriteTextAtomically_WriteFails_RaisesAnErrorAndLeavesNothingBehind
+- **`CanvasNet-OTS-FileScope-ResourceResolver`**: FileReferenceResolver_Resolve_ResourcesMode_FoundAndMissing,
+  FileReferenceResolver_Resolve_ResourcesMode_NestedReferenceIsRelativeToTheFoundFile,
+  FileReferenceResolver_Resolve_ResourcesMode_RefusalIsMapped,
+  FileReferenceResolver_Resolve_ResourcesMode_ConfinedScopeKeepsOutsideFilesUnread,
+  FileReferenceResolver_Resolve_ResourcesMode_LinkOutOfTheRootsIsRefused,
+  CanvasNetViewer_RenderPicture_ConfinedScope_ReadsInsideAndRefusesOutside,
+  CanvasNetViewer_RenderPicture_DirectoryLinks_FollowedWithinAndRefusedWhenBlocked

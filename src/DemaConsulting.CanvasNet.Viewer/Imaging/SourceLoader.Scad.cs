@@ -115,7 +115,14 @@ public static partial class SourceLoader
         using var stream = input.Open();
         return ScadDocument.Open(
             stream,
-            new ScadOpenOptions { BaseDirectory = input.Directory, SourceName = input.Name, FileAccess = fileAccess });
+            new ScadOpenOptions
+            {
+                BaseDirectory = input.Directory,
+                SourceName = input.Name,
+                FileAccess = fileAccess,
+                Resources = input.Resources,
+                Referrer = input.Referrer,
+            });
     }
 
     /// <summary>

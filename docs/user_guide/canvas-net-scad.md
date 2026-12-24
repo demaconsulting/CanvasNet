@@ -796,6 +796,15 @@ checked before it is read, so a link or junction swapped in after the check is r
 link cannot be detected: it is the file itself. Only confine to folders that untrusted parties cannot write to, or use
 a `FileResolver` callback to serve the files yourself.
 
+**Through a resolver (0.4.1).** `ScadOpenOptions.Resources` (a FileScope `IResourceResolver`) and `Referrer` (the
+logical location of the model, the root by default) read every `include` and `use` through the resolver instead of the
+file system: the file is looked up relative to the file that includes it, the resolver decides what may be read (a
+`Scope.Contained` confines the model to folders, `MemoryResources` serves files the host holds), and a refusal is the
+same `FileReferenceException` kind as with a policy. `Resources` cannot be combined with `BaseDirectory`,
+`LibraryPaths`, `FileResolver` or a `FileAccess` other than the default (`ArgumentException`). `FileAccess`,
+`BaseDirectory` and `FileResolver` keep working and are superseded by the resolver. The viewer reads a linked model this
+way from memory (`CanvasNetViewer.RenderPicture`).
+
 Two further behaviors are worth knowing. Indexing is lenient: `v[i]` is `undef` for every negative or
 non-finite index, and a fractional non-negative index is truncated (`[10, 20, 30][1.5]` is `20`). A very deeply
 recursive program may need a dedicated 384 MiB-stack thread (address space, committed only as touched); where

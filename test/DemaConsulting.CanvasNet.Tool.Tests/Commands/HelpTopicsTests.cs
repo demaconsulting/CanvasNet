@@ -105,6 +105,9 @@ public partial class HelpTopicsTests
             ["jp2"] = "raster",
             ["file-access"] = "files",
             ["links"] = "files",
+            ["in-memory"] = "memory",
+            ["resolver"] = "memory",
+            ["render-picture"] = "memory",
             ["position"] = "positions",
             ["filter"] = "pandoc"
         };
@@ -223,7 +226,8 @@ public partial class HelpTopicsTests
 
         // Act: the extensions listed, and the ones the formats command lists
         var listed = ExtensionToken.Matches(text).Select(m => m.Value).ToList();
-        var formatted = DiscoveryCommands.InputFormats.SelectMany(f => f.Extensions).ToList();
+        // A TeX equation is an input of its own: no image element links it, so the card does not list .tex
+        var formatted = DiscoveryCommands.InputFormats.SelectMany(f => f.Extensions).Where(e => e != ".tex").ToList();
 
         // Assert: the same extensions
         Assert.Equal(formatted.Order(StringComparer.Ordinal), listed.Order(StringComparer.Ordinal));

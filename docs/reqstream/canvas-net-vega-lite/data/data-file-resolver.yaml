@@ -176,3 +176,21 @@ sections:
                   Reading may touch slow storage; a caller must be able to abandon it promptly.
                 tests:
                   - DataFileResolver_Load_CanceledTokenStopsBeforeAnyRequest
+
+              - id: CanvasNetVegaLite-Data-DataFileResolver-Resources
+                title: >-
+                  The DataFileResolver unit shall, when VegaLiteOpenOptions.Resources is set, read every local data
+                  file through that FileScope resolver, relative to the folder of the specification (the Referrer
+                  option), serve a file that is reached again from the cache, report a miss, a reference above the root,
+                  a remote URL and a denial of a confined scope as located VegaLiteRenderExceptions whose inner
+                  exception is the FileReferenceException with the FileScope fault, never open a file outside the roots
+                  of a confined scope in either link mode, and reject the combination with a base directory, data paths,
+                  a resolver callback or a file-access policy with ArgumentException.
+                justification: |
+                  A host that renders charts from memory, or confines data files to a scope, needs the data url to go
+                  through the one resolver, with the same located errors as for a file system.
+                tests:
+                  - DataFileResolver_Load_ResourcesMode_ReadsRelativeToTheSpecification
+                  - DataFileResolver_Load_ResourcesMode_AboveTheRootAndRemoteAreRefused
+                  - DataFileResolver_Load_ResourcesMode_ConfinedScopeKeepsOutsideFilesUnread
+                  - DataFileResolver_Constructor_ResourcesWithAnotherMode_ThrowsArgumentException

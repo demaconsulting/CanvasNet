@@ -14,7 +14,7 @@ see-also:
 ---
 
 Which files a document may reference, the `FileAccessPolicy` of a render, and
-the diagnostics of a denial.
+the diagnostics of a denial. Resolvers supersede it: see [[memory]].
 
 ## Modes
 

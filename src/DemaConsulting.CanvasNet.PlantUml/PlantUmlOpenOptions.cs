@@ -1,4 +1,5 @@
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.FileScope;
 
 namespace DemaConsulting.CanvasNet.PlantUml;
 
@@ -17,6 +18,12 @@ namespace DemaConsulting.CanvasNet.PlantUml;
 ///         directory given here (or the folder of an opened file) is searched, and which of the files found may be read
 ///         is decided by <see cref="FileAccess"/>, which by default allows every regular local file. A URL, the standard
 ///         library (<c>&lt;name&gt;</c>), <c>!includeurl</c> and <c>!includesub</c> are never followed.
+///     </para>
+///     <para>
+///         <see cref="Resources"/> is the other way to find the files: a FileScope resolver that supplies every included
+///         file and decides what may be read, relative to the logical location <see cref="Referrer"/> of the diagram. It
+///         supersedes <see cref="BaseDirectory"/> and <see cref="FileAccess"/>, which stay supported, and cannot be combined
+///         with them (opening throws <see cref="ArgumentException"/>).
 ///     </para>
 ///     <para>
 ///         Every property is validated when it is set (fail-closed) and the instance is immutable after
@@ -95,6 +102,26 @@ public sealed class PlantUmlOpenOptions
         get => _fileAccess;
         init => _fileAccess = value ?? throw new ArgumentNullException(nameof(FileAccess));
     }
+
+    /// <summary>
+    ///     Gets the FileScope resolver that supplies the files of the include directives and decides what may be read, or
+    ///     <see langword="null"/> (the default) to use <see cref="BaseDirectory"/> and <see cref="FileAccess"/>. A relative
+    ///     path is looked up in the folder of the file that contains the directive, starting at <see cref="Referrer"/>;
+    ///     nothing outside the resolver is read.
+    /// </summary>
+    /// <remarks>
+    ///     Mutually exclusive with <see cref="BaseDirectory"/> and a <see cref="FileAccess"/> other than the default: opening
+    ///     a document with both throws <see cref="ArgumentException"/>. A refusal by the resolver is a
+    ///     <see cref="PlantUmlSyntaxException"/> with the code <see cref="PlantUmlDiagnosticCodes.IncludeFailed"/> whose inner
+    ///     exception is the <see cref="FileReferenceException"/>, with its <see cref="FileReferenceException.Fault"/>.
+    /// </remarks>
+    public IResourceResolver? Resources { get; init; }
+
+    /// <summary>
+    ///     Gets the logical location of the diagram in resolver mode (the file, not its folder); the root by default.
+    ///     Ignored without <see cref="Resources"/>.
+    /// </summary>
+    public ContentLocation Referrer { get; init; }
 
     /// <summary>
     ///     Gets the limits that apply while the text is read, or <see langword="null"/> to use

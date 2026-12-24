@@ -86,9 +86,17 @@ internal sealed class SandboxTrackedStream : MemoryStream
     /// <summary>Gets a value indicating whether the stream was disposed.</summary>
     public bool IsDisposed { get; private set; }
 
+    /// <summary>Gets the position the stream had when it was disposed, that is the number of bytes that were read from it.</summary>
+    public long PositionAtDispose { get; private set; }
+
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
+        if (!IsDisposed)
+        {
+            PositionAtDispose = Position;
+        }
+
         IsDisposed = true;
         base.Dispose(disposing);
     }
