@@ -283,11 +283,76 @@ public class FileAccessPolicyResolverTests
     {
         // Arrange
         using var directory = new SandboxTempDirectory();
-        var resolver = FileAccessPolicy.AllowAll.ToResolver(directory.Path);
+        using var resolver = FileAccessPolicy.AllowAll.ToResolver(directory.Path);
 
         // Act / Assert
         Assert.Throws<ArgumentNullException>(() => FileAccessPolicy.AllowAll.ToResolver(null!));
         resolver.Dispose();
         resolver.Dispose();
+    }
+
+    /// <summary>
+    ///     Validates that only roots the host named consent to reduced guarantees: no-symlinks (a folder that is only where
+    ///     a reference starts) maps to a scope that fails closed on a network or unknown file system, an allowed root maps
+    ///     to one that accepts them, and a combination takes the consent of its roots policy.
+    /// </summary>
+    [Fact]
+    public void FileAccessPolicy_ToResolver_ReducedGuarantees_AreAcceptedOnlyForNamedRoots()
+    {
+        // Arrange
+        using var directory = new SandboxTempDirectory();
+        BuildTree(directory);
+        var baseDirectory = Path.GetFullPath(directory.Combine("base"));
+        var roots = FileAccessPolicy.UnderRoots(directory.Combine("base/docs"));
+
+        // Act
+        var noSymlinks = FileAccessPolicy.NoSymlinks.MapToScope(baseDirectory);
+        var named = roots.MapToScope(baseDirectory);
+        var combined = FileAccessPolicy.Combine(FileAccessPolicy.NoSymlinks, roots).MapToScope(baseDirectory);
+        var allowAll = FileAccessPolicy.AllowAll.MapToScope(baseDirectory);
+
+        // Assert
+        Assert.NotNull(noSymlinks.Options);
+        Assert.False(noSymlinks.Options.AcceptReducedGuarantees);
+        Assert.Equal(LinkMode.Block, noSymlinks.Options.LinkMode);
+        Assert.NotNull(named.Options);
+        Assert.True(named.Options.AcceptReducedGuarantees);
+        Assert.NotNull(combined.Options);
+        Assert.True(combined.Options.AcceptReducedGuarantees);
+        Assert.Equal(LinkMode.Block, combined.Options.LinkMode);
+        Assert.Null(allowAll.Options);
+        Assert.False(allowAll.DenyAll);
+    }
+
+    /// <summary>
+    ///     Validates, on a base directory that is on a network share (the administrative share of this machine, where the
+    ///     host has it), that <c>NoSymlinks.ToResolver</c> refuses what <c>NoSymlinks</c> refuses in the file mode, while a
+    ///     root the host named is read in both.
+    /// </summary>
+    [Fact]
+    public void FileAccessPolicy_ToResolver_NoSymlinks_RefusesANetworkBaseAsTheFileModeDoes()
+    {
+        // Arrange: the same temporary tree through its administrative share
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has a network path to a local folder.");
+        using var directory = new SandboxTempDirectory();
+        BuildTree(directory);
+        var local = Path.GetFullPath(directory.Combine("base"));
+        var share = $@"\\localhost\{local[0]}${local[2..]}";
+        Assert.SkipUnless(File.Exists(Path.Combine(share, "docs", "a.txt")), "The administrative share is not available.");
+
+        // Act
+        var legacy = ReadThroughFileMode(FileAccessPolicy.NoSymlinks, share, "docs/a.txt");
+        using var resolver = FileAccessPolicy.NoSymlinks.ToResolver(share);
+        var adapted = ReadThroughResolver(resolver, "docs/a.txt");
+        var named = FileAccessPolicy.UnderRoots(Path.Combine(share, "docs"));
+        var namedLegacy = ReadThroughFileMode(named, share, "docs/a.txt");
+        using var namedResolver = named.ToResolver(share);
+        var namedAdapted = ReadThroughResolver(namedResolver, "docs/a.txt");
+
+        // Assert: refused (not read) in both, and the named root is read in both
+        Assert.NotEqual("a", legacy);
+        Assert.Equal(legacy, adapted);
+        Assert.Equal("a", namedLegacy);
+        Assert.Equal(namedLegacy, namedAdapted);
     }
 }

@@ -101,6 +101,13 @@ public static class CanvasNetViewer
     private static readonly IReadOnlyList<string> BuiltInExtensions = new ImageSourceSet(BuiltInSources).Extensions;
 
     /// <summary>
+    ///     The source of a TeX math file (<c>.tex</c>) that a direct render draws. It is not one of the built-in sources: a
+    ///     <c>.tex</c> file is not a linkable image extension (<see cref="Extensions"/>), and TeX in a document is written
+    ///     as math, so only the file that a caller names to <c>Render</c>, <c>RenderPicture</c> or <c>RenderSvg</c> reaches it.
+    /// </summary>
+    private static readonly LoaderImageSource DirectTexSource = new(new TexMathClaim(), [SourceKind.MathMl], [], false);
+
+    /// <summary>
     ///     Finds the built-in source that draws a kind of file.
     /// </summary>
     /// <param name="kind">The kind of the file.</param>
@@ -322,7 +329,7 @@ public static class CanvasNetViewer
         var folder = settings.Folder is null
             ? Path.GetDirectoryName(fullPath) ?? Path.GetPathRoot(fullPath) ?? fullPath
             : Path.GetFullPath(settings.Folder);
-        var resolver = CreateResolver(folder, settings);
+        var resolver = CreateResolver(folder, settings, directFile: fullPath);
         var direct = CreateDirectOptions(settings, mapped.Fragment);
         var result = RenderDirect(
             () => resolver.Render(fullPath, settings.Width, settings.Height, direct),
@@ -589,7 +596,7 @@ public static class CanvasNetViewer
         {
             throw new ViewerException(
                 ErrorCodes.UnsupportedFormat,
-                $"'{name}' cannot be written as SVG: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml), a Vega-Lite chart (.vl.json or .vl) and an SVG drawing (.svg) can be.",
+                $"'{name}' cannot be written as SVG: only a MathML equation (.mml) or TeX math (.tex), a Mermaid diagram (.mmd), a PlantUML diagram (.puml), a Vega-Lite chart (.vl.json or .vl) and an SVG drawing (.svg) can be.",
                 "Ask for the picture (CanvasNetViewer.RenderPicture) to get pixels for any other source.");
         }
 
@@ -612,7 +619,7 @@ public static class CanvasNetViewer
         var effective = mapped.Options;
         ValidateEffectiveOptions(effective);
 
-        var resolver = CreateResolver(effective.Folder, effective, referrer);
+        var resolver = CreateResolver(effective.Folder, effective, referrer, fileName);
         var direct = CreateDirectOptions(effective, mapped.Fragment);
         var result = RenderDirect(
             () =>
@@ -702,7 +709,15 @@ public static class CanvasNetViewer
     private static SourceKind? FindVectorKind(string name, ViewerRenderOptions settings)
     {
         var sources = new ImageSourceSet([.. BuiltInSources, .. settings.ExtraSources ?? []]);
-        return sources.FindByExtension(name) is LoaderImageSource { SingleKind: { } kind } && SourceLoader.CanWriteSvg(kind)
+        var found = sources.FindByExtension(name);
+
+        // TeX math is a MathML equation, drawn directly unless a source of the caller claims the extension
+        if (found is null && IsTexFile(name))
+        {
+            return SourceKind.MathMl;
+        }
+
+        return found is LoaderImageSource { SingleKind: { } kind } && SourceLoader.CanWriteSvg(kind)
             ? kind
             : null;
     }
@@ -899,6 +914,7 @@ public static class CanvasNetViewer
     /// <param name="folder">The base folder of the links, or <see langword="null"/> for none.</param>
     /// <param name="settings">The render options.</param>
     /// <param name="referrer">The logical location of the rendered file, the referrer of its links in resolver mode.</param>
+    /// <param name="directFile">The name of the file a direct render draws, or <see langword="null"/> for a resolver that only embeds links.</param>
     /// <returns>A new resolver.</returns>
     /// <remarks>
     ///     When the options set a limit of a chart or a diagram, the built-in sources of this render are new instances that
@@ -906,7 +922,7 @@ public static class CanvasNetViewer
     ///     are used. With <see cref="ViewerRenderOptions.Resources"/> the resolver reads every linked file through it and
     ///     never touches the file system.
     /// </remarks>
-    private static FolderImageResolver CreateResolver(string? folder, ViewerRenderOptions settings, ContentLocation referrer = default)
+    private static FolderImageResolver CreateResolver(string? folder, ViewerRenderOptions settings, ContentLocation referrer = default, string? directFile = null)
     {
         var limits = new FolderImageResolverOptions
         {
@@ -922,17 +938,29 @@ public static class CanvasNetViewer
         }
 
         IEnumerable<IImageSource> builtIn = BuiltInSources;
+        var texSource = DirectTexSource;
         if (settings.VegaLiteLimits is not null || settings.MermaidLimits is not null || settings.PlantUmlLimits is not null
             || settings.MathMlLimits is not null)
         {
             var sourceLimits = new SourceLoader.SourceLimits(settings.VegaLiteLimits, settings.MermaidLimits, settings.PlantUmlLimits, settings.MathMlLimits);
             builtIn = BuiltInSources.Cast<LoaderImageSource>().Select(source => source.WithLimits(sourceLimits));
+            texSource = texSource.WithLimits(sourceLimits);
         }
 
+        // The file of a direct render that is TeX math is drawn by the source of its own, which is not one of the built-in
+        // sources: a link to a .tex file is still not an image, and the extra sources of the caller go after it and win
+        IEnumerable<IImageSource> direct = directFile is not null && IsTexFile(directFile) ? [texSource] : [];
         return settings.Resources is { } resources
-            ? new FolderImageResolver(resources, referrer, [.. builtIn, .. settings.ExtraSources ?? []], limits)
-            : new FolderImageResolver(folder, [.. builtIn, .. settings.ExtraSources ?? []], limits);
+            ? new FolderImageResolver(resources, referrer, [.. builtIn, .. direct, .. settings.ExtraSources ?? []], limits)
+            : new FolderImageResolver(folder, [.. builtIn, .. direct, .. settings.ExtraSources ?? []], limits);
     }
+
+    /// <summary>
+    ///     Tells whether a file name is TeX math, which the memory and the path routes draw directly.
+    /// </summary>
+    /// <param name="name">A file name or a path.</param>
+    /// <returns><see langword="true"/> when the name ends with <c>.tex</c> (any letter case).</returns>
+    private static bool IsTexFile(string name) => name.EndsWith(".tex", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     ///     Builds the result of a render from what the resolver returned and collected.

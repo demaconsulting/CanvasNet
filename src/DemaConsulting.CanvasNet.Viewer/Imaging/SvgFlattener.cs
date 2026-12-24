@@ -750,10 +750,11 @@ public static partial class SvgFlattener
             }
 
             checkedFiles.Add(origin);
+            // The name is relative to the folder of the drawing by contract (RequestedImage.Name), so it is joined to it
             List<ImageLink> links;
             try
             {
-                links = FindImageLinks((memory is null ? ReadDrawing(Path.Combine(folder, name)) : ReadDrawing(ReadLinkedBytes(memory.Resources, name, memory.CancellationToken), name)).Model);
+                links = FindImageLinks((memory is null ? ReadDrawing(Path.Join(folder, name)) : ReadDrawing(ReadLinkedBytes(memory.Resources, name, memory.CancellationToken), name)).Model);
             }
             catch (ViewerException)
             {

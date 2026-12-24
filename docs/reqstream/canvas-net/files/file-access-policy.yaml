@@ -157,9 +157,11 @@ sections:
                   scope that blocks every link below the base directory, a combination to the roots of its roots policy
                   with blocked links when any part blocks, and every other policy to a check that is asked after the
                   open with the real path of the open file; shall treat a policy that throws or answers nothing, and a
-                  roots policy without an existing root, as a denial; and shall give the same allowed and denied outcome
-                  as the file mode of the resolver for the built-in policies over one tree, except that the no-symlinks
-                  resolver is anchored at the base directory.
+                  roots policy without an existing root, as a denial; shall accept reduced guarantees on a network share
+                  or a file system that is not known to be local only for roots the host named, so that the no-symlinks
+                  resolver refuses a base directory there as the file mode does; and shall give the same allowed and
+                  denied outcome as the file mode of the resolver for the built-in policies over one tree, except that
+                  the no-symlinks resolver is anchored at the base directory.
                 justification: |
                   A host that holds a policy must be able to hand the same rule to every format library that now takes a
                   resolver, without rewriting the rule or widening it.
@@ -173,4 +175,6 @@ sections:
                   - FileAccessPolicy_ToResolver_FailingPolicy_Denies
                   - FileAccessPolicy_ToResolver_RootsThatDoNotExist_AllowNothing
                   - FileAccessPolicy_ToResolver_BuiltIns_AgreeWithTheFileMode
+                  - FileAccessPolicy_ToResolver_ReducedGuarantees_AreAcceptedOnlyForNamedRoots
+                  - FileAccessPolicy_ToResolver_NoSymlinks_RefusesANetworkBaseAsTheFileModeDoes
                   - FileAccessPolicy_ToResolver_NullBaseDirectory_ThrowsAndDisposeIsIdempotent

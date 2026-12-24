@@ -155,7 +155,12 @@ and of every file drawn through the resolver, at any level, use the limits; othe
 the file may lie anywhere, also outside the folder and behind a link, because it is the caller's choice and the resolver
 reads it without judging it by the policy (`FileReferenceResolver.ResolveTopLevel`), while every file it references is
 judged; then build the `ViewerImage` from the picture, the notes, and the page, page count, anchors, and feature
-positions (with whether they were truncated) that the adapter left in the `DirectRenderOptions`. The file therefore goes
+positions (with whether they were truncated) that the adapter left in the `DirectRenderOptions`. A TeX math file
+(`.tex`) is drawn by a source of its own, `TexMathClaim` wrapped by `LoaderImageSource` (kind MathML), that
+`CreateResolver(..., directFile)` adds to the resolver of a direct render whose own file is `.tex` (after the built-in
+sources and before the extra ones, which win); it is not one of `BuiltInSources`, so `.tex` is not in `Extensions` and a
+link to a `.tex` file is not an image. `FindVectorKind` gives a `.tex` name the MathML kind (a vector picture) unless a
+source of the caller claims it. The file therefore goes
 through the same regular-file check, size limit, dispatch, and limits as an embedded link, but not the policy. A raster
 is asked for no size (the post-processing below keeps the documented fit rule). `RenderDirect` is the single exit of the
 failures of a direct render (see *Error Handling*).

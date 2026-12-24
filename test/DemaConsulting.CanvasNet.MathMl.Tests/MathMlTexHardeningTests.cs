@@ -44,7 +44,8 @@ public class MathMlTexHardeningTests
             for (var i = 0; i < 12; i++)
             {
                 var text = Mutate(tex, random);
-                var problem = Exercise(text, strict: round++ % 3 == 0, ref parsed);
+                var (problem, readable) = Exercise(text, strict: round++ % 3 == 0);
+                parsed += readable ? 1 : 0;
                 if (problem is not null)
                 {
                     unexpected.Add($"{problem}\n--- text ---\n{text}");
@@ -73,14 +74,11 @@ public class MathMlTexHardeningTests
         // Act
         for (var round = 0; round < 600; round++)
         {
-            var builder = new StringBuilder();
-            for (var i = random.Next(1, 6); i > 0; i--)
-            {
-                builder.Append(Fragments[random.Next(Fragments.Length)]).Append(random.Next(4) == 0 ? " " : string.Empty);
-            }
-
-            var text = builder.ToString();
-            var problem = Exercise(text, strict: round % 5 == 0, ref parsed);
+            // The count of fragments is drawn first, then a fragment and a separator for each, as a loop would
+            var text = string.Concat(Enumerable.Range(0, random.Next(1, 6))
+                .Select(_ => Fragments[random.Next(Fragments.Length)] + (random.Next(4) == 0 ? " " : string.Empty)));
+            var (problem, readable) = Exercise(text, strict: round % 5 == 0);
+            parsed += readable ? 1 : 0;
             if (problem is not null)
             {
                 unexpected.Add($"{problem}\n--- text ---\n{text}");
@@ -123,45 +121,44 @@ public class MathMlTexHardeningTests
     /// </summary>
     /// <param name="text">The TeX text.</param>
     /// <param name="strict">Whether strict mode is on.</param>
-    /// <param name="parsed">The number of texts that were read, incremented.</param>
-    /// <returns>A description of the problem, or null when the outcome is documented.</returns>
-    private static string? Exercise(string text, bool strict, ref int parsed)
+    /// <returns>A description of the problem, or null when the outcome is documented, and whether the text was read.</returns>
+    private static (string? Problem, bool Parsed) Exercise(string text, bool strict)
     {
-        try
+        var parsed = false;
+        string? problem = null;
+        var exception = Record.Exception(() =>
         {
             var document = MathMlDocument.ParseTex(text, strict ? MathMlDisplay.Block : MathMlDisplay.Inline, new MathMlOpenOptions { SourceName = "fuzz.tex" });
-            parsed++;
+            parsed = true;
             var options = new MathMlRenderOptions { FontSize = 8, ThrowOnUnsupportedFeature = strict, Limits = new MathMlLimits { MaxLayoutWork = 200_000 } };
             var size = document.Measure(options, TestContext.Current.CancellationToken);
             var picture = document.RenderSvg(options, TestContext.Current.CancellationToken);
-            return picture.Size == size && picture.Ascent + picture.Descent == picture.Height
+            problem = picture.Size == size && picture.Ascent + picture.Descent == picture.Height
                 ? null
                 : $"svg {picture.Size} differs from measure {size}";
-        }
-        catch (MathMlSyntaxException ex)
-        {
-            var located = ex.Location.IsKnown && ex.Location.SourceName == "fuzz.tex";
-            return ex.Code is MathMlDiagnosticCodes.TexSyntaxError or MathMlDiagnosticCodes.LimitExceeded && located && !string.IsNullOrEmpty(ex.Hint)
-                ? null
-                : $"syntax error without a code, a location or a hint: {ex.Code} {ex.Message}";
-        }
-        catch (MathMlRenderException ex)
-        {
-            return ex.Code == MathMlDiagnosticCodes.LimitExceeded && ex.Location.IsKnown ? null : $"render error: {ex.Code} {ex.Message} {ex.InnerException}";
-        }
-        catch (MathMlUnsupportedFeatureException ex) when (strict)
-        {
-            return ex.Feature == MathMlDiagnosticCodes.TexCommandUnsupported || ex.Feature.StartsWith("mathml-", StringComparison.Ordinal) ? null : $"unexpected feature {ex.Feature}";
-        }
-        catch (InvalidDataException)
-        {
-            return null;
-        }
-        catch (Exception ex)
-        {
-            return $"undocumented {ex.GetType().Name}: {ex}";
-        }
+        });
+
+        return (exception is null ? problem : Classify(exception, strict), parsed);
     }
+
+    /// <summary>
+    ///     Checks an exception against the documented behavior.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <param name="strict">Whether strict mode is on.</param>
+    /// <returns>A description of the problem, or null when the exception is documented.</returns>
+    private static string? Classify(Exception exception, bool strict) => exception switch
+    {
+        MathMlSyntaxException ex => ex.Location.IsKnown && ex.Location.SourceName == "fuzz.tex"
+            && ex.Code is MathMlDiagnosticCodes.TexSyntaxError or MathMlDiagnosticCodes.LimitExceeded && !string.IsNullOrEmpty(ex.Hint)
+                ? null
+                : $"syntax error without a code, a location or a hint: {ex.Code} {ex.Message}",
+        MathMlRenderException ex => ex.Code == MathMlDiagnosticCodes.LimitExceeded && ex.Location.IsKnown ? null : $"render error: {ex.Code} {ex.Message} {ex.InnerException}",
+        MathMlUnsupportedFeatureException ex when strict =>
+            ex.Feature == MathMlDiagnosticCodes.TexCommandUnsupported || ex.Feature.StartsWith("mathml-", StringComparison.Ordinal) ? null : $"unexpected feature {ex.Feature}",
+        InvalidDataException => null,
+        _ => $"undocumented {exception.GetType().Name}: {exception}",
+    };
 
     /// <summary>
     ///     Mutates a text one to three times: truncates it, deletes a range, inserts a fragment, duplicates a range or flips

@@ -598,6 +598,12 @@ gallery (at least five) loads in strict mode without a diagnostic and with ink.
 between `$$` signs, is a `mathml-error` with the detail code `mathml-tex-syntax-error`, the file name in the message, a
 hint, and the location at line 2 (the delimiters kept their places).
 
+**SourceLoader_Probe_TexInvalidUtf8_IsMathMlErrorLocatedAtTheMalformedByte**: a file with a byte-order mark, a line, a
+multibyte letter and then a byte that is not valid UTF-8 is a `mathml-error` with the detail code `mathml-syntax-error`,
+the file name and `UTF-8` in the message, a hint, and the location at the malformed byte (line 2, column 5, the mark
+and the multibyte letter counted as characters), never replacement characters in the equation; the same file with a mark
+and a valid letter is read.
+
 **SourceLoader_Load_TexUnsupportedCommand_IsNoteOrStrictError**: `\color` in a row is drawn with one unsupported note
 named `mathml-tex-command-unsupported` at line 1, and in strict mode is `unsupported-feature`.
 

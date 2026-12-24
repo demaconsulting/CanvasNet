@@ -907,3 +907,28 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
         };
     }
 }
+
+/// <summary>
+///     The claim of <c>.tex</c> for the direct render of TeX math (<see cref="CanvasNetViewer"/> gives it to the resolver of
+///     a render whose own file is TeX, and to no other): <see cref="LoaderImageSource"/> takes the name and the extension
+///     from it and draws with the loader, so it never renders itself. It is not one of the built-in sources, so
+///     <c>.tex</c> is not a linkable image extension.
+/// </summary>
+internal sealed class TexMathClaim : IImageSource
+{
+    /// <summary>The one extension, <c>.tex</c>.</summary>
+    private static readonly string[] TexExtensions = [".tex"];
+
+    /// <inheritdoc/>
+    public string Name => "mathml";
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Extensions => TexExtensions;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Schemes => [];
+
+    /// <inheritdoc/>
+    public ImageSourceResult Render(ImageSourceRequest request) =>
+        throw new InvalidOperationException("The TeX claim is drawn by the loader, never by itself.");
+}

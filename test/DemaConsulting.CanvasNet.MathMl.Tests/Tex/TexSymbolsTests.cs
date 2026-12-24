@@ -286,7 +286,8 @@ public class TexSymbolsTests
         Assert.True(TexSymbols.TryGetEnvironment("Vmatrix", out var v));
         Assert.Equal(("\u2016", "\u2016"), (v.Open, v.Close));
         Assert.True(TexSymbols.TryGetEnvironment("cases", out var cases));
-        Assert.Equal(("{", (string?)null), (cases.Open, cases.Close));
+        Assert.Equal("{", cases.Open);
+        Assert.Null(cases.Close);
         Assert.Equal(TexEnvironmentKind.Aligned, TexSymbols.TryGetEnvironment("align*", out var align) ? align.Kind : default);
         Assert.False(TexSymbols.TryGetEnvironment("tikzpicture", out _));
     }

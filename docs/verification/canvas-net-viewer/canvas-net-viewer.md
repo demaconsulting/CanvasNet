@@ -374,7 +374,20 @@ matches nothing renders with the warning `svg-binding-unmatched`, and with `Thro
 `CanvasNetViewer_RenderPicture_VectorText_IsKeptAndDeterministic`,
 `CanvasNetViewer_RenderPicture_PixelsAndConcurrentCalls_AreDeterministic`,
 `CanvasNetViewer_RenderPicture_Failure_NamesTheLogicalLocation`, `CanvasNetViewer_RenderPicture_Pdf_IsParsedOnce`,
-`CanvasNetViewer_RenderPicture_FileName_NamesTheFileAndUnknownExtensionIsUnsupported` (`CanvasNetViewerPictureTests.cs`)
+`CanvasNetViewer_RenderPicture_FileName_NamesTheFileAndUnknownExtensionIsUnsupported`
+(`CanvasNetViewerPictureTests.cs`), `CanvasNetViewer_Render_TexStream_DrawsTheEquation`,
+`CanvasNetViewer_Render_TexPath_DrawsTheEquation`,
+`CanvasNetViewer_RenderPicture_TexStream_IsAVectorPictureOfTheRenderSize`,
+`CanvasNetViewer_TexStream_MalformedText_IsAMathMlErrorOnEveryRoute`, `CanvasNetViewer_TexExtension_IsNotLinkable`
+(`CanvasNetViewerTexTests.cs`)
+
+A TeX math file (`.tex`) is drawn on every route that takes a file by name: `Render` by path, by stream and name and by
+stream and location draw the equation at the size the library measures, `RenderPicture` is a `Vector` picture whose text
+stays text, with the size of the pixels of `Render`, and the delimiters set the display mode. The file of such a render
+is drawn by a source of its own that is not a built-in source, so `.tex` is not one of `CanvasNetViewer.Extensions`, the
+resolver of an embedding render does not claim it, and a link to a `.tex` file in an SVG drawing is left as written. A
+TeX file that is not valid UTF-8 and one with a syntax error are the same `mathml-error` on every route that takes a
+stream.
 
 Each format is rendered from bytes with a logical location: Mermaid, PlantUML, Vega-Lite and MathML are `Vector` with
 SVG text that starts with `<svg` and holds no temporary path, a diagram and a chart keep `<text>`, an SVG drawing is
@@ -387,10 +400,12 @@ as referrer, and an unknown extension is `unsupported-format`.
 ##### CanvasNetViewer-CanvasNetViewer-RenderSvg: Vector Only
 
 **Tests**: `CanvasNetViewer_RenderSvg_VectorGivesText_PixelsAreUnsupported` (`CanvasNetViewerPictureTests.cs`),
-`CanvasNetViewer_RenderSvg_SvgComposition_GivesTheFlattenedText` (`CanvasNetViewerPictureCompositionTests.cs`)
+`CanvasNetViewer_RenderSvg_SvgComposition_GivesTheFlattenedText` (`CanvasNetViewerPictureCompositionTests.cs`),
+`CanvasNetViewer_RenderSvg_TexStream_WritesTheEquationAsSvg` (`CanvasNetViewerTexTests.cs`)
 
 A Mermaid diagram gives SVG text, a positive size and the format `mermaid`; a PDF is `unsupported-format`; an SVG
-composition gives the same text, size and format as `RenderPicture` and no link of it is left.
+composition gives the same text, size and format as `RenderPicture` and no link of it is left; a TeX math file gives the
+SVG of the equation, with its text kept as text, by location and by name.
 
 ##### CanvasNetViewer-CanvasNetViewer-Resources: Files Only Through The Resolver
 

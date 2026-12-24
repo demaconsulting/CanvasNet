@@ -265,7 +265,7 @@ public sealed partial class FileReferenceResolver
             PathFault.NotRegularFile => (FileReferenceFailureKind.NotARegularFile, null),
             PathFault.TooLarge => (FileReferenceFailureKind.TooLarge, null),
             PathFault.TooMany => (FileReferenceFailureKind.TooManyFiles, null),
-            _ => (FileReferenceFailureKind.CannotRead, (string?)null),
+            _ => (FileReferenceFailureKind.CannotRead, null),
         };
 
         return new FileReferenceException(kind, shown, reason)

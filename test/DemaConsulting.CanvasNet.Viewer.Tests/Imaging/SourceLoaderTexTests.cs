@@ -330,4 +330,33 @@ public class SourceLoaderTexTests
         Assert.Contains("MaxTextSize", corrupt.Message, StringComparison.Ordinal);
         Assert.Equal((ErrorCodes.BudgetExceeded, MathMlDiagnosticCodes.LimitExceeded), (budget.Code, budget.DetailCode));
     }
+
+    /// <summary>
+    ///     Test that a TeX file that is not valid UTF-8 is a <c>mathml-error</c> that names the file and is located at the
+    ///     first malformed byte, with the hint of the MathML reader, and never the replacement character in the equation;
+    ///     and that a byte-order mark and multibyte characters before the error are counted as characters.
+    /// </summary>
+    [Fact]
+    public void SourceLoader_Probe_TexInvalidUtf8_IsMathMlErrorLocatedAtTheMalformedByte()
+    {
+        // Arrange: a lone continuation start (0xC3 without its second byte) after a byte-order mark, a line and two letters
+        using var directory = new TempDirectory();
+        var path = Path.Join(directory.Path, "bad.tex");
+        byte[] bytes = [0xEF, 0xBB, 0xBF, .. "x\n \u00E9y "u8, 0xC3, 0x28, .. "z"u8];
+        File.WriteAllBytes(path, bytes);
+        var good = Path.Join(directory.Path, "good.tex");
+        File.WriteAllBytes(good, [0xEF, 0xBB, 0xBF, .. "x = \u00E9"u8]);
+
+        // Act
+        var error = Assert.Throws<ViewerException>(() => SourceLoader.Probe(path));
+        var info = SourceLoader.Probe(good);
+
+        // Assert: line 2, after a space, an e acute, a y and a space, so column 5; the file with a mark and a letter is read
+        Assert.Equal((ErrorCodes.MathMlError, MathMlDiagnosticCodes.SyntaxError), (error.Code, error.DetailCode));
+        Assert.Contains("bad.tex", error.Message, StringComparison.Ordinal);
+        Assert.Contains("UTF-8", error.Message, StringComparison.Ordinal);
+        Assert.Equal((2, 5), (error.Location!.Line, error.Location.Column));
+        Assert.NotNull(error.Hint);
+        Assert.Equal(SourceKind.MathMl, info.Format);
+    }
 }

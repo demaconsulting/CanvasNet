@@ -245,12 +245,9 @@ public partial class MathMlTexTests
             return node;
         }
 
-        foreach (var (key, attribute) in element.Attributes)
+        foreach (var (key, attribute) in element.Attributes.Where(pair => !IgnoredAttributes.Contains(pair.Key) && pair.Key != "display"))
         {
-            if (!IgnoredAttributes.Contains(key) && key != "display")
-            {
-                node.Attributes[key] = key is "linethickness" ? Em(attribute.Value) : attribute.Value;
-            }
+            node.Attributes[key] = key is "linethickness" ? Em(attribute.Value) : attribute.Value;
         }
 
         if (element.Name == "math" && element.GetAttribute("display") is { } display)
@@ -293,12 +290,11 @@ public partial class MathMlTexTests
             node.Attributes["movablelimits"] = "true";
         }
 
-        foreach (var key in new[] { "minsize", "maxsize" })
+        foreach (var (key, value) in new[] { "minsize", "maxsize" }
+            .Select(key => (key, value: element.GetAttribute(key)))
+            .Where(pair => pair.value is not null))
         {
-            if (element.GetAttribute(key) is { } value)
-            {
-                node.Attributes[key] = Em(value);
-            }
+            node.Attributes[key] = Em(value);
         }
 
         if (element.GetAttribute("stretchy") is { } stretchy && text.Length == 1 && Delimiters.Contains(text[0], StringComparison.Ordinal))
@@ -361,12 +357,9 @@ public partial class MathMlTexTests
         }
 
         // A function name that Pandoc wraps with the application sign in a row is the name
-        foreach (var child in node.Children.ToList())
+        foreach (var child in node.Children.Where(child => child.Name == "mrow" && child.Children.Count == 1 && child.Children[0].Name == "fn").ToList())
         {
-            if (child.Name == "mrow" && child.Children.Count == 1 && child.Children[0].Name == "fn")
-            {
-                node.Children[node.Children.IndexOf(child)] = child.Children[0];
-            }
+            node.Children[node.Children.IndexOf(child)] = child.Children[0];
         }
 
         // Limits above and below follow the display mode of the equation: movable limits are scripts in an inline one

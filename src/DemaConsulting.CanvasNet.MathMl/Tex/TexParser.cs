@@ -610,14 +610,8 @@ internal sealed partial class TexParser
             throw Limit($"the equation has more than {_limits.MaxElements} elements (MathMlLimits.MaxElements)", location);
         }
 
-        var depth = 1;
-        foreach (var child in children)
-        {
-            if (child is MathElement element && _depths[element] >= depth)
-            {
-                depth = _depths[element] + 1;
-            }
-        }
+        // The depth is one more than the deepest child element
+        var depth = 1 + children.OfType<MathElement>().Select(element => _depths[element]).DefaultIfEmpty(0).Max();
 
         if (depth > _limits.MaxNestingDepth)
         {

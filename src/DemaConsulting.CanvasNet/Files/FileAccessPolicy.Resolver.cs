@@ -30,6 +30,12 @@ public abstract partial class FileAccessPolicy
     ///         for every format; a host that needs the exact legacy behavior keeps using the policy as
     ///         <see cref="FileReferenceOptions.FileAccess"/>.
     ///     </para>
+    ///     <para>
+    ///         <b>Reduced guarantees.</b> Only roots that the host named (<see cref="UnderRoots(string[])"/>) consent to read a
+    ///         file on a network share or a file system that is not known to be local with reduced guarantees.
+    ///         <see cref="NoSymlinks"/> names no root (its folder is only where a reference starts), so over such a base
+    ///         directory its resolver refuses every reference, as the file mode does, instead of failing on creation.
+    ///     </para>
     ///     <para>The result owns the scope it created: dispose it when the work is done.</para>
     /// </remarks>
     /// <param name="baseDirectory">
@@ -43,7 +49,61 @@ public abstract partial class FileAccessPolicy
     {
         ArgumentNullException.ThrowIfNull(baseDirectory);
         var full = Path.GetFullPath(baseDirectory);
+        var mapping = MapToScope(full);
 
+        // A scope that cannot be made on a base directory (a network share or a file system that is not known to be local,
+        // for a policy whose folder is only where a reference starts) allows nothing: it refuses every reference, as the
+        // file mode does, and does not fail with the exception of the scope
+        string? unavailable = null;
+        Scope scope;
+        try
+        {
+            scope = mapping.Options switch
+            {
+                null => Scope.Trusted(full),
+
+                // Only roots the host named opt in to reduced guarantees; a scope over a folder that is only where a
+                // reference starts (NoSymlinks) keeps the default, which fails closed on a network or unknown file system
+                { AcceptReducedGuarantees: true } options => Scope.Create(options),
+                var options => Scope.Contained(full, options.Roots, options.LinkMode),
+            };
+        }
+        catch (PathAccessException ex)
+        {
+            scope = Scope.Trusted(full);
+            unavailable = ex.Message;
+        }
+
+        IResourceResolver resolver = scope;
+        if (unavailable is not null)
+        {
+            resolver = resolver.Filter(_ => unavailable);
+        }
+
+        if (mapping.DenyAll)
+        {
+            resolver = resolver.Filter(_ => "the policy has no existing root, so it allows nothing");
+        }
+
+        foreach (var policy in mapping.Asked)
+        {
+            // Each iteration has its own variable, so the closure keeps the policy of this round
+            resolver = resolver.Filter(info => AskPolicy(policy, info, full));
+        }
+
+        return new PolicyResourceResolver(scope, resolver);
+    }
+
+    /// <summary>
+    ///     Maps this policy to the scope a resolver uses and the policies that are asked after the open.
+    /// </summary>
+    /// <param name="full">The full path of the base directory.</param>
+    /// <returns>
+    ///     The options of the contained scope (<see langword="null"/> for a trusted scope of the base directory), whether
+    ///     the policy allows nothing, and the policies that are asked after the open.
+    /// </returns>
+    internal (ScopeOptions? Options, bool DenyAll, List<FileAccessPolicy> Asked) MapToScope(string full)
+    {
         // Split the policy into what a scope enforces on the open (roots and link mode) and what is asked afterwards
         var plans = new List<(FileAccessPolicy Policy, ContainmentPlan Plan)>();
         var asked = new List<FileAccessPolicy>();
@@ -63,44 +123,26 @@ public abstract partial class FileAccessPolicy
             ? primary.Plan.Roots
             : [.. plans.SelectMany(item => item.Plan.Roots).Distinct(StringComparer.Ordinal)];
 
-        Scope scope;
-        var denyAll = false;
         if (plans.Count == 0)
         {
-            scope = Scope.Trusted(full);
+            return (null, false, asked);
         }
-        else if (roots.Count == 0)
+
+        if (roots.Count == 0)
         {
             // Every root of the policy is missing: it allows nothing (fail closed)
-            scope = Scope.Trusted(full);
-            denyAll = true;
-        }
-        else
-        {
-            scope = primary.Policy is not null
-                ? Scope.Create(new ScopeOptions
-                {
-                    BaseDirectory = full,
-                    Roots = roots,
-                    LinkMode = link,
-                    AcceptReducedGuarantees = true,
-                })
-                : Scope.Contained(full, roots, link);
+            return (null, true, asked);
         }
 
-        IResourceResolver resolver = scope;
-        if (denyAll)
+        // The flag is the plan's own: only a policy that names its roots consents, and NoSymlinks never does
+        var options = new ScopeOptions
         {
-            resolver = resolver.Filter(_ => "the policy has no existing root, so it allows nothing");
-        }
-
-        foreach (var policy in asked)
-        {
-            var captured = policy;
-            resolver = resolver.Filter(info => AskPolicy(captured, info, full));
-        }
-
-        return new PolicyResourceResolver(scope, resolver);
+            BaseDirectory = full,
+            Roots = roots,
+            LinkMode = link,
+            AcceptReducedGuarantees = primary.Policy is not null && primary.Plan.AcceptReducedGuarantees,
+        };
+        return (options, false, asked);
     }
 
     /// <summary>

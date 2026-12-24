@@ -365,7 +365,8 @@ sections:
             title: >-
               CanvasNetViewer shall render a source given as a stream and a logical location, with RenderPicture, for
               every format without reading the file system: a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, a
-              MathML equation and an SVG drawing (flattened in memory, see
+              MathML equation (also written as TeX math, a .tex file, which Render by path and by stream draws too
+              but a document cannot link) and an SVG drawing (flattened in memory, see
               CanvasNetViewer-CanvasNetViewer-RenderComposition) as vector SVG text with the text kept as text, and a
               PDF page, a slide, a Visio page, an OpenSCAD model and a raster file as pixels; the kind shall follow the
               format alone, the size shall be that of the pixel render of the same options, the location shall name the
@@ -382,11 +383,17 @@ sections:
               - CanvasNetViewer_RenderPicture_Failure_NamesTheLogicalLocation
               - CanvasNetViewer_RenderPicture_Pdf_IsParsedOnce
               - CanvasNetViewer_RenderPicture_FileName_NamesTheFileAndUnknownExtensionIsUnsupported
+              - CanvasNetViewer_Render_TexStream_DrawsTheEquation
+              - CanvasNetViewer_Render_TexPath_DrawsTheEquation
+              - CanvasNetViewer_RenderPicture_TexStream_IsAVectorPictureOfTheRenderSize
+              - CanvasNetViewer_TexStream_MalformedText_IsAMathMlErrorOnEveryRoute
+              - CanvasNetViewer_TexExtension_IsNotLinkable
 
           - id: CanvasNetViewer-CanvasNetViewer-RenderSvg
             title: >-
               CanvasNetViewer shall render a vector source from a stream and a location as SVG text with RenderSvg (a
-              Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, a MathML equation or an SVG drawing flattened in
+              Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, a MathML equation or TeX math (a .tex file) or an
+              SVG drawing flattened in
               memory), giving the text, the size, the format and the notes, and shall refuse a source that is pixels
               with the code unsupported-format.
             justification: |
@@ -394,6 +401,7 @@ sections:
             tests:
               - CanvasNetViewer_RenderSvg_VectorGivesText_PixelsAreUnsupported
               - CanvasNetViewer_RenderSvg_SvgComposition_GivesTheFlattenedText
+              - CanvasNetViewer_RenderSvg_TexStream_WritesTheEquationAsSvg
 
           - id: CanvasNetViewer-CanvasNetViewer-Resources
             title: >-

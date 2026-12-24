@@ -212,8 +212,12 @@ reduced guarantees); no-symlinks a contained scope over the base directory (`Lin
 of its first roots policy with `Block` when any part blocks; a further roots policy, a function policy and any derived
 class are applied with `Filter` after the open, with a `FileAccessRequest` whose real path is the identity of the open
 resource (the real path of the file). A policy that throws or answers nothing denies; a roots policy without an existing
-root yields a trusted scope behind a deny-all filter. The result, `PolicyResourceResolver`, owns the scope and disposes
-it.
+root yields a trusted scope behind a deny-all filter. Only a policy that names its roots
+(`ContainmentPlan.AcceptReducedGuarantees`) gives its scope the consent to read a network share or a file system that is
+not known to be local with reduced guarantees (`MapToScope` copies the flag of the plan; no-symlinks alone never has
+it); when the scope cannot be made on the base directory for that reason (`PathAccessException`), the resolver is a
+trusted scope behind a filter that refuses every reference with the reason of the scope, which is the refusal of the
+file mode and not an exception of the adapter. The result, `PolicyResourceResolver`, owns the scope and disposes it.
 
 The mapping is an approximation, documented in the migration notes: no-symlinks is anchored at the base directory once
 (the file mode anchors it per file at the folder it shares with the chain's origin, so a `..` above the base directory

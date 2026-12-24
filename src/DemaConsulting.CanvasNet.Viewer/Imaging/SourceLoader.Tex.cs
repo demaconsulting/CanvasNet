@@ -29,6 +29,16 @@ public static partial class SourceLoader
     private const string TexExtension = ".tex";
 
     /// <summary>
+    ///     The bytes of a byte-order mark, which a file may start with and which is not part of its text.
+    /// </summary>
+    private const int ByteOrderMarkLength = 3;
+
+    /// <summary>
+    ///     The UTF-8 decoding of a TeX file: a byte that is not valid is an error, never the replacement character.
+    /// </summary>
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>
     ///     Determines whether a source is a TeX math file by its name.
     /// </summary>
     /// <param name="name">The name of the source.</param>
@@ -56,30 +66,57 @@ public static partial class SourceLoader
     }
 
     /// <summary>
-    ///     Reads the text of a source as UTF-8, at most one character more than a limit, so that a larger file is refused
-    ///     by the library without being read whole.
+    ///     Reads the text of a source as strict UTF-8, at most one character more than a limit, so that a larger file is
+    ///     refused by the library without being read whole.
     /// </summary>
     /// <param name="input">Where the bytes of the file come from.</param>
     /// <param name="maxCharacters">The text limit.</param>
-    /// <returns>The text; longer than <paramref name="maxCharacters"/> when the file is.</returns>
+    /// <returns>The text without a byte-order mark; longer than <paramref name="maxCharacters"/> when the file is.</returns>
+    /// <exception cref="MathMlSyntaxException">
+    ///     Thrown, located at the first byte that is not valid UTF-8 (as the MathML reader reports it), when the file is
+    ///     not valid UTF-8: a malformed byte is an error and never the replacement character.
+    /// </exception>
     private static string ReadBounded(SourceInput input, int maxCharacters)
     {
+        // A UTF-16 unit takes at most three bytes, so this many bytes hold more than the limit whatever the content
+        var maxBytes = (3L * (maxCharacters + 1L)) + ByteOrderMarkLength;
         using var stream = input.Open();
-        using var reader = new StreamReader(stream, new UTF8Encoding(false), true);
-        var builder = new StringBuilder();
-        var buffer = new char[4096];
-        while (builder.Length <= maxCharacters)
+        using var bytes = new MemoryStream();
+        var buffer = new byte[4096];
+        int count;
+        while (bytes.Length < maxBytes
+               && (count = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, maxBytes - bytes.Length))) > 0)
         {
-            var count = reader.Read(buffer, 0, (int)Math.Min(buffer.Length, (long)maxCharacters + 1 - builder.Length));
-            if (count == 0)
-            {
-                break;
-            }
-
-            builder.Append(buffer, 0, count);
+            bytes.Write(buffer, 0, count);
         }
 
-        return builder.ToString();
+        // A file that was cut at the bound may end inside a character, which is no error; a whole file must not
+        var cut = bytes.Length >= maxBytes;
+        var data = bytes.GetBuffer().AsSpan(0, (int)bytes.Length);
+        if (data.StartsWith<byte>([0xEF, 0xBB, 0xBF]))
+        {
+            data = data[3..];
+        }
+
+        var characters = new char[data.Length];
+        try
+        {
+            var length = StrictUtf8.GetDecoder().GetChars(data, characters, flush: !cut);
+            return new string(characters, 0, Math.Min(length, maxCharacters + 1));
+        }
+        catch (DecoderFallbackException ex)
+        {
+            // The position is the first byte that is not valid, counted in lines and in characters
+            var before = data[..Math.Min(ex.Index, data.Length)];
+            var lineStart = before.LastIndexOf((byte)'\n') + 1;
+            var line = 1 + before.Count((byte)'\n');
+            var column = 1 + Encoding.UTF8.GetCharCount(before[lineStart..]);
+            throw new MathMlSyntaxException(
+                MathMlDiagnosticCodes.SyntaxError,
+                "the text is not valid UTF-8",
+                new MathMlLocation(input.Name, line, column),
+                "save the file with UTF-8 encoding");
+        }
     }
 
     /// <summary>

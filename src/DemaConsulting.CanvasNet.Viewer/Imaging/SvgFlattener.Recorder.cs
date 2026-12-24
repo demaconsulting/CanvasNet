@@ -441,7 +441,9 @@ public static partial class SvgFlattener
                 return false;
             }
 
-            var outcome = _nested(_folder is null ? name : Path.Combine(_folder, name), width, height);
+            // The name is relative to the folder of the drawing by contract (RequestedImage.Name), so it is joined to it: a
+            // rooted name is never given by the resolver, and one that was would stay below the folder instead of replacing it
+            var outcome = _nested(_folder is null ? name : Path.Join(_folder, name), width, height);
 
             // The notes of the flatten of the file are added, with the file in front of their origin
             _notes.AddRange(outcome.Notes.Select(note => note with { Origin = [name, .. note.Origin] }));

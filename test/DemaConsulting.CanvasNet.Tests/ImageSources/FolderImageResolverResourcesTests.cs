@@ -167,7 +167,8 @@ public class FolderImageResolverResourcesTests
 
         // Act
         var first = byLocation.Render("docs/top.stub");
-        var second = byStream.Render(new MemoryStream([1, 2, 3]), "docs/x.stub");
+        using var stream = new MemoryStream([1, 2, 3]);
+        var second = byStream.Render(stream, "docs/x.stub");
 
         // Assert: both draw, and the nested link of each was read from the folder of its document
         Assert.NotNull(first.Surface);

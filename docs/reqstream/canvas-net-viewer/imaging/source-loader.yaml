@@ -864,7 +864,9 @@ sections:
       - id: CanvasNetViewer-Imaging-SourceLoader-TexErrors
         title: >-
           The SourceLoader class shall report malformed TeX math as a mathml-error that names the file and keeps the
-          code mathml-tex-syntax-error, the hint, and the line and column in the TeX file, report a command or an
+          code mathml-tex-syntax-error, the hint, and the line and column in the TeX file, report a TeX file that is not
+          valid UTF-8 as a mathml-error located at the first malformed byte (never as replacement characters), report a
+          command or an
           environment that is not supported as the unsupported note of its feature with its position (an
           unsupported-feature error in strict mode), report a TeX text longer than the text limit as corrupt-input, and
           report a structural limit of the library as budget-exceeded.
@@ -874,6 +876,7 @@ sections:
           without a trace.
         tests:
           - SourceLoader_Probe_TexSyntaxError_IsMathMlErrorLocatedInTheFile
+          - SourceLoader_Probe_TexInvalidUtf8_IsMathMlErrorLocatedAtTheMalformedByte
           - SourceLoader_Load_TexUnsupportedCommand_IsNoteOrStrictError
           - SourceLoader_Probe_TexLimits_AreCorruptInputAndBudgetExceeded
 
