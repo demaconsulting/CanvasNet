@@ -33,7 +33,7 @@ public partial class MathMlTexTests
     private static readonly Dictionary<string, (string Reason, string Ours, string Pandoc)> KnownDifferences = new(StringComparer.Ordinal)
     {
         ["text-control-space"] = (
-            "TeX's control space is the interword space of the font, one third of an em; texmath writes two ninths",
+            "TeX's control space is the space between words of the font, one third of an em; texmath writes two ninths",
             "math{display=inline}(mtext:if mspace{width=0.33em} mi:x)",
             "math{display=inline}(mtext:if mspace{width=0.22em} mi:x)"),
     };
@@ -174,10 +174,16 @@ public partial class MathMlTexTests
     /// </summary>
     private static readonly Dictionary<string, string> EquivalentGlyphs = new(StringComparer.Ordinal)
     {
-        ["\u203E"] = "[overbar]", ["\u00AF"] = "[overbar]", ["\u0305"] = "[overbar]", ["\u0304"] = "[overbar]",
-        ["\u2192"] = "[vector-arrow]", ["\u20D7"] = "[vector-arrow]",
-        ["_"] = "[underbar]", ["\u0332"] = "[underbar]",
-        ["\u2223"] = "|", ["\u2212"] = "-",
+        ["\u203E"] = "[overbar]",
+        ["\u00AF"] = "[overbar]",
+        ["\u0305"] = "[overbar]",
+        ["\u0304"] = "[overbar]",
+        ["\u2192"] = "[vector-arrow]",
+        ["\u20D7"] = "[vector-arrow]",
+        ["_"] = "[underbar]",
+        ["\u0332"] = "[underbar]",
+        ["\u2223"] = "|",
+        ["\u2212"] = "-",
     };
 
     /// <summary>The characters that are delimiters, the only tokens whose <c>stretchy</c> says anything about the structure.</summary>
@@ -518,13 +524,30 @@ public partial class MathMlTexTests
     /// <summary>The letters of the Letterlike Symbols block that stand in for a hole of a block of letters.</summary>
     private static readonly Dictionary<int, (char Plain, string Style)> Letterlike = new()
     {
-        [0x210E] = ('h', "italic"), [0x212C] = ('B', "script"), [0x2130] = ('E', "script"), [0x2131] = ('F', "script"),
-        [0x210B] = ('H', "script"), [0x2110] = ('I', "script"), [0x2112] = ('L', "script"), [0x2133] = ('M', "script"),
-        [0x211B] = ('R', "script"), [0x212F] = ('e', "script"), [0x210A] = ('g', "script"), [0x2134] = ('o', "script"),
-        [0x212D] = ('C', "fraktur"), [0x210C] = ('H', "fraktur"), [0x2111] = ('I', "fraktur"), [0x211C] = ('R', "fraktur"),
-        [0x2128] = ('Z', "fraktur"), [0x2102] = ('C', "double-struck"), [0x210D] = ('H', "double-struck"),
-        [0x2115] = ('N', "double-struck"), [0x2119] = ('P', "double-struck"), [0x211A] = ('Q', "double-struck"),
-        [0x211D] = ('R', "double-struck"), [0x2124] = ('Z', "double-struck"),
+        [0x210E] = ('h', "italic"),
+        [0x212C] = ('B', "script"),
+        [0x2130] = ('E', "script"),
+        [0x2131] = ('F', "script"),
+        [0x210B] = ('H', "script"),
+        [0x2110] = ('I', "script"),
+        [0x2112] = ('L', "script"),
+        [0x2133] = ('M', "script"),
+        [0x211B] = ('R', "script"),
+        [0x212F] = ('e', "script"),
+        [0x210A] = ('g', "script"),
+        [0x2134] = ('o', "script"),
+        [0x212D] = ('C', "fraktur"),
+        [0x210C] = ('H', "fraktur"),
+        [0x2111] = ('I', "fraktur"),
+        [0x211C] = ('R', "fraktur"),
+        [0x2128] = ('Z', "fraktur"),
+        [0x2102] = ('C', "double-struck"),
+        [0x210D] = ('H', "double-struck"),
+        [0x2115] = ('N', "double-struck"),
+        [0x2119] = ('P', "double-struck"),
+        [0x211A] = ('Q', "double-struck"),
+        [0x211D] = ('R', "double-struck"),
+        [0x2124] = ('Z', "double-struck"),
     };
 
     /// <summary>

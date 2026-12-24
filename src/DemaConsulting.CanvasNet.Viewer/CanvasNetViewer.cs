@@ -437,9 +437,14 @@ public static class CanvasNetViewer
     ///         is spliced in as vector graphics; a PDF page, a slide, a Visio page, an OpenSCAD model and a raster file are
     ///         embedded as a PNG picture at the size of the placement times <see cref="ViewerRenderOptions.RasterScale"/>, so
     ///         the result needs no other file. A link the resolver refuses or does not have is left as written and is a
-    ///         note in <see cref="ViewerPicture.Diagnostics"/>, with the wording of the file route. The text keeps the
-    ///         natural size of the drawing: <see cref="ViewerRenderOptions.Scale"/>, the size and the background of the
-    ///         options apply to the pixels of a render, not to the SVG text of a drawing.
+    ///         note in <see cref="ViewerPicture.Diagnostics"/>, with the wording of the file route. The text has the size
+    ///         of the pixel render of the same options: the natural size of the drawing without a size, a scale or one
+    ///         dimension (<see cref="ViewerRenderOptions.Width"/> or <see cref="ViewerRenderOptions.Height"/> alone keeps the
+    ///         aspect ratio), the scaled size with <see cref="ViewerRenderOptions.Scale"/>, and the box with both; the
+    ///         <c>viewBox</c> of the drawing maps its content into that size, and
+    ///         <see cref="ViewerPicture.Width"/> and <see cref="ViewerPicture.Height"/> are that size, as for
+    ///         <see cref="Render(Stream, ContentLocation, ViewerRenderOptions?)"/>. The
+    ///         <see cref="ViewerRenderOptions.Background"/> applies to the pixels of a render, not to the SVG text of a drawing.
     ///     </para>
     ///     <para>
     ///         <b>Inputs.</b> The extension of <paramref name="location"/> chooses the source (no sniffing), its path names the

@@ -54,8 +54,8 @@ public static partial class SvgFlattener
     ///     The result of the flatten of an SVG drawing in memory.
     /// </summary>
     /// <param name="Svg">The SVG text of the copy.</param>
-    /// <param name="Width">The natural width of the drawing in pixels.</param>
-    /// <param name="Height">The natural height of the drawing in pixels.</param>
+    /// <param name="Width">The width in pixels of the drawing at the size that was asked for (its natural width when no size was asked for).</param>
+    /// <param name="Height">The height in pixels of the drawing at the size that was asked for.</param>
     /// <param name="Diagnostics">The notes: those of the linked files and of the links that were not drawn.</param>
     /// <param name="Echo">The text the linked models printed.</param>
     /// <param name="Replaced">The links that were replaced by pictures.</param>
@@ -78,14 +78,21 @@ public static partial class SvgFlattener
     /// <param name="strict">Whether a link that cannot be drawn is an error instead of a note.</param>
     /// <param name="maxDecodedPixels">The pixel budget of the pictures the links draw, or <see langword="null"/> for the default.</param>
     /// <param name="limits">The resource limits of a chart or a diagram a link draws, or <see langword="null"/> for the library defaults.</param>
+    /// <param name="sizing">
+    ///     The size that was asked for (<see cref="SourceOptions.Width"/>, <see cref="SourceOptions.Height"/> and
+    ///     <see cref="SourceOptions.Scale"/>; no other member is read), or <see langword="null"/> for the natural size of the
+    ///     drawing. The copy is written at the size that <see cref="SourceLoader.ComputeTargetSize"/> gives, which is the
+    ///     size of the pixel render of the same options.
+    /// </param>
     /// <param name="cancellationToken">The token that stops the flatten.</param>
     /// <returns>The copy as SVG text and what was reported.</returns>
     /// <exception cref="ViewerException">
     ///     Thrown with the codes of <see cref="Execute"/> for a drawing that is not well-formed UTF-8 SVG or whose linked file
-    ///     is found but broken, <c>usage-error</c> for a raster scale out of range, and <c>size-limit</c> for a copy over
-    ///     <see cref="FlattenRequest.DefaultMaxOutputBytes"/>.
+    ///     is found but broken, <c>usage-error</c> for a raster scale out of range, <c>size-limit</c> for a copy over
+    ///     <see cref="FlattenRequest.DefaultMaxOutputBytes"/> or a size over the largest picture, and
+    ///     <c>input-unreadable</c> for a linked file that is too large.
     /// </exception>
-    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled, also between the reads of a linked file.</exception>
     internal static MemoryFlatten FlattenInMemory(
         byte[] content,
         string name,
@@ -95,6 +102,7 @@ public static partial class SvgFlattener
         bool strict,
         long? maxDecodedPixels,
         SourceLoader.SourceLimits? limits,
+        SourceOptions? sizing,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -114,9 +122,14 @@ public static partial class SvgFlattener
         var request = new FlattenRequest(string.Empty) { Scale = rasterScale, Strict = strict, SelfContained = true };
         var run = Run(info, request, null, new MemoryRun(resources, location, content, cancellationToken, maxDecodedPixels, limits));
 
+        // The copy has the size of the pixel render of the same options: the viewBox of the drawing maps it into that size,
+        // as it maps it into the canvas of the pixels (a drawing without sizing options keeps its own size and text)
+        var (width, height) = SourceLoader.ComputeTargetSize(name, info.Width, info.Height, sizing ?? new SourceOptions { FileAccess = FileAccessPolicy.AllowAll });
+        var document = width == info.Width && height == info.Height ? run.Document : MontageBuilder.FitRootToBox(run.Document, width, height, info);
+
         // The copy is written as it would be to a file, so its size and its readability are checked the same way
-        var text = StrictUtf8.GetString(Encode(run.Document, false, request.MaxOutputBytes));
-        return new MemoryFlatten(text, info.Width, info.Height, run.Result.Diagnostics, run.Result.Echo, run.Result.Replaced);
+        var text = StrictUtf8.GetString(Encode(document, false, request.MaxOutputBytes));
+        return new MemoryFlatten(text, width, height, run.Result.Diagnostics, run.Result.Echo, run.Result.Replaced);
     }
 
     /// <summary>
@@ -124,10 +137,13 @@ public static partial class SvgFlattener
     /// </summary>
     /// <param name="resources">The resolver.</param>
     /// <param name="path">The logical location of the file, as the resolver that drew it named it.</param>
+    /// <param name="cancellationToken">The token polled before each read of the stream, so that a long or blocking stream is stopped between chunks.</param>
     /// <returns>The bytes.</returns>
     /// <exception cref="ViewerException">Thrown with code <c>input-not-found</c> or <c>input-unreadable</c> when the resolver does not give the file or it is too large.</exception>
-    private static byte[] ReadLinkedBytes(IResourceResolver resources, string path)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
+    private static byte[] ReadLinkedBytes(IResourceResolver resources, string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!resources.TryOpen(path, ContentLocation.Root, out var resource, out var decision) || resource is null)
         {
             throw new ViewerException(
@@ -141,8 +157,14 @@ public static partial class SvgFlattener
             using var bytes = new MemoryStream();
             var buffer = new byte[81920];
             int count;
-            while ((count = resource.Stream.Read(buffer, 0, buffer.Length)) > 0)
+            while (true)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if ((count = resource.Stream.Read(buffer, 0, buffer.Length)) <= 0)
+                {
+                    break;
+                }
+
                 if (bytes.Length + count > MaxLinkedBytes)
                 {
                     throw new ViewerException(ErrorCodes.InputUnreadable, $"'{path}' is larger than the allowed {MaxLinkedBytes / (1024 * 1024)} MiB.", null);
@@ -151,6 +173,7 @@ public static partial class SvgFlattener
                 bytes.Write(buffer, 0, count);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             return bytes.ToArray();
         }
     }

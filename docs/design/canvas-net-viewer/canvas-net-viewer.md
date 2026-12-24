@@ -287,11 +287,14 @@ by the same `LoaderImageSource` and `SourceLoader` code as a file:
   reported), then `SvgFlattener.FlattenInMemory` flattens it as a self-contained copy that is encoded to text instead of
   being written to a file. The resolver of the flatten is a resolver-mode `FolderImageResolver` over the options'
   `Resources`, built from the built-in sources with the vector sink and the resource limits of the options
-  (`CanvasNetViewer.CreateImageResolver(resources, referrer, options, sink, limits)`, internal). The text keeps the
-  natural size of the drawing; `Scale`, `Width`, `Height` and `Background` apply to the pixels of a render and not to
-  the SVG text of a drawing, and `RasterScale` is the factor the pictures that stay pixels are drawn at relative to
-  their placement. A `.svg` location is therefore `Vector` in `RenderPicture` and accepted by `RenderSvg`; `Render` of
-  it is still pixels.
+  (`CanvasNetViewer.CreateImageResolver(resources, referrer, options, sink, limits)`, internal). The copy has the size
+  of the pixel render of the same options (`SourceLoader.ComputeTargetSize` of the natural size and the `Width`,
+  `Height` and `Scale` of the options): the drawing as it is when no size is asked for, otherwise its root takes the
+  size and keeps the content in the `viewBox` of the drawing (its natural size when it has none,
+  `MontageBuilder.FitRootToBox`), so that `Width` and `Height` of the picture equal those of `Render`; `Background`
+  applies to the pixels of a render and not to the SVG text of a drawing, and `RasterScale` is the factor the pictures
+  that stay pixels are drawn at relative to their placement. A `.svg` location is therefore `Vector` in `RenderPicture`
+  and accepted by `RenderSvg`; `Render` of it is still pixels.
 
 `ViewerPicture` carries `Kind`, `Format`, `Width`, `Height`, `Svg` or `Surface` (it owns the `ViewerImage` of a pixel
 picture), `Diagnostics`, `Echo`, `Page` and `PageCount`; `ViewerSvg` is the vector result of `RenderSvg`, which refuses

@@ -66,9 +66,9 @@ sections:
               shall draw it at the size and with the baseline at which it draws that MathML, except for the
               differences that are listed with their reason and pinned to the exact tree or size.
             justification: |
-              The corpus proves that the reader agrees with MathML that was written by hand against the same reader; only
-              the output of the reference implementation, generated at authoring time and committed with its generator
-              and version, can show that the reader agrees with Pandoc and where it deliberately differs.
+              The corpus proves that the reader agrees with MathML that was written by hand against the same reader;
+              only the output of the reference implementation, generated at authoring time and committed with its
+              generator and version, can show that the reader agrees with Pandoc and where it deliberately differs.
             children:
               - CanvasNetMathMl-Tex-TexParser-Structure
               - CanvasNetMathMl-Tex-TexParser-FontsAndText

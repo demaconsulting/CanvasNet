@@ -426,8 +426,8 @@ public static partial class SourceLoader
     ///     The SVG of a drawing that was flattened from memory.
     /// </summary>
     /// <param name="Svg">The SVG text of the copy, with the pictures its links name spliced in or embedded.</param>
-    /// <param name="Width">The natural width of the drawing in pixels.</param>
-    /// <param name="Height">The natural height of the drawing in pixels.</param>
+    /// <param name="Width">The width of the drawing in pixels at the size that was asked for (its natural width without one).</param>
+    /// <param name="Height">The height of the drawing in pixels at the size that was asked for.</param>
     /// <param name="Format">The format name, <c>svg</c>.</param>
     /// <param name="Notes">What was reported: the notes of the fragment, of the drawing, and of the files it links.</param>
     /// <param name="Echo">The text the linked models printed.</param>
@@ -445,9 +445,13 @@ public static partial class SourceLoader
     /// <returns>The copy as SVG, its natural size and the notes.</returns>
     /// <exception cref="ViewerException">Thrown with the codes of <see cref="SvgFlattener.Execute"/> for a drawing or a linked file that cannot be read or drawn, and for a fragment or a page that cannot be used.</exception>
     /// <remarks>
-    ///     The copy keeps the natural size of the drawing: the scale, the size and the background of the options apply to
-    ///     the pixels of a render, not to the SVG text of a drawing. The pictures that stay pixels inside it are drawn at
-    ///     <see cref="ViewerRenderOptions.RasterScale"/> times their placement.
+    ///     The copy has the size of the pixel render of the same options (<see cref="ComputeTargetSize"/>): the natural size
+    ///     of the drawing without a size, scale or one dimension asked for, otherwise the scaled size, the aspect-preserving
+    ///     size, or the box; the <c>viewBox</c> of the drawing (its natural size when it has none) maps its content into that
+    ///     size, so the text and <see cref="CompositionOutput.Width"/> and <see cref="CompositionOutput.Height"/> agree with
+    ///     <c>Render</c>. The background of the options applies to the pixels of a render, not to the SVG text of a drawing.
+    ///     The pictures that stay pixels inside it are drawn at <see cref="ViewerRenderOptions.RasterScale"/> times their
+    ///     placement.
     /// </remarks>
     internal static CompositionOutput RenderCompositionFromMemory(
         byte[] content,
@@ -479,6 +483,7 @@ public static partial class SourceLoader
             settings.ThrowOnUnsupportedFeature,
             settings.MaxDecodedPixels,
             limits,
+            new SourceOptions { Width = settings.Width, Height = settings.Height, Scale = settings.Scale, FileAccess = FileAccessPolicy.AllowAll },
             settings.CancellationToken);
         notes.AddRange(flat.Diagnostics);
         return new CompositionOutput(flat.Svg, flat.Width, flat.Height, SourceKind.Svg.ToFormatName(), notes, flat.Echo);

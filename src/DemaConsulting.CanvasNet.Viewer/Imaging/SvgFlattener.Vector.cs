@@ -133,7 +133,7 @@ public static partial class SvgFlattener
             else
             {
                 // A file of the resolver is read as its own drawing: its links start at its own location
-                var bytes = ReadLinkedBytes(parent.Resources, path);
+                var bytes = ReadLinkedBytes(parent.Resources, path, parent.CancellationToken);
                 var location = ContentLocation.TryParse(path, out var parsed, out _) ? parsed : ContentLocation.Root;
                 memory = parent with { Location = location, Bytes = bytes };
                 info = SourceLoader.ProbeInput(

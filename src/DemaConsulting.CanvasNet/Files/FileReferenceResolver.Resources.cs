@@ -22,10 +22,20 @@ namespace DemaConsulting.CanvasNet.Files;
 ///         resource is always disposed, also when the file limit refuses it or reading fails.
 ///     </para>
 ///     <para>
-///         <b>Keys.</b> A file is identified by the path of its location (ordinal), so the same file reached by two
-///         spellings of one reference is read once. The file limit is checked before the open when the location can be
-///         worked out lexically (a relative reference) and after the open otherwise (a rooted reference), in which case
-///         the opened resource is disposed unread.
+///         <b>Identities.</b> A file is identified by the <see cref="Resource.Identity"/> that the resolver gives it, not by the
+///         logical path it was reached by: the same file reached by two names (a link inside a root, a spelling that differs
+///         in letter case on a case-insensitive disk, a custom resolver that maps two locations to one resource) is read
+///         once, counted once against <see cref="FileReferenceOptions.MaxFiles"/>, and answered with the one
+///         <see cref="FileReference"/> whose <see cref="FileReference.Location"/> is the location it was first found at (the
+///         referrer of its own relative references); two different files are never conflated, whatever their locations.
+///         A refusal has no identity and is counted by the logical path of the reference.
+///     </para>
+///     <para>
+///         <b>The file limit.</b> Once <see cref="FileReferenceOptions.MaxFiles"/> files and refusals are counted, a
+///         reference whose lexical location was never opened is refused before the open, so that the resolver is not asked for
+///         any further file (a spelling of an already counted file that was never seen before is refused there too, which
+///         fails closed); a location that was opened before, and a rooted reference (which has no lexical location and is
+///         judged after the open, by identity), still reach the cache.
 ///     </para>
 /// </remarks>
 public sealed partial class FileReferenceResolver
@@ -35,6 +45,12 @@ public sealed partial class FileReferenceResolver
 
     /// <summary>The resolver of resolver mode, or <see langword="null"/>.</summary>
     private readonly IResourceResolver? _resources;
+
+    /// <summary>The logical paths of the references that the resolver refused, which count against the file limit as well.</summary>
+    private readonly HashSet<string> _refusedPaths = new(StringComparer.Ordinal);
+
+    /// <summary>The identity of each logical path that was opened, so that a path that is reached again is known to be a file that was counted.</summary>
+    private readonly Dictionary<string, string> _identityOfPath = new(StringComparer.Ordinal);
 
     /// <summary>
     ///     Gets a value indicating whether the caller supplied a FileScope resolver (resolver mode).
@@ -77,12 +93,14 @@ public sealed partial class FileReferenceResolver
     {
         var referrer = relativeTo?.Location ?? _options.Referrer;
 
-        // The file limit is enforced before the open whenever the location is known lexically, so an extra file is
-        // never opened; a rooted reference has no such location and is checked after the open
+        // The location a relative reference names is known lexically, which is the only name a refusal has. Once the file
+        // limit is reached a location that was never opened is refused before the open, so that the resolver is not asked
+        // for any further file; a location that was opened before is a file that was counted (it is only reached again), and
+        // a rooted reference, which has no lexical location, is judged after the open, by identity
         string? planned = referrer.TryResolve(reference, out var target, out _) ? target.Path : null;
-        if (planned is not null)
+        if (planned is not null && !_identityOfPath.ContainsKey(planned) && !_refusedPaths.Contains(planned) && HasReachedResourceLimit())
         {
-            EnforceFileLimit(planned, shown);
+            throw new FileReferenceException(FileReferenceFailureKind.TooManyFiles, shown) { RequestedPath = planned };
         }
 
         _cancellation.ThrowIfCancellationRequested();
@@ -106,9 +124,10 @@ public sealed partial class FileReferenceResolver
                 return null;
             }
 
-            if (planned is not null)
+            // A refusal has no identity: it counts once by the logical path of the reference, while the limit allows it
+            if (planned is not null && !HasReachedResourceLimit())
             {
-                _counted.Add(planned);
+                _refusedPaths.Add(planned);
             }
 
             throw Refused(shown, decision);
@@ -116,34 +135,61 @@ public sealed partial class FileReferenceResolver
 
         using (resource)
         {
-            return LoadResource(resource, shown);
+            return LoadResource(resource, planned, shown);
         }
     }
 
     /// <summary>
-    ///     Turns an opened resource into a file, through the cache and the file limit.
+    ///     Turns an opened resource into a file, through the cache and the file limit, both keyed by the identity of the
+    ///     resource.
     /// </summary>
     /// <param name="resource">The opened resource; disposed by the caller.</param>
+    /// <param name="planned">The lexical location the reference names, or <see langword="null"/> for a rooted reference.</param>
     /// <param name="shown">The printable reference.</param>
-    /// <returns>The file.</returns>
+    /// <returns>The file: the one that was delivered before for the same identity, or the new one.</returns>
     /// <exception cref="FileReferenceException">Thrown when the file cannot be delivered.</exception>
-    private FileReference LoadResource(Resource resource, string shown)
+    private FileReference LoadResource(Resource resource, string? planned, string shown)
     {
         var location = resource.Location;
-        var key = location.Path;
+        var identity = resource.Identity;
 
-        // A resource that was read before is answered from the cache: the bytes are never read twice
-        if (_outcomes.TryGetValue(key, out var known) && known is not null)
+        // A resource that was read before, under whatever name, is answered from the cache: the bytes are never read
+        // twice and the file is counted once; both names are remembered so that either is known before its next open
+        if (_outcomes.TryGetValue(identity, out var known) && known is not null)
         {
-            return Deliver(known, shown, key);
+            _identityOfPath[location.Path] = identity;
+            if (planned is not null)
+            {
+                _identityOfPath[planned] = identity;
+            }
+
+            return Deliver(known, shown, location.Path);
         }
 
-        EnforceFileLimit(key, shown);
-        _counted.Add(key);
+        if (HasReachedResourceLimit())
+        {
+            throw new FileReferenceException(FileReferenceFailureKind.TooManyFiles, shown) { RequestedPath = location.Path };
+        }
+
+        _counted.Add(identity);
+        _identityOfPath[location.Path] = identity;
+        if (planned is not null)
+        {
+            _identityOfPath[planned] = identity;
+        }
+
         var outcome = ReadResource(resource, location);
-        _outcomes[key] = outcome;
-        return Deliver(outcome, shown, key);
+        _outcomes[identity] = outcome;
+        return Deliver(outcome, shown, location.Path);
     }
+
+    /// <summary>
+    ///     Decides whether the files that were opened (by identity) and the references that were refused (by path) fill
+    ///     <see cref="FileReferenceOptions.MaxFiles"/>.
+    /// </summary>
+    /// <returns><see langword="true"/> when one more file would exceed the limit.</returns>
+    private bool HasReachedResourceLimit() =>
+        _options.MaxFiles is { } maxFiles && _counted.Count + _refusedPaths.Count >= maxFiles;
 
     /// <summary>
     ///     Reads an opened resource under the size limit.

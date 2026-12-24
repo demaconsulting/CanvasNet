@@ -419,17 +419,23 @@ foreach (var note in chart.Diagnostics)
   a raster file are embedded as a PNG picture at the size of the placement times `RasterScale` (a PNG, JPEG or GIF file
   as its own bytes), so the result is one picture that needs no other file. A link the resolver does not have, or
   refuses, stays as written and is a note with the wording of the file route (`svg-image-unresolved`,
-  `image-access-denied`); with `ThrowOnUnsupportedFeature` it is an error. A drawing that links no file is returned as
-  it is. The text keeps the natural size of the drawing: `Scale`, `Width`, `Height` and `Background` apply to the pixels
-  of `Render`, not to the SVG text of a drawing, and the limits of the options (`MermaidLimits`, `MaxDecodedPixels`,
-  ...) apply to every file it links. The flatten of a file with `SvgFlattener` is unchanged, and the in-memory flatten
-  is the same code with a resolver in place of the file system.
+  `image-access-denied`); with `ThrowOnUnsupportedFeature` it is an error. A drawing that links no file and asks for
+  no size is returned as it is. The text has the size of the pixel render of the same options: the natural size of the
+  drawing without a size, a scale or one dimension, the scaled size with `Scale`, the aspect-preserving size with
+  `Width` or `Height` alone, and the box with both; the `viewBox` of the drawing (its natural size when it has none)
+  maps its content into that size, and `Width` and `Height` of the picture are that size, so they equal what `Render`
+  gives. `Background` applies to the pixels of `Render`, not to the SVG text of a drawing. The limits of the options
+  (`MermaidLimits`, `MaxDecodedPixels`, ...) apply to every file it links. The flatten of a file with `SvgFlattener` is
+  unchanged, and the in-memory flatten is the same code with a resolver in place of the file system.
 - **Confinement.** The resolver is the whole policy. `Scope.Contained(root, [folders], LinkMode.Within)` reads only
   files under the folders and follows a link only when its target is inside them, `LinkMode.Block` refuses every link,
-  a reference outside the roots, a rooted path, a remote URL (`https:`) and a network path (`//server/share`) are never
-  read, and a refusal is a note (`image-access-denied` for a picture, a `file-access-denied` error for an include or a
-  data file) with no read of the file behind it. `MemoryResources` serves bytes the host holds and `Overlay` puts one
-  over another, so a host can serve the files of the document from memory and the rest from a confined scope.
+  and a reference outside the roots and a rooted path are refused by the resolver: `image-access-denied` for a picture
+  (the error `file-access-denied` for an include or a data file, and with `ThrowOnUnsupportedFeature`). A remote URL
+  (`https:`), a network path (`//server/share`, `\\server\share`) and a `file:` URI with a host are never loaded and are
+  not a decision of the policy: a picture is the warning `svg-image-unresolved` (the error `unsupported-feature` with
+  `ThrowOnUnsupportedFeature`) and an include or a data file is an error. Nothing behind a refused or
+  unloaded reference is read. `MemoryResources` serves bytes the host holds and `Overlay` puts one over another, so a
+  host can serve the files of the document from memory and the rest from a confined scope.
 - **PDF, PPTX and VSDX** are pixels, drawn at the size of the placement of the picture (`Width` and `Height`), a model
   from the view of its fragment; to place them in a vector document the host embeds the pixels or lets a drawing do it
   as above.

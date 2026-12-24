@@ -1968,6 +1968,7 @@ overrides:
       - test/DemaConsulting.CanvasNet.Viewer.Tests/Help/CanvasNetHelpTests.MathMl.cs
       - test/DemaConsulting.CanvasNet.Tool.Tests/Commands/RenderCommandTexTests.cs
       - test/DemaConsulting.CanvasNet.MathMl.Tests/Fuzz/FuzzCorpusReplayTests.cs
+      - test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/tex/pandoc/*.txt
     ignoreRegExpList:
       - "/\\\\[A-Za-z]+/g"
   # The SbomMark decoration files: the names of the copyright holders of the bundled and ported third-party content,

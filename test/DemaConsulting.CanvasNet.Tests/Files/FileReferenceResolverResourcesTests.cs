@@ -242,6 +242,146 @@ public class FileReferenceResolverResourcesTests
     }
 
     /// <summary>
+    ///     Validates that one file reached by two names (two locations with one identity) is opened for each name but read
+    ///     once, counted once against the file limit, and delivered as one instance whose location is the first it was
+    ///     found at; that a spelling that was seen before still reaches the cache at the limit; and that, at the limit, a
+    ///     new location is refused before the open (also a new spelling of a counted file, which fails closed).
+    /// </summary>
+    [Fact]
+    public void FileReferenceResolver_Resolve_ResourcesMode_TwoNamesOfOneIdentityAreOneFile()
+    {
+        // Arrange: two names for one resource, a second file, a third file and a second alias; the limit allows two files
+        var streams = new Dictionary<string, SandboxTrackedStream>();
+        var names = new Dictionary<string, string>
+        {
+            ["real/shot.png"] = "id-1",
+            ["alias/link.png"] = "id-1",
+            ["alias/other-link.png"] = "id-1",
+            ["real/other.png"] = "id-2",
+            ["real/third.png"] = "id-3",
+        };
+        var aliased = new TestResources(
+            (reference, referrer) =>
+            {
+                var location = referrer.TryResolve(reference, out var target, out _) ? target : ContentLocation.Root;
+                var stream = new SandboxTrackedStream(Encoding.UTF8.GetBytes(names[location.Path]));
+                streams[location.Path] = stream;
+                return new Resource(stream, location, names[location.Path]);
+            });
+        var resolver = Create(aliased, maxFiles: 2);
+
+        // Act
+        var first = resolver.Resolve("real/shot.png");
+        var alias = resolver.Resolve("alias/link.png");
+        var other = resolver.Resolve("real/other.png");
+        var aliasAgain = resolver.Resolve("alias/link.png");
+        var third = Assert.Throws<FileReferenceException>(() => resolver.Resolve("real/third.png"));
+        var newSpelling = Assert.Throws<FileReferenceException>(() => resolver.Resolve("alias/other-link.png"));
+
+        // Assert: one instance for the identity (first location), counted once so the second file still fits, the alias
+        // that was seen before is still served at the limit, a new location is refused before the open, the bytes of the
+        // alias were never read, and every stream was disposed
+        Assert.Same(first, alias);
+        Assert.Same(first, aliasAgain);
+        Assert.Equal("real/shot.png", alias!.Key);
+        Assert.Equal("id-1", alias.Identity);
+        Assert.NotSame(first, other);
+        Assert.Equal("id-2", other!.Identity);
+        Assert.Equal(FileReferenceFailureKind.TooManyFiles, third.Kind);
+        Assert.Equal(FileReferenceFailureKind.TooManyFiles, newSpelling.Kind);
+        Assert.DoesNotContain("real/third.png", streams.Keys);
+        Assert.DoesNotContain("alias/other-link.png", streams.Keys);
+        Assert.Equal(4, streams["real/shot.png"].PositionAtDispose);
+        Assert.Equal(0, streams["alias/link.png"].PositionAtDispose);
+        Assert.All(streams.Values, stream => Assert.True(stream.IsDisposed));
+    }
+
+    /// <summary>
+    ///     Validates that a rooted reference, which has no lexical location, is judged after the open by identity: an alias
+    ///     of a counted file is served at the limit, and a new file is refused with its stream disposed and unread.
+    /// </summary>
+    [Fact]
+    public void FileReferenceResolver_Resolve_ResourcesMode_RootedReferenceAtTheLimitIsJudgedByIdentity()
+    {
+        // Arrange: /abs/a is the same file as docs/a.txt, /abs/b is another
+        var streams = new Dictionary<string, SandboxTrackedStream>();
+        var tracked = new TestResources(
+            (reference, referrer) =>
+            {
+                var plain = reference.TrimStart('/');
+                var identity = plain == "abs/a" ? "docs/a.txt" : plain;
+                var stream = new SandboxTrackedStream(Encoding.UTF8.GetBytes(identity));
+                streams[reference] = stream;
+                return new Resource(stream, ContentLocation.Parse(identity), identity);
+            });
+        var resolver = Create(tracked, maxFiles: 1);
+
+        // Act
+        var first = resolver.Resolve("docs/a.txt");
+        var alias = resolver.Resolve("/abs/a");
+        var refused = Assert.Throws<FileReferenceException>(() => resolver.Resolve("/abs/b"));
+
+        // Assert
+        Assert.Same(first, alias);
+        Assert.Equal(FileReferenceFailureKind.TooManyFiles, refused.Kind);
+        Assert.Equal(0, streams["/abs/a"].PositionAtDispose);
+        Assert.Equal(0, streams["/abs/b"].PositionAtDispose);
+        Assert.All(streams.Values, stream => Assert.True(stream.IsDisposed));
+    }
+
+    /// <summary>
+    ///     Validates that two different files are never conflated: the same name in different folders, with the same bytes,
+    ///     are two files with their own identity, count twice, and are two instances.
+    /// </summary>
+    [Fact]
+    public void FileReferenceResolver_Resolve_ResourcesMode_TwoDifferentFilesAreNeverConflated()
+    {
+        // Arrange: the same bytes under three locations (three identities), and a limit of two
+        var memory = new MemoryResources().Add("a/x.txt", "same").Add("b/x.txt", "same").Add("c/x.txt", "same");
+        var resolver = Create(memory, maxFiles: 2);
+
+        // Act
+        var a = resolver.Resolve("a/x.txt");
+        var b = resolver.Resolve("b/x.txt");
+        var refused = Assert.Throws<FileReferenceException>(() => resolver.Resolve("c/x.txt"));
+
+        // Assert: two instances with two identities, and the third file is over the limit
+        Assert.NotSame(a, b);
+        Assert.NotEqual(a!.Identity, b!.Identity);
+        Assert.Equal("a/x.txt", a.Key);
+        Assert.Equal("b/x.txt", b.Key);
+        Assert.Equal(FileReferenceFailureKind.TooManyFiles, refused.Kind);
+    }
+
+    /// <summary>
+    ///     Validates that a file delivered for the second name of an identity can be the referring file of a later
+    ///     reference, which is looked up from the location the file was first found at.
+    /// </summary>
+    [Fact]
+    public void FileReferenceResolver_Resolve_ResourcesMode_AliasedFileIsAValidReferrerAtItsFirstLocation()
+    {
+        // Arrange
+        var names = new Dictionary<string, string> { ["real/a.svg"] = "id-a", ["alias/a.svg"] = "id-a", ["real/b.png"] = "id-b", ["alias/b.png"] = "id-wrong" };
+        var aliased = new TestResources(
+            (reference, referrer) =>
+            {
+                var location = referrer.TryResolve(reference, out var target, out _) ? target : ContentLocation.Root;
+                return new Resource(new MemoryStream([1, 2, 3]), location, names[location.Path]);
+            });
+        var resolver = Create(aliased);
+
+        // Act
+        var first = resolver.Resolve("real/a.svg");
+        var alias = resolver.Resolve("alias/a.svg");
+        var child = resolver.Resolve("b.png", alias);
+
+        // Assert: the reference of the alias is relative to the first location, so it finds real/b.png, not alias/b.png
+        Assert.Same(first, alias);
+        Assert.Equal("real/b.png", child!.Key);
+        Assert.Equal("id-b", child.Identity);
+    }
+
+    /// <summary>
     ///     Validates that every opened resource is disposed: after a successful read, after a refusal by the size limit
     ///     and after a refusal by the file limit of a rooted reference (found only after the open).
     /// </summary>
@@ -366,21 +506,23 @@ public class FileReferenceResolverResourcesTests
     /// </summary>
     private sealed class TestResources : IResourceResolver
     {
-        /// <summary>The function that opens a reference.</summary>
-        private readonly Func<string, ContentLocation, Resource> _open;
+        /// <summary>The function that opens a reference, or returns <see langword="null"/> for a resource that does not exist.</summary>
+        private readonly Func<string, ContentLocation, Resource?> _open;
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="TestResources"/> class.
         /// </summary>
         /// <param name="open">The function that opens a reference; it may throw.</param>
-        public TestResources(Func<string, ContentLocation, Resource> open) => _open = open;
+        public TestResources(Func<string, ContentLocation, Resource?> open) => _open = open;
 
         /// <inheritdoc />
         public bool TryOpen(string reference, ContentLocation referrer, [NotNullWhen(true)] out Resource? resource, out PathDecision decision)
         {
             resource = _open(reference, referrer);
-            decision = new PathDecision(true, PathFault.None, reference, string.Empty, null);
-            return true;
+            decision = resource is null
+                ? new PathDecision(false, PathFault.NotFound, reference, string.Empty, null)
+                : new PathDecision(true, PathFault.None, reference, string.Empty, null);
+            return resource is not null;
         }
     }
 }

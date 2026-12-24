@@ -426,10 +426,12 @@ sections:
           that what is left out is known.
         children:
           - CanvasNetMathMl-Tex-Constructs
+          - CanvasNetMathMl-Tex-PandocParity
           - CanvasNetMathMl-Tex-Symbols
         tests:
           - MathMlTex_Corpus_CoversTheRequestedConstructs
           - MathMlTex_Corpus_DrawsTheSameAsHandWrittenMathMl
+          - MathMlTex_PandocOracle_TreeEqualsTheTreeOfPandoc
           - TexSymbols_CodePoints_AllHaveAGlyphInTheMathFont
 
       - id: CanvasNetMathMl-TexDiagnostics

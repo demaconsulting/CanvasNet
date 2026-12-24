@@ -269,7 +269,7 @@ public static partial class MontageBuilder
     /// <param name="height">The height of the box.</param>
     /// <param name="info">The facts about the file, whose natural size is the <c>viewBox</c> of a file that has none.</param>
     /// <returns>The model whose root is the box in size.</returns>
-    private static SvgDocument FitRootToBox(SvgDocument document, int width, int height, SourceInfo info)
+    internal static SvgDocument FitRootToBox(SvgDocument document, int width, int height, SourceInfo info)
     {
         var root = document.Root;
         var viewBox = root.ViewBox;

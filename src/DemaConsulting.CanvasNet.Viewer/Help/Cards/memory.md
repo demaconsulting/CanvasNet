@@ -76,8 +76,11 @@ may be read.
   embedded as a PNG picture. The result is one vector picture that needs no
   other file; a link the resolver refuses or lacks stays as written and is a
   note. See [[svg/flatten]].
-- `size`: The text keeps the natural size of the drawing: `Scale`, the size, and
-  the background apply to the pixels of `Render`, not to the SVG text.
+- `size`: The text has the size of the pixel render of the same options: the
+  natural size without a size, a scale, or one dimension, otherwise the scaled
+  size, the aspect-preserving size, or the box. The `viewBox` maps the drawing
+  into it, `Width` and `Height` are that size, and the background applies to
+  the pixels of `Render`, not to the SVG text.
 
 ## Safety
 
@@ -85,10 +88,12 @@ may be read.
   parsed, and the limits of the options (`MermaidLimits`, `VegaLiteLimits`, and
   the others) apply to every diagram and chart a drawing links. See
   [[limits]].
-- `refusals`: A reference outside the roots, a rooted path, a remote URL, and a
-  network path are never read: a miss is the warning svg-image-unresolved, a
-  refusal image-access-denied for a picture or file-access-denied for an
-  include. See [[files]].
+- `refusals`: A reference outside the roots and a rooted path are refused by
+  the resolver: image-access-denied for a picture, file-access-denied for an
+  include or a data file. A remote URL, a network path, and a file URI with a
+  host are never loaded and are not a decision of the policy: the warning
+  svg-image-unresolved for a picture. Under strict mode each is an error, and
+  nothing behind it is read. See [[files]].
 - `repeatable`: The same bytes and options give the same text and the same
   pixels, whatever the machine, the current directory, or the time, and from
   several threads.

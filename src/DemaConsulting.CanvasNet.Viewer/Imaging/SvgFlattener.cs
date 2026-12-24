@@ -753,7 +753,7 @@ public static partial class SvgFlattener
             List<ImageLink> links;
             try
             {
-                links = FindImageLinks((memory is null ? ReadDrawing(Path.Combine(folder, name)) : ReadDrawing(ReadLinkedBytes(memory.Resources, name), name)).Model);
+                links = FindImageLinks((memory is null ? ReadDrawing(Path.Combine(folder, name)) : ReadDrawing(ReadLinkedBytes(memory.Resources, name, memory.CancellationToken), name)).Model);
             }
             catch (ViewerException)
             {

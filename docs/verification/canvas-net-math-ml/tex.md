@@ -55,16 +55,16 @@ as the command in the TeX text of some entry), so that a construct cannot lose i
 
 `Fixtures/tex/pandoc/oracle.txt` holds the TeX text of seventy-five equations (fractions, radicals, scripts, named
 functions, large operators with limits in both display modes, relations and operators, the spaces and the text spacing,
-delimiters, accents, and the matrix, cases, and aligned environments) with the MathML that real Pandoc wrote for each. It
-is generated at authoring time by `Fixtures/tex/pandoc/generate-oracle.ps1` (the Pandoc version is in the header of the
-file) and is never produced by CanvasNet or by the tests; the README beside it records the normalization. The first test
-reads the Pandoc MathML with the MathML reader and the TeX text with the TeX reader and requires the two trees to be
-equal once normalized (the `semantics` wrapper, the function application sign, single rows, the style of cells, the
-spelling of the form and spacing attributes, the mathematical alphanumeric characters, the choice of an accent glyph, and
-the limits that follow the display mode); the second requires the same size and baseline at a font size of 20. The
-differences that remain are listed in the test with the reason and the exact tree or size of both sides (the width of the
-control space, the thin space after a function name, the accent attribute, the column spacing of matrices and aligned
-equations, and an upright partial differential), so that a difference cannot appear or change without the table
+delimiters, accents, and the matrix, cases, and aligned environments) with the MathML that real Pandoc wrote for each.
+It is generated at authoring time by `Fixtures/tex/pandoc/generate-oracle.ps1` (the Pandoc version is in the header of
+the file) and is never produced by CanvasNet or by the tests; the README beside it records the normalization. The first
+test reads the Pandoc MathML with the MathML reader and the TeX text with the TeX reader and requires the two trees to
+be equal once normalized (the `semantics` wrapper, the function application sign, single rows, the style of cells, the
+spelling of the form and spacing attributes, the mathematical alphanumeric characters, the choice of an accent glyph,
+and the limits that follow the display mode); the second requires the same size and baseline at a font size of 20. The
+differences that remain are listed in the test with the reason and the exact tree or size of both sides (the width of
+the control space, the thin space after a function name, the accent attribute, the column spacing of matrices and
+aligned equations, and an upright partial differential), so that a difference cannot appear or change without the table
 changing with it. The third test asserts that the oracle names its generator, covers the areas above, and has no table
 entry for an equation that is not in it.
 

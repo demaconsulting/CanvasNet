@@ -376,6 +376,7 @@ sections:
               otherwise, with a layout that does not depend on the route and results it can cache.
             tests:
               - CanvasNetViewer_RenderPicture_EveryFormatFromMemory_KindFormatAndSize
+              - CanvasNetViewer_RenderPicture_SvgComposition_HasTheSizeOfTheRender
               - CanvasNetViewer_RenderPicture_VectorText_IsKeptAndDeterministic
               - CanvasNetViewer_RenderPicture_PixelsAndConcurrentCalls_AreDeterministic
               - CanvasNetViewer_RenderPicture_Failure_NamesTheLogicalLocation
@@ -449,19 +450,30 @@ sections:
               relative to itself, at most four levels deep), a linked Mermaid, PlantUML, Vega-Lite, MathML or SVG file
               shall be spliced in as vector graphics with its text kept as text and its ids prefixed, a PDF page, a
               slide, a Visio page, an OpenSCAD model and a raster file shall be embedded as a PNG picture at the size of
-              the placement times ViewerRenderOptions.RasterScale, a drawing without links shall be returned at its own
-              size, a link that the resolver does not have shall stay as written with the warning svg-image-unresolved
+              the placement times ViewerRenderOptions.RasterScale, a drawing shall be returned at the size of the pixel
+              render of the same options (its own size and text when no size, scale or dimension is asked for, otherwise
+              the scaled size, the aspect-preserving size or the box, with its viewBox mapping the content into that
+              size, and ViewerPicture Width and Height equal to that size), a link that the resolver does not have shall
+              stay as written with the warning svg-image-unresolved
               (an error with ThrowOnUnsupportedFeature), a linked file that is broken shall fail with the code of its
               format naming both files, the resource limits of the options shall apply to the linked diagrams and
-              charts, an unknown fragment parameter shall be reported, and the text shall be the same on every render,
+              charts, a drawing that embeds itself directly or through another file, files nested deeper than four
+              levels, and more than 64 linked files shall be refused as a note (an error with
+              ThrowOnUnsupportedFeature) without reading a file beyond the count limit, one file linked under several
+              names shall be read and counted once, the read of a linked drawing shall poll the cancellation between
+              chunks, an unknown fragment parameter shall be reported, and the text shall be the same on every render,
               whatever the current directory, and from concurrent calls.
             justification: |
               A host that places a drawing in a document needs the drawing with its linked pictures as one vector
-              picture, with the same notes as the file route, and nothing read except through the resolver it chose.
+              picture, with the same notes as the file route, the size it asked for, and nothing read except through
+              the resolver it chose, within the limits that bound an untrusted drawing.
             tests:
               - CanvasNetViewer_RenderPicture_SvgCompositionOfEveryKind_IsVectorWithMixedPictures
               - CanvasNetViewer_RenderSvg_SvgComposition_GivesTheFlattenedText
               - CanvasNetViewer_RenderPicture_SvgWithoutLinks_IsVectorAtItsOwnSize
+              - CanvasNetViewer_RenderPicture_SvgComposition_HasTheSizeOfTheRender
+              - CanvasNetViewer_RenderPicture_SvgComposition_SizeFollowsTheOptions
+              - CanvasNetViewer_RenderPicture_SvgComposition_SizedCopyKeepsTheContentInItsViewBox
               - CanvasNetViewer_RenderPicture_NestedSvg_ResolvesLinksRelativeToItself
               - CanvasNetViewer_RenderPicture_MissingLink_IsWarnedAndKept
               - CanvasNetViewer_RenderPicture_MissingLinkWhenStrict_Throws
@@ -470,20 +482,37 @@ sections:
               - CanvasNetViewer_RenderPicture_RasterScale_MakesPixelPicturesLarger
               - CanvasNetViewer_RenderPicture_SvgCompositionWithLowerMermaidLimits_ThrowsBudgetExceeded
               - CanvasNetViewer_RenderPicture_SvgCompositionFragment_UnknownParameterIsReported
+              - CanvasNetViewer_RenderPicture_SvgCycle_StopsAtTheCycle
+              - CanvasNetViewer_RenderPicture_SvgNestedDeeperThanTheLimit_IsRefusedAtTheLimit
+              - CanvasNetViewer_RenderPicture_MoreFilesThanTheLimit_AreNotReadBeyondTheLimit
+              - CanvasNetViewer_RenderPicture_OnePictureLinkedManyTimes_IsReadOnceAndCountedOnce
+              - CanvasNetViewer_RenderPicture_NestedDrawingStream_IsStoppedByACancellationDuringTheRead
 
           - id: CanvasNetViewer-CanvasNetViewer-CompositionConfinement
             title: >-
               CanvasNetViewer shall read the links of an SVG drawing that is flattened from memory only through the
-              resolver it is given, and over a confined scope in both link modes shall embed a link inside the roots and
-              leave a link outside the roots, a rooted path, a remote reference and a network path as written with the
-              warning image-access-denied of the file route, without opening a file outside the roots; and shall follow
+              resolver it is given, and over a confined scope in both link modes shall embed a link inside the roots
+              (also by its rooted path or as a file path) and leave a link outside the roots and a rooted path outside
+              them as written with the warning image-access-denied of the file route (the error file-access-denied with
+              ThrowOnUnsupportedFeature), without opening a file outside the roots; shall leave a remote reference, a
+              network path and a file URI with a host as written without reading or asking for them (they are not local
+              files: the flatten gives no note, as the flatten of a file gives none, and the resolver route that
+              renders pixels gives the warning svg-image-unresolved, an error with ThrowOnUnsupportedFeature); shall
+              keep the refusals of each layer of an overlay (a refusal of a scope on top is final, and the scope below
+              memory judges what the memory declares is not its own); and shall follow
               a directory link (a symbolic link, or a junction) under a root with the link mode Within and refuse it
               with the link mode Block, refusing a link out of the roots in both, for a drawing's picture, a model's
               include and a chart's data file.
             justification: |
               A composition is the widest door to the file system of the render, so its confinement is tested for the
-              forms of a reference an author can write and for every link mode of the scope.
+              forms of a reference an author can write, for every link mode of the scope, for both strict modes, and
+              for the layers of an overlay.
             tests:
               - CanvasNetViewer_RenderPicture_SvgCompositionOverScope_RefusesLinksOutsideTheRoots
+              - CanvasNetViewer_Render_ReferencesTheResolverRefuses_AreAccessDeniedOnBothRoutes
+              - CanvasNetViewer_Render_ReferencesThatAreNotLocalFiles_AreUnresolvedAndNeverLoaded
+              - CanvasNetViewer_Render_ARootedOrFilePathInsideTheRoots_IsRead
+              - CanvasNetViewer_RenderPicture_MemoryOverAScope_ServesItsFilesAndTheScopeRefusesTheRest
+              - CanvasNetViewer_RenderPicture_ScopeOverMemory_ItsRefusalsAreFinal
               - CanvasNetViewer_RenderPicture_DirectoryLinks_FollowedWithinAndRefusedWhenBlocked
               - CanvasNetViewer_RenderPicture_SvgThroughDirectoryLink_IsEmbeddedOnlyWhenLinksAreFollowed

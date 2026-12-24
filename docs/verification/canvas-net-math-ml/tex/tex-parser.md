@@ -42,8 +42,8 @@ environment, and substack).
 
 Asserts the mathvariant of the letters, digits, and symbols inside a font command, a nested font command, and a font
 switch (and not outside), the text with its escapes, spaces, braces, math between dollar signs, and the styled text
-commands; that a space at either end of a run of text is an `mspace` of one third of an em (and not a space character
-of the token); and, against the MathML that Pandoc writes (see the Tex subsystem verification), the same structure and the
+commands; that a space at either end of a run of text is an `mspace` of one third of an em (and not a space character of
+the token); and, against the MathML that Pandoc writes (see the Tex subsystem verification), the same structure and the
 same size for text between and around math.
 
 ##### CanvasNetMathMl-Tex-TexParser-Environments: The Attributes Of The Tables

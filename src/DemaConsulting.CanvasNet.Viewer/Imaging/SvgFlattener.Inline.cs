@@ -228,7 +228,8 @@ public static partial class SvgFlattener
             _dataBytes = dataBytes;
             _remainingPixels = _limits.MaxDecodedPixels;
 
-            // One slot more than the files that may be embedded, for the drawing itself, as the resolver counts it
+            // One slot more than the files that may be embedded, for the drawing itself, as the resolver counts it when it
+            // reads the drawing; a drawing in memory is given as bytes and is not opened, so it takes no slot
             _files = memory is null
                 ? new FileReferenceResolver(
                     new FileReferenceOptions
@@ -242,7 +243,7 @@ public static partial class SvgFlattener
                     {
                         Resources = memory.Resources,
                         Referrer = memory.Location,
-                        MaxFiles = _limits.MaxImages + 1
+                        MaxFiles = _limits.MaxImages
                     },
                     memory.CancellationToken);
             _drawingIdentity = memory is null ? IdentityOfDrawing(info.Path) : memory.Location.Path;

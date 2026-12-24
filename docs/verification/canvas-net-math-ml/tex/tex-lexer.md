@@ -57,9 +57,9 @@ number keeps its first digit consumed at the right column.
 `TexLexerTests.TexLexer_ReadOptionalBracket_SkipsBracketsInsideGroups`
 
 Asserts the content, the position, and the opening position of a nested group with an escaped brace; that the deepest
-nesting of the braces inside a closed group, an unclosed group, and a bracket argument is reported (an escaped brace does
-not count); that a missing group consumes nothing and an unclosed group takes the rest and reports it; and that a bracket
-argument skips brackets inside groups and reports a missing or unclosed one.
+nesting of the braces inside a closed group, an unclosed group, and a bracket argument is reported (an escaped brace
+does not count); that a missing group consumes nothing and an unclosed group takes the rest and reports it; and that a
+bracket argument skips brackets inside groups and reports a missing or unclosed one.
 
 ##### CanvasNetMathMl-Tex-TexLexer-NeverThrows: Any Text
 

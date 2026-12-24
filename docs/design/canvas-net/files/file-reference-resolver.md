@@ -176,14 +176,21 @@ candidate exists, or an exception was thrown and nothing was read.
   `Resources` is set; no candidates are generated and the policy is never asked. The referrer is the `Location` of
   `relativeTo` (the file that was found) or the `Referrer` option. The text rules are reduced to the empty and
   control-character checks (`char.IsControl`: C0, DEL and C1), with CanvasNet's wording, before anything is asked; every
-  other form (remote, network, device, stream, rooted) is classified by the resolver. The file limit is checked before
-  the open when the location of a relative reference can be worked out lexically (`referrer.TryResolve`) and after the
-  open for a rooted reference, whose resource is then disposed unread. `IResourceResolver.TryOpen` answers: a refusal
-  with `NotFound` or `Hidden` (`IsMissing`) is a miss (`null`); any other refusal is a `FileReferenceException` mapped
-  by `Refused`; an exception thrown by the resolver is `CannotRead` (a cancellation passes through). The opened
-  `Resource` is always disposed. The cache is keyed by the path of the location (ordinal), so a file reached by two
-  references is read once and delivered as one instance; a refusal is not cached. A reported `Resource.Length` above
-  `MaxFileBytes` is `TooLarge` without reading, and the bounded read applies to a stream without a length.
+  other form (remote, network, device, stream, rooted) is classified by the resolver. The file limit counts files by
+  `Resource.Identity` (the files that were opened) and refusals by the logical path of the reference. It is checked
+  before the open when the location of a relative reference can be worked out lexically (`referrer.TryResolve`) and was
+  never opened (a location that was opened before is a counted file, and `_identityOfPath` remembers it), and after the
+  open, by identity, for a rooted reference, whose resource is then disposed unread. A new spelling of a counted file
+  that was never seen before is therefore refused at the limit, which fails closed. `IResourceResolver.TryOpen` answers:
+  a refusal with `NotFound` or `Hidden` (`IsMissing`) is a miss (`null`); any other refusal is a
+  `FileReferenceException` mapped by `Refused`; an exception thrown by the resolver is `CannotRead` (a cancellation
+  passes through). The opened `Resource` is always disposed. The cache (`_outcomes`) is keyed by `Resource.Identity`, so
+  one file reached by two names (a link inside a root, a custom resolver that maps two locations to one resource) is
+  read once, counted once and delivered as one instance whose `Location` is the first one it was found at (the referrer
+  of its own relative references; `relativeTo` is validated by identity), while two different files are never conflated;
+  a refusal is not cached. Downstream caches that key by `FileReference.Key` (the data and include caches) therefore see
+  one key for one file. A reported `Resource.Length` above `MaxFileBytes` is `TooLarge` without reading, and the bounded
+  read applies to a stream without a length.
 - `Refused` (resolver mode) - maps `PathFault` to the failure kind and keeps the fault: `OutsideRoots`, `Escapes`,
   `Rooted`, `RootRelative`, `LinkRefused`, `HardLinkRefused`, `MountCrossing`, `Denied`, `Changed` and `Ambiguous` are
   `AccessDenied` (reason and hint of the decision, policy name `Resources`); `NetworkRefused` and `RemoteRefused` are

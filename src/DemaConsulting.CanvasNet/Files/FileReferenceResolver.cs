@@ -200,9 +200,10 @@ public sealed partial class FileReferenceResolver
             throw new ArgumentException("The file was resolved in another mode (file system, callback or resolver).", nameof(relativeTo));
         }
 
-        // Only a file this instance handed out carries a trusted origin; the cache holds the one instance per key
+        // Only a file this instance handed out carries a trusted origin; the cache holds the one instance per key (per
+        // identity in resolver mode, where two names of one file are one file)
         if (relativeTo is not null
-            && !(_outcomes.TryGetValue(relativeTo.Key, out var own) && ReferenceEquals(own?.File, relativeTo)))
+            && !(_outcomes.TryGetValue(UsesResources ? relativeTo.Identity : relativeTo.Key, out var own) && ReferenceEquals(own?.File, relativeTo)))
         {
             throw new ArgumentException("The file was not returned by this resolver.", nameof(relativeTo));
         }
