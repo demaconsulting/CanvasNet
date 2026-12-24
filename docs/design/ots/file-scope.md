@@ -42,10 +42,9 @@ instead of in about 1,700 lines of CanvasNet P/Invoke code.
 
 `DemaConsulting.FileScope` is referenced as a standard `PackageReference` (not `PrivateAssets="All"`) in
 `src/DemaConsulting.CanvasNet/DemaConsulting.CanvasNet.csproj`, and is therefore **shipped as a transitive dependency of
-the compiled NuGet package** (bundled in the tool). It is dependency-free and covers `net10.0` and `net11.0`. This
-branch references the prerelease `0.2.1-dev.2` (the resolver types above), restored from a local feed named in
-`nuget.config`; the version is the single `FileScopeVersion` property of `src/Directory.Build.props` and is swapped for
-the released 0.2.1 before the release (a stable package cannot depend on a prerelease, which `dotnet pack` refuses). The
+the compiled NuGet package** (bundled in the tool). It is dependency-free and covers `net10.0` and `net11.0`. The
+version is the single `FileScopeVersion` property of `src/Directory.Build.props` (the released 0.2.1, which has the
+resolver types above). The
 `Files` subsystem opens every referenced file through it (`RealPath.Open`, or `Resources.TryOpen` in resolver mode), the
 `Viewer` creates its staged outputs and decides the same-file rule with it, and the `Tool` writes its log, shim, cache
 texts, and Pandoc filter outputs with it. No CanvasNet unit calls the operating system for file facts any longer; where
