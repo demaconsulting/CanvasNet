@@ -87,6 +87,16 @@ with PdfKit, and the render of page 0).
 
 **Requirement coverage**: `CanvasNet-OTS-SharpFuzz-Instrumentation`.
 
+#### FuzzCorpus_Replay_Tex_EveryInputIsHandled
+
+**Scenario**: Every seed of `fuzz/corpus/tex` is run through the tex target (`MathMlDocument.ParseTex`, the measure, and
+the SVG export with low limits).
+
+**Expected**: No exception other than `MathMlSyntaxException`, `MathMlRenderException`, or `InvalidDataException`
+escapes.
+
+**Requirement coverage**: `CanvasNet-OTS-SharpFuzz-Instrumentation`.
+
 #### FuzzCorpus_Seeds_Codecs_CoverEveryFormat
 
 **Scenario**: The signature of every seed of `fuzz/corpus/codecs` is detected.
@@ -111,5 +121,5 @@ that a seed that exposes a defect fails the replay tests.
 - **`CanvasNet-OTS-SharpFuzz-Instrumentation`**: FuzzCorpus_Replay_Codecs_EveryInputIsHandled,
   FuzzCorpus_Replay_Fonts_EveryInputIsHandled, FuzzCorpus_Replay_Svg_EveryInputIsHandled,
   FuzzCorpus_Replay_OfficePptx_EveryInputIsHandled, FuzzCorpus_Replay_OfficeVsdx_EveryInputIsHandled,
-  FuzzCorpus_Replay_Pdf_EveryInputIsHandled, FuzzCorpus_Seeds_Codecs_CoverEveryFormat,
-  FuzzCorpus_Replay_TargetThrows_ReportsDefectNamingSeed
+  FuzzCorpus_Replay_Pdf_EveryInputIsHandled, FuzzCorpus_Replay_Tex_EveryInputIsHandled,
+  FuzzCorpus_Seeds_Codecs_CoverEveryFormat, FuzzCorpus_Replay_TargetThrows_ReportsDefectNamingSeed

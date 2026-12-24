@@ -30,6 +30,7 @@ needs-review:
   - "docs/sysml2/**/*.sysml"     # SysML2 architecture model
   - "docs/user_guide/examples/*.mmd"   # User guide gallery diagram sources (Mermaid)
   - "docs/user_guide/examples/*.puml"  # User guide gallery diagram sources (PlantUML)
+  - "docs/user_guide/examples/tex-*.tex"  # User guide gallery equations (TeX math)
   - "docs/user_guide/examples/embedding/*"  # Example sources of the chapter "Embedding Pictures in Markdown"
   - "src/Directory.Build.props"   # Shared build, SBOM, and reviewed license-conclusion settings of every package
   - "src/**/sbom-decoration*.yaml"  # SBOM decorations (third-party content that a package bundles or ports)
@@ -6421,6 +6422,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlHardeningTests.cs"  # hardening tests (limits, fuzzer)
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlGalleryTests.cs"  # documentation gallery tests
       - "docs/user_guide/examples/mathml-*.mml"                       # user guide gallery equations
+      - "docs/user_guide/examples/tex-*.tex"                          # user guide gallery equations (TeX math)
       - "docs/images/mathml/*.mml"                                    # README gallery equations
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlTestHelpers.cs"  # shared test helpers
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/**"  # original fixtures and reference goldens
@@ -6489,12 +6491,14 @@ reviews:
       - "src/DemaConsulting.CanvasNet.MathMl/MathMlUnsupportedFeatureException.cs"  # unit source
       - "src/DemaConsulting.CanvasNet.MathMl/MathMlReportSink.cs"  # unit source (internal report sink)
       - "src/DemaConsulting.CanvasNet.MathMl/MathMlImageSource.cs"  # unit source (image source)
+      - "src/DemaConsulting.CanvasNet.MathMl/MathMlSvgPicture.cs"  # unit source (the public vector picture)
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlDocumentTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlRenderOptionsTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlLimitsTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlRecordsAndExceptionsTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlReportSinkTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlImageSourceTests.cs"  # unit tests (image source)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlSvgPictureTests.cs"  # unit tests (the public vector output)
 
   # CanvasNetMathMl-MathMlPainter Review (one per direct unit)
   - id: CanvasNetMathMl-MathMlPainter
@@ -6605,6 +6609,72 @@ reviews:
       - "src/DemaConsulting.CanvasNet.MathMl/Syntax/StyleDeclarations.cs"  # unit source (inline style subset)
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/Syntax/AttributeValuesTests.cs"  # unit tests
 
+  # CanvasNetMathMl-Tex Review (one per subsystem)
+  - id: CanvasNetMathMl-Tex
+    title: Review that CanvasNetMathMl Tex Subsystem Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/tex.yaml"                # subsystem requirements
+      - "docs/design/canvas-net-math-ml/tex.md"                     # subsystem design
+      - "docs/verification/canvas-net-math-ml/tex.md"               # subsystem verification
+      - "docs/sysml2/model/canvas-net-math-ml/tex.sysml"            # subsystem SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/NamespaceDoc.cs"   # namespace documentation
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlTexTests*.cs"  # subsystem tests (API, limits, corpus)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlTexHardeningTests.cs"  # subsystem tests (seeded robustness)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/Fixtures/tex/**"  # golden corpus
+
+  # CanvasNetMathMl-Tex-TexLexer Review (one per unit)
+  - id: CanvasNetMathMl-Tex-TexLexer
+    title: Review that CanvasNetMathMl Tex TexLexer Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+      - "docs/design/canvas-net-math-ml/tex.md"
+      - "docs/reqstream/canvas-net-math-ml/tex.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/tex/tex-lexer.yaml"  # unit requirements
+      - "docs/design/canvas-net-math-ml/tex/tex-lexer.md"  # unit design
+      - "docs/verification/canvas-net-math-ml/tex/tex-lexer.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-math-ml/tex/tex-lexer.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexLexer.cs"  # unit source
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/Tex/TexLexerTests.cs"  # unit tests
+
+  # CanvasNetMathMl-Tex-TexSymbols Review (one per unit)
+  - id: CanvasNetMathMl-Tex-TexSymbols
+    title: Review that CanvasNetMathMl Tex TexSymbols Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+      - "docs/design/canvas-net-math-ml/tex.md"
+      - "docs/reqstream/canvas-net-math-ml/tex.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/tex/tex-symbols.yaml"  # unit requirements
+      - "docs/design/canvas-net-math-ml/tex/tex-symbols.md"  # unit design
+      - "docs/verification/canvas-net-math-ml/tex/tex-symbols.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-math-ml/tex/tex-symbols.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexSymbols.cs"  # unit source
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexSymbols.Data.cs"  # unit source (the data of the tables)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/Tex/TexSymbolsTests.cs"  # unit tests
+
+  # CanvasNetMathMl-Tex-TexParser Review (one per unit)
+  - id: CanvasNetMathMl-Tex-TexParser
+    title: Review that CanvasNetMathMl Tex TexParser Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+      - "docs/design/canvas-net-math-ml/tex.md"
+      - "docs/reqstream/canvas-net-math-ml/tex.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/tex/tex-parser.yaml"  # unit requirements
+      - "docs/design/canvas-net-math-ml/tex/tex-parser.md"  # unit design
+      - "docs/verification/canvas-net-math-ml/tex/tex-parser.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-math-ml/tex/tex-parser.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexParser.cs"  # unit source
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexParser.Commands.cs"  # unit source (the commands)
+      - "src/DemaConsulting.CanvasNet.MathMl/Tex/TexParser.Environments.cs"  # unit source (the environments)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/Tex/TexParserTests.cs"  # unit tests
   # CanvasNetMathMl-Layout Review (one per subsystem)
   - id: CanvasNetMathMl-Layout
     title: Review that CanvasNetMathMl Layout Subsystem Implementation is Correct

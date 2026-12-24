@@ -1,0 +1,141 @@
+---
+# Software Unit Requirements for TexParser
+#
+# These requirements describe the design-level behavior of the TexParser unit of the Tex subsystem (internal namespace
+# DemaConsulting.CanvasNet.MathMl.Tex): the recursive-descent parser that reads TeX math text into the equation tree.
+# See docs/verification/canvas-net-math-ml/tex/tex-parser.md for the test-evidence mapping.
+
+sections:
+  - title: CanvasNetMathMl Requirements
+    sections:
+      - title: Tex Requirements
+        sections:
+          - title: TexParser Requirements
+            requirements:
+              - id: CanvasNetMathMl-Tex-TexParser-Structure
+                title: >-
+                  The TexParser unit shall read scripts (a subscript, a superscript, both, nested, with an empty base, a
+                  single digit as an argument, and primes with their merging), fractions (frac, dfrac, tfrac, the infix
+                  over, atop, and choose), radicals with an optional index, the large operators and named functions with
+                  their limits (as under- and overscripts, or as scripts with nolimits, or with limits forced), the
+                  accents and braces, and the style commands that apply to the rest of their group, as the elements of
+                  the equation tree that MathML uses for them.
+                justification: |
+                  The shape of the tree decides how the layout draws the construct.
+                tests:
+                  - TexParser_Parse_Constructs_HaveTheShape
+                  - MathMlTex_Corpus_DrawsTheSameAsHandWrittenMathMl
+
+              - id: CanvasNetMathMl-Tex-TexParser-Symbols
+                title: >-
+                  The TexParser unit shall read letters, numbers, Greek letters (the upper-case ones upright),
+                  operators, relations, arrows, dots, escapes of the special characters, spaces, the invisible function
+                  application after a named function (with the thin space TeX sets unless an opening delimiter follows),
+                  and ordinary and typed Unicode characters as the token elements of the equation tree, with the minus
+                  sign and the asterisk as their mathematical characters, and shall accept the labels and equation
+                  numbers without drawing them.
+                justification: |
+                  Each symbol must reach the layout as the token a MathML author would have written.
+                tests:
+                  - TexParser_Parse_Constructs_HaveTheShape
+                  - MathMlTex_RenderSvg_AcceptedNoOps_DrawStrictly
+
+              - id: CanvasNetMathMl-Tex-TexParser-Delimiters
+                title: >-
+                  The TexParser unit shall read left, middle, and right as a row of stretchy fences around the content
+                  (with the null delimiter leaving its side out), the big sizes as fences of a fixed size with their
+                  side, and the plain delimiters as fences that do not stretch.
+                justification: |
+                  TeX stretches only the delimiters that the author asks to stretch.
+                tests:
+                  - TexParser_Parse_Constructs_HaveTheShape
+                  - MathMlTex_Measure_Structure_HasTheExpectedSizes
+
+              - id: CanvasNetMathMl-Tex-TexParser-FontsAndText
+                title: >-
+                  The TexParser unit shall apply the font commands and switches to the letters, digits, and symbols
+                  inside their group only (as the mathvariant of the token), and shall read text with the escapes of
+                  text mode, math between dollar signs, and the styled text commands as text tokens and rows.
+                justification: |
+                  mathvariant is valid on tokens only, and text must keep its characters and its spaces.
+                tests:
+                  - TexParser_Parse_FontsAndText_HaveTheAttributedShape
+
+              - id: CanvasNetMathMl-Tex-TexParser-Environments
+                title: >-
+                  The TexParser unit shall read the environments matrix, pmatrix, bmatrix, Bmatrix, vmatrix, Vmatrix,
+                  smallmatrix, cases, aligned, align, align*, split, gathered, gather, and array, and substack, as
+                  tables of rows and cells with the fences, the column alignment, the column spacing, the column rules,
+                  the frame, and the row lines that each stands for, dropping the empty row after a final row end,
+                  skipping the optional space after a row end, and counting every cell against the table limit.
+                justification: |
+                  Tables are the most structured TeX input and the likeliest to be malformed.
+                tests:
+                  - TexParser_Parse_Constructs_HaveTheShape
+                  - TexParser_Parse_TableAttributes_AreSet
+
+              - id: CanvasNetMathMl-Tex-TexParser-Root
+                title: >-
+                  The TexParser unit shall make a math element with the display attribute of the display mode, count the
+                  elements made including it, locate every element at its command or token in the TeX text with the
+                  source name, and return the TeX text as an application/x-tex annotation.
+                justification: |
+                  The document describes itself from the root, and diagnostics point at the TeX text.
+                tests:
+                  - TexParser_Parse_Root_HasDisplayAnnotationCountAndLocations
+                  - MathMlTex_ParseTex_Description_HasDisplaySourceAnnotationAndCount
+
+              - id: CanvasNetMathMl-Tex-TexParser-SyntaxErrors
+                title: >-
+                  The TexParser unit shall throw a MathMlSyntaxException with the TeX code, the line and column in the
+                  TeX text, and a hint for an unbalanced or missing brace, a missing argument, a left without a right, a
+                  right or middle without a left, a mismatched or missing end, a double script, a stray ampersand, row
+                  end, dollar sign, or number sign, an unterminated text, an unterminated optional argument, a limits
+                  command that follows no operator, an ambiguous infix fraction, an unsupported column type, and a
+                  character that cannot be part of an equation.
+                justification: |
+                  Malformed text has no useful picture; the author needs the place and the fix.
+                tests:
+                  - TexParser_Parse_MalformedText_ThrowsLocatedSyntaxException
+                  - TexParser_Parse_InvalidCharacters_ThrowLocatedSyntaxException
+                  - MathMlTex_ParseTex_MalformedText_ThrowsLocatedSyntaxException
+
+              - id: CanvasNetMathMl-Tex-TexParser-Unsupported
+                title: >-
+                  The TexParser unit shall draw an unknown command, an unknown environment (skipped to its own end), a
+                  negation without a negated symbol, and a command inside text that it does not know as a visible error
+                  marker or as written, shall record each, and the space that cannot be drawn, as a pending unsupported
+                  report with the TeX code at its location, and shall bound the pending reports by the diagnostics limit
+                  with one suppression notice.
+                justification: |
+                  Nothing may be dropped silently, and a hostile text must not grow the reports without bound.
+                tests:
+                  - TexParser_Parse_UnknownCommand_IsAnErrorMarkerAndAPendingReport
+                  - TexParser_Parse_UnsupportedConstructs_AreReported
+                  - TexParser_Parse_UnknownEnvironment_IsSkippedToItsEnd
+                  - TexParser_Parse_ManyReports_AreCappedWithOneNotice
+                  - MathMlTex_Measure_UnknownCommand_IsDrawnAndReportedOnce
+
+              - id: CanvasNetMathMl-Tex-TexParser-Limits
+                title: >-
+                  The TexParser unit shall throw a located mathml-limit-exceeded syntax exception that names the
+                  property when the elements, the nesting of groups or of the tree, the length of a token, or the number
+                  of table cells exceed their limit, and shall turn a nesting that the remaining stack cannot hold into
+                  the same error instead of overflowing it.
+                justification: |
+                  The recursion of a parser over untrusted text must be bounded by the limit and by the stack.
+                tests:
+                  - TexParser_Parse_Limits_AreLocatedLimitErrors
+                  - TexParser_Parse_VeryDeepNesting_FailsWithTheLimitError
+                  - TexParser_Parse_SmallStack_NeverOverflows
+
+              - id: CanvasNetMathMl-Tex-TexParser-Determinism
+                title: >-
+                  The TexParser unit shall be a pure function of the text, the display mode, the source name, and the
+                  limits, shall reject null arguments, and shall copy the children it passes to an element so that no
+                  node is shared or changed after it is made.
+                justification: |
+                  The tree is shared between threads and replayed on every render.
+                tests:
+                  - TexParser_Parse_SameText_GivesTheSameTree
+                  - TexParser_Parse_NullArguments_AreRejected

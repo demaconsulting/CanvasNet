@@ -313,6 +313,10 @@ includes:
   - docs/reqstream/canvas-net-math-ml/syntax/character-references.yaml
   - docs/reqstream/canvas-net-math-ml/syntax/math-tree.yaml
   - docs/reqstream/canvas-net-math-ml/syntax/attribute-values.yaml
+  - docs/reqstream/canvas-net-math-ml/tex.yaml
+  - docs/reqstream/canvas-net-math-ml/tex/tex-lexer.yaml
+  - docs/reqstream/canvas-net-math-ml/tex/tex-symbols.yaml
+  - docs/reqstream/canvas-net-math-ml/tex/tex-parser.yaml
   - docs/reqstream/canvas-net-math-ml/layout.yaml
   - docs/reqstream/canvas-net-math-ml/layout/layout-engine.yaml
   - docs/reqstream/canvas-net-math-ml/layout/style-resolver.yaml

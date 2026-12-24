@@ -1,0 +1,116 @@
+---
+# Software Subsystem Requirements for Tex
+#
+# These requirements decompose the CanvasNetMathMl system's TeX input into the Tex subsystem (internal namespace
+# DemaConsulting.CanvasNet.MathMl.Tex): the tokens of TeX math text with their positions (TexLexer), the tables of
+# commands, symbols, accents, spaces, fonts, delimiters, and environments (TexSymbols), and the parser that reads the
+# text into the same equation tree as the MathML reader (TexParser). Each requirement here links down to the unit
+# requirements that implement it. See docs/verification/canvas-net-math-ml/tex.md for the test-evidence mapping.
+
+sections:
+  - title: CanvasNetMathMl Requirements
+    sections:
+      - title: Tex Requirements
+        requirements:
+          - id: CanvasNetMathMl-Tex-Reading
+            title: >-
+              The Tex subsystem shall read TeX math text into the equation tree that the MathML reader builds (so that
+              it is measured and rendered, as raster and as SVG, exactly as the equivalent MathML), write the display
+              mode to the display attribute of the math element and the TeX text to an application/x-tex annotation,
+              locate every element in the TeX text, collapse a group of one child to the child, and read the same text
+              to the same tree on every call.
+            justification: |
+              One tree is the single input of the layout, so every feature of measuring and rendering (the display mode,
+              strict mode, the reports, the limits, the vector output) applies to TeX without a second implementation,
+              and a rendering must not depend on the machine or the run.
+            children:
+              - CanvasNetMathMl-Tex-TexParser-Structure
+              - CanvasNetMathMl-Tex-TexParser-Root
+              - CanvasNetMathMl-Tex-TexParser-Determinism
+            tests:
+              - MathMlTex_Corpus_DrawsTheSameAsHandWrittenMathMl
+              - MathMlTex_RenderSvg_SizeAndBaseline_EqualMeasureAndRaster
+              - MathMlTex_RenderSvg_IsDeterministicAcrossCultureAndThreads
+              - MathMlTex_Measure_BlockVersusInline_ChangesTheLimitsAndTheOptionOverrides
+
+          - id: CanvasNetMathMl-Tex-Constructs
+            title: >-
+              The Tex subsystem shall read fractions (frac, dfrac, tfrac, binom, over), radicals with an optional index,
+              nested scripts and primes, the large operators and named functions with limits above and below in display
+              style and as scripts inline, accents and braces over and under a base, the delimiters (left, right,
+              middle, and the big sizes), the font commands, text, the spaces, the escapes of the special characters,
+              and the environments matrix, pmatrix, bmatrix, Bmatrix, vmatrix, Vmatrix, cases, aligned, align*,
+              gathered, array, and substack.
+            justification: |
+              These are the constructs of the TeX math that documents use; each must draw as its MathML equivalent.
+            children:
+              - CanvasNetMathMl-Tex-TexParser-Structure
+              - CanvasNetMathMl-Tex-TexParser-Symbols
+              - CanvasNetMathMl-Tex-TexParser-Delimiters
+              - CanvasNetMathMl-Tex-TexParser-FontsAndText
+              - CanvasNetMathMl-Tex-TexParser-Environments
+              - CanvasNetMathMl-Tex-TexLexer-RawText
+            tests:
+              - MathMlTex_Corpus_CoversTheRequestedConstructs
+              - MathMlTex_Corpus_DrawsTheSameAsHandWrittenMathMl
+              - MathMlTex_Measure_Structure_HasTheExpectedSizes
+
+          - id: CanvasNetMathMl-Tex-Symbols
+            title: >-
+              The Tex subsystem shall map every symbol (the Greek letters, the operators, relations, arrows, set and
+              logic symbols, dots, delimiters, accents, and spaces) to characters that the Noto Sans Math font draws, so
+              that no equation shows a missing-glyph box.
+            justification: |
+              The package draws with one math font; a symbol that is only in a fallback font would be drawn in another
+              style or as a box.
+            children:
+              - CanvasNetMathMl-Tex-TexSymbols-Tables
+              - CanvasNetMathMl-Tex-TexSymbols-GlyphCoverage
+              - CanvasNetMathMl-Tex-TexSymbols-Lookups
+            tests:
+              - TexSymbols_CodePoints_AllHaveAGlyphInTheMathFont
+              - TexSymbols_AllCommands_DrawWithoutMissingGlyphs
+              - MathMlTex_RenderSvg_DrawsTheEquationAsTextInTheMathFont
+
+          - id: CanvasNetMathMl-Tex-Diagnostics
+            title: >-
+              The Tex subsystem shall refuse malformed TeX (an unbalanced brace, a missing argument, a left without a
+              right, a mismatched begin and end, a double script, a stray ampersand, row end, or dollar sign, an
+              unterminated text, a character that cannot be part of an equation) with a MathMlSyntaxException that
+              carries the TeX code, the line and column in the TeX text, and a hint; shall draw an unknown command or
+              environment as a visible error marker and record it as a pending unsupported report with the TeX code and
+              its location; shall accept the labels and equation numbers that have no meaning in a picture without a
+              report; and shall never drop input silently.
+            justification: |
+              An author or an agent can only fix an error that points into the text that was written, and a construct
+              that is not drawn must be visible in the picture and known to the caller.
+            children:
+              - CanvasNetMathMl-Tex-TexParser-SyntaxErrors
+              - CanvasNetMathMl-Tex-TexParser-Unsupported
+              - CanvasNetMathMl-Tex-TexLexer-Tokens
+              - CanvasNetMathMl-Tex-TexLexer-Positions
+            tests:
+              - MathMlTex_ParseTex_MalformedText_ThrowsLocatedSyntaxException
+              - MathMlTex_Measure_UnknownCommand_IsDrawnAndReportedOnce
+              - MathMlTex_RenderSvg_StrictMode_ThrowsForUnsupportedCommands
+              - MathMlTex_RenderSvg_AcceptedNoOps_DrawStrictly
+              - MathMlTex_Measure_ManyUnsupportedCommands_AreCapped
+
+          - id: CanvasNetMathMl-Tex-Limits
+            title: >-
+              The Tex subsystem shall bound the length of the text, the number of elements, the nesting of groups and of
+              the resulting tree, the length of a token, the number of table cells, and the number of reports by the
+              limits of MathMlLimits, refusing hostile text with a located mathml-limit-exceeded error that names the
+              property, without expanding macros, without overflowing the stack, and without throwing any other
+              exception for any text.
+            justification: |
+              TeX text is untrusted input in documents and builds; it must fail early and predictably.
+            children:
+              - CanvasNetMathMl-Tex-TexParser-Limits
+              - CanvasNetMathMl-Tex-TexLexer-NeverThrows
+            tests:
+              - MathMlTex_ParseTex_TextOverTheLimit_ThrowsInvalidData
+              - MathMlTex_ParseTex_HostileInput_FailsWithTheLimitErrors
+              - MathMlTexHardening_MutatedCorpus_ThrowsOnlyDocumentedExceptions
+              - MathMlTexHardening_RandomText_ThrowsOnlyDocumentedExceptions
+              - MathMlTexHardening_LargeInputs_StayWithinTheLimits

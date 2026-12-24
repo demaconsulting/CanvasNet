@@ -292,7 +292,7 @@ public static partial class SourceLoader
         ///     Gets the kind of a file by its name, which is not a link: nothing is cut off or decoded.
         /// </summary>
         /// <param name="name">The file name or path.</param>
-        /// <returns>The kind, or <see langword="null"/> when the name is not one of a known kind.</returns>
+        /// <returns>The kind, or <see langword="null"/> when the name is not one of a known kind (a <c>.tex</c> equation is not: no link names it).</returns>
         internal static SourceKind? KindOfFile(string name)
         {
             if (name.EndsWith(VegaLiteJsonSuffix, StringComparison.OrdinalIgnoreCase))
@@ -300,7 +300,14 @@ public static partial class SourceLoader
                 return SourceKind.VegaLite;
             }
 
-            return ExtensionKinds.TryGetValue(Path.GetExtension(name), out var kind) ? kind : null;
+            // A TeX equation is an input of its own: no image source draws a link to it, so a link never names it
+            var extension = Path.GetExtension(name);
+            if (extension.Equals(TexExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            return ExtensionKinds.TryGetValue(extension, out var kind) ? kind : null;
         }
     }
 }

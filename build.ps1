@@ -79,6 +79,7 @@ $RuntimeReads = [ordered]@{
     '^docs/user_guide/canvas-net-(mermaid|plant-uml|math-ml)\.md$' = 'DemaConsulting.CanvasNet.Viewer.Tests'
     '^docs/filters/canvasnet\.lua$'                                = 'DemaConsulting.CanvasNet.Tool.Tests'
     '^docs/user_guide/canvas-net-viewer\.md$'                      = 'DemaConsulting.CanvasNet.Viewer.Tests'
+    '^docs/user_guide/examples/tex-[^/]*\.tex$'                    = 'DemaConsulting.CanvasNet.Viewer.Tests'
 }
 
 # [PROJECT-SPECIFIC] Short -Project names that no resolution rule can derive (exact name, unique dot-segment suffix,

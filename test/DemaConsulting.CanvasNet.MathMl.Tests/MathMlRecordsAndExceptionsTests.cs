@@ -102,9 +102,11 @@ public class MathMlRecordsAndExceptionsTests
         var codes = typeof(MathMlDiagnosticCodes).GetFields().Select(field => (string)field.GetValue(null)!).ToList();
 
         // Assert
-        Assert.Equal(11, codes.Count);
+        Assert.Equal(13, codes.Count);
         Assert.Contains("mathml-stretch-unavailable", codes);
         Assert.Contains("mathml-child-count", codes);
+        Assert.Contains("mathml-tex-syntax-error", codes);
+        Assert.Contains("mathml-tex-command-unsupported", codes);
         Assert.All(codes, code => Assert.StartsWith("mathml-", code, StringComparison.Ordinal));
         Assert.Equal(codes.Count, codes.Distinct(StringComparer.Ordinal).Count());
     }

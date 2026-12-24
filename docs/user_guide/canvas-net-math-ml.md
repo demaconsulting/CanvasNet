@@ -8,9 +8,9 @@
 `DemaConsulting.CanvasNet.MathMl` NuGet package, whose only dependency is the core `DemaConsulting.CanvasNet` package.
 It reads equations written in **MathML Core**, the part of MathML that Chrome and Firefox draw, and lays them out as
 MathML Core and Chrome lay them out, with the **Noto Sans Math** font of the DemaConsulting.Fonts packages (which the
-core package depends on), using only managed code: no browser, no TeX, and no network. An equation is drawn as one still
-picture. The package derives some of its data tables with attribution from W3C and Unicode data (see *MathML Third-Party
-Attribution*).
+core package depends on), using only managed code: no browser, no TeX installation, and no network. An equation is drawn
+as one still picture. The package derives some of its data tables with attribution from W3C and Unicode data (see
+*MathML Third-Party Attribution*).
 
 Install it next to the core package (see also the Installation section of the project README); the `canvasnet` tool and
 the `DemaConsulting.CanvasNet.Viewer` package already include it:
@@ -28,6 +28,10 @@ public sealed partial class MathMlDocument
     public static MathMlDocument Parse(string text, MathMlOpenOptions? options = null);
     public static MathMlDocument Open(string path, MathMlOpenOptions? options = null);
     public static MathMlDocument Open(Stream stream, MathMlOpenOptions? options = null);
+    public static MathMlDocument ParseTex(                    // TeX math text, without delimiters (see TeX Math)
+        string tex,
+        MathMlDisplay display = MathMlDisplay.Inline,
+        MathMlOpenOptions? options = null);
 
     public string? SourceName { get; }
     public MathMlDisplay Display { get; }                      // the display attribute: Block or Inline (the default)
@@ -44,6 +48,16 @@ public sealed partial class MathMlDocument
         CancellationToken cancellationToken = default);
 
     public Surface Render(
+        int width,
+        int height,
+        MathMlRenderOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    public MathMlSvgPicture RenderSvg(                         // the equation as vector graphics (see SVG Output)
+        MathMlRenderOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    public MathMlSvgPicture RenderSvg(
         int width,
         int height,
         MathMlRenderOptions? options = null,
@@ -330,6 +344,186 @@ This equation follows the advice; it is drawn in strict mode without a diagnosti
 </math>
 ```
 
+### TeX Math
+
+`MathMlDocument.ParseTex` reads **TeX math**, the text of an equation as written between `$` signs in a TeX or LaTeX
+document, into the same equation tree as MathML, so everything of this guide applies to it unchanged: the display mode,
+the fonts, the limits, strict mode, the reports, the raster `Render`, and the SVG output (`RenderSvg`, see *SVG
+Output*). It is a front end for equations, not a TeX engine: there is no macro expansion (`\def`, `\newcommand`), no
+package, and no document structure; the command tables of *Supported TeX Commands* list what is read.
+
+```csharp
+using DemaConsulting.CanvasNet.MathMl;
+
+// The text without delimiters; Block draws a display equation (limits above and below), Inline a line of text
+var equation = MathMlDocument.ParseTex(@"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}", MathMlDisplay.Block);
+
+// The same options as for MathML, and the equation as vector graphics
+MathMlSvgPicture picture = equation.RenderSvg(new MathMlRenderOptions { FontSize = 12 });
+Console.WriteLine($"{picture.Width}x{picture.Height}, baseline {picture.Baseline}");
+File.WriteAllText("quadratic.svg", picture.ToSvgText());
+```
+
+- `ParseTex(tex, display, options)` takes the TeX text without delimiters (`$`, `$$`, `\(`, and `\[` are not read by the
+  library), the display mode (`Inline`, the default, or `Block`), and the same `MathMlOpenOptions` as `Parse` (the
+  `SourceName` of the locations and the `Limits`). It throws `ArgumentNullException` for a `null` text and
+  `InvalidDataException` for a text longer than `MaxTextSize` allows. An empty text is an empty equation.
+- The text is read into the tree and never becomes MathML text. The document reports the `Display` it was given, an
+  `ElementCount`, and one annotation with the encoding `application/x-tex` that holds the TeX text, which is never
+  drawn. `MathMlRenderOptions.Display` replaces the display mode as it does for MathML.
+- The characters are drawn with the Noto Sans Math font like MathML tokens, a single letter in the automatic italic, an
+  upper-case Greek letter upright, and a run of letters after `\mathrm` or `\operatorname` upright. A plain `( )` or
+  `[ ]` keeps its size as in TeX; `\left` and `\right` stretch.
+- `MathMlSvgPicture` has the `Document` (an `SvgDocument`), the `Width`, `Height`, and `Baseline` in pixels, `Ascent`
+  and `Descent` (the rows above and below the baseline, which add up to the height), `Size` (the same as `Measure`
+  returns), and `ToSvgText()`. `RenderSvg(width, height)` fits the equation into a box like `Render(width, height)`.
+- The `canvasnet` tool and the Viewer read a file named `.tex` as an equation of this kind (see below).
+
+**Files.** A file named `.tex` holds the text of one equation: `canvasnet render quadratic.tex -o quadratic.png` and
+`canvasnet info quadratic.tex`. One pair of delimiters around the whole text is allowed and is not part of the equation:
+`$...$` and `\(...\)` give an inline equation, `$$...$$` and `\[...\]` a block (display) equation. A file without
+delimiters is a **block** equation, because a file of its own is a formula of its own; the `#display=inline` fragment
+of the input (and `EquationOptions.Display`) replaces the display mode either way. The delimiters are replaced by
+spaces, so the line and the column of an error are the position in the file. Example 84 shows both uses.
+
+### Supported TeX Commands
+
+These items are also the bullets of the help cards `mathml/tex`, `mathml/tex/symbols`, and `mathml/tex/markup`, in that
+order; a test keeps them the same, and a test reads every command of the list and shows that the library supports it.
+
+- **Characters**: A letter is an identifier (one letter is italic), a run of digits
+  with a decimal point is a number, and the signs `+ - * / = < > ! | , ; : . ?`
+  and the plain brackets `( ) [ ]` are operators or punctuation spaced as
+  MathML Core spaces them; a plain parenthesis or bracket keeps its size, `'`
+  is a prime, `~` is a space, and white space and `%` comments are ignored.
+- **Groups and escapes**: `{...}` groups, and `\{ \} \| \% \$ \& \# \_` write the
+  special characters.
+- **Scripts**: `x^2`, `x_i`, `x_i^2`, nested scripts such as `x^{y^z}`, and primes
+  such as `f'`; `\limits` and `\nolimits` put the limits of an operator above
+  and below, or beside it.
+- **Fractions**: `\frac`, `\dfrac`, `\tfrac`, `\cfrac`, `\binom`, `\dbinom`,
+  `\tbinom`, and the infix `\over`, `\atop`, and `\choose`.
+- **Radicals**: `\sqrt{x}` and `\sqrt[n]{x}`.
+- **Greek letters**: `\alpha \beta \gamma \delta \epsilon \varepsilon \zeta \eta
+  \theta \vartheta \iota \kappa \varkappa \lambda \mu \nu \xi \omicron \pi
+  \varpi \rho \varrho \sigma \varsigma \tau \upsilon \phi \varphi \chi \psi
+  \omega` (italic) and `\Gamma \Delta \Theta \Lambda \Xi \Pi \Sigma \Upsilon \Phi
+  \Psi \Omega` (upright).
+- **Ordinary symbols**: `\hbar \ell \partial \nabla \infty \infin \emptyset
+  \varnothing \forall \exists \nexists \neg \lnot \aleph \beth \gimel \daleth
+  \imath \jmath \Re \Im \wp \angle \measuredangle \sphericalangle \triangle \top
+  \bot \Box \square \blacksquare \flat \natural \sharp \clubsuit \diamondsuit
+  \heartsuit \spadesuit \dag \ddag \S \P \copyright \pounds \checkmark
+  \complement \mho \eth \Bbbk \degree \lozenge \blacklozenge \bigstar \backprime
+  \prime`.
+- **Binary operators**: `\pm \mp \times \div \cdot \ast \star \circ \bullet \cap \cup
+  \uplus \sqcap \sqcup \vee \lor \wedge \land \setminus \smallsetminus \wr
+  \diamond \bigtriangleup \bigtriangledown \triangleleft \triangleright \oplus
+  \ominus \otimes \oslash \odot \bigcirc \dagger \ddagger \amalg \boxplus
+  \boxminus \boxtimes \boxdot \circledast \circledcirc \circleddash \dotplus
+  \ltimes \rtimes \intercal \veebar \barwedge \curlyvee \curlywedge \Cap \Cup
+  \centerdot \divideontimes \leftthreetimes \rightthreetimes`.
+- **Relations**: `\leq \le \geq \ge \neq \ne \ll \gg \approx \sim \simeq \cong \equiv
+  \propto \varpropto \in \notin \ni \owns \subset \supset \subseteq \supseteq
+  \nsubseteq \nsupseteq \subsetneq \supsetneq \sqsubset \sqsupset \sqsubseteq
+  \sqsupseteq \perp \parallel \nparallel \mid \nmid \vdash \dashv \models \vDash
+  \Vdash \asymp \doteq \prec \succ \preceq \succeq \bowtie \Join \smile \frown
+  \nleq \ngeq \nless \ngtr \lesssim \gtrsim \lessgtr \gtrless \ncong \nsim
+  \napprox \nequiv \approxeq \backsim \thickapprox \thicksim \leqslant \geqslant
+  \triangleq \therefore \because \lt \gt \trianglelefteq \trianglerighteq
+  \vartriangleleft \vartriangleright \between \pitchfork \Subset \Supset
+  \subseteqq \supseteqq \lll \ggg \lneq \gneq \lneqq \gneqq \bumpeq \Bumpeq
+  \doteqdot \fallingdotseq \risingdotseq \eqcirc \circeq \coloneq`.
+- **Negation**: `\not` before one of `= < > \in \ni \subset \supset \subseteq
+  \supseteq \equiv \sim \simeq \cong \approx \leq \geq \exists \mid \parallel
+  \prec \succ \vdash \rightarrow \leftarrow \Rightarrow \Leftarrow \leftrightarrow
+  \Leftrightarrow` draws the negated symbol.
+- **Arrows**: `\leftarrow \gets \rightarrow \to \uparrow \downarrow \leftrightarrow
+  \updownarrow \nearrow \searrow \swarrow \nwarrow \Leftarrow \Rightarrow \Uparrow
+  \Downarrow \Leftrightarrow \Updownarrow \mapsto \longmapsto \longrightarrow
+  \longleftarrow \longleftrightarrow \Longrightarrow \Longleftarrow
+  \Longleftrightarrow \implies \iff \impliedby \hookrightarrow \hookleftarrow
+  \rightharpoonup \rightharpoondown \leftharpoonup \leftharpoondown
+  \rightleftharpoons \leadsto \twoheadrightarrow \twoheadleftarrow
+  \rightsquigarrow \leftrightsquigarrow \nrightarrow \nleftarrow \nRightarrow
+  \nLeftarrow \nleftrightarrow \nLeftrightarrow \curvearrowright \curvearrowleft
+  \circlearrowleft \circlearrowright \Rrightarrow \Lleftarrow \rightrightarrows
+  \leftleftarrows \rightleftarrows \leftrightarrows \upuparrows \downdownarrows
+  \rightarrowtail \leftarrowtail \Lsh \Rsh`.
+- **Dots**: `\ldots \dots \dotsc \dotsb \dotsm \dotsi \cdots \vdots \ddots
+  \mathellipsis`, and `\surd` and `\colon`.
+- **Large operators**: `\sum \prod \coprod \bigcup \bigcap \bigvee \bigwedge \bigoplus
+  \bigotimes \bigodot \biguplus \bigsqcup` take their limits above and below in a
+  display equation and beside them in an inline one.
+- **Integrals**: `\int \iint \iiint \iiiint \oint \oiint \oiiint \smallint \intop`
+  take their limits as scripts beside them.
+- **Functions**: `\arccos \arcsin \arctan \arg \cos \cosh \cot \coth \csc \deg \dim
+  \exp \hom \ker \lg \ln \log \sec \sin \sinh \tan \tanh` are upright names;
+  `\det \gcd \inf \lim \liminf \limsup \max \min \Pr \sup \injlim \projlim` are
+  upright names with limits; `\operatorname{name}` and `\operatorname*{name}`
+  make a name of your own (the star gives it limits), and `\bmod` and `\pmod{n}`
+  write the remainder.
+- **Accents**: `\hat \check \tilde \acute \grave \dot \ddot \breve \bar \vec
+  \mathring` over one character, `\widehat \widetilde \overline \underline
+  \overrightarrow \overleftarrow \overleftrightarrow \underrightarrow
+  \underleftarrow \underleftrightarrow` stretched over the base.
+- **Braces and stacks**: `\overbrace{x}^{n}`, `\underbrace{x}_{n}`, `\overparen`,
+  `\underparen`, `\overset{a}{x}`, `\underset{a}{x}`, `\stackrel{a}{x}`,
+  `\xrightarrow[below]{above}`, `\xleftarrow[below]{above}`, and
+  `\substack{a \\ b}`.
+- **Fonts**: `\mathrm \mathbf \mathit \mathsf \mathtt \mathcal \mathscr \mathbb
+  \mathfrak \boldsymbol \bm \mathnormal \mathbfit` change the letters and digits
+  of their argument, and `\rm \bf \it \sf \tt \cal` change the rest of the
+  group.
+- **Text**: `\text \textrm \mbox \hbox \textnormal \textbf \textit \textsf \texttt`
+  write text; a `$...$` inside is an equation again, and `\%`, `\$`, `\&`,
+  `\#`, `\_`, `\{`, `\}`, and `\textbackslash` write the special characters.
+- **Delimiters**: `\left`, `\right`, and `\middle` stretch a delimiter to its content
+  (`\left.` and `\right.` have none), and `\big \Big \bigg \Bigg`, each with
+  `l`, `r`, or `m` added (`\bigl`, `\Bigr`), draw it at a fixed size; the
+  delimiters are `( ) [ ] < > | / \{ \} \| \langle \rangle \lfloor \rfloor
+  \lceil \rceil \lbrace \rbrace \lbrack \rbrack \vert \Vert \lvert \rvert \lVert
+  \rVert \backslash \uparrow \downarrow \Uparrow \Downarrow \updownarrow
+  \Updownarrow \ulcorner \urcorner \llcorner \lrcorner`.
+- **Spaces**: `\, \thinspace \: \> \medspace \; \thickspace \quad \qquad \enspace` and
+  a backslash followed by a space draw a space of a fixed width, `~` draws a
+  space, and `\phantom`, `\hphantom`, and `\vphantom` take the room of their
+  argument without drawing it.
+- **Styles**: `\displaystyle`, `\textstyle`, `\scriptstyle`, and `\scriptscriptstyle`
+  set the style of the rest of the group.
+- **Environments**: `matrix`, `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`, `Vmatrix`,
+  `smallmatrix`, `cases`, `aligned`, `align`, `align*`, `split`, `gathered`,
+  `gather`, `gather*`, and `array{lcr|c}`, with `&` between cells, `\\` between
+  rows (an optional `[length]` after it is ignored), and `\hline` in an `array`.
+- **Accepted and ignored**: `\nonumber`, `\notag`, `\label{...}`, `\/`, and `\-` have
+  no meaning in a picture and are skipped.
+
+### TeX Diagnostics, Limits, and Known Differences
+
+- **Syntax errors**: Malformed text throws a `MathMlSyntaxException` with the code `mathml-tex-syntax-error`, the line
+  and column in the TeX text, and a hint: an unbalanced brace, a missing argument, a `\left` without a `\right`, a
+  `\begin` that the `\end` does not match, a double superscript or subscript, or a stray `&`. In the tool and the
+  Viewer it is a `mathml-error` with that code as its detail.
+- **Unsupported commands**: A command or an environment that is not supported is never dropped. It is drawn as an error
+  marker (the red-bordered `merror` of MathML) that shows the command, and reported as the unsupported feature
+  `mathml-tex-command-unsupported` with its location when the equation is measured or rendered, so
+  `UnsupportedFeatureHandler` receives it and `ThrowOnUnsupportedFeature` (strict mode) makes it an exception. In the
+  tool and the Viewer it is an unsupported note, and an `unsupported-feature` error with `--strict`.
+- **Negative space**: `\!` cannot be drawn, because the layout has no negative space; it draws no space and is reported
+  as `mathml-tex-command-unsupported` with the hint to use `\,`. The same code reports a `\hline` outside an `array`, a
+  `\not` that has no negated form, and a rule at one side of an `array` only.
+- **Limits**: the limits of `MathMlLimits` bound the TeX text like MathML: `MaxTextSize` (a longer text is an
+  `InvalidDataException`; `corrupt-input` in the tool), `MaxNestingDepth` (groups, arguments, and the depth of the
+  tree), `MaxElements`, `MaxTokenLength`, `MaxTableCells`, and `MaxDiagnostics` fail with `mathml-limit-exceeded`
+  located in the TeX text, and the layout limits apply when the equation is drawn. Nesting is bounded, so deep input
+  never overflows the stack, and there are no macros, so there is no expansion to blow up.
+- **Known differences from TeX**: the output is the layout of MathML Core, not of TeX, so spacing and the size of
+  delimiters follow the operator dictionary and the math font, and a picture can differ by a pixel or two from a TeX
+  rendering; the TeX text of an equation is only the equation (no `\documentclass`, no `\begin{document}`, no macros,
+  no `\color`, `\cancel`, or `\boxed`: the first command that is not supported marks the place); and there is no line
+  breaking, no numbering of equations, and no negative space. Write the equation in MathML when you need an element TeX
+  has no command for.
+
 ### MathML Unsupported Features and Strict Mode
 
 A construct outside MathML Core is reported as a `MathMlUnsupportedFeature` with a stable `Feature` code, a message, a
@@ -374,8 +568,8 @@ source `mathml` and the code `mathml-warning`, the specific code being in its `d
 Not read or not drawn at all:
 
 - Line breaking: an equation is drawn on one line however long it is.
-- LaTeX: a LaTeX formula is not read; write MathML (a LaTeX front end is planned in issue #198), and keep the LaTeX in
-  an annotation.
+- LaTeX documents and macros: only the math of an equation is read (see *TeX Math*), without macros, packages, or
+  document structure; write MathML for anything that TeX math has no command for.
 - Content MathML (`apply`, `ci`, `cn`, ...): reported as `mathml-element-unsupported` and drawn as rows of its
   children.
 - Right-to-left math (`dir="rtl"`): reported and laid out left to right.
@@ -387,8 +581,9 @@ Not read or not drawn at all:
 The equation can also be written as **SVG** instead of pixels: `canvasnet render eq.mml -o eq.svg` (the extension
 selects it; see *Writing SVG* in the tool guide). The package draws the same layout into the public SVG document model
 of the `DemaConsulting.CanvasNet.Svg` package (see *SVG document model* in the SVG package guide), which this package
-now references, and writes it with `SvgDocument.ToSvgString`; the export itself is `internal`, so the tool is the way
-to reach it today.
+now references, and writes it with `SvgDocument.ToSvgString`; the export is public API: `MathMlDocument.RenderSvg`
+returns a `MathMlSvgPicture` with the SVG document, its width and height in pixels, and the baseline row (`Ascent` and
+`Descent`), and `ToSvgText()` writes the SVG text.
 
 - **Text, paths, and rectangles.** The glyph of a character is a `text` element at the pen position of the glyph on its
   baseline (`x`, `y`), with `font-family` (the **Noto Sans Math** of DemaConsulting.Fonts first, then STIX Two Math,
@@ -778,3 +973,57 @@ subscripts:
 *Units.* Upright units after a thin space, a dot operator, and a unit inside a fence with an exponent:
 
 ![Kinetic energy](examples/mathml-kinetic-energy.mml)
+
+### Example 84: Drawing TeX Math
+
+TeX math is read by `MathMlDocument.ParseTex` and drawn like any other equation, to a surface or as SVG. The text is the
+text of an equation without delimiters; the display mode is an argument:
+
+```csharp
+using DemaConsulting.CanvasNet.MathMl;
+
+var tex = @"\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}";
+
+// A display equation, measured and written as SVG at 12 pixels per em
+var equation = MathMlDocument.ParseTex(tex, MathMlDisplay.Block, new MathMlOpenOptions { SourceName = "gauss.tex" });
+var picture = equation.RenderSvg(new MathMlRenderOptions { FontSize = 12 });
+Console.WriteLine($"{picture.Width}x{picture.Height}, ascent {picture.Ascent}, descent {picture.Descent}");
+File.WriteAllText("gauss.svg", picture.ToSvgText());
+
+// The same text in a line of text: the limits of an integral stay beside the sign, fractions are small
+var inline = MathMlDocument.ParseTex(tex);
+var size = inline.Measure(); // Width, Height, and the row of the baseline, to place it in a line of text
+```
+
+A malformed text throws a located `MathMlSyntaxException`, and a command that is not supported is drawn as an error
+marker and reported, so `ThrowOnUnsupportedFeature` finds it:
+
+```csharp
+try
+{
+    MathMlDocument.ParseTex(@"\frac{a}{b", MathMlDisplay.Block);
+}
+catch (MathMlSyntaxException ex)
+{
+    // ex.Code is "mathml-tex-syntax-error"; ex.Location is the position in the TeX text; ex.Hint says how to fix it
+    Console.WriteLine($"{ex.Location}: {ex.Message}");
+}
+
+var strict = new MathMlRenderOptions { ThrowOnUnsupportedFeature = true };
+// MathMlDocument.ParseTex(@"x + \color{red} y").Measure(strict); // MathMlUnsupportedFeatureException, code mathml-tex-command-unsupported
+```
+
+The tool and the Viewer read a file named `.tex` as an equation. The files of this guide are in
+`docs/user_guide/examples` as `tex-*.tex`: `tex-quadratic.tex` and `tex-gauss.tex` have no delimiters (display
+equations), `tex-inline-sum.tex` is written between dollar signs (an inline equation), `tex-aligned.tex` between `$$`
+signs, and `tex-matrix.tex` uses the environments `pmatrix` and `vmatrix`:
+
+```bash
+canvasnet render docs/user_guide/examples/tex-quadratic.tex --strict --scale 3 -o quadratic.png
+canvasnet render docs/user_guide/examples/tex-gauss.tex -o gauss.svg
+canvasnet render "docs/user_guide/examples/tex-gauss.tex#display=inline" -o gauss-inline.png
+canvasnet info docs/user_guide/examples/tex-inline-sum.tex --json
+```
+
+A test draws every `tex-*.tex` file with strict mode and fails on a diagnostic, so an example of the guide cannot use a
+command that is only reported.

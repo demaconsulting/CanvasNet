@@ -87,6 +87,20 @@ public static class MathMlDiagnosticCodes
     public const string ChildCount = "mathml-child-count";
 
     /// <summary>
+    ///     TeX math text is malformed: an unbalanced brace, a missing argument, a <c>\left</c> without <c>\right</c>, a
+    ///     mismatched <c>\begin</c> and <c>\end</c>, a double script, a stray <c>&amp;</c> or <c>$</c>
+    ///     (<see cref="MathMlSyntaxException"/>, located in the TeX text).
+    /// </summary>
+    public const string TexSyntaxError = "mathml-tex-syntax-error";
+
+    /// <summary>
+    ///     TeX math text uses a command or an environment that is not supported (or a space that cannot be drawn, such as
+    ///     <c>\!</c>): it is drawn as an error marker that shows it, never dropped
+    ///     (<see cref="MathMlUnsupportedFeature"/>).
+    /// </summary>
+    public const string TexCommandUnsupported = "mathml-tex-command-unsupported";
+
+    /// <summary>
     ///     More reports than <see cref="MathMlLimits.MaxDiagnostics"/> allows were produced by one call; the rest were
     ///     dropped (<see cref="MathMlDiagnostic"/>).
     /// </summary>

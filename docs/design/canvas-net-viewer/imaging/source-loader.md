@@ -12,6 +12,7 @@ reports a bad file as an expected error. The unit consists of the static class `
 `SourceLoader.Documents.cs`, `SourceLoader.Pdf.cs`, `SourceLoader.Pptx.cs`, `SourceLoader.Vsdx.cs`,
 `SourceLoader.Scad.cs`, `SourceLoader.VegaLite.cs`, `SourceLoader.Mermaid.cs`, `SourceLoader.PlantUml.cs`,
 `SourceLoader.MathMl.cs`,
+`SourceLoader.Tex.cs`,
 `SourceLoader.SvgOutput.cs`,
 `SourceLoader.SvgImages.cs`,
 `SourceLoader.Positions.cs`, and
@@ -523,6 +524,22 @@ given. `ThrowOnUnsupportedFeature` is `Strict`; a warning becomes the note (`mat
 the feature code, `file:line:column: message (hint)`, `DescribeMathMlUnsupported`). There is no theme, no picture
 resolver (an equation links no file), and no feature positions (the tool refuses `--theme` and `--positions` for an
 equation). The tests are in `SourceLoaderMathMlTests.cs`.
+
+*TeX math equation* (`SourceLoader.Tex.cs`). A file named `.tex` (any case) is an equation of the `MathMl` kind:
+`ExtensionKinds` and `NamedTextExtensions` list the extension, so the file is never taken for an SVG drawing, and the
+three entry points of an equation (`ProbeMathMl`, `MathMlPageSource.Open`, and the SVG export) all open it through the
+one private function `OpenMathMl`, which hands a `.tex` name to `OpenTex`. `OpenTex` reads the text as UTF-8 through
+`ReadBounded` (at most one character more than `MathMlLimits.MaxTextSize`, so a larger file is refused by the library
+and is never read whole), calls `StripMathDelimiters`, and parses the result with `MathMlDocument.ParseTex` (the display
+mode of the delimiters, the source name of the input, and the limits of the load); everything after that (measure,
+render, notes, strict mode, SVG, error mapping) is the code of a MathML equation. `StripMathDelimiters` looks, after the
+white space, for one pair of `$$...$$`, `\[...\]`, `\(...\)`, or `$...$` around the whole text (a closing `$` that a
+backslash escapes is no delimiter) and replaces both delimiters by spaces, so every position of the text is its position
+in the file and a syntax error of the library is located in the TeX file; the display mode is `Block` for `$$` and `\[`,
+`Inline` for `$` and `\(`, and `Block` when there is no delimiter, because a file of its own is a display equation. The
+fragment `display=` replaces it through `SourceOptions.MathMl` as for MathML. A `.tex` file is an input only:
+`KindOfFile` (the rule by which a link names a kind, shared with `SvgFlattener`) returns no kind for it, because no
+image source draws a link to it. The tests are in `SourceLoaderTexTests.cs`.
 
 *Feature positions* (`SourceLoader.Positions.cs`, for a diagram and a chart alike). When `SourceOptions.Positions` is
 set, the load creates one core `PositionCollector` of the selection (`CreatePositionCollector`, with the default cap of

@@ -55,11 +55,11 @@ public class DiscoveryCommandsMathMlTests
         // Assert: the table row, the JSON row, and the text row
         var equation = Assert.Single(DiscoveryCommands.InputFormats, r => r.Name == "mathml");
         Assert.Equal(("equation", true, false, "mathml"), (equation.Kind, equation.Vector, equation.MultiPage, equation.HelpTopic));
-        Assert.Equal([".mml"], equation.Extensions);
+        Assert.Equal([".mml", ".tex"], equation.Extensions);
         using var document = JsonDocument.Parse(jsonOut);
         var row = document.RootElement.GetProperty("inputs").EnumerateArray().Single(i => i.GetProperty("format").GetString() == "mathml");
         Assert.Equal("equation", row.GetProperty("kind").GetString());
-        Assert.Matches(@"mathml\s+equation\s+\.mml\s+single\s+yes\s+help mathml", textOut);
+        Assert.Matches(@"mathml\s+equation\s+\.mml\s+\.tex\s+single\s+yes\s+help mathml", textOut);
     }
 
     /// <summary>
@@ -110,6 +110,8 @@ public class DiscoveryCommandsMathMlTests
         var usage = new DiscoveryCommands.Info().Usage;
         Assert.Contains("A MathML equation (.mml)", usage, StringComparison.Ordinal);
         Assert.Contains("canvasnet info quadratic.mml --json", usage, StringComparison.Ordinal);
+        Assert.Contains("canvasnet info euler.tex --json", usage, StringComparison.Ordinal);
+        Assert.Contains("a TeX math file (.tex)", usage, StringComparison.Ordinal);
     }
 
     /// <summary>

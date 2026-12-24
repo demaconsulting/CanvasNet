@@ -226,9 +226,9 @@ runs no test fails the CI step.
 
 #### Fuzz Testing
 
-The decoders and parsers are also fuzz tested (SharpFuzz and libFuzzer) with five targets: `codecs`, `svg`, `office`,
-`fonts`, and `pdf`. The harness is in `fuzz/`, outside the solution, so the normal build never builds it; what the
-normal build does run is the replay of every committed seed (`Fuzz/FuzzCorpusReplayTests.cs` in five test projects),
+The decoders and parsers are also fuzz tested (SharpFuzz and libFuzzer) with six targets: `codecs`, `svg`, `office`,
+`fonts`, `pdf`, and `tex`. The harness is in `fuzz/`, outside the solution, so the normal build never builds it; what
+the normal build does run is the replay of every committed seed (`Fuzz/FuzzCorpusReplayTests.cs` in six test projects),
 so a defect that the fuzzer found once cannot return.
 
 ```bash

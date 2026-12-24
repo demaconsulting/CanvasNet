@@ -73,9 +73,17 @@ target.
 
 **Requirement coverage**: `CanvasNet-OTS-LibFuzzer-CrashDetection`.
 
+#### FuzzCorpus_Replay_Tex_EveryInputIsHandled
+
+**Scenario**: Every seed of `fuzz/corpus/tex`, including the regression seeds, is run through the tex target.
+
+**Expected**: As for the codecs target.
+
+**Requirement coverage**: `CanvasNet-OTS-LibFuzzer-CrashDetection`.
+
 ### Requirements Coverage
 
 - **`CanvasNet-OTS-LibFuzzer-CrashDetection`**: FuzzCorpus_Replay_Codecs_EveryInputIsHandled,
   FuzzCorpus_Replay_Fonts_EveryInputIsHandled, FuzzCorpus_Replay_Svg_EveryInputIsHandled,
   FuzzCorpus_Replay_OfficePptx_EveryInputIsHandled, FuzzCorpus_Replay_OfficeVsdx_EveryInputIsHandled,
-  FuzzCorpus_Replay_Pdf_EveryInputIsHandled
+  FuzzCorpus_Replay_Pdf_EveryInputIsHandled, FuzzCorpus_Replay_Tex_EveryInputIsHandled

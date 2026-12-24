@@ -3,21 +3,6 @@ using DemaConsulting.CanvasNet.Svg.Model;
 
 namespace DemaConsulting.CanvasNet.MathMl;
 
-/// <summary>
-///     An equation drawn as SVG: the typed document and the size of its picture in pixels.
-/// </summary>
-/// <param name="Document">The typed SVG document, drawn at device pixels of the picture.</param>
-/// <param name="Width">The width of the picture in pixels, the size <see cref="MathMlDocument.Render(MathMlRenderOptions?, CancellationToken)"/> gives the surface.</param>
-/// <param name="Height">The height of the picture in pixels.</param>
-internal sealed record MathMlSvgPicture(SvgDocument Document, int Width, int Height)
-{
-    /// <summary>
-    ///     Writes the document as SVG text.
-    /// </summary>
-    /// <returns>The SVG text (UTF-8 content, no XML declaration), the same for the same equation and options.</returns>
-    public string ToSvgText() => Document.ToSvgString();
-}
-
 /// <content>
 ///     The SVG export of the document: the same layout as <see cref="Render(MathMlRenderOptions?, CancellationToken)"/>,
 ///     written to the typed SVG model instead of onto a surface.
@@ -25,8 +10,8 @@ internal sealed record MathMlSvgPicture(SvgDocument Document, int Width, int Hei
 /// <remarks>
 ///     The pipeline is the one of the raster output (the reports, the limits, the picture frame, the placement), and only
 ///     the last step differs, so a call fails, warns, and sizes the picture exactly as the render of the same options
-///     does. The export is internal: the viewer (the <c>.svg</c> output of the
-///     tool) reaches it through <c>InternalsVisibleTo</c>, and the document it returns is the public <see cref="SvgDocument"/>.
+///     does. The export is public: the picture (<see cref="MathMlSvgPicture"/>) holds the public <see cref="SvgDocument"/>,
+///     the size of the picture and the row of its baseline, so a host can place the vector equation in a line of text.
 /// </remarks>
 public sealed partial class MathMlDocument
 {
@@ -40,7 +25,7 @@ public sealed partial class MathMlDocument
     /// <exception cref="OperationCanceledException">Thrown when the token is canceled before or during the work.</exception>
     /// <exception cref="MathMlRenderException">Thrown, located, when a limit is exceeded or the layout fails.</exception>
     /// <exception cref="MathMlUnsupportedFeatureException">Thrown when <see cref="MathMlRenderOptions.ThrowOnUnsupportedFeature"/> is set and the equation uses an unsupported feature.</exception>
-    internal MathMlSvgPicture RenderSvg(MathMlRenderOptions? options = null, CancellationToken cancellationToken = default)
+    public MathMlSvgPicture RenderSvg(MathMlRenderOptions? options = null, CancellationToken cancellationToken = default)
     {
         var effective = options ?? new MathMlRenderOptions();
         cancellationToken.ThrowIfCancellationRequested();
@@ -48,7 +33,7 @@ public sealed partial class MathMlDocument
         {
             var frame = Frame(box, effective.Scale);
             var placement = new MathPlacement(effective.Scale, frame.OriginX, frame.OriginY);
-            return BuildSvg(box, frame.Width, frame.Height, placement, effective, cancellationToken);
+            return BuildSvg(box, frame.Width, frame.Height, frame.Baseline, placement, effective, cancellationToken);
         });
     }
 
@@ -65,7 +50,7 @@ public sealed partial class MathMlDocument
     /// <exception cref="OperationCanceledException">Thrown when the token is canceled before or during the work.</exception>
     /// <exception cref="MathMlRenderException">Thrown, located, when a limit is exceeded or the layout fails.</exception>
     /// <exception cref="MathMlUnsupportedFeatureException">Thrown when <see cref="MathMlRenderOptions.ThrowOnUnsupportedFeature"/> is set and the equation uses an unsupported feature.</exception>
-    internal MathMlSvgPicture RenderSvg(int width, int height, MathMlRenderOptions? options = null, CancellationToken cancellationToken = default)
+    public MathMlSvgPicture RenderSvg(int width, int height, MathMlRenderOptions? options = null, CancellationToken cancellationToken = default)
     {
         // Validate the cheap arguments before any work, as the raster overload does
         if (width < 1 || width > Canvas.Surface.MaxDimension)
@@ -81,7 +66,10 @@ public sealed partial class MathMlDocument
         var effective = options ?? new MathMlRenderOptions();
         cancellationToken.ThrowIfCancellationRequested();
         return Run(effective, cancellationToken, box =>
-            BuildSvg(box, width, height, Fit(box, width, height), effective, cancellationToken));
+        {
+            var placement = Fit(box, width, height);
+            return BuildSvg(box, width, height, (int)Math.Clamp(Math.Round(placement.OriginY), 0, height), placement, effective, cancellationToken);
+        });
     }
 
     /// <summary>
@@ -90,13 +78,14 @@ public sealed partial class MathMlDocument
     /// <param name="box">The box of the <c>math</c> element.</param>
     /// <param name="width">The picture width.</param>
     /// <param name="height">The picture height.</param>
+    /// <param name="baseline">The row of the baseline of the picture.</param>
     /// <param name="placement">The placement.</param>
     /// <param name="options">The options of the call.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The picture.</returns>
-    private MathMlSvgPicture BuildSvg(MathBox box, int width, int height, MathPlacement placement, MathMlRenderOptions options, CancellationToken cancellationToken)
+    private MathMlSvgPicture BuildSvg(MathBox box, int width, int height, int baseline, MathPlacement placement, MathMlRenderOptions options, CancellationToken cancellationToken)
     {
         var document = MathMlSvgBuilder.Build(box, placement, width, height, options.Background, options.Limits.MaxPaintedGlyphs, AltText, cancellationToken);
-        return new MathMlSvgPicture(document, width, height);
+        return new MathMlSvgPicture(document, width, height, baseline);
     }
 }

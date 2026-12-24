@@ -177,12 +177,19 @@ the generic warning code and the code of an internal layout failure have no trig
 is narrower than with the minus spaced as a binary operator, as `mathml/pitfalls` says.
 **CanvasNetHelp_MathMlCards_CoverTheAuthoringTasks**: each authoring-task card (basics, fractions, scripts,
 large-operators, fences, matrices, aligned, units, symbols, accents, formulas, style, and pitfalls) exists below
-`mathml` with at least one source example, the root links the pitfalls and composition cards, the format cards have
-their five sections, and every example of the tree is a source example in a `.mml` file.
+`mathml` with at least one source example, the root links the pitfalls and composition cards and lists the TeX card, the
+format cards have their five sections, and every example of the tree is a source example in a `.mml` or `.tex` file.
 **CanvasNetHelp_MathMlCards_ElementAttributeAndCodeItems_MatchUserGuide**: the `## Supported` bullets of
 `mathml/elements` and `mathml/attributes` equal the items of the guide's element and attribute lists, item for item and
 in order, code spans included, and every item of the guide's code list is a bullet of `mathml/unsupported` or
-`mathml/diagnostics`.
+`mathml/diagnostics`. **CanvasNetHelp_MathMlTexCard_Examples_RenderStrictWithoutDiagnostics**: each source example of
+the `mathml/tex` card (at least four) is saved as a `.tex` file and loaded in strict mode without a diagnostic and with
+a picture, and the examples include one with `$` delimiters (inline) and one without (a display equation).
+**CanvasNetHelp_MathMlTexCard_CommandItems_MatchUserGuide**: the `## Supported` bullets of `mathml/tex` equal the items
+of the guide's TeX command list, item for item and in order, code spans included.
+**CanvasNetHelp_MathMlTexCard_ListedCommands_AreSupported**: every command of the `## Supported` bullets of `mathml/tex`
+(at least 400) and every environment named in its environment bullet (at least 12), read alone, with arguments, and with
+a following letter, is never reported by the library as a command or an environment that is not supported.
 
 **Positions and bindings.** **CanvasNetHelp_PositionsCard_IsInTheTreeAndLinked**,
 **CanvasNetHelp_PositionsLimits_AreTheLimitsOfTheCode**,

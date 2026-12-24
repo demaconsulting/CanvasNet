@@ -74,6 +74,37 @@ columns of the picture are fully transparent; and fitted into exact sizes (four 
 times, three times the width plus 7 by the natural height, and half the natural size) that the outermost rows and
 columns stay transparent while the picture holds ink.
 
+#### CanvasNetMathMl-MathMlDocument-ParseTex: The TeX Entry Point
+
+**Tests**: `MathMlTexTests.MathMlTex_ParseTex_NullText_ThrowsArgumentNullException`,
+`MathMlTexTests.MathMlTex_ParseTex_Description_HasDisplaySourceAnnotationAndCount`,
+`MathMlTexTests.MathMlTex_ParseTex_TextOverTheLimit_ThrowsInvalidData`,
+`MathMlTexTests.MathMlTex_ParseTex_EmptyText_IsOnePixel`,
+`MathMlTexTests.MathMlTex_Measure_BlockVersusInline_ChangesTheLimitsAndTheOptionOverrides`
+
+Asserts that a null text is an `ArgumentNullException` and the default display is inline; that a document of a fraction
+with a source name reports its display mode, source name, element count of 4, no alternative text, and one
+`application/x-tex` annotation holding the TeX text; that a text of exactly the size limit is read and one character
+more is an `InvalidDataException` naming `MaxTextSize`; that an empty, a blank, and a comment-only text measure 1 by 1
+like an empty `math` element; and that a display equation of a sum is taller than the inline one while the render option
+overrides the display mode.
+
+#### CanvasNetMathMl-MathMlDocument-VectorOutput: The Public SVG Export
+
+**Tests**: `MathMlSvgPictureTests.MathMlSvgPicture_RenderSvg_Natural_SizeAndBaselineEqualMeasure`,
+`MathMlSvgPictureTests.MathMlSvgPicture_RenderSvg_Fitted_HasRequestedSizeAndBaselineInside`,
+`MathMlSvgPictureTests.MathMlSvgPicture_ToSvgText_IsDeterministicWithoutDeclaration`,
+`MathMlSvgPictureTests.MathMlSvgPicture_RenderSvg_InvalidSize_ThrowsArgumentOutOfRange`,
+`MathMlSvgPictureTests.MathMlSvgPicture_RenderSvg_CanceledToken_Throws`,
+`MathMlTexTests.MathMlTex_RenderSvg_CanceledToken_Throws`, `MathMlTexTests.MathMlTex_RenderSvg_Background_IsARectangle`
+
+Asserts that the natural picture of a fraction and a root at a font size of 20 and a scale of 2 has the `MathMlSize` of
+`Measure`, with ascent plus descent equal to the height; that the fitted picture has the requested size and a baseline
+row inside it; that the SVG text is the same on two calls, starts with the `svg` element, and has no XML declaration;
+that a width or a height of 0 or beyond the surface limit is an `ArgumentOutOfRangeException` before any work; that a
+canceled token throws `OperationCanceledException` from the export and from `Measure`; and that a background option
+makes a rectangle.
+
 #### CanvasNetMathMl-MathMlDocument-RenderOptions: Defaults And Validation
 
 **Tests**: `MathMlRenderOptionsTests.MathMlRenderOptions_Defaults_AreBrowserDefaults`,

@@ -6,7 +6,9 @@
 resolution, and strict mode of the documents), `RenderCommandScadTests.cs` (the views and options of an OpenSCAD
 model), `RenderCommandVegaLiteTests.cs` (the Vega-Lite charts), `RenderCommandMermaidTests.cs` (the Mermaid diagrams,
 the `--theme` option, and the theme of `inspect`), `RenderCommandPlantUmlTests.cs` (the PlantUML diagrams),
-`RenderCommandMathMlTests.cs` (the MathML equations: the natural size, the scale, the background, the display
+`RenderCommandTexTests.cs` (the TeX math equations: the picture, the display that the delimiters and the fragment
+choose, the SVG output, and the errors), `RenderCommandMathMlTests.cs` (the MathML equations: the natural size, the
+scale, the background, the display
 fragment, the refused options, strict mode, and an equation an SVG drawing links), `RenderCommandPositionTests.cs`
 (the `--positions` option, the
 `positions` array of the JSON result, and its refusal by `inspect`), and `RenderCommandPipelineTests.cs` (the image
@@ -615,6 +617,23 @@ formula rendered with `--strict` names the `mathml` format and the natural size 
 with a white corner and more than 100 dark pixels, and has one `render` operation without `theme` or `display` and no
 diagnostic; the usage text names `MathML (.mml)`, the `eq.mml#display=inline` fragment, and the example
 `canvasnet render quadratic.mml --scale 3 -o quadratic.png`.
+
+**RenderCommand_Run_TexEquation_DrawsAtTheNaturalSizeOverWhite** (`RenderCommandTexTests.cs`): a sum in a `.tex` file
+rendered with `--strict` names the `mathml` format and the natural size of a probe, writes a PNG of that size over white
+with ink, in block display, with one render operation and no diagnostic; the usage text names `TeX math (.tex)`, the
+`eq.tex#display=inline` fragment, and the example `canvasnet render euler.tex --scale 3 -o euler.png`.
+
+**RenderCommand_Run_TexDelimitersAndFragment_ChooseTheDisplay** (`RenderCommandTexTests.cs`): the same sum between
+dollar signs, and the `display=inline` fragment of the file, give the same inline picture, lower than the block one, and
+the fragment is named in the input of the result.
+
+**RenderCommand_Run_TexToSvg_WritesTheEquation** (`RenderCommandTexTests.cs`): the output `sum.svg` is SVG text of the
+probed width, and the output format of the result is `svg`.
+
+**RenderCommand_Run_TexErrors_AreLocatedAndStrictFailsOnUnsupportedCommands** (`RenderCommandTexTests.cs`): a fraction
+that is not closed on line 2 fails with `mathml-error` naming `broken.tex:2:`, `\color` fails with `unsupported-feature`
+under `--strict` and leaves no file, is the note `mathml-tex-command-unsupported` without it, and `--theme` is a
+`usage-error`.
 
 **RenderCommand_Run_MathMlScaleAndBackground_FollowTheOptions** (`RenderCommandMathMlTests.cs`): `--scale 3` writes a
 picture three times the natural size, rounded out at that scale (at most 3 pixels smaller), with more than 900 dark

@@ -299,6 +299,24 @@ sections:
           - RenderCommand_Run_SvgLinkingAnEquation_DrawsAndFlattensIt
           - RenderCommand_Metadata_DescribesCommandAndOptions
 
+      - id: CanvasNetTool-Commands-RenderCommand-Tex
+        title: >-
+          The render command shall render an equation written in TeX math (a .tex file) like a MathML equation, over
+          white at its natural size, scaled, or boxed, as a block equation unless its dollar-sign or parenthesis
+          delimiters or the display= fragment of the input name the inline display, and write it as SVG when the output
+          ends in .svg; shall fail a TeX syntax error as mathml-error naming the line and column in the TeX file; shall
+          report a command that is not supported as a diagnostic of the result and, with the strict switch, fail with
+          unsupported-feature and write no output; shall refuse the --theme option for it; and shall name TeX math, the
+          display fragment, and an example in its usage text.
+        justification: |
+          An equation written in TeX is the form most documents hold; the command that draws every other equation must
+          draw it with the same options and the same reporting, and a command that cannot be drawn must be loud.
+        tests:
+          - RenderCommand_Run_TexEquation_DrawsAtTheNaturalSizeOverWhite
+          - RenderCommand_Run_TexDelimitersAndFragment_ChooseTheDisplay
+          - RenderCommand_Run_TexToSvg_WritesTheEquation
+          - RenderCommand_Run_TexErrors_AreLocatedAndStrictFailsOnUnsupportedCommands
+
       - id: CanvasNetTool-Commands-RenderCommand-Theme
         title: >-
           The render command, its verb commands and the inspect command shall accept the --theme name option for a
