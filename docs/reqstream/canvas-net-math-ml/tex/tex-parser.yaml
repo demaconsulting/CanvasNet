@@ -55,11 +55,16 @@ sections:
                 title: >-
                   The TexParser unit shall apply the font commands and switches to the letters, digits, and symbols
                   inside their group only (as the mathvariant of the token), and shall read text with the escapes of
-                  text mode, math between dollar signs, and the styled text commands as text tokens and rows.
+                  text mode, math between dollar signs, and the styled text commands as text tokens and rows, writing a
+                  space at either end of a run of text as an mspace of one third of an em (the space of TeX text, as
+                  texmath writes it) and not as a space character of the token.
                 justification: |
-                  mathvariant is valid on tokens only, and text must keep its characters and its spaces.
+                  mathvariant is valid on tokens only, and text must keep its characters and its spaces; the width of a
+                  space of TeX text is one third of an em whatever the width of the space character of the math font.
                 tests:
                   - TexParser_Parse_FontsAndText_HaveTheAttributedShape
+                  - MathMlTex_PandocOracle_TreeEqualsTheTreeOfPandoc
+                  - MathMlTex_PandocOracle_RenderedSize_IsTheSizeOfThePandocMathMl
 
               - id: CanvasNetMathMl-Tex-TexParser-Environments
                 title: >-
@@ -120,12 +125,16 @@ sections:
                 title: >-
                   The TexParser unit shall throw a located mathml-limit-exceeded syntax exception that names the
                   property when the elements, the nesting of groups or of the tree, the length of a token, or the number
-                  of table cells exceed their limit, and shall turn a nesting that the remaining stack cannot hold into
-                  the same error instead of overflowing it.
+                  of table cells exceed their limit, shall charge the braces inside a raw argument (the text of a text
+                  command, a label, an operator name, the name or the column specification of an environment, an
+                  optional argument) to the nesting limit on top of the groups that enclose it, and shall turn a nesting
+                  that the remaining stack cannot hold into the same error instead of overflowing it.
                 justification: |
-                  The recursion of a parser over untrusted text must be bounded by the limit and by the stack.
+                  The recursion of a parser over untrusted text must be bounded by the limit and by the stack, and an
+                  argument that is not parsed as groups must not be a way around the limit.
                 tests:
                   - TexParser_Parse_Limits_AreLocatedLimitErrors
+                  - TexParser_Parse_RawArgumentBraces_AreChargedToTheNestingLimit
                   - TexParser_Parse_VeryDeepNesting_FailsWithTheLimitError
                   - TexParser_Parse_SmallStack_NeverOverflows
 

@@ -18,8 +18,9 @@ specified by the `CanvasNetMathMl-Tex-TexLexer-*` requirements in
   being the name without the backslash), `BeginGroup`, `EndGroup`, `Superscript`, `Subscript`, `Ampersand`, `RowEnd`
   (`\\`), `Prime`, `Tilde`, `Number`, `Letter`, `Character`, `Dollar`, and `Invalid`.
 - `TexToken(Kind, Text, Index, Line, Column)` - one token; the index is the UTF-16 index of its first character.
-- `TexRawText(Start, End, Line, Column, OpenLine, OpenColumn, IsClosed)` - the raw content of a group or of an optional
-  argument with its position and whether it was closed.
+- `TexRawText(Start, End, Line, Column, OpenLine, OpenColumn, IsClosed, MaxDepth)` - the raw content of a group or of an
+  optional argument with its position, whether it was closed, and the deepest nesting of the braces inside it (the
+  parser charges it to the nesting limit).
 
 #### Key Methods
 

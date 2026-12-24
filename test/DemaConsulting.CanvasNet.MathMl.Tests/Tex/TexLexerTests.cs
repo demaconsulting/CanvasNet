@@ -171,6 +171,33 @@ public class TexLexerTests
     }
 
     /// <summary>
+    ///     Validates that the raw group reports the deepest nesting of the braces inside it (escaped braces do not count), for
+    ///     a closed group, an unclosed group, and a bracket argument.
+    /// </summary>
+    [Fact]
+    public void TexLexer_ReadRawGroup_ReportsTheDeepestNesting()
+    {
+        // Arrange
+        var closed = new TexLexer("{a{b{c}}{d}} {e}");
+        var escaped = new TexLexer("{a\\{\\{b\\}}");
+        var unclosed = new TexLexer("{a{b{c");
+        var bracket = new TexLexer("[a{b{c}}]");
+
+        // Act
+        var closedDepth = closed.ReadRawGroup()!.Value.MaxDepth;
+        var escapedDepth = escaped.ReadRawGroup()!.Value.MaxDepth;
+        var unclosedGroup = unclosed.ReadRawGroup()!.Value;
+        var bracketDepth = bracket.ReadOptionalBracket()!.Value.MaxDepth;
+
+        // Assert
+        Assert.Equal(2, closedDepth);
+        Assert.Equal(0, escapedDepth);
+        Assert.False(unclosedGroup.IsClosed);
+        Assert.Equal(2, unclosedGroup.MaxDepth);
+        Assert.Equal(2, bracketDepth);
+    }
+
+    /// <summary>
     ///     Validates the raw group: its content, nesting, escaped braces, and its position.
     /// </summary>
     [Fact]

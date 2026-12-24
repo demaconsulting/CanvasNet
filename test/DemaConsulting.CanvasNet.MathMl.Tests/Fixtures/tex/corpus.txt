@@ -1,6 +1,9 @@
 # Golden corpus of the TeX front end: each entry is the TeX text of an equation and the MathML, written by hand, that
 # draws the same equation. The test draws both and requires the same SVG and the same size and baseline. The MathML is
-# never generated from the parser.
+# never generated from the parser. This corpus is parity evidence with the MathML reader only; the parity with Pandoc is
+# shown by the oracle in the pandoc folder. The coverage test requires every construct that the requirement names and every
+# environment, accent, brace, space, font command, font switch, text command, delimiter size, and named function of the
+# tables to occur in the TeX text of some entry.
 #
 # Format: "### name | inline-or-block" starts an entry; the lines up to "---" are the TeX text; the lines after it are the
 # content of the math element.
@@ -445,3 +448,153 @@ x % a comment
 \label{eq:one}\nonumber
 ---
 <mi>x</mi>
+
+### cfrac | block
+\cfrac{a}{b}
+---
+<mstyle displaystyle="true"><mfrac><mi>a</mi><mi>b</mi></mfrac></mstyle>
+
+### functions-plain | inline
+\arccos x\arcsin x\arctan x\arg x\cos x\cosh x\cot x\coth x\csc x\deg x\dim x\exp x\hom x\ker x\lg x\ln x\log x\sec x\sinh x\tan x\tanh x
+---
+<mi mathvariant="normal">arccos</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">arcsin</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">arctan</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">arg</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">cos</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">cosh</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">cot</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">coth</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">csc</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">deg</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">dim</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">exp</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">hom</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">ker</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">lg</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">ln</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">log</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">sec</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">sinh</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">tan</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+<mi mathvariant="normal">tanh</mi><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>x</mi>
+
+### functions-with-limits | block
+\det_a f\quad\gcd_a f\quad\inf_a f\quad\liminf_a f\quad\limsup_a f\quad\min_a f\quad\Pr_a f\quad\sup_a f\quad\injlim_a f\quad\projlim_a f
+---
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">det</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">gcd</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">inf</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">lim inf</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">lim sup</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">min</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">Pr</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">sup</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">inj lim</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">proj lim</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi>
+
+### det-gcd-inline | inline
+\det_a f\quad\gcd_a f
+---
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">det</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi><mspace width="1em"/>
+<munder><mo lspace="0em" rspace="0em" movablelimits="true" mathvariant="normal">gcd</mo><mi>a</mi></munder><mo lspace="0em" rspace="0.1667em">&#x2061;</mo><mi>f</mi>
+
+### fonts-more | inline
+\mathscr{S}\mathfrak{g}\boldsymbol{x}\bm{y}\mathnormal{z}\mathbfit{w}
+---
+<mi mathvariant="script">S</mi><mi mathvariant="fraktur">g</mi><mi mathvariant="bold-italic">x</mi><mi mathvariant="bold-italic">y</mi><mi mathvariant="italic">z</mi><mi mathvariant="bold-italic">w</mi>
+
+### font-switches | inline
+{\rm a}{\it b}{\sf c}{\tt d}{\cal E}
+---
+<mi mathvariant="normal">a</mi><mi mathvariant="italic">b</mi><mi mathvariant="sans-serif">c</mi><mi mathvariant="monospace">d</mi><mi mathvariant="script">E</mi>
+
+### text-commands | inline
+\textrm{a}\mbox{b}\hbox{c}\textnormal{d}\textbf{e}\textit{f}\textsf{g}\texttt{h}
+---
+<mtext mathvariant="normal">a</mtext><mtext>b</mtext><mtext>c</mtext><mtext mathvariant="normal">d</mtext><mtext mathvariant="bold">e</mtext><mtext mathvariant="italic">f</mtext><mtext mathvariant="sans-serif">g</mtext><mtext mathvariant="monospace">h</mtext>
+
+### text-edge-spaces | inline
+x \text{ and } y
+---
+<mi>x</mi><mspace width="0.3333em"/><mtext>and</mtext><mspace width="0.3333em"/><mi>y</mi>
+
+### spaces-more | inline
+a\:b\>c\thinspace d\medspace e\thickspace f\enspace g
+---
+<mi>a</mi><mspace width="0.2222em"/><mi>b</mi><mspace width="0.2222em"/><mi>c</mi><mspace width="0.1667em"/><mi>d</mi><mspace width="0.2222em"/><mi>e</mi><mspace width="0.2778em"/><mi>f</mi><mspace width="0.5em"/><mi>g</mi>
+
+### accents-narrow | inline
+\check{x}\acute{x}\grave{x}\ddot{x}\breve{x}\mathring{x}
+---
+<mover accent="true"><mi>x</mi><mo stretchy="false">&#x30C;</mo></mover><mover accent="true"><mi>x</mi><mo stretchy="false">&#x301;</mo></mover><mover accent="true"><mi>x</mi><mo stretchy="false">&#x300;</mo></mover><mover accent="true"><mi>x</mi><mo stretchy="false">&#x308;</mo></mover><mover accent="true"><mi>x</mi><mo stretchy="false">&#x306;</mo></mover><mover accent="true"><mi>x</mi><mo stretchy="false">&#x30A;</mo></mover>
+
+### accents-wide-over | inline
+\widehat{AB}\widetilde{AB}\overrightarrow{AB}\overleftarrow{AB}\overleftrightarrow{AB}
+---
+<mover accent="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">&#x302;</mo></mover><mover accent="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">&#x303;</mo></mover><mover accent="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">&#x2192;</mo></mover><mover accent="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">&#x2190;</mo></mover><mover accent="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">&#x2194;</mo></mover>
+
+### accents-wide-under | inline
+\underrightarrow{AB}\underleftarrow{AB}\underleftrightarrow{AB}
+---
+<munder accentunder="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">&#x2192;</mo></munder><munder accentunder="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">&#x2190;</mo></munder><munder accentunder="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo stretchy="true">&#x2194;</mo></munder>
+
+### braces-paren | block
+\overparen{a+b}\quad\underparen{a+b}
+---
+<mover><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mo>&#x23DC;</mo></mover><mspace width="1em"/><munder><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mo>&#x23DD;</mo></munder>
+
+### big-sizes | inline
+\Bigl( x \Bigr) \biggl[ y \biggr] \Biggl\{ z \Biggr\}
+---
+<mo fence="true" stretchy="true" symmetric="true" minsize="1.8em" maxsize="1.8em" form="prefix">(</mo><mi>x</mi><mo fence="true" stretchy="true" symmetric="true" minsize="1.8em" maxsize="1.8em" form="postfix">)</mo><mo fence="true" stretchy="true" symmetric="true" minsize="2.4em" maxsize="2.4em" form="prefix">[</mo><mi>y</mi><mo fence="true" stretchy="true" symmetric="true" minsize="2.4em" maxsize="2.4em" form="postfix">]</mo><mo fence="true" stretchy="true" symmetric="true" minsize="3em" maxsize="3em" form="prefix">{</mo><mi>z</mi><mo fence="true" stretchy="true" symmetric="true" minsize="3em" maxsize="3em" form="postfix">}</mo>
+
+### big-plain | inline
+\big| x \bigm| y
+---
+<mo fence="true" stretchy="true" symmetric="true" minsize="1.2em" maxsize="1.2em">|</mo><mi>x</mi><mo fence="true" stretchy="true" symmetric="true" minsize="1.2em" maxsize="1.2em">|</mo><mi>y</mi>
+
+### bmatrix-capital | block
+\begin{Bmatrix}a&b\\c&d\end{Bmatrix}
+---
+<mrow><mo fence="true" stretchy="true" symmetric="true">{</mo><mtable columnspacing="1em"><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable><mo fence="true" stretchy="true" symmetric="true">}</mo></mrow>
+
+### vmatrix-double | block
+\begin{Vmatrix}a&b\\c&d\end{Vmatrix}
+---
+<mrow><mo fence="true" stretchy="true" symmetric="true">&#x2016;</mo><mtable columnspacing="1em"><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable><mo fence="true" stretchy="true" symmetric="true">&#x2016;</mo></mrow>
+
+### smallmatrix | inline
+\begin{smallmatrix}a&b\\c&d\end{smallmatrix}
+---
+<mstyle scriptlevel="1" displaystyle="false"><mtable columnspacing="0.5em"><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable></mstyle>
+
+### align-star | block
+\begin{align*} a &= b \\ c &= d \end{align*}
+---
+<mtable displaystyle="true" columnalign="right left" columnspacing="0em"><mtr><mtd><mi>a</mi></mtd><mtd><mrow><mo>=</mo><mi>b</mi></mrow></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mrow><mo>=</mo><mi>d</mi></mrow></mtd></mtr></mtable>
+
+### align | block
+\begin{align} a &= b \\ c &= d \end{align}
+---
+<mtable displaystyle="true" columnalign="right left" columnspacing="0em"><mtr><mtd><mi>a</mi></mtd><mtd><mrow><mo>=</mo><mi>b</mi></mrow></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mrow><mo>=</mo><mi>d</mi></mrow></mtd></mtr></mtable>
+
+### split | block
+\begin{split} a &= b \\ c &= d \end{split}
+---
+<mtable displaystyle="true" columnalign="right left" columnspacing="0em"><mtr><mtd><mi>a</mi></mtd><mtd><mrow><mo>=</mo><mi>b</mi></mrow></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mrow><mo>=</mo><mi>d</mi></mrow></mtd></mtr></mtable>
+
+### gathered | block
+\begin{gathered} a \\ b+c \end{gathered}
+---
+<mtable displaystyle="true"><mtr><mtd><mi>a</mi></mtd></mtr><mtr><mtd><mrow><mi>b</mi><mo>+</mo><mi>c</mi></mrow></mtd></mtr></mtable>
+
+### gather | block
+\begin{gather} a \\ b+c \end{gather}
+---
+<mtable displaystyle="true"><mtr><mtd><mi>a</mi></mtd></mtr><mtr><mtd><mrow><mi>b</mi><mo>+</mo><mi>c</mi></mrow></mtd></mtr></mtable>
+
+### gather-star | block
+\begin{gather*} a \\ b+c \end{gather*}
+---
+<mtable displaystyle="true"><mtr><mtd><mi>a</mi></mtd></mtr><mtr><mtd><mrow><mi>b</mi><mo>+</mo><mi>c</mi></mrow></mtd></mtr></mtable>

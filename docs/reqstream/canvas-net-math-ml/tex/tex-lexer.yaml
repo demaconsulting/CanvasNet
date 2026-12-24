@@ -47,12 +47,14 @@ sections:
               - id: CanvasNetMathMl-Tex-TexLexer-RawText
                 title: >-
                   The TexLexer unit shall read the content of a group and of an optional bracket argument as raw text
-                  with nesting and escapes, report one that is not closed without failing, and consume nothing when
-                  the next character does not open one.
+                  with nesting and escapes, report the deepest nesting of the braces inside it, report one that is not
+                  closed without failing, and consume nothing when the next character does not open one.
                 justification: |
-                  The arguments of the text commands and of the environments are text, not tokens.
+                  The arguments of the text commands and of the environments are text, not tokens, and the parser must be
+                  able to charge their braces to the nesting limit.
                 tests:
                   - TexLexer_ReadRawGroup_ReadsNestedContentVerbatim
+                  - TexLexer_ReadRawGroup_ReportsTheDeepestNesting
                   - TexLexer_ReadRawGroup_MissingOrUnclosed_IsReported
                   - TexLexer_ReadOptionalBracket_SkipsBracketsInsideGroups
 

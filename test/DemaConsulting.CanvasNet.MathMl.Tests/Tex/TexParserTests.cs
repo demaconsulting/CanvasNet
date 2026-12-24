@@ -183,8 +183,8 @@ public class TexParserTests
     [InlineData("\\mathit{\\Gamma}", "mi{mathvariant=italic}:\u0393")]
     [InlineData("\\text{abc}", "mtext:abc")]
     [InlineData("\\text{a \\% b}", "mtext:a % b")]
-    [InlineData("\\text{ a  b }", "mtext: a b ")]
-    [InlineData("\\text{if $x>0$ then}", "mrow(mtext:if  mrow(mi:x mo:> mn:0) mtext: then)")]
+    [InlineData("\\text{ a  b }", "mrow(mspace{width=0.3333em} mtext:a b mspace{width=0.3333em})")]
+    [InlineData("\\text{if $x>0$ then}", "mrow(mtext:if mspace{width=0.3333em} mrow(mi:x mo:> mn:0) mspace{width=0.3333em} mtext:then)")]
     [InlineData("\\textbf{x}", "mtext{mathvariant=bold}:x")]
     [InlineData("\\mbox{x}", "mtext:x")]
     [InlineData("\\text{a{b}c}", "mtext:abc")]
@@ -393,6 +393,15 @@ public class TexParserTests
     [InlineData("\\frac\\frac\\frac\\frac\\frac\\frac{a}{b}{c}{d}{e}{f}{g}", "MaxNestingDepth", 4, 1000, 100, 100)]
     [InlineData("x^{x^{x^{x^{x}}}}", "MaxNestingDepth", 4, 1000, 100, 100)]
     [InlineData("\\left(\\left(\\left(\\left(x\\right)\\right)\\right)\\right)", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("\\text{{{{x}}}}", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("\\textbf{{{{x}}}}", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("\\label{{{{x}}}}", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("\\operatorname{{{{x}}}}", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("\\operatorname*{a{{{b}}}}", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("\\begin{a{{{{b}}}}}x\\end{a}", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("\\begin{array}{c{{{{d}}}}}x\\end{array}", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("\\sqrt[{{{{x}}}}]{y}", "MaxNestingDepth", 3, 1000, 100, 100)]
+    [InlineData("{\\text{{{x}}}}", "MaxNestingDepth", 3, 1000, 100, 100)]
     [InlineData("a+b+c+d+e+f", "MaxElements", 100, 10, 100, 100)]
     [InlineData("\\text{abcdefgh}", "MaxTokenLength", 100, 1000, 5, 100)]
     [InlineData("x''''''", "MaxTokenLength", 100, 1000, 5, 100)]
@@ -427,6 +436,34 @@ public class TexParserTests
 
         // Assert
         Assert.Equal(MathMlDiagnosticCodes.LimitExceeded, error.Code);
+    }
+
+    /// <summary>
+    ///     Validates that the braces inside a raw argument (the text of <c>\text</c>, a label, a name) are charged to the
+    ///     nesting limit exactly as the braces of a group are: the deepest nesting that the limit allows parses, one level
+    ///     more is the limit error, located at the opening brace of the argument.
+    /// </summary>
+    /// <param name="command">The command whose argument holds the braces.</param>
+    [Theory]
+    [InlineData("\\text")]
+    [InlineData("\\label")]
+    [InlineData("\\operatorname")]
+    public void TexParser_Parse_RawArgumentBraces_AreChargedToTheNestingLimit(string command)
+    {
+        // Arrange
+        var depth = MathMlLimits.Default.MaxNestingDepth;
+        string Equation(int inner) => command + "{a" + string.Concat(Enumerable.Repeat("{", inner)) + "b" + string.Concat(Enumerable.Repeat("}", inner)) + "}";
+
+        // Act: the equation itself is one level and the argument another, so depth - 2 braces inside it reach the limit
+        var allowed = TexParser.Parse(Equation(depth - 2), MathMlDisplay.Inline, "m.tex", MathMlLimits.Default);
+        var error = Assert.Throws<MathMlSyntaxException>(() => TexParser.Parse(Equation(depth - 1), MathMlDisplay.Inline, "m.tex", MathMlLimits.Default));
+
+        // Assert
+        Assert.NotNull(allowed.Root);
+        Assert.Equal(MathMlDiagnosticCodes.LimitExceeded, error.Code);
+        Assert.Contains("MaxNestingDepth", error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, error.Location.Line);
+        Assert.Equal(command.Length + 1, error.Location.Column);
     }
 
     /// <summary>

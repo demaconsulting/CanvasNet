@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using DemaConsulting.CanvasNet.MathMl.Tex;
+
 namespace DemaConsulting.CanvasNet.MathMl.Tests;
 
 /// <content>
@@ -91,7 +94,11 @@ public partial class MathMlTexTests
     }
 
     /// <summary>
-    ///     Validates the corpus itself: enough entries, every construct of the request, unique names.
+    ///     Validates the corpus itself against the matrix of constructs that the requirement promises: every construct named
+    ///     in <c>docs/reqstream/canvas-net-math-ml/tex.yaml</c> (the fractions, radicals, scripts, limits, delimiters,
+    ///     spaces, escapes and environments) and every member of the families that the symbol tables declare (each
+    ///     environment, accent, brace, space, font command, font switch, text command, delimiter size, and named function)
+    ///     occurs in the TeX text of some entry, so that a construct cannot lose its coverage without this test failing.
     /// </summary>
     [Fact]
     public void MathMlTex_Corpus_CoversTheRequestedConstructs()
@@ -99,22 +106,50 @@ public partial class MathMlTexTests
         // Arrange
         string[] required =
         [
-            "\\frac", "\\dfrac", "\\tfrac", "\\sqrt[", "^", "_", "'", "\\alpha", "\\Gamma", "\\mathrm", "\\mathbf", "\\mathit",
-            "\\mathsf", "\\mathtt", "\\mathcal", "\\mathbb", "\\text", "\\operatorname", "\\sin", "\\lim", "\\max", "\\sum",
-            "\\prod", "\\int", "\\oint", "\\leq", "\\to", "\\cup", "\\land", "\\cdot", "\\times", "\\pm", "\\neq", "\\approx",
-            "\\infty", "\\partial", "\\nabla", "\\hat", "\\bar", "\\vec", "\\dot", "\\tilde", "\\overline", "\\underline",
-            "\\overbrace", "\\underbrace", "\\left", "\\right", "\\middle", "\\bigl", "pmatrix", "bmatrix", "vmatrix", "cases",
-            "aligned", "array", "\\,", "\\;", "\\quad", "\\qquad", "\\{", "\\%", "\\&", "\\#", "\\_",
+            "\\frac", "\\dfrac", "\\tfrac", "\\cfrac", "\\binom", "\\choose", "\\over", "\\sqrt[", "^", "_", "'", "\\alpha", "\\Gamma",
+            "\\mathrm", "\\mathbf", "\\mathit", "\\mathsf", "\\mathtt", "\\mathcal", "\\mathbb", "\\text", "\\operatorname",
+            "\\operatorname*", "\\sin", "\\lim", "\\max", "\\sum", "\\prod", "\\int", "\\oint", "\\limits", "\\nolimits", "\\leq",
+            "\\to", "\\cup", "\\land", "\\cdot", "\\times", "\\pm", "\\neq", "\\approx", "\\infty", "\\partial", "\\nabla", "\\hat",
+            "\\bar", "\\vec", "\\dot", "\\tilde", "\\overline", "\\underline", "\\overbrace", "\\underbrace", "\\left", "\\right",
+            "\\middle", "\\bigl", "\\substack", "\\xrightarrow", "\\overset", "\\phantom", "\\not", "\\,", "\\;", "\\quad",
+            "\\qquad", "\\{", "\\%", "\\&", "\\#", "\\_",
         ];
         var all = string.Join('\n', Corpus.Values.Select(entry => entry.Tex));
-
-        // Act
         var missing = required.Where(construct => !all.Contains(construct, StringComparison.Ordinal)).ToList();
 
+        // Act: the members of the families of the tables
+        missing.AddRange(TexSymbols.EnvironmentNames.Where(name => !Regex.IsMatch(all, $@"\\begin\{{{Regex.Escape(name)}\}}")).Select(name => $"\\begin{{{name}}}"));
+        missing.AddRange(CommandFamilies().Where(name => !Regex.IsMatch(all, CommandPattern(name))).Select(name => "\\" + name));
+        missing.AddRange(TexSymbolData.SizeData.Select(size => size.Name).Where(name => !Regex.IsMatch(all, $@"\\{name}[lrm]?(?![A-Za-z])")).Select(name => "\\" + name));
+
         // Assert
-        Assert.True(Corpus.Count >= 60, $"the corpus has {Corpus.Count} entries");
+        Assert.True(Corpus.Count >= 100, $"the corpus has {Corpus.Count} entries");
+        Assert.All(Corpus.Values, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Tex), $"{entry.Name} has no TeX text"));
         Assert.Empty(missing);
     }
+
+    /// <summary>
+    ///     Gets the names of the commands of the families that the corpus must cover: the accents, the braces, the spaces, the
+    ///     font commands, the font switches, the text commands, and the named functions.
+    /// </summary>
+    /// <returns>The names without the backslash.</returns>
+    private static IEnumerable<string> CommandFamilies() =>
+        TexSymbols.AccentNames
+            .Concat(TexSymbolData.BraceData.Select(brace => brace.Name))
+            .Concat(TexSymbolData.SpaceData.Select(space => space.Name))
+            .Concat(TexSymbols.FontNames)
+            .Concat(TexSymbolData.SwitchData.Select(item => item.Name))
+            .Concat(TexSymbols.TextNames)
+            .Concat(TexSymbols.FunctionNames)
+            .Distinct(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Builds the pattern that finds a command in TeX text: the backslash and the name, and for a name of letters not
+    ///     followed by another letter.
+    /// </summary>
+    /// <param name="name">The name without the backslash.</param>
+    /// <returns>The pattern.</returns>
+    private static string CommandPattern(string name) => @"\\" + Regex.Escape(name) + (char.IsAsciiLetter(name[^1]) ? "(?![A-Za-z])" : string.Empty);
 
     /// <summary>
     ///     Validates that every equation of the corpus is drawn from its TeX text exactly as the MathML written by hand is

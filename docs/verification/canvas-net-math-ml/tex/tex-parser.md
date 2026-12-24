@@ -36,11 +36,15 @@ environment, and substack).
 
 ##### CanvasNetMathMl-Tex-TexParser-FontsAndText: Variants And Text
 
-**Tests**: `TexParserTests.TexParser_Parse_FontsAndText_HaveTheAttributedShape`
+**Tests**: `TexParserTests.TexParser_Parse_FontsAndText_HaveTheAttributedShape`,
+`MathMlTexTests.MathMlTex_PandocOracle_TreeEqualsTheTreeOfPandoc`,
+`MathMlTexTests.MathMlTex_PandocOracle_RenderedSize_IsTheSizeOfThePandocMathMl`
 
 Asserts the mathvariant of the letters, digits, and symbols inside a font command, a nested font command, and a font
 switch (and not outside), the text with its escapes, spaces, braces, math between dollar signs, and the styled text
-commands.
+commands; that a space at either end of a run of text is an `mspace` of one third of an em (and not a space character
+of the token); and, against the MathML that Pandoc writes (see the Tex subsystem verification), the same structure and the
+same size for text between and around math.
 
 ##### CanvasNetMathMl-Tex-TexParser-Environments: The Attributes Of The Tables
 
@@ -78,11 +82,15 @@ environment to its own end across a nested one of the same name, and the cap of 
 ##### CanvasNetMathMl-Tex-TexParser-Limits: Limits And The Stack
 
 **Tests**: `TexParserTests.TexParser_Parse_Limits_AreLocatedLimitErrors`,
+`TexParserTests.TexParser_Parse_RawArgumentBraces_AreChargedToTheNestingLimit`,
 `TexParserTests.TexParser_Parse_VeryDeepNesting_FailsWithTheLimitError`,
 `TexParserTests.TexParser_Parse_SmallStack_NeverOverflows`
 
 Asserts the located limit error naming each property for the nesting of groups, of arguments, of delimiters, and of
-scripts, the elements, a token, a run of primes, and the table cells; the error for a nesting at the highest allowed
+scripts, the elements, a token, a run of primes, and the table cells; that the braces inside the raw argument of a text
+command, a label, an operator name, an environment name or column specification, and an optional argument are charged to
+the nesting limit (a small configured limit refuses them, and with the default limit the deepest nesting that is allowed
+parses while one level more is the located error at the opening brace); the error for a nesting at the highest allowed
 limit; and that a nesting on a thread of a small stack ends in the limit error or a result, never in a crash.
 
 ##### CanvasNetMathMl-Tex-TexParser-Determinism: Purity

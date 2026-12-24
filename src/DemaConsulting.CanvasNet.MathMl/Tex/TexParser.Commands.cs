@@ -246,7 +246,7 @@ internal sealed partial class TexParser
     /// <returns>Null.</returns>
     private Atom? SkipRawGroup(TexToken token)
     {
-        var raw = _lexer.ReadRawGroup();
+        var raw = RawGroup();
         if (raw is not { IsClosed: true })
         {
             throw Error($"missing argument: \\{token.Text} must be followed by a group {{...}}", Loc(token), "write the argument in braces");
@@ -304,7 +304,7 @@ internal sealed partial class TexParser
     {
         var location = Loc(token);
         MathNode? index = null;
-        if (_lexer.ReadOptionalBracket() is { } raw)
+        if (OptionalBracket() is { } raw)
         {
             if (!raw.IsClosed)
             {
@@ -341,7 +341,7 @@ internal sealed partial class TexParser
     {
         var location = Loc(token);
         MathNode? below = null;
-        if (_lexer.ReadOptionalBracket() is { } raw)
+        if (OptionalBracket() is { } raw)
         {
             if (!raw.IsClosed)
             {
@@ -430,7 +430,7 @@ internal sealed partial class TexParser
             _lexer.Next();
         }
 
-        var raw = _lexer.ReadRawGroup();
+        var raw = RawGroup();
         if (raw is not { IsClosed: true } group)
         {
             throw Error("missing argument: \\operatorname must be followed by a group {...} holding the name", location, "write the name in braces");
@@ -589,7 +589,7 @@ internal sealed partial class TexParser
     private MathNode ParseText(TexToken token, string variant)
     {
         var location = Loc(token);
-        var raw = _lexer.ReadRawGroup();
+        var raw = RawGroup();
         if (raw is null)
         {
             throw Error($"missing argument: \\{token.Text} must be followed by a group {{...}}", location, "write the text in braces");
@@ -609,13 +609,43 @@ internal sealed partial class TexParser
             }
             else if (piece.Text.Length > 0)
             {
-                nodes.Add(variant.Length == 0
-                    ? Token("mtext", piece.Text, piece.Location)
-                    : Token("mtext", piece.Text, piece.Location, ("mathvariant", variant)));
+                AddTextPiece(nodes, piece, variant);
             }
         }
 
         return nodes.Count == 1 ? nodes[0] : Element("mrow", location, nodes);
+    }
+
+    /// <summary>
+    ///     Adds a run of plain text: the words as an <c>mtext</c>, and a space at either end of the run as an
+    ///     <c>mspace</c> of the width of the space of TeX text (one third of an em), as texmath writes it, so that the space
+    ///     does not depend on the width of the space character of the font.
+    /// </summary>
+    /// <param name="nodes">The nodes of the text so far.</param>
+    /// <param name="piece">The run, whose white space is already collapsed to single spaces.</param>
+    /// <param name="variant">The <c>mathvariant</c> of the text, or empty.</param>
+    private void AddTextPiece(List<MathNode> nodes, TextPiece piece, string variant)
+    {
+        var text = piece.Text;
+        var leading = text.StartsWith(' ');
+        var trailing = text.Length > 1 && text.EndsWith(' ');
+        if (leading)
+        {
+            nodes.Add(Token("mspace", string.Empty, piece.Location, ("width", "0.3333em")));
+        }
+
+        var words = text.Trim(' ');
+        if (words.Length > 0)
+        {
+            nodes.Add(variant.Length == 0
+                ? Token("mtext", words, piece.Location)
+                : Token("mtext", words, piece.Location, ("mathvariant", variant)));
+        }
+
+        if (trailing)
+        {
+            nodes.Add(Token("mspace", string.Empty, piece.Location, ("width", "0.3333em")));
+        }
     }
 
     /// <summary>

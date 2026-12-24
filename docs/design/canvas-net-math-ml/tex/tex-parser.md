@@ -33,11 +33,18 @@ requirements in `docs/reqstream/canvas-net-math-ml/tex/tex-parser.yaml`.
 - `ParseAtom`, `ParseCommand`, `ParseStructural`, `ParseSymbol` - the dispatch of tokens and commands to the tables and
   to the constructs (fractions, radicals, accents, braces, delimiters, fonts, text, spaces, sizes, stacking, extensible
   arrows, phantoms, negation, `\pmod`, `\operatorname`).
-- `ParseLeftRight`, `ParseSized` - delimiters; `ParseText` and `TextPieces` - text with the escapes of text mode and
-  math between dollar signs (the math is read with a lexer over its range, so its locations are in the TeX text).
+- `ParseLeftRight`, `ParseSized` - delimiters; `ParseText`, `AddTextPiece` and `TextPieces` - text with the escapes of
+  text mode and math between dollar signs (the math is read with a lexer over its range, so its locations are in the TeX
+  text); a space at either end of a run of text is an `mspace` of one third of an em, as texmath writes it, so that the
+  width of the space of TeX text does not depend on the space character of the math font.
 - `ParseEnvironment`, `ParseTableBody`, `BuildTable`, `ParseSubstack` - the environments and their tables.
 - `Element`, `Token`, `Enter` - the construction of nodes charged to the element and nesting limits, and the entering of
   a nesting level charged to the nesting limit and to the remaining stack.
+- `RawGroup`, `OptionalBracket`, `ChargeRawDepth` - every raw argument (the text of a text command, a label, an operator
+  name, the name and specification of an environment, an optional argument) is read through these, which charge the
+  braces inside it (`TexRawText.MaxDepth`) to the nesting limit on top of the groups that enclose it and throw the
+  located `mathml-limit-exceeded` at its opening brace, because such an argument is not parsed as groups and would
+  otherwise nest without limit.
 
 #### Error Handling
 

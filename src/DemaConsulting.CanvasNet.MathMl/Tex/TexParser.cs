@@ -673,6 +673,40 @@ internal sealed partial class TexParser
     }
 
     /// <summary>
+    ///     Reads the next group <c>{...}</c> as raw text and charges the braces inside it to the nesting limit.
+    /// </summary>
+    /// <returns>The raw text, or null when the next character is not a <c>{</c>.</returns>
+    /// <exception cref="MathMlSyntaxException">Thrown when the braces inside the group nest deeper than the limit allows.</exception>
+    private TexRawText? RawGroup() => ChargeRawDepth(_lexer.ReadRawGroup());
+
+    /// <summary>
+    ///     Reads an optional argument <c>[...]</c> as raw text and charges the braces inside it to the nesting limit.
+    /// </summary>
+    /// <returns>The raw text, or null when there is no argument.</returns>
+    /// <exception cref="MathMlSyntaxException">Thrown when the braces inside the argument nest deeper than the limit allows.</exception>
+    private TexRawText? OptionalBracket() => ChargeRawDepth(_lexer.ReadOptionalBracket());
+
+    /// <summary>
+    ///     Charges the nesting of the braces of a raw piece of text to <see cref="MathMlLimits.MaxNestingDepth"/>: the text of
+    ///     <c>\text</c>, a label, a name, or the specification of an environment is not parsed as groups, so its braces
+    ///     would otherwise nest without limit.
+    /// </summary>
+    /// <param name="raw">The raw text, or null.</param>
+    /// <returns>The raw text unchanged.</returns>
+    /// <exception cref="MathMlSyntaxException">Thrown when the group and the braces inside it nest deeper than the limit.</exception>
+    private TexRawText? ChargeRawDepth(TexRawText? raw)
+    {
+        if (raw is { } text && (long)_depth + 1 + text.MaxDepth > _limits.MaxNestingDepth)
+        {
+            throw Limit(
+                $"the groups are nested deeper than {_limits.MaxNestingDepth} (MathMlLimits.MaxNestingDepth)",
+                At(text.OpenLine, text.OpenColumn));
+        }
+
+        return raw;
+    }
+
+    /// <summary>
     ///     Creates the exception of malformed text.
     /// </summary>
     /// <param name="description">The description, without the location and the code.</param>

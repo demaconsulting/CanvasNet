@@ -7,13 +7,16 @@ This document describes the subsystem-level verification strategy for the `Tex` 
 ### Verification Approach
 
 The subsystem is verified through the public API, from TeX text to the picture: the golden corpus draws each of more
-than sixty TeX equations (`Fixtures/tex/corpus.txt`) and the MathML that is written beside it by hand and requires the
-same SVG text, size, and baseline, with no report in strict mode; API tests measure, render, and export TeX documents;
+than one hundred TeX equations (`Fixtures/tex/corpus.txt`) and the MathML that is written beside it by hand and requires
+the same SVG text, size, and baseline, with no report in strict mode; the Pandoc oracle
+(`Fixtures/tex/pandoc/oracle.txt`, see below) compares the structure and the size of the equations with the MathML that
+Pandoc's texmath writes for the same text; API tests measure, render, and export TeX documents;
 error tests assert the code, the line and column, and the hint of malformed text and the reports of unsupported
 constructs; limit tests feed hostile text; and a seeded mutation fuzzer and a random-text fuzzer prove that only the
-documented exceptions ever occur. The hand-written MathML is never generated from the parser. All units are used as is;
-no mocking is required. Subsystem tests reside in `MathMlTexTests.cs`, `MathMlTexTests.Corpus.cs`, and
-`MathMlTexHardeningTests.cs` within the `DemaConsulting.CanvasNet.MathMl.Tests` project.
+documented exceptions ever occur. The hand-written MathML is never generated from the parser, and the corpus is parity
+evidence with the MathML reader only: parity with Pandoc is shown by the oracle. All units are used as is;
+no mocking is required. Subsystem tests reside in `MathMlTexTests.cs`, `MathMlTexTests.Corpus.cs`,
+`MathMlTexTests.Oracle.cs`, and `MathMlTexHardeningTests.cs` within the `DemaConsulting.CanvasNet.MathMl.Tests` project.
 
 ### Test Environment
 
@@ -38,8 +41,32 @@ expected one constitutes a failure.
 
 For every entry of the corpus, parses the TeX text with its display mode and the MathML written by hand, and asserts the
 same SVG text, the same size and baseline, the size of the raster render, the same display mode, and no warning and no
-unsupported report in strict mode. A second test asserts that the corpus holds at least sixty entries and that every
-construct of the request occurs in it.
+unsupported report in strict mode. A second test asserts that the corpus holds at least one hundred entries and that it
+covers the matrix of constructs of the requirement: the explicit commands (fractions, radicals, scripts, limits and
+nolimits, accents, delimiters, escapes) and every member of the families that the symbol tables declare (each
+environment, accent, brace, space, font command, font switch, text command, delimiter size, and named function, found
+as the command in the TeX text of some entry), so that a construct cannot lose its coverage while the test stays green.
+
+#### CanvasNetMathMl-Tex-PandocParity: The Pandoc Oracle
+
+**Tests**: `MathMlTexTests.MathMlTex_PandocOracle_TreeEqualsTheTreeOfPandoc`,
+`MathMlTexTests.MathMlTex_PandocOracle_RenderedSize_IsTheSizeOfThePandocMathMl`,
+`MathMlTexTests.MathMlTex_PandocOracle_Fixture_RecordsTheGeneratorAndCoversTheAreas`
+
+`Fixtures/tex/pandoc/oracle.txt` holds the TeX text of seventy-five equations (fractions, radicals, scripts, named
+functions, large operators with limits in both display modes, relations and operators, the spaces and the text spacing,
+delimiters, accents, and the matrix, cases, and aligned environments) with the MathML that real Pandoc wrote for each. It
+is generated at authoring time by `Fixtures/tex/pandoc/generate-oracle.ps1` (the Pandoc version is in the header of the
+file) and is never produced by CanvasNet or by the tests; the README beside it records the normalization. The first test
+reads the Pandoc MathML with the MathML reader and the TeX text with the TeX reader and requires the two trees to be
+equal once normalized (the `semantics` wrapper, the function application sign, single rows, the style of cells, the
+spelling of the form and spacing attributes, the mathematical alphanumeric characters, the choice of an accent glyph, and
+the limits that follow the display mode); the second requires the same size and baseline at a font size of 20. The
+differences that remain are listed in the test with the reason and the exact tree or size of both sides (the width of the
+control space, the thin space after a function name, the accent attribute, the column spacing of matrices and aligned
+equations, and an upright partial differential), so that a difference cannot appear or change without the table
+changing with it. The third test asserts that the oracle names its generator, covers the areas above, and has no table
+entry for an equation that is not in it.
 
 #### CanvasNetMathMl-Tex-Reading: Sizes, Baselines, And Display Modes
 
@@ -83,11 +110,13 @@ diagnostics limit with the standard notice.
 
 **Tests**: `MathMlTexTests.MathMlTex_ParseTex_TextOverTheLimit_ThrowsInvalidData`,
 `MathMlTexTests.MathMlTex_ParseTex_HostileInput_FailsWithTheLimitErrors`,
+`TexParserTests.TexParser_Parse_RawArgumentBraces_AreChargedToTheNestingLimit`,
 `MathMlTexHardeningTests.MathMlTexHardening_MutatedCorpus_ThrowsOnlyDocumentedExceptions`,
 `MathMlTexHardeningTests.MathMlTexHardening_RandomText_ThrowsOnlyDocumentedExceptions`,
 `MathMlTexHardeningTests.MathMlTexHardening_LargeInputs_StayWithinTheLimits`
 
-Asserts the invalid-data exception for a text over the size limit, the located limit errors for deep nesting, two
+Asserts the invalid-data exception for a text over the size limit, the located limit errors for deep nesting (also for
+the braces inside the argument of `\text`, `\label`, and `\operatorname`, which are charged to the same limit), two
 hundred thousand tokens, and a table over the cell limit; that a seeded mutation of every corpus entry (truncation,
 deletion, insertion of TeX fragments, duplication, character flips) and seeded random text only ever produce a document
 or the documented exceptions, each syntax error with the TeX or the limit code, a location in the TeX text, and a hint,

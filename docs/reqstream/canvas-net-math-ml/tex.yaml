@@ -35,14 +35,16 @@ sections:
 
           - id: CanvasNetMathMl-Tex-Constructs
             title: >-
-              The Tex subsystem shall read fractions (frac, dfrac, tfrac, binom, over), radicals with an optional index,
-              nested scripts and primes, the large operators and named functions with limits above and below in display
-              style and as scripts inline, accents and braces over and under a base, the delimiters (left, right,
-              middle, and the big sizes), the font commands, text, the spaces, the escapes of the special characters,
-              and the environments matrix, pmatrix, bmatrix, Bmatrix, vmatrix, Vmatrix, cases, aligned, align*,
-              gathered, array, and substack.
+              The Tex subsystem shall read fractions (frac, dfrac, tfrac, cfrac, binom, choose, over), radicals with an
+              optional index, nested scripts and primes, the large operators and named functions (including those with
+              limits) with limits above and below in display style and as scripts inline, the limits and nolimits
+              switches, accents and braces over and under a base, the delimiters (left, right, middle, and the big
+              sizes), the font commands and switches, text, the spaces, the escapes of the special characters, and the
+              environments matrix, pmatrix, bmatrix, Bmatrix, vmatrix, Vmatrix, smallmatrix, cases, aligned, align,
+              align*, split, gathered, gather, gather*, array, and substack.
             justification: |
-              These are the constructs of the TeX math that documents use; each must draw as its MathML equivalent.
+              These are the constructs of the TeX math that documents use; each must draw as its MathML equivalent, and
+              the corpus must name every one of them so that none can lose its coverage.
             children:
               - CanvasNetMathMl-Tex-TexParser-Structure
               - CanvasNetMathMl-Tex-TexParser-Symbols
@@ -54,6 +56,26 @@ sections:
               - MathMlTex_Corpus_CoversTheRequestedConstructs
               - MathMlTex_Corpus_DrawsTheSameAsHandWrittenMathMl
               - MathMlTex_Measure_Structure_HasTheExpectedSizes
+
+          - id: CanvasNetMathMl-Tex-PandocParity
+            title: >-
+              The Tex subsystem shall read the TeX text of a representative set of equations (fractions, radicals,
+              scripts, named functions, large operators with limits in both display modes, relations and operators,
+              the spaces and text spacing, delimiters, accents, and the matrix, cases, and aligned environments) into
+              the same structure, once normalized, as the MathML that Pandoc's texmath writes for the same text, and
+              shall draw it at the size and with the baseline at which it draws that MathML, except for the
+              differences that are listed with their reason and pinned to the exact tree or size.
+            justification: |
+              The corpus proves that the reader agrees with MathML that was written by hand against the same reader; only
+              the output of the reference implementation, generated at authoring time and committed with its generator
+              and version, can show that the reader agrees with Pandoc and where it deliberately differs.
+            children:
+              - CanvasNetMathMl-Tex-TexParser-Structure
+              - CanvasNetMathMl-Tex-TexParser-FontsAndText
+            tests:
+              - MathMlTex_PandocOracle_TreeEqualsTheTreeOfPandoc
+              - MathMlTex_PandocOracle_RenderedSize_IsTheSizeOfThePandocMathMl
+              - MathMlTex_PandocOracle_Fixture_RecordsTheGeneratorAndCoversTheAreas
 
           - id: CanvasNetMathMl-Tex-Symbols
             title: >-
@@ -110,6 +132,7 @@ sections:
               - CanvasNetMathMl-Tex-TexLexer-NeverThrows
             tests:
               - MathMlTex_ParseTex_TextOverTheLimit_ThrowsInvalidData
+              - TexParser_Parse_RawArgumentBraces_AreChargedToTheNestingLimit
               - MathMlTex_ParseTex_HostileInput_FailsWithTheLimitErrors
               - MathMlTexHardening_MutatedCorpus_ThrowsOnlyDocumentedExceptions
               - MathMlTexHardening_RandomText_ThrowsOnlyDocumentedExceptions

@@ -10,7 +10,9 @@ namespace DemaConsulting.CanvasNet.MathMl.Tex;
 ///         the tables of the commands and the characters of the Noto Sans Math font they stand for; <see cref="TexParser"/>
 ///         reads the tokens into the same immutable tree that the MathML reader builds, so that every feature of measuring
 ///         and rendering applies to TeX unchanged. The public entry point is
-///         <see cref="MathMlDocument.ParseTex(string, MathMlDisplay, MathMlOpenOptions?)"/>.
+///         <see cref="MathMlDocument.ParseTex(string, MathMlDisplay, MathMlOpenOptions?)"/>; the result is drawn by
+///         <see cref="MathMlDocument.Render(MathMlRenderOptions?, CancellationToken)"/> as pixels and by
+///         <see cref="MathMlDocument.RenderSvg(MathMlRenderOptions?, CancellationToken)"/> as vector graphics.
 ///     </para>
 ///     <para>
 ///         Everything here is internal. Malformed text throws a located <see cref="MathMlSyntaxException"/>; an unknown

@@ -52,12 +52,14 @@ number keeps its first digit consumed at the right column.
 ##### CanvasNetMathMl-Tex-TexLexer-RawText: Raw Groups And Brackets
 
 **Tests**: `TexLexerTests.TexLexer_ReadRawGroup_ReadsNestedContentVerbatim`,
+`TexLexerTests.TexLexer_ReadRawGroup_ReportsTheDeepestNesting`,
 `TexLexerTests.TexLexer_ReadRawGroup_MissingOrUnclosed_IsReported`,
 `TexLexerTests.TexLexer_ReadOptionalBracket_SkipsBracketsInsideGroups`
 
-Asserts the content, the position, and the opening position of a nested group with an escaped brace; that a missing
-group consumes nothing and an unclosed group takes the rest and reports it; and that a bracket argument skips brackets
-inside groups and reports a missing or unclosed one.
+Asserts the content, the position, and the opening position of a nested group with an escaped brace; that the deepest
+nesting of the braces inside a closed group, an unclosed group, and a bracket argument is reported (an escaped brace does
+not count); that a missing group consumes nothing and an unclosed group takes the rest and reports it; and that a bracket
+argument skips brackets inside groups and reports a missing or unclosed one.
 
 ##### CanvasNetMathMl-Tex-TexLexer-NeverThrows: Any Text
 

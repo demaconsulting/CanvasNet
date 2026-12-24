@@ -1,0 +1,228 @@
+# The TeX equations of the Pandoc/texmath oracle (see README.md in this folder): one entry is "### name | inline-or-block"
+# followed by the TeX text on one line. generate-oracle.ps1 turns this file into oracle.txt by asking real Pandoc for the
+# MathML of each equation. Add an equation here, run the script, and commit both files.
+
+### frac | block
+\frac{a}{b}
+
+### frac-digits | block
+\frac12
+
+### frac-nested | block
+\frac{1}{1+\frac{1}{x}}
+
+### frac-partial | block
+\frac{\partial^2 f}{\partial x^2}
+
+### dfrac | inline
+\dfrac{a}{b}
+
+### tfrac | block
+\tfrac{a}{b}
+
+### over | block
+a \over b
+
+### binom | block
+\binom{n}{k}
+
+### choose | block
+{n \choose k}
+
+### sqrt | inline
+\sqrt{x}
+
+### sqrt-index | inline
+\sqrt[3]{x}
+
+### sqrt-frac | block
+\sqrt{\frac{a}{b}}
+
+### superscript | inline
+x^2
+
+### subsup | inline
+x_i^2
+
+### script-group | inline
+x_{n+1}
+
+### script-nested | inline
+x^{y^z}
+
+### prime | inline
+x'
+
+### prime-double-call | inline
+f''(x)
+
+### sin | inline
+\sin x
+
+### sin-paren | inline
+\sin(x)
+
+### log-base | inline
+\log_2 n
+
+### operatorname | inline
+\operatorname{sgn} x
+
+### lim-block | block
+\lim_{x\to 0} f
+
+### lim-inline | inline
+\lim_{x\to 0} f
+
+### max-block | block
+\max_i a_i
+
+### max-inline | inline
+\max_i a_i
+
+### operatorname-star-block | block
+\operatorname*{argmax}_x f
+
+### sum-block | block
+\sum_{i=1}^n i
+
+### sum-inline | inline
+\sum_{i=1}^n i
+
+### prod-block | block
+\prod_{k=1}^{n} k
+
+### bigcup-block | block
+\bigcup_{i=1}^{n} A_i
+
+### bigcup-inline | inline
+\bigcup_{i=1}^{n} A_i
+
+### int-block | block
+\int_0^1 x\,dx
+
+### int-inline | inline
+\int_0^1 x\,dx
+
+### int-limits | block
+\int\limits_0^1 x
+
+### sum-nolimits | block
+\sum\nolimits_i x_i
+
+### oint-block | block
+\oint_C f
+
+### relations | inline
+a \leq b \neq c \approx d
+
+### arrows | inline
+x \to y \Rightarrow z
+
+### binary-operators | inline
+a \cdot b \times c \pm d
+
+### sets-and-logic | inline
+A \cup B \cap C \subseteq D \land p \lor q
+
+### minus | inline
+a-b
+
+### sum-equation | inline
+a+b=c
+
+### greek | inline
+\alpha+\beta
+
+### infinity | inline
+x \to \infty
+
+### text-control-space | inline
+\text{if}\ x
+
+### text-thick-space | inline
+\text{for}\;n\;\text{odd}
+
+### text-in-math | inline
+x \text{ and } y
+
+### text-then-text | inline
+\text{a}\text{b}
+
+### text-around-math | inline
+\text{let } x = 1
+
+### space-thin | inline
+a\,b
+
+### space-medium | inline
+a\:b
+
+### space-thick | inline
+a\;b
+
+### space-quad | inline
+a\quad b
+
+### space-qquad | inline
+a\qquad b
+
+### mathrm-differential | inline
+\mathrm{d}x
+
+### mathbf | inline
+\mathbf{v}
+
+### mathbb | inline
+\mathbb{R}
+
+### mathcal | inline
+\mathcal{L}
+
+### left-right | block
+\left(\frac{a}{b}\right)
+
+### left-middle | block
+\left\{ x \middle| y \right.
+
+### delimiters-big | inline
+\bigl( x \bigr)
+
+### delimiters-plain | inline
+(x)+[y]
+
+### hat | inline
+\hat{x}
+
+### tilde | inline
+\tilde{x}
+
+### vec | inline
+\vec{x}
+
+### overline | inline
+\overline{AB}
+
+### overbrace | block
+\overbrace{a+b}^{n}
+
+### underbrace | block
+\underbrace{a+b}_{n}
+
+### pmatrix | block
+\begin{pmatrix} a & b \\ c & d \end{pmatrix}
+
+### cases | block
+\begin{cases} x & x>0 \\ 0 & x\le 0 \end{cases}
+
+### aligned | block
+\begin{aligned} a &= b \\ c &= d \end{aligned}
+
+### substack | block
+\sum_{\substack{i<n \\ j>0}} a
+
+### euler | inline
+e^{i\pi}+1=0
+
+### decimal | inline
+3.14 r^2

@@ -24,7 +24,7 @@ internal sealed partial class TexParser
     private MathNode ParseEnvironment(TexToken token)
     {
         var location = Loc(token);
-        var raw = _lexer.ReadRawGroup();
+        var raw = RawGroup();
         if (raw is not { IsClosed: true } nameGroup)
         {
             throw Error("missing environment name: \\begin must be followed by {name}", location, "write \\begin{matrix}, \\begin{aligned}, ...");
@@ -41,7 +41,7 @@ internal sealed partial class TexParser
         TexRawText? specification = null;
         if (environment.Kind == TexEnvironmentKind.Array)
         {
-            specification = _lexer.ReadRawGroup();
+            specification = RawGroup();
             if (specification is not { IsClosed: true })
             {
                 throw Error("missing column specification: \\begin{array} must be followed by {lcr...}", location, "write \\begin{array}{cc}");
@@ -69,7 +69,7 @@ internal sealed partial class TexParser
             }
 
             if (token.Kind == TexTokenKind.Command && token.Text is "begin" or "end"
-                && _lexer.ReadRawGroup() is { IsClosed: true } group
+                && RawGroup() is { IsClosed: true } group
                 && _lexer.Slice(group.Start, group.End).Trim() == name)
             {
                 depth += token.Text == "begin" ? 1 : -1;
@@ -89,7 +89,7 @@ internal sealed partial class TexParser
     private MathNode ParseSubstack(TexToken token)
     {
         var location = Loc(token);
-        var raw = _lexer.ReadRawGroup();
+        var raw = RawGroup();
         if (raw is not { IsClosed: true } group)
         {
             throw Error("missing argument: \\substack must be followed by a group {...}", location, "write the lines in braces");
@@ -171,7 +171,7 @@ internal sealed partial class TexParser
     /// </summary>
     private void SkipRowSpacing()
     {
-        if (_lexer.ReadOptionalBracket() is { IsClosed: false } open)
+        if (OptionalBracket() is { IsClosed: false } open)
         {
             throw Error("missing ]: the space after \\\\ is never closed", At(open.OpenLine, open.OpenColumn), "add the closing ]");
         }
@@ -184,7 +184,7 @@ internal sealed partial class TexParser
     /// <param name="end">The <c>\end</c> token (consumed).</param>
     private void CheckEnd(string name, TexToken end)
     {
-        var raw = _lexer.ReadRawGroup();
+        var raw = RawGroup();
         if (raw is not { IsClosed: true } group)
         {
             throw Error("missing environment name: \\end must be followed by {name}", Loc(end), $"write \\end{{{name}}}");

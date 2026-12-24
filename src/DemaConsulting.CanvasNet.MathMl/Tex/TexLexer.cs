@@ -73,7 +73,11 @@ internal readonly record struct TexToken(TexTokenKind Kind, string Text, int Ind
 /// <param name="OpenLine">The line of the opening <c>{</c> or <c>[</c>.</param>
 /// <param name="OpenColumn">The column of the opening <c>{</c> or <c>[</c>.</param>
 /// <param name="IsClosed">Whether the closing <c>}</c> or <c>]</c> was found.</param>
-internal readonly record struct TexRawText(int Start, int End, int Line, int Column, int OpenLine, int OpenColumn, bool IsClosed);
+/// <param name="MaxDepth">
+///     The deepest nesting of braces inside the content, counted from zero for the content itself (so <c>a{b{c}}</c> has the
+///     depth two), so that the parser can charge it to <see cref="MathMlLimits.MaxNestingDepth"/>.
+/// </param>
+internal readonly record struct TexRawText(int Start, int End, int Line, int Column, int OpenLine, int OpenColumn, bool IsClosed, int MaxDepth = 0);
 
 /// <summary>
 ///     Splits TeX math text into tokens, one at a time, with the line and column of each token in the original text.
@@ -220,6 +224,7 @@ internal sealed class TexLexer
         Advance();
         var (start, line, column) = (_index, _line, _column);
         var depth = 0;
+        var deepest = 0;
         while (_index < _end)
         {
             var c = _text[_index];
@@ -234,12 +239,13 @@ internal sealed class TexLexer
             {
                 var end = _index;
                 Advance();
-                return new TexRawText(start, end, line, column, openLine, openColumn, IsClosed: true);
+                return new TexRawText(start, end, line, column, openLine, openColumn, IsClosed: true, deepest);
             }
 
             if (c == '{' || (nested && c == open))
             {
                 depth++;
+                deepest = Math.Max(deepest, depth);
             }
             else if (c == '}' && depth > 0)
             {
@@ -249,7 +255,7 @@ internal sealed class TexLexer
             Advance();
         }
 
-        return new TexRawText(start, _end, line, column, openLine, openColumn, IsClosed: false);
+        return new TexRawText(start, _end, line, column, openLine, openColumn, IsClosed: false, deepest);
     }
 
     /// <summary>
