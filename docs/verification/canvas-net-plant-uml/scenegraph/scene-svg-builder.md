@@ -80,7 +80,11 @@ text and two bars of the geometry of the painter, the text starting after the ad
 
 Asserts that `SansSerif`, `Arial`, and an unknown family name `Liberation Sans, Arial, Helvetica, sans-serif`, that
 `Serif` and `Times New Roman` name `Liberation Serif, Times New Roman, Times, serif`, and that `Monospaced` and
-`Courier` name `Liberation Mono, Courier New, Courier, monospace`, in the model and in the written SVG.
+`Courier` name `Liberation Mono, Courier New, Courier, monospace`, in the model and in the written SVG. A diagram whose
+`defaultFontName` is `Montserrat`
+(`PlantUmlSvgExportTests.CanvasNetPlantUml_SvgExport_MontserratFontName_IsDrawnAndWrittenInMontserrat`) is written with
+`Montserrat` first in the chain, the weights 400 and 700 only, a picture drawn from the SVG that agrees with the raster
+picture, and pixels that differ from the same diagram in the default font.
 
 ##### CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Document: The Document
 

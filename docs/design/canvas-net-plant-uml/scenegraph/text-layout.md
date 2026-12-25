@@ -29,7 +29,9 @@ requirements in `docs/reqstream/canvas-net-plant-uml/scenegraph/text-layout.yaml
 - `Resolve(font)` - the parsed face (`FontChain.LoadResolved` of the resolver's answer) of the CSS family, weight, and
   style, cached per layout.
 - `CssFamily(family)` - `Monospaced`, `Courier`, and `Consolas` are `monospace`; `Serif` and `Times` are
-  `serif`; every other family is `sans-serif`.
+  `serif`; `Montserrat` (quotes and case ignored) is `Montserrat`, which the standard chain resolves to the Montserrat
+  Regular and Bold faces (PlantUML has no font weight syntax, so no other weight is asked for); every other family is
+  `sans-serif`.
 - `LineMetrics(font)` - the ascent and the descent of the face, raised to the logical-font minimums, plus the face's
   line gap, times the size: 17.609 high and 3.076 deep at 14 pixels for Liberation Sans.
 - `Width(text, font)` - the sum of the advances of the glyphs of the face, without kerning; a run with a character the

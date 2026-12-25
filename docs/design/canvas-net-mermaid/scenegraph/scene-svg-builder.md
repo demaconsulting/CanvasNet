@@ -34,12 +34,12 @@ outputs are one scene drawn twice. The unit's behavior is specified by the
   a matching `viewBox` and an optional `title`; its children are a `defs` with the shadow filters (when there are any),
   the background `rect` of the call (when the background is not fully transparent), and one `g` that holds the nodes of
   the items in the units of the scene, with the placement as its `transform` (omitted when it is the identity).
-- `SansFamilies`, `SerifFamilies`, `MonospaceFamilies`, and `NotoSansFamilies` - the font-family chains: the Liberation
-  family (or Noto Sans) first, its installed equivalents (Arial and Helvetica, Times New Roman and Times, Courier New
-  and Courier), and the
-  CSS generic family last. `Families(family)` chooses the chain from the family of the face the font resolver of the
-  call resolved the run to, so the face that was measured is the first family named, whatever the CSS family list of the
-  run (Mermaid's `"trebuchet ms", verdana, arial` resolves to Liberation Sans).
+- `SansFamilies`, `SerifFamilies`, `MonospaceFamilies`, `NotoSansFamilies`, and `MontserratFamilies` - the font-family
+  chains: the Liberation family (or Noto Sans or Montserrat) first, its installed equivalents (Arial and Helvetica,
+  Times New Roman and Times, Courier New and Courier), and the CSS generic family last. `Families(family)` chooses the
+  chain from the family of the face the font resolver of the call resolved the run to, so the face that was measured is
+  the first family named, whatever the CSS family list of the run (Mermaid's `"trebuchet ms", verdana, arial` resolves
+  to Liberation Sans).
 - Styles are shared through `SvgFactory.Share`, so equal fills, strokes, and text styles share one instance.
 - Shadows are keyed by their region, offset, standard deviation, and color, so equal shadows of equal shapes share one
   filter with the id `mermaid-shadow-{n}`, numbered in the order they were first needed.
@@ -58,7 +58,8 @@ outputs are one scene drawn twice. The unit's behavior is specified by the
     the painter is the default of SVG. A path the painter skips (empty, a coordinate that is not bounded, a geometry
     without a box, nothing to fill or stroke) is not written;
   - a `SceneText` becomes an `SvgText` on its baseline with `xml:space="preserve"`: a line of one run holds the
-    characters with the anchor of the scene as `text-anchor` and the font, size, weight (700 for bold), style, and fill
+    characters with the anchor of the scene as `text-anchor` and the font, size, weight (the weight of the face that was
+    drawn, `ResolvedFont.Weight`: 300 for the Light face of Montserrat, 700 for a Bold face), style, and fill
     of the run; a line of several runs holds one `SvgTspan` per drawn run with an explicit `x`, the start of the line
     (from the anchor and the total measured advance) plus the advances of the runs before it, drawn or not, as the
     painter advances. Each run is measured with the font resolver of the call at its scene size (the advance is

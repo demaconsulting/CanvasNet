@@ -118,13 +118,22 @@ and that an empty run, a run of no size, and a line at a coordinate that is not 
 
 ##### CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Fonts: Font Chains
 
-**Tests**: `SceneSvgBuilderTests.MermaidSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric`
+**Tests**: `SceneSvgBuilderTests.MermaidSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric`,
+`SceneSvgBuilderTests.MermaidSceneSvgBuilder_Build_RunWeight_IsTheWeightOfTheFaceThatWasDrawn`,
+`MermaidSvgExportTests.CanvasNetMermaid_SvgExport_NodeFontWeight_SelectsTheFaceOfTheWeight`
 
 Asserts that Mermaid's default family stack, `sans-serif`, and an unknown family name
 `Liberation Sans, Arial, Helvetica, sans-serif`, that `serif` and `Times New Roman` name
 `Liberation Serif, Times New Roman, Times, serif`, and that `monospace` and `Courier New` name
 `Liberation Mono, Courier New, Courier, monospace`, and that `Noto Sans` names
-`Noto Sans, Liberation Sans, Arial, Helvetica, sans-serif`, in the model and in the written SVG.
+`Noto Sans, Liberation Sans, Arial, Helvetica, sans-serif`, in the model and in the written SVG. The weight written for
+a run is the weight of the face that was drawn: Montserrat at 300, 800, 100, 900, 400, and 700 is written as 300, 800,
+300, 800, 400, and 700 with `Montserrat` first in the chain, and Liberation (`sans-serif`) at 700, 400, 600, 500, 300,
+and 900 as 700, 400, 700, 400, 400, and 700. The system test renders a flowchart in Montserrat whose node style says
+`font-weight` of 100, 300, 400, 700, 800, and 900 and asserts that the pixels of 300 and 100 are the same and differ
+from Regular, that those of 800 and 900 are the same and differ from Regular and from Bold, that the SVG writes 300,
+300, 800, 800, 400, and 700, that it names Montserrat first, and that the picture drawn from the SVG with no installed
+font agrees with the raster picture to the tolerance of the parity harness.
 
 ##### CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Shadows: Drop Shadows
 

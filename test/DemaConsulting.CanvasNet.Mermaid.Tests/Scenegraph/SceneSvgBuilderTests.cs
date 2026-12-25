@@ -133,7 +133,7 @@ public class SceneSvgBuilderTests
     /// <returns>The advance in scene units.</returns>
     private static float Advance(SceneTextRun run)
     {
-        var face = Fonts.Resolve(run.Font.Family, run.Font.Bold, run.Font.Italic, out _);
+        var face = Fonts.Resolve(run.Font.Family, run.Font.Weight, run.Font.Italic, out _);
         return TextRenderer.MeasureText(run.Text, FontChain.LoadResolved(face), (float)run.Font.Size).Width;
     }
 
@@ -362,6 +362,43 @@ public class SceneSvgBuilderTests
             Assert.Equal(SvgSceneFonts.Monospace, spans[1].Style.FontFamily.Value!.ToArray());
             Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 700), spans[1].Style.FontWeight.Value);
             Assert.Equal(SvgXmlSpace.Preserve, text.Space);
+        }
+    }
+
+    /// <summary>
+    ///     Validates that the weight written for a run is the weight of the face that was drawn: Montserrat at 300 and 800 writes 300
+    ///     and 800 with its family first, a weight the family lacks writes the nearest face's weight, and Liberation writes 400 or 700
+    ///     as the two-weight reading wrote them (600 is 700 and 500 is 400).
+    /// </summary>
+    /// <param name="family">The family of the run.</param>
+    /// <param name="weight">The weight of the run.</param>
+    /// <param name="expected">The weight that is written.</param>
+    [Theory]
+    [InlineData("Montserrat", 300, 300)]
+    [InlineData("Montserrat", 800, 800)]
+    [InlineData("Montserrat", 100, 300)]
+    [InlineData("Montserrat", 900, 800)]
+    [InlineData("Montserrat", 400, 400)]
+    [InlineData("Montserrat", 700, 700)]
+    [InlineData("sans-serif", 700, 700)]
+    [InlineData("sans-serif", 400, 400)]
+    [InlineData("sans-serif", 600, 700)]
+    [InlineData("sans-serif", 500, 400)]
+    [InlineData("sans-serif", 300, 400)]
+    [InlineData("sans-serif", 900, 700)]
+    public void MermaidSceneSvgBuilder_Build_RunWeight_IsTheWeightOfTheFaceThatWasDrawn(string family, int weight, int expected)
+    {
+        // Arrange
+        var scene = SceneOf(Line(10, 20, SceneTextAnchor.Start, new SceneTextRun("Weight", new SceneFont(family, 14, weight, false), Black)));
+
+        // Act
+        var text = Assert.IsType<SvgText>(Assert.Single(Items(Build(scene))));
+
+        // Assert
+        Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, expected), text.Style.FontWeight.Value);
+        if (family == "Montserrat")
+        {
+            Assert.Equal("Montserrat", text.Style.FontFamily.Value![0]);
         }
     }
 

@@ -114,6 +114,78 @@ public class MermaidSvgExportTests
     }
 
     /// <summary>
+    ///     Validates that the weight of a node style (<c>style A font-weight:300</c>) selects the face of the weight when the
+    ///     family has it: a flowchart in Montserrat draws the Light and ExtraBold faces at 300 and 800 (the pixels of 100 and of
+    ///     900, which have no face of their own, are the same, and differ from the Regular face), the SVG says the weight of the
+    ///     face that was drawn and names Montserrat first, and the picture drawn from the SVG agrees with the raster picture.
+    /// </summary>
+    [Fact]
+    public void CanvasNetMermaid_SvgExport_NodeFontWeight_SelectsTheFaceOfTheWeight()
+    {
+        // Arrange
+        static string Source(int weight) =>
+            $"---\nconfig:\n  fontFamily: Montserrat\n  fontSize: 20\n---\nflowchart LR\n  A[Weights Hamburg]\n  style A font-weight:{weight}\n";
+        var token = TestContext.Current.CancellationToken;
+        var options = new MermaidRenderOptions { Scale = 1 };
+        Surface Draw(int weight) => MermaidDocument.Parse(Source(weight)).Render(options, token);
+        List<float> Weights(int weight) =>
+            [.. Descendants(Items(MermaidDocument.Parse(Source(weight)).RenderSvg(options, token))).OfType<SvgText>().Select(t => t.Style.FontWeight.Value.Value).Distinct()];
+        static bool Same(Surface a, Surface b)
+        {
+            if (a.Width != b.Width || a.Height != b.Height)
+            {
+                return false;
+            }
+
+            for (var y = 0; y < a.Height; y++)
+            {
+                for (var x = 0; x < a.Width; x++)
+                {
+                    if (a[x, y] != b[x, y])
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        // Act
+        using var light = Draw(300);
+        using var lightest = Draw(100);
+        using var regular = Draw(400);
+        using var bold = Draw(700);
+        using var extraBold = Draw(800);
+        using var heaviest = Draw(900);
+
+        // Assert: the pixels are those of the faces (the same where a weight takes the same face, different otherwise)
+        Assert.True(Same(light, lightest));
+        Assert.True(Same(extraBold, heaviest));
+        Assert.False(Same(light, regular));
+        Assert.False(Same(extraBold, regular));
+        Assert.False(Same(bold, regular));
+        Assert.False(Same(bold, extraBold));
+
+        // Assert: the SVG says the weight of the face that was drawn
+        Assert.Equal([300f], Weights(300));
+        Assert.Equal([300f], Weights(100));
+        Assert.Equal([800f], Weights(800));
+        Assert.Equal([800f], Weights(900));
+        Assert.Equal([400f], Weights(400));
+        Assert.Equal([700f], Weights(700));
+
+        // Assert: the SVG names Montserrat, so the picture drawn from it is the Light face too
+        var picture = MermaidDocument.Parse(Source(300)).RenderSvg(options, token);
+        Assert.All(Descendants(Items(picture)).OfType<SvgText>(), t => Assert.Equal("Montserrat", t.Style.FontFamily.Value![0]));
+        using var stream = new MemoryStream(new System.Text.UTF8Encoding(false).GetBytes(picture.ToSvgText()));
+        using var fromSvg = MermaidSvgParityTests.LoadSvg(stream, picture.Width, picture.Height);
+        var (max, differing, total) = MermaidSvgParityTests.Compare(light, fromSvg, MermaidSvgParityTests.ChannelTolerance);
+        Assert.True(max <= MermaidSvgParityTests.ProductionChannelBound, $"The largest channel difference is {max}");
+        Assert.True((double)differing / total <= MermaidSvgParityTests.ProductionMaxDifferingFraction, $"{differing} of {total} pixels differ");
+    }
+
+    /// <summary>
     ///     Validates that a diagram of every type this version draws is exported, with paths and text, at the size of its
     ///     render, so no diagram type is left without an SVG form.
     /// </summary>

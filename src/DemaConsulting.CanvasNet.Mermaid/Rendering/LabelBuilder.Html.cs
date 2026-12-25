@@ -161,7 +161,7 @@ internal sealed partial class LabelBuilder
         var items = new List<HtmlItem>();
         var styles = new Stack<(string Name, HtmlStyle Style)>();
         var baseFont = request.Font;
-        var current = new HtmlStyle(new SceneFont(baseFont.Family, baseFont.Size, baseFont.Bold, baseFont.Italic), baseFont.Color);
+        var current = new HtmlStyle(new SceneFont(baseFont.Family, baseFont.Size, baseFont.Weight, baseFont.Italic), baseFont.Color);
         var ignored = new SortedSet<string>(StringComparer.Ordinal);
         var i = 0;
         while (i < html.Length)
@@ -238,7 +238,8 @@ internal sealed partial class LabelBuilder
             styles.Push((tag.Name, current));
             current = tag.Name switch
             {
-                "b" or "strong" => current with { Font = current.Font with { Bold = true } },
+                // The user-agent style sheet gives <b> and <strong> font-weight: bolder, relative to the weight around them
+                "b" or "strong" => current with { Font = current.Font with { Weight = StyleDeclarations.Bolder(current.Font.Weight) } },
                 "i" or "em" => current with { Font = current.Font with { Italic = true } },
 
                 // Chrome's user-agent style sheet underlines both (text-decoration: underline), and DOMPurify keeps both
@@ -281,9 +282,9 @@ internal sealed partial class LabelBuilder
             font = font with { Size = length };
         }
 
-        if (set["font-weight"] is { } weight && StyleDeclarations.TryParseBold(weight, out var bold))
+        if (set["font-weight"] is { } weight && StyleDeclarations.TryParseWeight(weight, font.Weight, out var fontWeight))
         {
-            font = font with { Bold = bold };
+            font = font with { Weight = fontWeight };
         }
 
         if (set["font-style"] is { } fontStyle && StyleDeclarations.TryParseItalic(fontStyle, out var italic))
@@ -566,7 +567,7 @@ internal sealed partial class LabelBuilder
     /// <returns>The measured label.</returns>
     private LabelLayout Place(List<HtmlLine> lines, double contentWidth, double padding, bool hasText, LabelRequest request)
     {
-        var baseFont = new SceneFont(request.Font.Family, request.Font.Size, request.Font.Bold, request.Font.Italic);
+        var baseFont = new SceneFont(request.Font.Family, request.Font.Size, request.Font.Weight, request.Font.Italic);
         var placed = new List<LabelLine>();
         var images = new List<LabelImage>();
         var top = padding;

@@ -57,8 +57,9 @@ size, and look at the picture.
   few words, and break a longer one with `<br>`.
 - Space the nodes with `config.flowchart.nodeSpacing` and `rankSpacing` (50 by
   default); more space reads better in a small figure.
-- Text is always drawn with the Liberation Sans, so the diagram looks
-  the same on every machine.
+- Text is always drawn with the Liberation Sans (or Montserrat or Noto Sans when
+  the font family names it; font-weight picks its Light, Regular, Bold, or
+  ExtraBold face), so the diagram looks the same on every machine.
 
 ## Size and background
 

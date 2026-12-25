@@ -76,11 +76,20 @@ normalization of white space and of the child combinator.
 ##### CanvasNetMermaid-Configuration-StyleDeclarations-Values: CSS Values Are Read As A Browser Reads Them
 
 **Tests**: `StyleDeclarationsTests.StyleDeclarations_TryParseLength`,
-`StyleDeclarationsTests.StyleDeclarations_ValueParsers`
+`StyleDeclarationsTests.StyleDeclarations_ValueParsers`,
+`StyleDeclarationsTests.StyleDeclarations_TryParseWeight_ReadsKeywordsNumbersAndTheCssTable`,
+`StyleDeclarationsTests.StyleDeclarations_WeightHelpers_AreRelativeToTheInitialWeightAndKeepTheFlagReading`
 
 Asserts the lengths of `4px`, `4`, `1.5em`, `1rem`, and `3pt` and the refusal of `-1px` and `wide`; the dash arrays
-`5, 5`, `3` (repeated), and `0` (solid) and the refusal of `a b`; the opacity `50%`; the weights `700` and `normal`
-and the refusal of `heavy`; the style `oblique 10deg`; and the paint `none` and the refusal of `nonsense`.
+`5, 5`, `3` (repeated), and `0` (solid) and the refusal of `a b`; the opacity `50%`; the weights `700` and `normal` and
+the refusal of `heavy`; the style `oblique 10deg`; and the paint `none` and the refusal of `nonsense`. The weight table
+asserts 30 cases: `normal`, `bold`, numbers (`300`, `800`, `349.9` read as 349), the refusal of `0`, `1001`, `-3`,
+`heavy`, and `12px` with the inherited weight kept, and the table of CSS Fonts 4 at each of its thresholds (`bolder` of
+100, 349, 350, 400, 549, 550, and 900 is 400, 400, 700, 700, 700, 900, and 900; `lighter` of 900, 750, 749, 700, 550,
+549, 400, 100, and 50 is 700, 700, 400, 400, 400, 100, 100, 100, and 50). The helper test asserts the weight against the
+initial weight (`300`, `bolder` 700, `lighter` 100, an unreadable value 400), that two `bolder` from 400 are 900 and
+three `lighter` from 900 are 100, and that the flag reading is what it was: `bolder` is bold, `lighter` is not, 599 is
+not and 600 is, and 0 is refused.
 
 ##### CanvasNetMermaid-Configuration-StyleDeclarations-FontSizes: Only Drawable Font Sizes Are Accepted
 

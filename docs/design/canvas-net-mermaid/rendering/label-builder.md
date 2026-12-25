@@ -26,8 +26,11 @@ wrap, and the width of an entity box text and of a narrow entity name. The unit'
 
 #### Data Model
 
-- `LabelFont(Family, Size, Bold, Italic, Color)` - the text style a label starts from (the CSS family list, the size in
-  pixels, and the color).
+- `LabelFont(Family, Size, Weight, Italic, Color)` - the text style a label starts from (the CSS family list, the size
+  in pixels, the CSS weight from 1 to 1000 that selects the face - the constructor of a bold flag gives 700 or 400 - and
+  the color). The `b` and `strong` elements of an HTML label are `bolder` of the weight around them by the table of CSS
+  Fonts 4 (the style sheet of the browser says `font-weight: bolder`), and a span's `font-weight` is the weight it says
+  (`bolder` and `lighter` against the weight around it).
 - `LabelRequest(Text, Font)` - the label text and the options of `createText` and `labelHelper`: `Markdown`,
   `HtmlLabels`, the wrapping `Width` (200 by default; infinity never wraps), `IsNode`, `AddBackground`,
   `ParagraphPadding`, `MarkdownAutoWrap`, `Prepare` (decode the entity placeholders and sanitize first, as for node
@@ -83,8 +86,9 @@ wrap, and the width of an entity box text and of a narrow entity name. The unit'
   rectangle is their box grown by the padding, while the drawn lines keep the label's own size; the label's box is
   then the union of the rectangle and the drawn text. An entity relationship role of 14 pixels in a 16 pixel diagram
   thus has the background and the layout size of the 16 pixel text, as in Mermaid.
-  A word is bold when it is strong markdown or, with `SvgInheritsWeight`, when the label's font is bold, and is
-  measured in that weight, so an inherited bold weight widens the line.
+  A word is strong (weight 700) when it is strong markdown, and, with `SvgInheritsWeight`, other words take the weight
+  of the label's font (any weight, 300 as well as 700), and each word is measured in its weight, so an inherited bold
+  weight widens the line and an inherited Light weight narrows it.
 - `MarkdownToHtml`, `MarkdownToLines`, `NonMarkdownToHtml`, `NonMarkdownToLines`, and `Dedent` - the functions of
   `handle-markdown-text.ts` over the markdown lexer: paragraphs, `**strong**` and `__strong__`, `*em*` and `_em_` with
   CommonMark's delimiter rules, backslash escapes, code spans, inline HTML, the common indentation removed as

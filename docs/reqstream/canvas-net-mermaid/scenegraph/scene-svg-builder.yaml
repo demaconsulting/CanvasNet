@@ -54,16 +54,21 @@ sections:
 
               - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Fonts
                 title: >-
-                  The SceneSvgBuilder unit shall name for every run the font families of the face the text was
-                  measured with, first the Liberation family, then its usual installed equivalents, and last a
-                  CSS generic family: Liberation Sans, Arial, Helvetica, sans-serif; Liberation Serif, Times New Roman,
-                  Times, serif; Liberation Mono, Courier New, Courier, monospace; or, for a family list that names
-                  Noto Sans, Noto Sans first and then the Liberation Sans chain.
+                  The SceneSvgBuilder unit shall name for every run the font families of the face the text was measured
+                  with, first the Liberation family, then its usual installed equivalents, and last a CSS generic
+                  family: Liberation Sans, Arial, Helvetica, sans-serif; Liberation Serif, Times New Roman, Times,
+                  serif; Liberation Mono, Courier New, Courier, monospace; or, for a family list that names Noto Sans or
+                  Montserrat, that family first and then the Liberation Sans chain, and shall write the weight of the
+                  face that was drawn (so that Montserrat at 300 is written as 300 and Liberation at 600 as 700), so
+                  that a reader of the SVG draws the face that was measured.
                 justification: |
                   The text is real text in named fonts; a portable chain keeps its appearance close to the measured
-                  one in a consumer that does not have the standard fonts.
+                  one in a consumer that does not have the standard fonts, and the weight is what makes the Light and
+                  ExtraBold faces survive in the SVG.
                 tests:
                   - MermaidSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric
+                  - MermaidSceneSvgBuilder_Build_RunWeight_IsTheWeightOfTheFaceThatWasDrawn
+                  - CanvasNetMermaid_SvgExport_NodeFontWeight_SelectsTheFaceOfTheWeight
 
               - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Shadows
                 title: >-

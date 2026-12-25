@@ -241,6 +241,81 @@ public class StyleDeclarationsTests
     }
 
     /// <summary>
+    ///     Validates that a font weight parses as the CSS number that selects a face: keywords, numbers (the fraction dropped),
+    ///     and <c>bolder</c> and <c>lighter</c> by the table of CSS Fonts 4 against the inherited weight, and that a value that
+    ///     is not a weight is rejected and leaves the inherited weight.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="inherited">The weight of the parent.</param>
+    /// <param name="valid">Whether the value is a weight.</param>
+    /// <param name="expected">The weight (the inherited weight when the value is not valid).</param>
+    [Theory]
+    [InlineData("normal", 700, true, 400)]
+    [InlineData("NORMAL", 300, true, 400)]
+    [InlineData("bold", 300, true, 700)]
+    [InlineData(" Bold ", 400, true, 700)]
+    [InlineData("300", 400, true, 300)]
+    [InlineData("800", 400, true, 800)]
+    [InlineData("1", 400, true, 1)]
+    [InlineData("1000", 400, true, 1000)]
+    [InlineData("349.9", 400, true, 349)]
+    [InlineData("0", 400, false, 400)]
+    [InlineData("1001", 400, false, 400)]
+    [InlineData("-3", 250, false, 250)]
+    [InlineData("heavy", 600, false, 600)]
+    [InlineData("12px", 600, false, 600)]
+    [InlineData("bolder", 100, true, 400)]
+    [InlineData("bolder", 349, true, 400)]
+    [InlineData("bolder", 350, true, 700)]
+    [InlineData("bolder", 400, true, 700)]
+    [InlineData("bolder", 549, true, 700)]
+    [InlineData("bolder", 550, true, 900)]
+    [InlineData("bolder", 900, true, 900)]
+    [InlineData("lighter", 900, true, 700)]
+    [InlineData("lighter", 750, true, 700)]
+    [InlineData("lighter", 749, true, 400)]
+    [InlineData("lighter", 700, true, 400)]
+    [InlineData("lighter", 550, true, 400)]
+    [InlineData("lighter", 549, true, 100)]
+    [InlineData("lighter", 400, true, 100)]
+    [InlineData("lighter", 100, true, 100)]
+    [InlineData("lighter", 50, true, 50)]
+    public void StyleDeclarations_TryParseWeight_ReadsKeywordsNumbersAndTheCssTable(string value, int inherited, bool valid, int expected)
+    {
+        // Act
+        var parsed = StyleDeclarations.TryParseWeight(value, inherited, out var weight);
+
+        // Assert
+        Assert.Equal(valid, parsed);
+        Assert.Equal(expected, weight);
+    }
+
+    /// <summary>
+    ///     Validates the helpers of the weight: the weight of a value against the initial 400 (a value that is not a weight is 400),
+    ///     the two relative weights, and that the flag reading of a weight is what it was (<c>bolder</c> is bold, <c>lighter</c> is not).
+    /// </summary>
+    [Fact]
+    public void StyleDeclarations_WeightHelpers_AreRelativeToTheInitialWeightAndKeepTheFlagReading()
+    {
+        // Act and assert: the weight against the initial weight
+        Assert.Equal(300, StyleDeclarations.WeightOrRegular("300"));
+        Assert.Equal(700, StyleDeclarations.WeightOrRegular("bolder"));
+        Assert.Equal(100, StyleDeclarations.WeightOrRegular("lighter"));
+        Assert.Equal(400, StyleDeclarations.WeightOrRegular("heavy"));
+        Assert.Equal(StyleDeclarations.RegularWeight, StyleDeclarations.WeightOrRegular(""));
+
+        // Act and assert: the relative weights and the flag reading
+        Assert.Equal(900, StyleDeclarations.Bolder(StyleDeclarations.Bolder(400)));
+        Assert.Equal(100, StyleDeclarations.Lighter(StyleDeclarations.Lighter(StyleDeclarations.Lighter(900))));
+        Assert.True(StyleDeclarations.TryParseBold("bolder", out var bolder) && bolder);
+        Assert.True(StyleDeclarations.TryParseBold("lighter", out var lighter) && !lighter);
+        Assert.True(StyleDeclarations.TryParseBold("599", out var below) && !below);
+        Assert.True(StyleDeclarations.TryParseBold("600", out var from) && from);
+        Assert.False(StyleDeclarations.TryParseBold("0", out _));
+        Assert.True(StyleDeclarations.TryParseBold("1000", out var heaviest) && heaviest);
+    }
+
+    /// <summary>
     ///     Runs a parse with a collecting sink.
     /// </summary>
     /// <typeparam name="T">The result type.</typeparam>

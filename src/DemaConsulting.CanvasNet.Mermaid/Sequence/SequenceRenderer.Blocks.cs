@@ -364,7 +364,7 @@ internal sealed partial class SequenceRenderer
         var font = new SceneFont(
             actorFont.Family,
             LabelBuilder.FontPixels(actorFont.Size.Text),
-            StyleDeclarations.TryParseBold(actorFont.Weight.Text, out var bold) && bold,
+            StyleDeclarations.WeightOrRegular(actorFont.Weight.Text),
             false);
         var color = _styles.TextColor(null, ".actor", "text.actor > tspan") ?? Black;
         var (ascent, descent) = _labels.VerticalMetrics(font);

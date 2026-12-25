@@ -1,5 +1,8 @@
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.PlantUml.Scenegraph;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Montserrat;
 
 namespace DemaConsulting.CanvasNet.PlantUml.Tests.Scenegraph;
 
@@ -176,7 +179,8 @@ public class TextLayoutTests
     }
 
     /// <summary>
-    ///     Validates the mapping of PlantUML's families to the Liberation ones.
+    ///     Validates the mapping of PlantUML's families to the Liberation ones, and of Montserrat (which the standard chain
+    ///     holds) to itself.
     /// </summary>
     [Fact]
     public void PlantUmlTextLayout_CssFamily_MapsToBundledFamilies()
@@ -188,6 +192,35 @@ public class TextLayoutTests
         Assert.Equal("serif", TextLayout.CssFamily("Times"));
         Assert.Equal("monospace", TextLayout.CssFamily("Courier"));
         Assert.Equal("monospace", TextLayout.CssFamily("Monospaced"));
+        Assert.Equal("Montserrat", TextLayout.CssFamily("Montserrat"));
+        Assert.Equal("Montserrat", TextLayout.CssFamily(" \"MONTSERRAT\" "));
+    }
+
+    /// <summary>
+    ///     Validates that the family Montserrat resolves to its own faces from the standard chain alone (PlantUML has no weight
+    ///     syntax, so it has the Regular and the Bold face): the widths are those of the Montserrat Regular and Bold faces, which
+    ///     differ from each other and from the sans-serif ones, and the line metrics are those of the face.
+    /// </summary>
+    [Fact]
+    public void PlantUmlTextLayout_Width_MontserratFamily_IsMeasuredWithTheMontserratFaces()
+    {
+        // Arrange
+        var layout = CreateLayout();
+        var regular = new SceneFont("Montserrat", 14, false, false);
+        var bold = new SceneFont("Montserrat", 14, true, false);
+        double Expected(FontFace face) => DemaConsulting.CanvasNet.Rendering.TextRenderer.MeasureText("Alice", TrueTypeFont.Load(face), 14).Width;
+
+        // Act
+        var regularWidth = layout.Width("Alice", regular);
+        var boldWidth = layout.Width("Alice", bold);
+
+        // Assert
+        Assert.Equal(Expected(MontserratFonts.Regular), regularWidth, 0.0001);
+        Assert.Equal(Expected(MontserratFonts.Bold), boldWidth, 0.0001);
+        Assert.NotEqual(regularWidth, boldWidth, 0.01);
+        Assert.NotEqual(layout.Width("Alice", Font14), regularWidth, 0.01);
+        Assert.Same(TrueTypeFont.Load(MontserratFonts.Bold), layout.Resolve(bold));
+        Assert.Same(TrueTypeFont.Load(MontserratFonts.Regular), layout.Resolve(regular with { Family = "\"Montserrat\"" }));
     }
 
     /// <summary>

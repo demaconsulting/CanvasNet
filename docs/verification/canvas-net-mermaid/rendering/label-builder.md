@@ -167,13 +167,25 @@ builder finds the break; that the first measurement of a text resets the search 
 and that hyphenating a word of 1,000 characters under a work limit of 10,000 fails with
 `mermaid-limit-exceeded` at the meter's location.
 
-##### CanvasNetMermaid-Rendering-LabelBuilder-InheritedWeight: An SVG Label Inherits A Bold Weight When Asked
+##### CanvasNetMermaid-Rendering-LabelBuilder-InheritedWeight: An SVG Label Inherits The Weight When Asked, And The Weight Selects The Face
 
-**Tests**: `LabelBuilderTests.LabelBuilder_Build_SvgInheritsWeight_DrawsTheLabelBold`
+**Tests**: `LabelBuilderTests.LabelBuilder_Build_SvgInheritsWeight_DrawsTheLabelBold`,
+`LabelBuilderTests.LabelBuilder_Build_SvgInheritsWeight_TakesTheWeightOfTheFont`,
+`LabelBuilderTests.LabelBuilder_Face_MontserratWeight_ResolvesTheFaceOfTheWeight`,
+`LabelBuilderTests.LabelBuilder_Build_HtmlWeights_MeasureTheFaceOfTheWeight`
 
-Builds the SVG label `Name` in a bold font, not centered, once with `SvgInheritsWeight` (as a class box draws its
-name) and once without, and asserts that the run of the first is bold and that of the second is not (only strong
-markdown is bold there), that the bold line is wider than the regular one, and that the line starts at x = 0.
+Builds the SVG label `Name` in a bold font, not centered, once with `SvgInheritsWeight` (as a class box draws its name)
+and once without, and asserts that the run of the first is bold and that of the second is not (only strong markdown is
+bold there), that the bold line is wider than the regular one, and that the line starts at x = 0. The same label in a
+Montserrat font of weight 300 has, with `SvgInheritsWeight`, the weight 300 measured with the Light face (the advance
+equals the core text renderer's with that face), without it 400, and a strong word 700. `Face_MontserratWeight` asserts
+that the weights 100 to 900 resolve to the Light (up to 300), Regular (400 and 500), Bold (600 and 700), and ExtraBold
+(800 and 900) face (the same cached font), that the bold-flag overload is the weights 700 and 400, and that the `Bold`
+property is a weight of 600 or more. `Html_Weights` asserts, for the word `Hamburg` at 20 pixels, that a span of
+`font-weight:300` and `800` has the weight and the measured width of the Light and ExtraBold faces (computed with the
+core text renderer), that `<b>` is 700 and `<b><strong>` is 900, that `<b>` in a label of weight 300 is 400, that
+`bolder` of 700 is 900, `lighter` of 700 is 400, `lighter` of 400 is 100, and `lighter` inside `<b>` is 400, and that
+the four faces have four different widths, so the equalities prove the face.
 
 ##### CanvasNetMermaid-Rendering-LabelBuilder-SvgRunGrid: SVG Text Runs Advance On The Browser's Grid
 

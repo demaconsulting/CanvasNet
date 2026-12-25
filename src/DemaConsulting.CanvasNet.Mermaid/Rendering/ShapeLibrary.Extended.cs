@@ -877,7 +877,7 @@ internal static partial class ShapeLibrary
             // The prompt glyph '>_' in a bold monospace face, 0.6 em per character
             var x = (-w / 2) + 12;
             var baseline = top + 16;
-            var font = new SceneFont("monospace", glyphSize, Bold: true, Italic: false);
+            var font = new SceneFont("monospace", glyphSize, bold: true, italic: false);
             var box = new SceneRect(x, baseline - (glyphSize * 0.9), 2 * 0.6 * glyphSize, glyphSize * 1.2);
             draft.Item(new SceneText(x, baseline, SceneTextAnchor.Start, [new SceneTextRun(">_", font, color)], box) { Role = "node-glyph" }, box);
         }

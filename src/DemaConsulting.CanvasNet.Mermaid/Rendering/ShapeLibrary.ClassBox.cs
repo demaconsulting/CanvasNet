@@ -309,9 +309,10 @@ internal static partial class ShapeLibrary
             var context = input.Context;
             var css = context.Styles.NodeLabel;
             var font = LabelFontOf(labelStyles, css);
+            var ownWeight = bold ? SceneFont.BoldWeight : SceneFont.RegularWeight;
             font = font with
             {
-                Bold = labelStyles["font-weight"] is null ? bold : font.Bold,
+                Weight = labelStyles["font-weight"] is null ? ownWeight : font.Weight,
                 Italic = labelStyles["font-style"] is null ? style == ItalicStyle : font.Italic,
             };
 

@@ -15,10 +15,27 @@ namespace DemaConsulting.CanvasNet.Mermaid.Rendering;
 /// </summary>
 /// <param name="Family">The CSS <c>font-family</c> list.</param>
 /// <param name="Size">The font size in pixels.</param>
-/// <param name="Bold">Whether the text is bold.</param>
+/// <param name="Weight">The CSS font weight, 1 to 1000 (400 is regular and 700 is bold).</param>
 /// <param name="Italic">Whether the text is italic.</param>
 /// <param name="Color">The text color.</param>
-internal sealed record LabelFont(string Family, double Size, bool Bold, bool Italic, Rgba32 Color);
+internal sealed record LabelFont(string Family, double Size, int Weight, bool Italic, Rgba32 Color)
+{
+    /// <summary>
+    ///     Initializes a label font of regular or bold weight.
+    /// </summary>
+    /// <param name="family">The CSS <c>font-family</c> list.</param>
+    /// <param name="size">The font size in pixels.</param>
+    /// <param name="bold">Whether the text is bold (weight 700) or regular (400).</param>
+    /// <param name="italic">Whether the text is italic.</param>
+    /// <param name="color">The text color.</param>
+    public LabelFont(string family, double size, bool bold, bool italic, Rgba32 color)
+        : this(family, size, bold ? SceneFont.BoldWeight : SceneFont.RegularWeight, italic, color)
+    {
+    }
+
+    /// <summary>Gets a value indicating whether the weight is bold (600 or more).</summary>
+    public bool Bold => Weight >= 600;
+}
 
 /// <summary>
 ///     What to lay out: the label text and the options of Mermaid's <c>createText</c> (and of <c>labelHelper</c>, which
@@ -250,7 +267,7 @@ internal sealed partial class LabelBuilder
     private readonly NodeImages? _images;
 
     /// <summary>The resolved faces by family, weight and style.</summary>
-    private readonly Dictionary<(string Family, bool Bold, bool Italic), TrueTypeFont> _faces = [];
+    private readonly Dictionary<(string Family, int Weight, bool Italic), TrueTypeFont> _faces = [];
 
     /// <summary>
     ///     Initializes a builder.
@@ -343,21 +360,31 @@ internal sealed partial class LabelBuilder
     ///     Gets the face of a family list, weight and style.
     /// </summary>
     /// <param name="family">The CSS family list.</param>
-    /// <param name="bold">Whether bold.</param>
+    /// <param name="weight">The CSS font weight, 1 to 1000 (the face of that weight, or the nearest by the CSS Fonts 4 rule).</param>
     /// <param name="italic">Whether italic.</param>
     /// <returns>The face.</returns>
-    internal TrueTypeFont Face(string family, bool bold, bool italic)
+    internal TrueTypeFont Face(string family, int weight, bool italic)
     {
-        var key = (family, bold, italic);
+        var key = (family, weight, italic);
         if (!_faces.TryGetValue(key, out var face))
         {
-            var resolved = _fonts.Resolve(family, bold, italic, out _);
+            var resolved = _fonts.Resolve(family, Math.Clamp(weight, 1, 1000), italic, out _);
             face = FontChain.LoadResolved(resolved);
             _faces[key] = face;
         }
 
         return face;
     }
+
+    /// <summary>
+    ///     Gets the face of a family list, a bold flag and a style: the face of the weight 700 or 400.
+    /// </summary>
+    /// <param name="family">The CSS family list.</param>
+    /// <param name="bold">Whether bold.</param>
+    /// <param name="italic">Whether italic.</param>
+    /// <returns>The face.</returns>
+    internal TrueTypeFont Face(string family, bool bold, bool italic) =>
+        Face(family, bold ? SceneFont.BoldWeight : SceneFont.RegularWeight, italic);
 
     /// <summary>
     ///     Measures the advance of a text in a font.
@@ -374,7 +401,7 @@ internal sealed partial class LabelBuilder
             return 0;
         }
 
-        return TextRenderer.MeasureText(text, Face(font.Family, font.Bold, font.Italic), size).Width;
+        return TextRenderer.MeasureText(text, Face(font.Family, font.Weight, font.Italic), size).Width;
     }
 
     /// <summary>
@@ -385,7 +412,7 @@ internal sealed partial class LabelBuilder
     /// <returns>The rounded ascent and descent.</returns>
     internal (double Ascent, double Descent) VerticalMetrics(SceneFont font)
     {
-        var face = Face(font.Family, font.Bold, font.Italic);
+        var face = Face(font.Family, font.Weight, font.Italic);
         var scale = font.Size / face.UnitsPerEm;
         return (Math.Round(face.Ascender * scale, MidpointRounding.AwayFromZero), Math.Round(-face.Descender * scale, MidpointRounding.AwayFromZero));
     }
@@ -405,7 +432,7 @@ internal sealed partial class LabelBuilder
         var missing = new SortedSet<int>();
         foreach (var run in lines.SelectMany(line => line.Runs))
         {
-            missing.UnionWith(FontChain.FindMissing(Face(run.Font.Family, run.Font.Bold, run.Font.Italic), run.Text));
+            missing.UnionWith(FontChain.FindMissing(Face(run.Font.Family, run.Font.Weight, run.Font.Italic), run.Text));
         }
 
         if (missing.Count == 0)

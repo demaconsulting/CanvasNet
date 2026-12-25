@@ -48,7 +48,7 @@ internal sealed partial class ScenePainter
                 continue;
             }
 
-            var face = _fonts.Resolve(run.Font.Family, run.Font.Bold, run.Font.Italic, out _);
+            var face = _fonts.Resolve(run.Font.Family, Math.Clamp(run.Font.Weight, 1, 1000), run.Font.Italic, out _);
             var metrics = TextRenderer.MeasureText(run.Text, FontChain.LoadResolved(face), (float)size);
             runs.Add((run, face, (float)size, metrics.Width));
             total += metrics.Width;

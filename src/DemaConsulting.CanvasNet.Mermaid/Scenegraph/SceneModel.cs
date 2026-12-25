@@ -188,13 +188,35 @@ internal sealed record SceneStroke(Rgba32 Color, double Width)
 internal sealed record SceneShadow(double OffsetX, double OffsetY, double Blur, Rgba32 Color);
 
 /// <summary>
-///     The font of a <see cref="SceneTextRun"/>: a CSS family list, a size and a style.
+///     The font of a <see cref="SceneTextRun"/>: a CSS family list, a size, a weight and a style.
 /// </summary>
 /// <param name="Family">The CSS <c>font-family</c> list (resolved to the fonts of DemaConsulting.Fonts by the painter).</param>
 /// <param name="Size">The font size in scene units.</param>
-/// <param name="Bold">Whether the run is bold.</param>
+/// <param name="Weight">The CSS font weight, 1 to 1000 (400 is regular and 700 is bold), which selects the face.</param>
 /// <param name="Italic">Whether the run is italic.</param>
-internal sealed record SceneFont(string Family, double Size, bool Bold, bool Italic);
+internal sealed record SceneFont(string Family, double Size, int Weight, bool Italic)
+{
+    /// <summary>The weight of regular text (<c>normal</c>).</summary>
+    public const int RegularWeight = 400;
+
+    /// <summary>The weight of bold text (<c>bold</c>).</summary>
+    public const int BoldWeight = 700;
+
+    /// <summary>
+    ///     Initializes a font of regular or bold weight.
+    /// </summary>
+    /// <param name="family">The CSS <c>font-family</c> list.</param>
+    /// <param name="size">The font size in scene units.</param>
+    /// <param name="bold">Whether the run is bold (weight 700) or regular (400).</param>
+    /// <param name="italic">Whether the run is italic.</param>
+    public SceneFont(string family, double size, bool bold, bool italic)
+        : this(family, size, bold ? BoldWeight : RegularWeight, italic)
+    {
+    }
+
+    /// <summary>Gets a value indicating whether the weight is bold (600 or more).</summary>
+    public bool Bold => Weight >= 600;
+}
 
 /// <summary>
 ///     A run of text with one font and color, part of a <see cref="SceneText"/> line.

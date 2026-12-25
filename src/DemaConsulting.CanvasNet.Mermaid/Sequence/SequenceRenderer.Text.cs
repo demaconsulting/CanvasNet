@@ -82,7 +82,7 @@ internal sealed partial class SequenceRenderer
         var (fontSize, fontSizeCss) = LabelBuilder.ParseFontSize(data.Font.Size);
         var size = LabelBuilder.FontPixels(fontSizeCss);
         var weight = data.RuleWeight ?? data.Font.Weight.Text;
-        var font = new SceneFont(data.Font.Family, size, StyleDeclarations.TryParseBold(weight, out var bold) && bold, false);
+        var font = new SceneFont(data.Font.Family, size, StyleDeclarations.WeightOrRegular(weight), false);
         var margin = data.TextMargin;
         var measured = data.Valign is not null && margin > 0;
 
@@ -217,7 +217,7 @@ internal sealed partial class SequenceRenderer
         var font = new SceneFont(
             actorFont.Family,
             LabelBuilder.FontPixels(fontSizeCss),
-            StyleDeclarations.TryParseBold(actorFont.Weight.Text, out var bold) && bold,
+            StyleDeclarations.WeightOrRegular(actorFont.Weight.Text),
             false);
         var color = style.TspanColor ?? Black;
         var (ascent, descent) = _labels.VerticalMetrics(font);

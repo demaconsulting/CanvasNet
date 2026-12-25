@@ -38,9 +38,13 @@ Asserts that `Alice` at 14 pixels is 30.345 wide and `hello` at 13 is 27.466 (Pl
 
 ##### CanvasNetPlantUml-Scenegraph-TextLayout-Fonts: The Bundled Families
 
-**Tests**: `TextLayoutTests.PlantUmlTextLayout_CssFamily_MapsToBundledFamilies`
+**Tests**: `TextLayoutTests.PlantUmlTextLayout_CssFamily_MapsToBundledFamilies`,
+`TextLayoutTests.PlantUmlTextLayout_Width_MontserratFamily_IsMeasuredWithTheMontserratFaces`
 
-Asserts the mapping of `SansSerif`, `Arial`, an unknown family, `Times`, `Courier`, and `Monospaced`.
+Asserts the mapping of `SansSerif`, `Arial`, an unknown family, `Times`, `Courier`, `Monospaced`, and `Montserrat`
+(with quotes and in any case), and that Montserrat text is measured with the Regular face and, for bold text, the Bold
+face of Montserrat (the widths are the sums of the advances of those faces, and the parsed faces are those of the
+package), from the standard chain alone.
 
 ##### CanvasNetPlantUml-Scenegraph-TextLayout-Lines: Line Breaks And Wrapping
 

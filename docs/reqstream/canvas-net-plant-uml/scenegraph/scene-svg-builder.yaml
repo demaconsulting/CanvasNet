@@ -50,12 +50,14 @@ sections:
                   The SceneSvgBuilder unit shall name for every run the font families of the face the text was
                   measured with, first the Liberation family, then its usual installed equivalents, and last a
                   CSS generic family: Liberation Sans, Arial, Helvetica, sans-serif; Liberation Serif, Times New Roman,
-                  Times, serif; or Liberation Mono, Courier New, Courier, monospace.
+                  Times, serif; Liberation Mono, Courier New, Courier, monospace; or, for Montserrat, Montserrat first
+                  and then the Liberation Sans chain.
                 justification: |
                   The text is real text in named fonts; a portable chain keeps its appearance close to the measured
                   one in a consumer that does not have the standard fonts.
                 tests:
                   - PlantUmlSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric
+                  - CanvasNetPlantUml_SvgExport_MontserratFontName_IsDrawnAndWrittenInMontserrat
 
               - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Document
                 title: >-

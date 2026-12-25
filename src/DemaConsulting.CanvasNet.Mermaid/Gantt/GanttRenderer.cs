@@ -366,7 +366,7 @@ internal sealed partial class GanttRenderer
         x = double.IsFinite(x) ? x : 0;
         baseline = double.IsFinite(baseline) ? baseline : 0;
         _meter.Charge(1 + text.Length);
-        var font = new SceneFont(style.FontFamily, style.FontSize, style.Bold, style.Italic);
+        var font = new SceneFont(style.FontFamily, style.FontSize, style.Weight, style.Italic);
         var (ascent, descent) = _labels.VerticalMetrics(font);
         var (advance, left, right) = _labels.SvgLineExtent(text, font);
         var start = style.TextAnchor switch
@@ -408,7 +408,7 @@ internal sealed partial class GanttRenderer
             return 0;
         }
 
-        var (_, left, right) = _labels.SvgLineExtent(measured, new SceneFont(style.FontFamily, style.FontSize, style.Bold, style.Italic));
+        var (_, left, right) = _labels.SvgLineExtent(measured, new SceneFont(style.FontFamily, style.FontSize, style.Weight, style.Italic));
         return right - left;
     }
 }
