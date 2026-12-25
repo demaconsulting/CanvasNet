@@ -22,8 +22,9 @@
   `CanvasNet-OTS-{Tool}`); `{Class}_{Method}_{Scenario}_{Result}`
 - **self-hosted-tool**: `canvasnet` is built in this repository and is not pinned in `.config/dotnet-tools.json`; run
   its fresh build with `dotnet run --project src/DemaConsulting.CanvasNet.Tool --framework net10.0 --`, and wherever
-  shared files say `dotnet canvasnet` or that it is pinned, run that command instead (CI installs the tool from the
-  package of the build job for the Pandoc filter test and the README image check)
+  shared files (such as the `canvasnet` skill) say `dotnet canvasnet` or that it is pinned, run that command instead;
+  never add it to the manifest (CI installs the tool from the package of the build job for the Pandoc filter test,
+  the README image check, and `docs/user_guide/render-pictures.ps1`)
 
 # Project Structure
 

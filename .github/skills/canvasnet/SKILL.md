@@ -21,6 +21,14 @@ dotnet tool restore
 dotnet canvasnet --help
 ```
 
+**In the CanvasNet repository itself** the tool is self-hosted (see `self-hosted-tool` in `AGENTS.md`): it is built
+here and is not pinned, so do not add it to the manifest and do not expect `dotnet tool restore` to provide it. Run
+its fresh build instead, and read every `dotnet canvasnet` in this skill as that command:
+
+```pwsh
+dotnet run --project src/DemaConsulting.CanvasNet.Tool --framework net10.0 -- --help
+```
+
 ## Learn the tool from its own help
 
 The help always matches the version you run and is a tree of short cards. Each card ends with
@@ -183,7 +191,8 @@ release may add properties, and does not remove or rename one without a breaking
 
 ## Troubleshooting
 
-- *Tool not found*: run from inside the repository after `dotnet tool restore`.
+- *Tool not found*: run from inside the repository after `dotnet tool restore`. In the CanvasNet repository, where
+  the tool is not pinned, use `dotnet run --project src/DemaConsulting.CanvasNet.Tool --framework net10.0 --` instead.
 - *A feature fails under `--strict`*: it is not supported; check the card's help for the supported
   alternative rather than dropping `--strict`.
 - *Render looks wrong but exits 0*: you rendered without `--strict`; render again with it.
