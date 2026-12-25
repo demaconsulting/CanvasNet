@@ -232,11 +232,11 @@ public class ScadTextGeometryTests
             Assert.False(italic.Font.IsBold);
             Assert.True(mono.Font.IsFixedPitch);
 
-            // A style that no face has exactly takes the first of the closest faces in ordinal path order
-            // (the path of b.ttf sorts before the path of sub/a.TTF)
-            Assert.True(tie.Font.IsBold);
-            Assert.Equal(tie.Font.IsBold, again.Font.IsBold);
-            Assert.Equal(tie.Font.IsItalic, again.Font.IsItalic);
+            // A style that no face has exactly takes the closest face by the CSS rules of DemaConsulting.Fonts 0.2.0:
+            // the font style outranks the weight, so a bold italic request takes the italic face over the bold one
+            Assert.True(tie.Font.IsItalic);
+            Assert.False(tie.Font.IsBold);
+            Assert.Same(tie.Font, again.Font);
         }
         finally
         {
@@ -246,29 +246,34 @@ public class ScadTextGeometryTests
 
     /// <summary>
     ///     Validates that the directories are searched in the order given, so the first directory that holds the
-    ///     family wins when the styles are equally close.
+    ///     family wins when the faces are equally close.
     /// </summary>
     [Fact]
     public void ScadTextGeometry_FontResolver_AdditionalDirectories_AreSearchedInOrder()
     {
-        // Arrange: one family spread over two directories
+        // Arrange: one family and style spread over two directories (two copies of the same face, which are two
+        // distinct cached fonts because the cache keys a face by its path)
         var root = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "canvasnet-test-scad-order-" + Guid.NewGuid())).FullName;
         try
         {
             var first = Path.Join(root, "z-first");
             var second = Path.Join(root, "a-second");
             CopyBundledFont("LiberationSerif-Bold.ttf", Path.Join(first, "f.ttf"));
-            CopyBundledFont("LiberationSerif-Italic.ttf", Path.Join(second, "f.ttf"));
+            CopyBundledFont("LiberationSerif-Bold.ttf", Path.Join(second, "f.ttf"));
 
-            // Act: bold italic is one flag away from both faces
+            // Act: the bold face is exactly equally close in both directories
             var firstWins = new ScadFontResolver(new ScadFontResolutionOptions { UseSystemFonts = false, AdditionalDirectories = [first, second] })
-                .Resolve(new ScadFontSpec("Liberation Serif", true, true));
+                .Resolve(new ScadFontSpec("Liberation Serif", true, false));
+            var firstWinsAgain = new ScadFontResolver(new ScadFontResolutionOptions { UseSystemFonts = false, AdditionalDirectories = [first, second] })
+                .Resolve(new ScadFontSpec("Liberation Serif", true, false));
             var secondWins = new ScadFontResolver(new ScadFontResolutionOptions { UseSystemFonts = false, AdditionalDirectories = [second, first] })
-                .Resolve(new ScadFontSpec("Liberation Serif", true, true));
+                .Resolve(new ScadFontSpec("Liberation Serif", true, false));
 
-            // Assert
+            // Assert: the directory that is listed first supplies the face, so the order of the list decides
             Assert.True(firstWins.Font.IsBold);
-            Assert.True(secondWins.Font.IsItalic);
+            Assert.True(secondWins.Font.IsBold);
+            Assert.Same(firstWins.Font, firstWinsAgain.Font);
+            Assert.NotSame(firstWins.Font, secondWins.Font);
         }
         finally
         {

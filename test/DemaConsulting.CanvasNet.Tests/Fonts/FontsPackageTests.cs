@@ -326,7 +326,7 @@ public class FontsPackageTests
         Assert.Equal(StandardFamilies, families);
         Assert.Equal(StandardFamilies, FontFallbackChain.StandardFamilyOrder);
         Assert.Equal(6, chain.StageCount);
-        Assert.Equal(17, chain.Faces.Count);
+        Assert.Equal(20, chain.Faces.Count);
         Assert.Equal(chain.Faces, FontChain.Standard.Faces);
     }
 
@@ -404,9 +404,10 @@ public class FontsPackageTests
         var forSerifBold = chain.GetCandidates(LiberationFonts.SerifBold);
         var forNotoSans = chain.GetCandidates(NotoSansFonts.Regular);
 
-        // Assert: the face's own stage offers nothing for the serif face; the other stages follow in order
+        // Assert: the face's own stage offers nothing for the serif face; the other stages follow in order, and the
+        // Noto Sans stage offers its bold face (the best face of the stage for a bold face) since 0.2.0
         Assert.Equal(
-            [NotoSansFonts.Regular, NotoMathFonts.Math, NotoSymbolsFonts.Symbols, NotoSymbolsFonts.Symbols2, NotoEmojiFonts.Regular],
+            [NotoSansFonts.Bold, NotoMathFonts.Math, NotoSymbolsFonts.Symbols, NotoSymbolsFonts.Symbols2, NotoEmojiFonts.Regular],
             forSerifBold);
 
         // Assert: Noto Sans gets the regular Liberation Sans first (the design and style of a sans-serif regular face)
@@ -1034,8 +1035,9 @@ public class FontsPackageTests
         // Arrange and act: the Noto faces of the standard chain
         var faces = FontChain.Standard.Faces.Where(face => !face.Family.StartsWith("Liberation", StringComparison.Ordinal)).ToArray();
 
-        // Assert: all five report OFL-1.1-no-RFN
-        Assert.Equal(5, faces.Length);
+        // Assert: all eight (Noto Sans Regular, Bold, Italic, and Bold Italic, then Math, Symbols, Symbols 2, and Emoji)
+        // report OFL-1.1-no-RFN
+        Assert.Equal(8, faces.Length);
         Assert.All(faces, face => Assert.Equal("OFL-1.1-no-RFN", face.License));
     }
 }

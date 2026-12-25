@@ -54,18 +54,18 @@ public class FontChainTests
     }
 
     /// <summary>
-    ///     Proves that the standard chain is the 17 faces of the five font packages in order: twelve Liberation faces,
-    ///     then Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji.
+    ///     Proves that the standard chain is the 20 faces of the five font packages in order: twelve Liberation faces,
+    ///     then the four Noto Sans faces, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji.
     /// </summary>
     [Fact]
-    public void FontChain_Standard_HasSeventeenFacesInChainOrder()
+    public void FontChain_Standard_HasPackageFacesInChainOrder()
     {
         // Act
         var faces = FontChain.Standard.Faces;
         var families = faces.Select(face => face.Family).Distinct().ToArray();
 
         // Assert
-        Assert.Equal(17, faces.Count);
+        Assert.Equal(20, faces.Count);
         string[] expected =
         [
             "Liberation Sans", "Liberation Serif", "Liberation Mono", "Noto Sans", "Noto Sans Math", "Noto Sans Symbols",

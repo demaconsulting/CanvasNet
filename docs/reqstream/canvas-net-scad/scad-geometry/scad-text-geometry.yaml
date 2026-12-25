@@ -46,7 +46,8 @@ sections:
                   given and in a deterministic order within a directory, skipping missing directories and font files
                   that do not parse), then the installed fonts when enabled, then the families of the standard chain and
                   the generic names sans-serif, sans, serif, monospace, and mono, accepting only an exact family match
-                  (case aside, the closest bold and italic style, the first face winning a tie), and shall fall back to
+                  (case aside, the closest bold and italic style, in which the font style outranks the weight as CSS
+                  says, the first face winning a tie), and shall fall back to
                   the default sans font with one located warning when the family is missing or its face cannot be
                   loaded.
                 justification: |

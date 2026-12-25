@@ -33,7 +33,7 @@ sections:
                   - CanvasNet-Shared-Fonts-LicenseIdentifierLiberation
                   - CanvasNet-Shared-Fonts-LicenseIdentifierNoto
                 tests:
-                  - FontChain_Standard_HasSeventeenFacesInChainOrder
+                  - FontChain_Standard_HasPackageFacesInChainOrder
 
               - id: CanvasNet-Fonts-FontChain-LoadDefault
                 title: >-

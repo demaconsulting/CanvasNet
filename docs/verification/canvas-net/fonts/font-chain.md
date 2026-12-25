@@ -33,7 +33,7 @@ requirement ID passes across every target framework and every operating system i
 
 ##### CanvasNet-Fonts-FontChain-StandardChain: The Chain And Its Order
 
-**Tests**: `FontChain_Standard_HasSeventeenFacesInChainOrder`
+**Tests**: `FontChain_Standard_HasPackageFacesInChainOrder`
 
 Asserts 17 faces, twelve of them Liberation, and the family order Liberation Sans, Serif, Mono, Noto Sans,
 Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji.

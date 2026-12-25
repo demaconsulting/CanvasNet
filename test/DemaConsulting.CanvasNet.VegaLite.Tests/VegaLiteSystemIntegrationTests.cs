@@ -524,7 +524,10 @@ public class VegaLiteSystemIntegrationTests
 
             // Assert: the family of a font of the standard chain that is not generic (Noto Sans) is the real Noto Sans, not the
             // sans-serif font, with or without system fonts: the chain is part of every resolution
+            // Noto Sans has a Bold face since DemaConsulting.Fonts 0.2.0 and the title is bold, so the directory holds
+            // both of the faces that the title could take
             File.WriteAllBytes(Path.Join(folder, "NotoSans-Regular.ttf"), NotoSansFonts.Regular.ReadAllBytes());
+            File.WriteAllBytes(Path.Join(folder, "NotoSans-Bold.ttf"), NotoSansFonts.Bold.ReadAllBytes());
             var noto = RenderWith("Noto Sans");
             Assert.NotEqual(sans, noto);
             Assert.Equal(noto, RenderWith("Noto Sans", new VegaLiteRenderOptions { Fonts = new VegaLiteFontOptions { UseSystemFonts = false } }));

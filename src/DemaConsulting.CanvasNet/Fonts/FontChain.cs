@@ -64,7 +64,7 @@ internal static class FontChain
     /// <summary>
     ///     Gets the parsed font of a resolved face from the shared cache.
     /// </summary>
-    /// <param name="resolved">The result of <see cref="FontResolver.Resolve"/>. Must not be <see langword="null"/>.</param>
+    /// <param name="resolved">The result of a <see cref="FontResolver"/> <c>Resolve</c> call. Must not be <see langword="null"/>.</param>
     /// <returns>
     ///     The parsed font. A face whose data this library cannot parse or read (an installed file that is damaged or
     ///     is in a format that CanvasNet does not read) is replaced by the default face of the same weight and style,
