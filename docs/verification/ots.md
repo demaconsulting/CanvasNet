@@ -34,7 +34,7 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 | FileAssert | Self-validation CLI suite plus transitive evidence from document assertions |
 | LibFuzzer | Indirect evidence: the replay of every committed fuzz seed (and regression seed) by the unit tests |
 | LintMark | Self-validation CLI suite plus the lint gate of `lint.ps1 -All` |
-| Pandoc | Pipeline evidence: FileAssert assertions on each generated HTML document |
+| PrintMark | Pipeline evidence: FileAssert assertions on each generated PDF document |
 | ReqStream | Self-validation CLI suite plus pipeline evidence via --enforce traceability |
 | ReviewMark | Self-validation CLI suite plus pipeline evidence via review plan/report |
 | SarifMark | Self-validation CLI suite plus pipeline evidence via SARIF markdown report |
@@ -45,6 +45,5 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 | SysML2Tools | Self-validation CLI suite plus pipeline evidence via lint and rendered SVGs |
 | TextLint | Self-validation CLI suite plus the lint gate of `lint.ps1 -All` |
 | VersionMark | Self-validation CLI suite plus pipeline evidence via version data |
-| WeasyPrint | Pipeline evidence: FileAssert assertions on each generated PDF document |
 | xUnit | Self-validation via discovery, execution, and TRX reporting of tests |
 | YamlLint | Self-validation CLI suite plus the lint gate of `lint.ps1 -All` |

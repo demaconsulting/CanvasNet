@@ -875,13 +875,10 @@ on its own. With a `caption` it becomes a figure, like the one below, which this
 ```
 ````
 
-```{.mathml caption="Ohm's law and the power it dissipates"}
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
-  <mi>P</mi><mo>=</mo><mi>V</mi><mo>&InvisibleTimes;</mo><mi>I</mi>
-  <mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mo>&InvisibleTimes;</mo><mi>R</mi>
-  <mo>=</mo><mfrac><msup><mi>V</mi><mn>2</mn></msup><mi>R</mi></mfrac>
-</math>
-```
+PrintMark, which compiles this guide, draws an equation from a `.mml` file but not from a `mathml` code block, so the
+equation below is the same MathML in the file `examples/ohms-law.mml`:
+
+![Ohm's law and the power it dissipates](examples/ohms-law.mml)
 
 An equation file is linked like any other picture. The quadratic formula of Example 78 is the file
 `examples/mathml-quadratic.mml` of this guide, and `![The roots of a quadratic](examples/mathml-quadratic.mml)` draws

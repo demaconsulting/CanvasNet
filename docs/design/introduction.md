@@ -517,7 +517,7 @@ The following OTS items are also covered (see *OTS Integration Design* (`ots.md`
   - **FileAssert** — document assertion tool
   - **LibFuzzer** — fuzzing driver (`libfuzzer-dotnet`)
   - **LintMark** — Markdown lint and auto-fix tool
-  - **Pandoc** — Markdown-to-HTML conversion tool
+  - **PrintMark** — Markdown-to-PDF document compiler
   - **ReqStream** — requirements traceability tool
   - **ReviewMark** — file review enforcement tool
   - **SarifMark** — SARIF report conversion tool
@@ -528,7 +528,6 @@ The following OTS items are also covered (see *OTS Integration Design* (`ots.md`
   - **SysML2Tools** — architecture model lint and diagram rendering tool
   - **TextLint** — spell-checking tool
   - **VersionMark** — tool-version documentation tool
-  - **WeasyPrint** — HTML-to-PDF conversion tool
   - **xUnit** — unit-testing framework
   - **YamlLint** — YAML lint and auto-fix tool
 

@@ -17,12 +17,10 @@ ReviewMark is verified by two complementary layers of evidence. First, the CI pi
 ReviewMark's built-in self-validation suite against test review configurations and records
 results for ReqStream.
 
-Second, the pipeline invokes ReviewMark to generate
-`docs/code_review_plan/generated/plan.md` and `docs/code_review_report/generated/report.md`.
-Pandoc converts each to HTML; if either file were absent or malformed, Pandoc would fail.
-WeasyPrint renders both to PDF and FileAssert asserts their content
-(`WeasyPrint_ReviewPlanPdf`, `WeasyPrint_ReviewReportPdf`). A CI build failure at any step is
-evidence that ReviewMark did not produce the required review documents.
+Second, the pipeline invokes ReviewMark to generate `docs/code_review_plan/generated/plan.md` and
+`docs/code_review_report/generated/report.md`. PrintMark compiles each to PDF with `--strict`; if either file were
+absent, PrintMark would fail. FileAssert asserts their content (`PrintMark_ReviewPlanPdf`, `PrintMark_ReviewReportPdf`).
+A CI build failure at any step is evidence that ReviewMark did not produce the required review documents.
 
 ### Test Scenarios
 

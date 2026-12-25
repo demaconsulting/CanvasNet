@@ -3,8 +3,12 @@
 A Markdown document built with Pandoc can hold its pictures as their sources: a diagram, a chart, a model, an equation,
 or a page of a document is written in the text or linked as a file, and the Pandoc filter `docs/filters/canvasnet.lua`
 draws it with the `canvasnet` tool when the document is built. This chapter shows every format the filter draws. Each
-example is first the Markdown as it is written and then the same Markdown as this guide's own build draws it, so what
-you see below each source is exactly what that source gives.
+example is first the Markdown as it is written and then the picture that source gives. This guide itself is compiled
+with PrintMark, which has CanvasNet built in and reads the same sources and attributes, so what you see below each
+source is what the filter draws, with three exceptions: PrintMark draws pages, slides, and Visio pages at its own
+resolution, so their pictures below are written without `dpi`; it draws an equation from a `.mml` file but not from a
+`mathml` code block, so those equations are shown from a file that holds the same MathML; and a few pictures that
+PrintMark could only draw as pixels are shown as the PNG that `canvasnet render` draws from the same source.
 
 The filter is set up once per repository: pin the tool, write the shim with
 `dotnet canvasnet pandoc-filter --write-shim docs/filters/canvasnet.lua`, and list it under `filters` in the Pandoc
@@ -78,7 +82,10 @@ which any SVG reader shows. The card below links the Mermaid diagram `release-fl
 ![A release card](examples/embedding/release-card.svg){scale=2 width=75%}
 ```
 
-![A release card](examples/embedding/release-card.svg){scale=2 width=75%}
+PrintMark, which compiles this guide, can draw this composite drawing only as pixels, so the picture below is the PNG
+that `canvasnet render` draws from it at scale 2.
+
+![A release card](generated/release-card.png){width=75%}
 
 ## Mermaid Diagrams
 
@@ -268,7 +275,7 @@ A page of a PDF document is drawn by `page` (counted from 1) at the resolution o
 ![A PDF page with mesh shading](mesh-shading.pdf){page=1 dpi=96 width=40%}
 ```
 
-![A PDF page with mesh shading](mesh-shading.pdf){page=1 dpi=96 width=40%}
+![A PDF page with mesh shading](mesh-shading.pdf){page=1 width=40%}
 
 ## PowerPoint Slides
 
@@ -278,7 +285,7 @@ A slide of a PowerPoint presentation is chosen with `page` as well:
 ![The showcase slide](slide.pptx){page=1 dpi=80 width=60%}
 ```
 
-![The showcase slide](slide.pptx){page=1 dpi=80 width=60%}
+![The showcase slide](slide.pptx){page=1 width=60%}
 
 ## Visio Pages
 
@@ -288,7 +295,7 @@ A page of a Visio drawing is chosen with `page`, and its `dpi` is a whole number
 ![A client, a service, and a store](hero/drawing.vsdx){page=1 dpi=144 width=70%}
 ```
 
-![A client, a service, and a store](hero/drawing.vsdx){page=1 dpi=144 width=70%}
+![A client, a service, and a store](hero/drawing.vsdx){page=1 width=70%}
 
 ## Equations
 
@@ -307,12 +314,10 @@ without a caption is a display equation of its own:
 ```
 ````
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
-  <msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup>
-  <mo>=</mo><msup><mi>c</mi><mn>2</mn></msup>
-</math>
-```
+PrintMark, which compiles this guide, draws an equation from a `.mml` file but not from a `mathml` code block, so the
+equation below is the same MathML in the file `examples/embedding/pythagoras.mml`:
+
+![](examples/embedding/pythagoras.mml){alt="a squared plus b squared equals c squared"}
 
 With a `caption`, a block becomes a figure:
 
@@ -325,12 +330,10 @@ With a `caption`, a block becomes a figure:
 ```
 ````
 
-```{.mathml caption="Euler's identity"}
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
-  <msup><mi>e</mi><mrow><mi>i</mi><mi>&pi;</mi></mrow></msup>
-  <mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn>
-</math>
-```
+PrintMark, which compiles this guide, draws an equation from a `.mml` file but not from a `mathml` code block, so the
+equation below is the same MathML in the file `examples/embedding/euler.mml`:
+
+![Euler's identity](examples/embedding/euler.mml)
 
 An equation file alone in its paragraph is a figure whose caption is its alt text:
 

@@ -234,9 +234,11 @@ PngCodec.Save(slide, "slide1.png");
 
 The Pandoc filter `docs/filters/canvasnet.lua` draws one slide of a `.pptx` file; `page` counts from 1 and `dpi`
 sets the resolution. The slide below is the original `docs/images/showcase/slide.pptx` of this repository.
+This guide is compiled with PrintMark, which has CanvasNet built in and draws the slide at its own resolution, so
+the picture below is written without `dpi`.
 
 ```markdown
 ![The showcase slide](slide.pptx){page=1 dpi=80 width=60%}
 ```
 
-![The showcase slide](slide.pptx){page=1 dpi=80 width=60%}
+![The showcase slide](slide.pptx){page=1 width=60%}
