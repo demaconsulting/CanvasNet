@@ -4,7 +4,7 @@ This document describes the unit-level verification strategy for the internal `F
 
 #### Verification Approach
 
-`FontChainTests.cs` uses the real Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, and Noto Emoji
+`FontChainTests.cs` uses the real Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Emoji, and Montserrat
 fonts of the `DemaConsulting.Fonts` packages, so the tests prove the behavior that users see. The code points
 are chosen from a coverage measurement of the packaged faces (`FontFace.Covers`): U+1F600, U+1F680, and U+2705
 are covered only by Noto Emoji; U+2318 and U+2764 first by Noto Sans Symbols 2 (U+2764 also by Noto Emoji, after
@@ -35,8 +35,16 @@ requirement ID passes across every target framework and every operating system i
 
 **Tests**: `FontChain_Standard_HasPackageFacesInChainOrder`
 
-Asserts 17 faces, twelve of them Liberation, and the family order Liberation Sans, Serif, Mono, Noto Sans,
-Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji.
+Asserts 26 faces, twelve of them Liberation and six of them Montserrat, and the family order Liberation Sans, Serif,
+Mono, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji, Montserrat.
+
+##### CanvasNet-Fonts-FontChain-MontserratFamily: The Montserrat Family
+
+**Tests**: `FontChain_CreateResolver_MontserratFamily_ResolvesToMontserratFaceWithoutSystemFonts`
+
+With the default resolver options (no installed font), asserts that `Montserrat` resolves to the Montserrat Regular
+face, that `Montserrat, sans-serif` bold resolves to the Montserrat Bold face, that neither reports a failure, and that
+the glyph for U+221D that a Liberation Sans primary lacks still comes from Noto Sans Math, not from Montserrat.
 
 ##### CanvasNet-Fonts-FontChain-LoadDefault: The Always-Available Default Fonts
 
@@ -145,10 +153,11 @@ result.
 The requirements state the behavior that a user or a sibling package sees (the same fallback fonts in the same
 fixed order on every machine, a usable font for every design and style, text that is still drawn when a face cannot
 be read, text the chosen font lacks drawn with a font that has the glyph); the exact values that the tests above
-assert are stated in the scenarios and in the unit design: the standard chain has 17 faces in the order Liberation
-Sans, Serif, Mono (twelve faces), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji;
+assert are stated in the scenarios and in the unit design: the standard chain has 26 faces in the order Liberation
+Sans, Serif, Mono (twelve faces), Noto Sans (four), Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto
+Emoji, Montserrat (six);
 the default fonts cover 16 combinations of serif, fixed-pitch, bold, and italic; and the candidates are tried in
-chain order. The eleven unit requirements are verified by the scenarios above; the subsystem requirements
+chain order. The twelve unit requirements are verified by the scenarios above; the subsystem requirements
 `CanvasNet-Fonts-FontResolution` and `CanvasNet-Fonts-GlyphFallback` are verified through them and through the
 `TextRenderer` scenarios (`CanvasNet-Rendering-TextRenderer-GlyphFallback`,
 `CanvasNet-Rendering-TextRenderer-IgnorableCharacters`) that use the chain.

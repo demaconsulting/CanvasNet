@@ -2,7 +2,9 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
 using DemaConsulting.Fonts;
 using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.Montserrat;
 using DemaConsulting.Fonts.NotoEmoji;
+using DemaConsulting.Fonts.NotoMath;
 using DemaConsulting.Fonts.NotoSymbols;
 
 namespace DemaConsulting.CanvasNet.Tests.Fonts;
@@ -54,8 +56,9 @@ public class FontChainTests
     }
 
     /// <summary>
-    ///     Proves that the standard chain is the 20 faces of the five font packages in order: twelve Liberation faces,
-    ///     then the four Noto Sans faces, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji.
+    ///     Proves that the standard chain is the 26 faces of the six font packages in order: twelve Liberation faces,
+    ///     then the four Noto Sans faces, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji, and the six
+    ///     Montserrat faces last.
     /// </summary>
     [Fact]
     public void FontChain_Standard_HasPackageFacesInChainOrder()
@@ -65,15 +68,39 @@ public class FontChainTests
         var families = faces.Select(face => face.Family).Distinct().ToArray();
 
         // Assert
-        Assert.Equal(20, faces.Count);
+        Assert.Equal(26, faces.Count);
         string[] expected =
         [
             "Liberation Sans", "Liberation Serif", "Liberation Mono", "Noto Sans", "Noto Sans Math", "Noto Sans Symbols",
-            "Noto Sans Symbols 2", "Noto Emoji",
+            "Noto Sans Symbols 2", "Noto Emoji", "Montserrat",
         ];
         Assert.Equal(expected, families);
         Assert.Equal(12, faces.Count(face => face.Family.StartsWith("Liberation", StringComparison.Ordinal)));
+        Assert.Equal(6, faces.Count(face => face.Family == "Montserrat"));
         Assert.Same(FontChain.Standard, FontChain.Standard);
+    }
+
+    /// <summary>
+    ///     Proves that the family Montserrat resolves to its own face from the standard chain alone (no installed font is
+    ///     consulted by the default options), and that the glyph fallback of a Liberation face is unchanged by it.
+    /// </summary>
+    [Fact]
+    public void FontChain_CreateResolver_MontserratFamily_ResolvesToMontserratFaceWithoutSystemFonts()
+    {
+        // Arrange: the resolver with the default options
+        var resolver = FontChain.CreateResolver(cancellationToken: TestContext.Current.CancellationToken);
+
+        // Act
+        var regular = resolver.Resolve("Montserrat", false, false, out var regularFailure);
+        var bold = resolver.Resolve("Montserrat, sans-serif", true, false, out var boldFailure);
+        var fallback = FontChain.Resolve(FontChain.Load(LiberationFonts.SansRegular), 0x221D);
+
+        // Assert: the faces of the family, no failure, and Noto Sans Math (not Montserrat) still supplies the operator
+        Assert.Equal(MontserratFonts.Regular, regular.Face);
+        Assert.Equal(MontserratFonts.Bold, bold.Face);
+        Assert.Null(regularFailure);
+        Assert.Null(boldFailure);
+        Assert.Same(FontChain.Load(NotoMathFonts.Math), fallback.Font);
     }
 
     /// <summary>

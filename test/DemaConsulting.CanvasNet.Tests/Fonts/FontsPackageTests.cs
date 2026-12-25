@@ -2,6 +2,7 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.Fonts;
 using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.Montserrat;
 using DemaConsulting.Fonts.NotoEmoji;
 using DemaConsulting.Fonts.NotoMath;
 using DemaConsulting.Fonts.NotoSans;
@@ -23,7 +24,7 @@ public class FontsPackageTests
     private const int UncoveredCodePoint = 0x10FFFD;
 
     /// <summary>
-    ///     The family names of the standard chain, in stage order.
+    ///     The family names of the standard stages of the chain, in stage order.
     /// </summary>
     private static readonly string[] StandardFamilies =
     [
@@ -32,7 +33,13 @@ public class FontsPackageTests
     ];
 
     /// <summary>
-    ///     Gets the five font collections of the Fonts packages.
+    ///     The family names of CanvasNet's chain: the standard stages, then Montserrat (a family that is not a standard
+    ///     stage follows them).
+    /// </summary>
+    private static readonly string[] ChainFamilies = [.. StandardFamilies, "Montserrat"];
+
+    /// <summary>
+    ///     Gets the six font collections of the Fonts packages.
     /// </summary>
     /// <returns>The collections.</returns>
     private static FontCollection[] Collections() =>
@@ -42,6 +49,7 @@ public class FontsPackageTests
         NotoMathFonts.Collection,
         NotoSymbolsFonts.Collection,
         NotoEmojiFonts.Collection,
+        MontserratFonts.Collection,
     ];
 
     /// <summary>
@@ -285,7 +293,7 @@ public class FontsPackageTests
         // Arrange: an installed family that is neither a chain family nor a generic family or alias; on a machine
         // without such a font the request is a family that cannot be found
         var installed = SystemFontCatalog.Faces
-            .Where(face => !StandardFamilies.Contains(face.Family, StringComparer.OrdinalIgnoreCase)
+            .Where(face => !ChainFamilies.Contains(face.Family, StringComparer.OrdinalIgnoreCase)
                 && !GenericFontFamilies.TryClassify(face.Family, true, out _, out _))
             .Select(face => face.Family)
             .FirstOrDefault();
@@ -320,13 +328,13 @@ public class FontsPackageTests
         // Act: create the chain
         var chain = FontFallbackChain.CreateStandard(forward);
 
-        // Assert: the families in stage order are the documented ones, one stage for each of the six designs, and
-        // CanvasNet's own chain is that chain
+        // Assert: the families in stage order are the documented ones with Montserrat after them, one stage for each of the
+        // six designs, and CanvasNet's own chain is that chain
         var families = chain.Faces.Select(face => face.Family).Distinct().ToArray();
-        Assert.Equal(StandardFamilies, families);
+        Assert.Equal(ChainFamilies, families);
         Assert.Equal(StandardFamilies, FontFallbackChain.StandardFamilyOrder);
-        Assert.Equal(6, chain.StageCount);
-        Assert.Equal(20, chain.Faces.Count);
+        Assert.Equal(7, chain.StageCount);
+        Assert.Equal(26, chain.Faces.Count);
         Assert.Equal(chain.Faces, FontChain.Standard.Faces);
     }
 
@@ -336,7 +344,7 @@ public class FontsPackageTests
     [Fact]
     public void FontsPackage_CreateStandard_ReversedCollections_GivesSameChain()
     {
-        // Arrange: the five collections in the documented order and in the reverse order
+        // Arrange: the six collections in the documented order and in the reverse order
         var forward = Collections();
         var backward = forward.Reverse().ToArray();
 
@@ -346,7 +354,7 @@ public class FontsPackageTests
 
         // Assert: the faces and their order are the same
         Assert.Equal(chain.Faces, reversed.Faces);
-        Assert.Equal(StandardFamilies, reversed.Faces.Select(face => face.Family).Distinct().ToArray());
+        Assert.Equal(ChainFamilies, reversed.Faces.Select(face => face.Family).Distinct().ToArray());
     }
 
     /// <summary>
@@ -407,13 +415,13 @@ public class FontsPackageTests
         // Assert: the face's own stage offers nothing for the serif face; the other stages follow in order, and the
         // Noto Sans stage offers its bold face (the best face of the stage for a bold face) since 0.2.0
         Assert.Equal(
-            [NotoSansFonts.Bold, NotoMathFonts.Math, NotoSymbolsFonts.Symbols, NotoSymbolsFonts.Symbols2, NotoEmojiFonts.Regular],
+            [NotoSansFonts.Bold, NotoMathFonts.Math, NotoSymbolsFonts.Symbols, NotoSymbolsFonts.Symbols2, NotoEmojiFonts.Regular, MontserratFonts.Bold],
             forSerifBold);
 
         // Assert: Noto Sans gets the regular Liberation Sans first (the design and style of a sans-serif regular face)
         Assert.Equal(LiberationFonts.SansRegular, forNotoSans[0]);
         Assert.DoesNotContain(NotoSansFonts.Regular, forNotoSans);
-        Assert.Equal(5, forNotoSans.Count);
+        Assert.Equal(6, forNotoSans.Count);
     }
 
     /// <summary>
@@ -434,9 +442,9 @@ public class FontsPackageTests
         Assert.Equal(LiberationFonts.MonoBold, mono[0]);
         Assert.Equal(LiberationFonts.SerifItalic, serif[0]);
         Assert.Equal(LiberationFonts.SansRegular, sans[0]);
-        Assert.Equal(6, sans.Count);
+        Assert.Equal(7, sans.Count);
         Assert.Equal(
-            [NotoSansFonts.Regular, NotoMathFonts.Math, NotoSymbolsFonts.Symbols, NotoSymbolsFonts.Symbols2, NotoEmojiFonts.Regular],
+            [NotoSansFonts.Regular, NotoMathFonts.Math, NotoSymbolsFonts.Symbols, NotoSymbolsFonts.Symbols2, NotoEmojiFonts.Regular, MontserratFonts.Regular],
             sans.Skip(1));
     }
 
@@ -976,16 +984,16 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that each of the five font collections exposes the SIL Open Font License text.
+    ///     Proves that each of the six font collections exposes the SIL Open Font License text.
     /// </summary>
     [Fact]
-    public void FontsPackage_Collection_EachOfFivePackages_ExposesLicenseText()
+    public void FontsPackage_Collection_EachDataPackage_ExposesLicenseText()
     {
-        // Arrange: the collections of the five data packages
+        // Arrange: the collections of the six data packages
         var collections = Collections();
 
         // Act and assert: every collection has the license of the fonts and faces
-        Assert.Equal(5, collections.Length);
+        Assert.Equal(6, collections.Length);
         foreach (var collection in collections)
         {
             Assert.Contains("SIL OPEN FONT LICENSE", collection.LicenseText, StringComparison.OrdinalIgnoreCase);
@@ -994,16 +1002,16 @@ public class FontsPackageTests
     }
 
     /// <summary>
-    ///     Proves that each of the five font collections exposes a provenance document.
+    ///     Proves that each of the six font collections exposes a provenance document.
     /// </summary>
     [Fact]
-    public void FontsPackage_Collection_EachOfFivePackages_ExposesProvenance()
+    public void FontsPackage_Collection_EachDataPackage_ExposesProvenance()
     {
-        // Arrange: the collections of the five data packages
+        // Arrange: the collections of the six data packages
         var collections = Collections();
 
         // Act and assert: every collection has a provenance document
-        Assert.Equal(5, collections.Length);
+        Assert.Equal(6, collections.Length);
         foreach (var collection in collections)
         {
             Assert.False(string.IsNullOrWhiteSpace(collection.Provenance), collection.Name);
@@ -1033,11 +1041,55 @@ public class FontsPackageTests
     public void FontsPackage_License_EveryNotoFace_ReportsOpenFontLicenseWithoutReservedFontName()
     {
         // Arrange and act: the Noto faces of the standard chain
-        var faces = FontChain.Standard.Faces.Where(face => !face.Family.StartsWith("Liberation", StringComparison.Ordinal)).ToArray();
+        var faces = FontChain.Standard.Faces.Where(face => face.Family.StartsWith("Noto", StringComparison.Ordinal)).ToArray();
 
         // Assert: all eight (Noto Sans Regular, Bold, Italic, and Bold Italic, then Math, Symbols, Symbols 2, and Emoji)
         // report OFL-1.1-no-RFN
         Assert.Equal(8, faces.Length);
         Assert.All(faces, face => Assert.Equal("OFL-1.1-no-RFN", face.License));
+    }
+
+    /// <summary>
+    ///     Proves that every Montserrat face reports the SPDX identifier of the SIL Open Font License without a Reserved
+    ///     Font Name.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_License_EveryMontserratFace_ReportsOpenFontLicenseWithoutReservedFontName()
+    {
+        // Arrange and act: the Montserrat faces of the standard chain
+        var faces = FontChain.Standard.Faces.Where(face => face.Family == MontserratFonts.Family).ToArray();
+
+        // Assert: all six report OFL-1.1-no-RFN, as the package says
+        Assert.Equal(6, faces.Length);
+        Assert.All(faces, face => Assert.Equal("OFL-1.1-no-RFN", face.License));
+    }
+
+    /// <summary>
+    ///     Proves that the Montserrat collection offers the Light, Regular, Bold, ExtraBold, Italic, and Bold Italic faces
+    ///     of the family, with the weights of their names.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_Montserrat_Collection_OffersSixFacesWithTheirWeights()
+    {
+        // Arrange and act: the collection of the package and its faces by family, weight, and style
+        var faces = MontserratFonts.Collection.Faces;
+        var light = MontserratFonts.Collection.Find("Montserrat", 300, false);
+        var regular = MontserratFonts.Collection.Find("Montserrat", 400, false);
+        var bold = MontserratFonts.Collection.Find("Montserrat", 700, false);
+        var extraBold = MontserratFonts.Collection.Find("Montserrat", 800, false);
+        var italic = MontserratFonts.Collection.Find("Montserrat", 400, true);
+        var boldItalic = MontserratFonts.Collection.Find("Montserrat", 700, true);
+
+        // Assert: six faces of one family, each found by its own weight and style, and parsed by CanvasNet
+        Assert.Equal(6, faces.Count);
+        Assert.All(faces, face => Assert.Equal("Montserrat", face.Family));
+        Assert.Equal(MontserratFonts.Light, light);
+        Assert.Equal(MontserratFonts.Regular, regular);
+        Assert.Equal(MontserratFonts.Bold, bold);
+        Assert.Equal(MontserratFonts.ExtraBold, extraBold);
+        Assert.Equal(MontserratFonts.Italic, italic);
+        Assert.Equal(MontserratFonts.BoldItalic, boldItalic);
+        Assert.Equal([300, 400, 700, 800, 400, 700], new[] { light, regular, bold, extraBold, italic, boldItalic }.Select(face => face!.Weight));
+        Assert.All(faces, face => Assert.NotEqual(0, TrueTypeFont.Load(face).GetGlyphIndex('H')));
     }
 }

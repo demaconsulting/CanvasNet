@@ -5,9 +5,10 @@
 Fonts (`DemaConsulting.Fonts`, MIT licensed, produced by a sibling repository of the same program) is the font
 foundation of CanvasNet. The core package `DemaConsulting.Fonts` holds no font data: it describes font faces and
 collections of them, selects fonts (a deterministic fallback chain, the face that draws a character, and the
-resolution of a CSS `font-family` list) and, opt-in, finds the fonts installed on the machine. Five data packages
-embed the fonts and their licenses (`DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols` and
-`.NotoEmoji`; the Liberation and Noto fonts under the SIL Open Font License 1.1). CanvasNet is rendering only: it
+resolution of a CSS `font-family` list) and, opt-in, finds the fonts installed on the machine. Six data packages
+embed the fonts and their licenses (`DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`,
+`.NotoEmoji` and `.Montserrat`; the Liberation, Noto and Montserrat fonts under the SIL Open Font License 1.1).
+CanvasNet is rendering only: it
 bundles no font, discovers no font and selects no font itself, so that the font handling is implemented and
 maintained once, in Fonts, while CanvasNet keeps the TrueType, OpenType and Type 1 readers, the glyph outlines and the
 text layout.
@@ -25,8 +26,11 @@ text layout.
   consulted only when `FontResolverOptions.UseSystemFonts` is set.
 - **The default fallback chain** (`CanvasNet-Shared-Fonts-ChainFamilyOrder`, `-ChainArgumentOrderIndependent`,
   `-ChainEarlierStageWins`, `-DefaultFace`, `-CandidatesForFaceBestPerStage`, `-CandidatesFollowPrimaryStyle`,
-  `-CandidatesForDesign`): `FontFallbackChain.CreateStandard` over the five collections gives Liberation, Noto Sans,
-  Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2 and Noto Emoji, in that order; `FindDefault` gives the
+  `-CandidatesForDesign`): `FontFallbackChain.CreateStandard` over the six collections gives Liberation, Noto Sans,
+  Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2 and Noto Emoji, in that order, and the collection of a family
+  that is not one of those stages (Montserrat) after them, so a family list naming `Montserrat` finds its faces by
+  name in the chain without any installed font and the glyph fallback of the standard stages is unchanged;
+  `FindDefault` gives the
   Liberation face of each of the 16 design and style combinations; `GetCandidates(FontFace)` and
   `GetCandidates(serif, fixedPitch, bold, italic)` give the best face of each stage for a face or for the flags of a
   font that has no face.
@@ -44,12 +48,15 @@ text layout.
   `-FaceDataIndexAndLength`, `-FaceDataFileName`, `-FaceDataChecksum`): the value equality of
   `FontFace`, and `Open()`, `FaceIndex`, `Length`, `FileName` and `Sha256`.
 - **License text** (`CanvasNet-Shared-Fonts-LicenseText`, `-Provenance`, `-LicenseIdentifierLiberation`,
-  `-LicenseIdentifierNoto`): `FontCollection.LicenseText` and `Provenance` of each data package, and the SPDX
-  identifier in `FontFace.License`.
+  `-LicenseIdentifierNoto`, `-LicenseIdentifierMontserrat`): `FontCollection.LicenseText` and `Provenance` of each data
+  package, and the SPDX identifier in `FontFace.License`.
+- **The Montserrat family** (`CanvasNet-Shared-Fonts-MontserratFaces`): the `.Montserrat` package offers the Light
+  (300), Regular, Bold, ExtraBold (800), Italic and Bold Italic faces of one family, so a diagram can use the font of a
+  document theme.
 
 ### Integration Pattern
 
-The six packages are ordinary `PackageReference`s of `DemaConsulting.CanvasNet` (pinned in
+The seven packages are ordinary `PackageReference`s of `DemaConsulting.CanvasNet` (pinned exactly in
 `src/DemaConsulting.CanvasNet/DemaConsulting.CanvasNet.csproj`) and flow to every consumer as transitive
 dependencies; the core package embeds no font. The package that carries the fonts is the one that carries their
 license: each data package ships the license text, the provenance document and its own SBOM, so the core package
@@ -57,11 +64,12 @@ needs no decoration file and no notice of its own for the fonts.
 
 **License notices.** The notice mechanism for the fonts is complete without a copy in a CanvasNet package: each data
 package's `licenses/` folder and its `FontCollection.LicenseText` carry the SIL Open Font License text, and the SBOM
-embedded in each CanvasNet package lists the six Fonts packages as components with the reviewed concluded licenses
+embedded in each CanvasNet package lists the seven Fonts packages as components with the reviewed concluded licenses
 (`SbomMarkConclude` in `src/Directory.Build.props`: `MIT` for the core, `MIT AND OFL-1.1-RFN` for Liberation and
-`MIT AND OFL-1.1-no-RFN` for the Noto packages). `.fileassert.yaml` asserts that every package carries both SBOM
-formats and that the build notes list the font components; the license text itself is verified by the requirements
-`CanvasNet-Shared-Fonts-LicenseText` and `-LicenseIdentifierLiberation`/`-LicenseIdentifierNoto`. These files
+`MIT AND OFL-1.1-no-RFN` for the Noto and Montserrat packages). `.fileassert.yaml` asserts that every package carries
+both SBOM formats and that the build notes list the font components; the license text itself is verified by the
+requirements `CanvasNet-Shared-Fonts-LicenseText` and
+`-LicenseIdentifierLiberation`/`-LicenseIdentifierNoto`/`-LicenseIdentifierMontserrat`. These files
 (`src/Directory.Build.props`, the `sbom-decoration*.yaml` files and `.fileassert.yaml`) are reviewed in the
 `CanvasNet-Licensing` ReviewMark set.
 
@@ -101,7 +109,7 @@ CanvasNet makes these assumptions about Fonts; each is verified downstream (see
 - **Equal faces share data.** Two faces that are equal (same index, family, style and data) are the same cache key,
   so a face reached by two routes is parsed once.
 - **Font data is plain SFNT data.** `FontFace.Open()` and `FaceIndex` give the data and the face index that
-  `TrueTypeFont.Load(Stream, int)` expects; every face of the five packages is TrueType.
+  `TrueTypeFont.Load(Stream, int)` expects; every face of the six data packages is TrueType.
 - **Accepted differences from the earlier bundled fonts.** Noto Sans is now the real Noto Sans; Noto Sans Symbols
   and Noto Emoji (monochrome) are part of the chain; U+20E2 and U+20E3 resolve to Noto Sans Symbols before Noto Sans
   Symbols 2; and the fallback follows the weight and style of the primary face where the chain has them (Liberation)

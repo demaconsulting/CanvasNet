@@ -1,8 +1,8 @@
 ## Fonts Verification
 
 This document provides the verification evidence for the Fonts Shared Package (`DemaConsulting.Fonts` and the data
-packages `DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols` and `.NotoEmoji`). Its
-requirements are in `docs/reqstream/shared/fonts.yaml`; its integration design is in `docs/design/shared/fonts.md`.
+packages `DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`, `.NotoEmoji` and `.Montserrat`).
+Its requirements are in `docs/reqstream/shared/fonts.yaml`; its integration design is in `docs/design/shared/fonts.md`.
 
 ### Required Functionality
 
@@ -119,17 +119,18 @@ failure).
 
 **Tests**: `FontsPackage_CreateStandard_Collections_GivesDocumentedFamilyOrder`
 
-**Scenario**: The chain is created from the five collections in the documented order and compared with
+**Scenario**: The chain is created from the six collections in the documented order and compared with
 `FontChain.Standard`.
 
 **Expected**: The families in stage order are Liberation Sans, Serif, Mono, Noto Sans, Noto Sans Math, Noto Sans
-Symbols, Noto Sans Symbols 2 and Noto Emoji (six stages, 17 faces), identical to CanvasNet's chain.
+Symbols, Noto Sans Symbols 2 and Noto Emoji, then Montserrat, which is not a standard stage (seven stages, 26
+faces), identical to CanvasNet's chain.
 
 #### CanvasNet-Shared-Fonts-ChainArgumentOrderIndependent
 
 **Tests**: `FontsPackage_CreateStandard_ReversedCollections_GivesSameChain`
 
-**Scenario**: The chain is created from the five collections in the documented and in the reverse order.
+**Scenario**: The chain is created from the six collections in the documented and in the reverse order.
 
 **Expected**: The same faces in the same order.
 
@@ -158,8 +159,9 @@ combination.
 
 **Scenario**: The candidates of Liberation Serif Bold and of Noto Sans are listed.
 
-**Expected**: For the Liberation face its own stage offers nothing and the Noto stages follow in order; Noto Sans gets
-Liberation Sans Regular first and never itself, five candidates in all.
+**Expected**: For the Liberation face its own stage offers nothing and the later stages follow in order (Noto Sans
+Bold, the Noto Math, Symbols, Symbols 2 and Emoji faces, then Montserrat Bold); Noto Sans gets Liberation Sans Regular
+first and never itself, six candidates in all.
 
 #### CanvasNet-Shared-Fonts-CandidatesFollowPrimaryStyle
 
@@ -178,7 +180,7 @@ Italic for the bold italic primary.
 **Scenario**: The candidates for bold monospace, italic serif and plain sans flags are listed; an emoji font that
 CanvasNet parsed from a stream (no face) is asked for a letter it lacks.
 
-**Expected**: The first candidate is Liberation Mono Bold, Serif Italic and Sans Regular, then the five later stages in
+**Expected**: The first candidate is Liberation Mono Bold, Serif Italic and Sans Regular, then the six later stages in
 order; the letter comes from the parsed font of Liberation Sans Regular.
 
 #### CanvasNet-Shared-Fonts-GlyphFallbackKeepsPrimary
@@ -330,7 +332,7 @@ that does not map them.
 
 **Tests**: `FontsPackage_Covers_EveryChainFace_AgreesWithParsedFontGlyphMapping`
 
-**Scenario**: For each of the 17 faces of the chain, `Covers` is compared with `TrueTypeFont.GetGlyphIndex != 0` for
+**Scenario**: For each of the 26 faces of the chain, `Covers` is compared with `TrueTypeFont.GetGlyphIndex != 0` for
 about 24,000 code points (U+0020 to U+2FFF, U+E000 to U+FFFF and U+1F000 to U+1FFFF).
 
 **Expected**: No disagreement.
@@ -395,17 +397,17 @@ cached font.
 
 #### CanvasNet-Shared-Fonts-LicenseText
 
-**Tests**: `FontsPackage_Collection_EachOfFivePackages_ExposesLicenseText`
+**Tests**: `FontsPackage_Collection_EachDataPackage_ExposesLicenseText`
 
-**Scenario**: The five collections are read.
+**Scenario**: The six collections are read.
 
 **Expected**: Each `LicenseText` contains the SIL Open Font License and each collection has faces.
 
 #### CanvasNet-Shared-Fonts-Provenance
 
-**Tests**: `FontsPackage_Collection_EachOfFivePackages_ExposesProvenance`
+**Tests**: `FontsPackage_Collection_EachDataPackage_ExposesProvenance`
 
-**Scenario**: The five collections are read.
+**Scenario**: The six collections are read.
 
 **Expected**: Each `Provenance` is not empty.
 
@@ -421,6 +423,25 @@ cached font.
 
 **Tests**: `FontsPackage_License_EveryNotoFace_ReportsOpenFontLicenseWithoutReservedFontName`
 
-**Scenario**: The `License` of the 5 Noto faces of the chain is read.
+**Scenario**: The `License` of the 8 Noto faces of the chain (the four Noto Sans faces, Math, Symbols, Symbols 2 and
+Emoji) is read.
 
 **Expected**: `OFL-1.1-no-RFN` for each.
+
+#### CanvasNet-Shared-Fonts-LicenseIdentifierMontserrat
+
+**Tests**: `FontsPackage_License_EveryMontserratFace_ReportsOpenFontLicenseWithoutReservedFontName`
+
+**Scenario**: The `License` of the 6 Montserrat faces of the chain is read.
+
+**Expected**: `OFL-1.1-no-RFN` for each.
+
+#### CanvasNet-Shared-Fonts-MontserratFaces
+
+**Tests**: `FontsPackage_Montserrat_Collection_OffersSixFacesWithTheirWeights`
+
+**Scenario**: The Montserrat collection is asked for the family Montserrat at weights 300, 400, 700 and 800 upright
+and at 400 and 700 italic, and every face is parsed by CanvasNet.
+
+**Expected**: Six faces of the family, found as Light, Regular, Bold, ExtraBold, Italic and Bold Italic with the
+weights 300, 400, 700, 800, 400 and 700, each with a glyph for `H`.

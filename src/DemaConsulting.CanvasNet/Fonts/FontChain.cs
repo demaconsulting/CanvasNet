@@ -1,5 +1,6 @@
 using DemaConsulting.Fonts;
 using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.Montserrat;
 using DemaConsulting.Fonts.NotoEmoji;
 using DemaConsulting.Fonts.NotoMath;
 using DemaConsulting.Fonts.NotoSans;
@@ -14,9 +15,11 @@ namespace DemaConsulting.CanvasNet.Fonts;
 /// </summary>
 /// <remarks>
 ///     <para>
-///     <see cref="Standard"/> is <see cref="FontFallbackChain.CreateStandard(FontCollection[])"/> of the five font
-///     packages that CanvasNet references (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and
-///     Noto Emoji), in that order. It is machine independent: no installed font is consulted unless a caller turns
+///     <see cref="Standard"/> is <see cref="FontFallbackChain.CreateStandard(FontCollection[])"/> of the six font
+///     packages that CanvasNet references (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2,
+///     Noto Emoji, and Montserrat), in the order of the standard stages with Montserrat last (a family that is not
+///     a standard stage follows them, so it never changes which font supplies a glyph that the standard stages
+///     cover, and a <c>font-family</c> of <c>Montserrat</c> finds its face in the chain by name). It is machine independent: no installed font is consulted unless a caller turns
 ///     system fonts on in its font options. <see cref="Load(FontFace)"/> turns a <see cref="FontFace"/> into the parsed font
 ///     through <see cref="FontFaceCache.Shared"/>, and <see cref="Resolve(TrueTypeFont, int)"/> is the glyph lookup of
 ///     every text layout: the primary font where it has the glyph, else the first font of the chain's candidates
@@ -35,14 +38,15 @@ internal static class FontChain
 {
     /// <summary>
     ///     Gets the standard fallback chain: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans
-    ///     Symbols 2, and Noto Emoji.
+    ///     Symbols 2, and Noto Emoji, then Montserrat.
     /// </summary>
     public static FontFallbackChain Standard { get; } = FontFallbackChain.CreateStandard(
         LiberationFonts.Collection,
         NotoSansFonts.Collection,
         NotoMathFonts.Collection,
         NotoSymbolsFonts.Collection,
-        NotoEmojiFonts.Collection);
+        NotoEmojiFonts.Collection,
+        MontserratFonts.Collection);
 
     /// <summary>
     ///     Gets the parsed font of a face from the shared cache.

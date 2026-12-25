@@ -14,7 +14,7 @@ package SharedPackages {
     }
 
     part def Fonts {
-        doc /* Shared Package: DemaConsulting.Fonts (core, no font data) with the data packages DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath, .NotoSymbols and .NotoEmoji, the font selection and the fonts of the core package: face identity and data, resolution of a CSS family list, the default fallback chain, glyph fallback, coverage and the font license texts. */
+        doc /* Shared Package: DemaConsulting.Fonts (core, no font data) with the data packages DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath, .NotoSymbols, .NotoEmoji and .Montserrat, the font selection and the fonts of the core package: face identity and data, resolution of a CSS family list, the default fallback chain, glyph fallback, coverage and the font license texts. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/fonts.md");

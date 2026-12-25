@@ -4,7 +4,7 @@
 # These requirements describe the observable behavior of the FontChain unit: the one standard
 # sequence of fallback fonts, the always-available default fonts, the font-family resolution over that
 # sequence, and the per-character glyph lookup that every text layout uses for a character that the
-# chosen font has no glyph for. The exact chain (17 faces and their order) and the bridge types that
+# chosen font has no glyph for. The exact chain (26 faces and their order) and the bridge types that
 # implement it are design details (docs/design/canvas-net/fonts/font-chain.md) that are verified in
 # docs/verification/canvas-net/fonts/font-chain.md.
 
@@ -19,7 +19,8 @@ sections:
                 title: >-
                   The Fonts subsystem shall make every text path fall back through the same fonts in
                   the same fixed order on every machine whichever fonts are installed: the Liberation
-                  fonts first, then the Noto fonts for text, mathematics, symbols, and emoji.
+                  fonts first, then the Noto fonts for text, mathematics, symbols, and emoji, then
+                  Montserrat.
                 justification: |
                   Every text path must fall back through the same fonts in the same order, and the
                   result must not depend on which fonts are installed; one sequence in one place keeps
@@ -32,8 +33,24 @@ sections:
                   - CanvasNet-Shared-Fonts-Provenance
                   - CanvasNet-Shared-Fonts-LicenseIdentifierLiberation
                   - CanvasNet-Shared-Fonts-LicenseIdentifierNoto
+                  - CanvasNet-Shared-Fonts-LicenseIdentifierMontserrat
                 tests:
                   - FontChain_Standard_HasPackageFacesInChainOrder
+
+              - id: CanvasNet-Fonts-FontChain-MontserratFamily
+                title: >-
+                  The Fonts subsystem shall resolve the font family Montserrat to its own face of the
+                  requested style from the standard fallback fonts alone, on every machine and
+                  whether or not an installed font of that name exists, without changing which font
+                  supplies a character that the Liberation or Noto fonts cover.
+                justification: |
+                  A diagram that is shown beside a document whose theme uses Montserrat must be able to
+                  draw with the same font; the fonts bundled with the library are the only ones that
+                  every machine has, and the new family must not move any glyph of the existing text.
+                children:
+                  - CanvasNet-Shared-Fonts-MontserratFaces
+                tests:
+                  - FontChain_CreateResolver_MontserratFamily_ResolvesToMontserratFaceWithoutSystemFonts
 
               - id: CanvasNet-Fonts-FontChain-LoadDefault
                 title: >-

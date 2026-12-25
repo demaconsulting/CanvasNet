@@ -13,12 +13,12 @@ Type 1 and Type 1C font programs (`LoadType1`/`LoadType1C`), decrypting and deco
 same way it decodes `glyf`/CFF outlines, so a caller can load any of the three classic font
 program flavors through one unit. Font data and font selection are not part of this subsystem:
 they come from the `DemaConsulting.Fonts` Shared Package (the font faces of the Liberation, Noto
-Sans, Noto Sans Math, Noto Sans Symbols, and Noto Emoji data packages, the CSS family resolver,
+Sans, Noto Sans Math, Noto Sans Symbols, Noto Emoji, and Montserrat data packages, the CSS family resolver,
 the optional system-font scan, and the glyph-fallback chain; see the Shared Package design). The
 subsystem meets that package in two small internal-and-public units: `FontFaceCache` (a bounded,
 thread-safe, least-recently-used cache that turns a `FontFace` into a parsed `TrueTypeFont`, and
 that stands behind the public `TrueTypeFont.Load(FontFace)`) and `FontChain` (the standard
-fallback chain of the five font packages, the default fonts, the resolver over that chain, and the
+fallback chain of the six font packages, the default fonts, the resolver over that chain, and the
 glyph lookup that every text layout uses). Internally, `TrueTypeFont` fronts `SfntContainer`,
 `CmapTable`, `GlyfLocaReader`, `CffTable`, `CffCharstringInterpreter`, `HmtxHheaReader`,
 `KernTable`, and `StyleTable` exactly as `PathFiller` fronts `EdgeFlattener` and
@@ -68,14 +68,14 @@ subsystem's boundary.
   `TryGetMathTable` (helpers `MathTable` and `OpenTypeCoverage`), which only the MathMl package
   uses, through friend access
 - **FontFaceCache** — the second unit of the subsystem, internal. It turns a `FontFace` into the
-  parsed `TrueTypeFont` through a thread-safe cache that holds at most 48 faces (the 17 faces of
+  parsed `TrueTypeFont` through a thread-safe cache that holds at most 48 faces (the 26 faces of
   the standard chain and many more), evicts the least recently used face first, shares one parsed
   font between equal faces, parses each face once even under concurrent requests, never keeps a
   face that failed to parse, and remembers which face each font it parsed came from; see
   *FontFaceCache Unit Design* (`fonts/font-face-cache.md`)
 - **FontChain** — the third unit of the subsystem, internal. It holds the standard fallback chain
   (`FontFallbackChain.CreateStandard` of the Liberation, Noto Sans, Noto Sans Math, Noto Sans
-  Symbols, and Noto Emoji collections: 17 faces), loads the always-available default font of a
+  Symbols, Noto Emoji, and Montserrat collections: 26 faces), loads the always-available default font of a
   design and style (`LoadDefault`), loads the font of a face or of a resolver result (`Load`,
   `LoadResolved`), creates the resolver over the standard chain (`CreateResolver`), and gives every
   text layout the font and glyph for a code point that the chosen font lacks (`Resolve`) and the list
@@ -86,7 +86,7 @@ subsystem's boundary.
 
 The `Fonts` subsystem depends on the `Geometry` subsystem, specifically its `Path`,
 `PathBuilder`, and `PathCommand` abstractions (used by `TrueTypeFont`), and, for
-`FontFaceCache` and `FontChain`, on the `DemaConsulting.Fonts` Shared Package and its four data
+`FontFaceCache` and `FontChain`, on the `DemaConsulting.Fonts` Shared Package and its six data
 packages (`FontFace`, `FontFallbackChain`, `FontResolver`, `GlyphFallback`, and the font
 collections), which provide the font data and the selection policy; this assembly embeds no font.
 `TrueTypeFont.GetGlyphOutline` returns raw vector

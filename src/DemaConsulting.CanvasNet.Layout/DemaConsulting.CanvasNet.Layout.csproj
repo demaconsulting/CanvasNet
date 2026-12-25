@@ -64,6 +64,7 @@
     <SbomMarkConclude Remove="DemaConsulting.Fonts.NotoMath" />
     <SbomMarkConclude Remove="DemaConsulting.Fonts.NotoSymbols" />
     <SbomMarkConclude Remove="DemaConsulting.Fonts.NotoEmoji" />
+    <SbomMarkConclude Remove="DemaConsulting.Fonts.Montserrat" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

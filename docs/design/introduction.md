@@ -509,9 +509,9 @@ The following OTS items are also covered (see *OTS Integration Design* (`ots.md`
 - Shared Packages, produced by other repositories of the same program (see *Shared Package Integration Design*
   (`shared.md`)):
   - **PdfKit** (`DemaConsulting.PdfKit.Core`) — the PDF reading library the Pdf package uses as its only PDF parser
-  - **Fonts** (`DemaConsulting.Fonts` and the data packages `.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`
-    and `.NotoEmoji`) — the fonts, the font selection and the glyph fallback that the core package uses for every
-    text path
+  - **Fonts** (`DemaConsulting.Fonts` and the data packages `.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`,
+    `.NotoEmoji` and `.Montserrat`) — the fonts, the font selection and the glyph fallback that the core package uses
+    for every text path
 - OTS tools, parts of the Toolchain (never shipped):
   - **BuildMark** — build-notes documentation tool
   - **FileAssert** — document assertion tool

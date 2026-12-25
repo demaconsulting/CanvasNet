@@ -18,20 +18,25 @@ font at all (the default Liberation fonts) and one resolver for CSS font-family 
 
 #### The Standard Chain
 
-`FontChain.Standard` is `FontFallbackChain.CreateStandard` of the five font packages that CanvasNet
+`FontChain.Standard` is `FontFallbackChain.CreateStandard` of the six font packages that CanvasNet
 references, in this order:
 
 1. **Liberation** (`DemaConsulting.Fonts.Liberation`) - Sans, Serif, and Mono in four styles each
    (12 faces): the default fonts.
-2. **Noto Sans** (`DemaConsulting.Fonts.NotoSans`) - Greek, Cyrillic, Latin extensions, and other
-   scripts the Liberation fonts lack.
+2. **Noto Sans** (`DemaConsulting.Fonts.NotoSans`) - Regular, Bold, Italic, and Bold Italic (4 faces):
+   Greek, Cyrillic, Latin extensions, and other scripts the Liberation fonts lack.
 3. **Noto Sans Math** (`DemaConsulting.Fonts.NotoMath`) - mathematical operators, arrows,
    supplemental mathematical symbols.
 4. **Noto Sans Symbols and Symbols 2** (`DemaConsulting.Fonts.NotoSymbols`) - symbols, geometric
    shapes, and rare symbols.
 5. **Noto Emoji** (`DemaConsulting.Fonts.NotoEmoji`) - monochrome emoji.
+6. **Montserrat** (`DemaConsulting.Fonts.Montserrat`) - Light (300), Regular, Bold, ExtraBold (800),
+   Italic, and Bold Italic (6 faces). It is not one of the standard stages, so `CreateStandard` places
+   it after them: it never changes which font supplies a glyph that an earlier stage covers, and a
+   `font-family` of `Montserrat` finds its faces in the chain by name without any installed font. It
+   lets a diagram match a document theme that uses Montserrat.
 
-That is 17 faces. The chain is machine independent: no installed font is consulted unless a caller
+That is 26 faces. The chain is machine independent: no installed font is consulted unless a caller
 turns system fonts on in its resolver options, so a result does not depend on the machine. The
 fallback follows the weight and style of the primary font where the chain has it (the Liberation
 faces). The Noto fonts have 1000 units per em (Liberation: 2048), so a caller must scale a fallback
@@ -86,7 +91,7 @@ packaging defect.
 #### Dependencies
 
 `FontFaceCache`, `TrueTypeFont`, and the `DemaConsulting.Fonts` Shared Package (`FontFallbackChain`,
-`FontResolver`, `FontResolverOptions`, `ResolvedFont`, `GlyphFallback`, `FontFace`) with its five data
+`FontResolver`, `FontResolverOptions`, `ResolvedFont`, `GlyphFallback`, `FontFace`) with its six data
 packages.
 
 #### Callers

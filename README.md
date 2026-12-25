@@ -157,10 +157,10 @@ Copyright (c) DEMA Consulting. Licensed under the MIT License. See [LICENSE][lin
 
 By contributing to this project, you agree that your contributions will be licensed under the MIT License.
 
-The fonts (Liberation and Noto, SIL Open Font License 1.1) come from the DemaConsulting.Fonts packages, which carry
-their own license texts, and the VegaLite, Mermaid, Layout,
-PlantUml, and MathMl packages contain code or data ported, with attribution, from third-party projects; the license
-texts ship in the packages under `licenses/`. See the [third-party notices][link-guide-notices] for the details.
+The fonts (Liberation, Noto, and Montserrat, SIL Open Font License 1.1) come from the DemaConsulting.Fonts packages,
+which carry their own license texts, and the VegaLite, Mermaid, Layout, PlantUml, and MathMl packages contain code or
+data ported, with attribution, from third-party projects; the license texts ship in the packages under `licenses/`. See
+the [third-party notices][link-guide-notices] for the details.
 
 ## Support
 

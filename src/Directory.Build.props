@@ -42,7 +42,7 @@
                       License="MIT" Reason="nuspec MIT expression; the package is DEMA Consulting's own library, license text MIT, reviewed 2026-12-19" />
     <!-- The Fonts packages are DEMA Consulting's own libraries of the same program. The core package holds code only
          (MIT); each data package embeds unmodified fonts under the SIL Open Font License 1.1 (Liberation states Reserved
-         Font Names, the Noto fonts none), so its conclusion is the AND of the MIT license of its code and the license of
+         Font Names, the Noto and Montserrat fonts none), so its conclusion is the AND of the MIT license of its code and the license of
          its fonts, as the Fonts repository concludes it in its own SBOM. -->
     <SbomMarkConclude Include="DemaConsulting.Fonts" Version="[0.2.0, 0.3.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; DEMA Consulting's own library, no font data, reviewed 2026-12-22" />
@@ -56,6 +56,8 @@
                       License="MIT AND OFL-1.1-no-RFN" Reason="nuspec OFL-1.1-no-RFN (Noto Sans Symbols and Symbols 2, unmodified, no Reserved Font Name); MIT wrapper code; same conclusion as the package's own SBOM, reviewed 2026-12-22" />
     <SbomMarkConclude Include="DemaConsulting.Fonts.NotoEmoji" Version="[0.2.0, 0.3.0)" Declared="OFL-1.1-no-RFN"
                       License="MIT AND OFL-1.1-no-RFN" Reason="nuspec OFL-1.1-no-RFN (Noto Emoji, unmodified, no Reserved Font Name); MIT wrapper code; same conclusion as the package's own SBOM, reviewed 2026-12-22" />
+    <SbomMarkConclude Include="DemaConsulting.Fonts.Montserrat" Version="[0.2.0, 0.3.0)" Declared="OFL-1.1-no-RFN"
+                      License="MIT AND OFL-1.1-no-RFN" Reason="nuspec OFL-1.1-no-RFN (Montserrat 7.222, unmodified, no Reserved Font Name); MIT wrapper code; same conclusion as the package's own SBOM, reviewed 2026-12-25" />
   </ItemGroup>
 
 </Project>

@@ -150,7 +150,7 @@ by the `TrueTypeFont` unit's own verification design (`fonts/true-type-font.md`)
 
 Loads the Liberation Sans Regular face through the public `TrueTypeFont.Load(FontFace)` twice and
 asserts that one usable font (real glyph data, regular style) is returned for both, with no installed
-font involved. The unit-level behavior (the bound of 48 retained fonts, which holds the 17 faces of the standard
+font involved. The unit-level behavior (the bound of 48 retained fonts, which holds the 26 faces of the standard
 chain at once, least-recently-used eviction, shared instances, parse once per face, failed parses, concurrency,
 and the face of a font) is verified by the `FontFaceCache` unit's own
 verification design (`fonts/font-face-cache.md`).
