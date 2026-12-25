@@ -41,7 +41,7 @@ sections:
               - id: CanvasNetMermaid-Configuration-ThemeResolver-JavaScriptSemantics
                 title: >-
                   The ThemeResolver unit shall evaluate the derivations of a theme with the JavaScript semantics that
-                  Mermaid's theme classes rely on: undefined values, the || and ?? fallbacks, member access on values
+                  Mermaid's theme classes rely on: undefined values, the \|\| and ?? fallbacks, member access on values
                   that are not objects, insertion order of the keys, and the JSON form without undefined values.
                 justification: |
                   The derivations of the themes depend on which values are falsy or missing; a different rule changes

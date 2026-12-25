@@ -16,7 +16,7 @@ sections:
             requirements:
               - id: CanvasNet-Positions-ImagePosition-Validation
                 title: >-
-                  The ImagePosition record shall require a kind that is a lowercase word ([a-z][a-z0-9-]*) and an id
+                  The ImagePosition record shall require a kind that is a lowercase word (`[a-z][a-z0-9-]*`) and an id
                   that is not null, and shall refuse a source line below 1, a negative index, a box that is not finite
                   or has a negative size, and a pixel that is not finite.
                 justification: |

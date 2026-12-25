@@ -1,0 +1,31 @@
+---
+# CanvasNet User Guide, built by PrintMark
+printmark: 1
+language: en-US
+theme: [../theme/dema.theme.yaml]
+resource-path: [../images, ../images/showcase, ../../test/DemaConsulting.CanvasNet.Vsdx.Tests/VsdxFixtures]
+heading-numbers: {enabled: true, depth: 3}
+pdfa: a3u
+parts:
+  - {id: cover, kind: cover, template: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+  - id: guide
+    start: next
+    files:
+      - title.txt
+      - introduction.md
+      - canvas-net.md
+      - canvas-net-svg.md
+      - canvas-net-pdf.md
+      - canvas-net-vsdx.md
+      - canvas-net-charts.md
+      - canvas-net-pptx.md
+      - canvas-net-render3d.md
+      - canvas-net-scad.md
+      - canvas-net-vega-lite.md
+      - canvas-net-mermaid.md
+      - canvas-net-plant-uml.md
+      - canvas-net-math-ml.md
+      - canvas-net-viewer.md
+      - canvas-net-tool.md
+      - embedding-pictures-in-markdown.md

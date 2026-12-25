@@ -51,7 +51,7 @@ sections:
                   regular expression backtracks, its quoted end labels, roles, qualifiers, weight, color, URL,
                   stereotypes, and label, shall split the label as PlantUML does (quoted end labels around it and its
                   direction mark), shall write the parts of the label in double angle brackets with guillemets
-                  (<<include>> as «include»), and shall not take a statement without an arrow between two names, or
+                  (`<<include>>` as «include»), and shall not take a statement without an arrow between two names, or
                   with an end of more than 100 parts, for a link.
                 justification: |
                   A link must connect the elements PlantUML connects and carry the labels PlantUML draws. Trying every

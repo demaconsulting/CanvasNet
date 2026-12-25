@@ -76,6 +76,9 @@ words:
   - davehoward
   - extensionless
   - Visio
+  - printmark
+  - pdfa
+  - fileshare
   - vsdx
   - scad
   - openscad
@@ -1577,6 +1580,8 @@ ignoreRegExpList:
   - "/%[0-9A-Fa-f]{2}[A-Za-z]*/g"
   # Escaped line feeds and tabs in JSON and C# texts (the escape letter would be read as part of the word)
   - "/\\\\[nt]/g"
+  # The Pandoc page-break command that PrintMark reads, which the escape rule above would cut after its backslash
+  - "/\\\\newpage\\b/g"
   # Hexadecimal literals in C# code (such as 0xDEADBEEFu)
   - "/\\b0x[0-9A-Fa-f_]+[uUlL]*\\b/g"
   # UTF-16 escapes in C# strings (such as \uFEFF): the hexadecimal digits and the letters glued to them are not words

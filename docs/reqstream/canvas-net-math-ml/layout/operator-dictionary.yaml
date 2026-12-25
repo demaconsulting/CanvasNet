@@ -36,8 +36,8 @@ sections:
               - id: CanvasNetMathMl-Layout-OperatorDictionary-SpecialTables
                 title: >-
                   The OperatorDictionary unit shall give the 18 two-character ASCII operators of MathML Core B.1 (such
-                  as &&, ** and ||) the categories that B.1 assigns them, give an operator followed by a combining long
-                  solidus or vertical line overlay the category of the operator alone, and report the fence and
+                  as &&, \*\* and \|\|) the categories that B.1 assigns them, give an operator followed by a combining
+                  long solidus or vertical line overlay the category of the operator alone, and report the fence and
                   separator properties of B.1 for an operator.
                 justification: |
                   Authors write operators such as && and negated relations, which MathML Core maps onto the

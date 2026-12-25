@@ -1445,7 +1445,7 @@ Each area, what is supported, and what is reported (with its identifier) outside
   - Reported (identifier) when outside the supported subset: `vl-param-extent-static` (warning: a static site that reads
     the parameter of an `extent` transform sees null); the transforms of the views of a `concat`, `hconcat`, `vconcat`,
     `facet`, or `repeat` are applied like those of any drawn view (the Phase 10 message "not applied: the view is a
-    '<composition>' composition" is retired in Phase 11); parts of a supported transform: `vl-predicate-timeunit-part`
+    '\<composition>' composition" is retired in Phase 11); parts of a supported transform: `vl-predicate-timeunit-part`
     (a `week` or `dayofyear` part of a predicate time unit is not applied, as in Vega-Lite), `vl-transform-lookup-param`
     (not applied; `vl-transform-pivot-op` is retired in Phase 13: a pivot computes every aggregate operation, and the
     identifiers `vl-transform-regression`, `-loess`, `-density`, `-quantile`, and `-extent` are retired); a `bin`
@@ -1692,7 +1692,7 @@ of an expression function (`geoArea` gives `vl-expr-function-geoarea`; the messa
 - **`vl-transform-<name>`** ((retired)): Every transform of Vega-Lite is computed, so this family is not produced any
   more (`regression`, `loess`, `density`, `quantile`, and `extent` were its last members and are retired in Phase 13,
   never reused); the transforms of every drawn view, including the children of a composition, are applied and not
-  reported (the Phase 10 message "not applied: the view is a '<composition>' composition" is retired).
+  reported (the Phase 10 message "not applied: the view is a '\<composition>' composition" is retired).
 - **`vl-transform-lookup-param`** (Unsupported): The part of a computed transform that is not supported: a lookup in the
   data of a parameter (not applied). `vl-transform-pivot-op` (a pivot `op` other than sum and count) is retired in Phase
   13: a pivot computes every aggregate operation. `vl-encoding-bin-extent-param` and `vl-transform-bin-extent-param` (a
@@ -1777,7 +1777,7 @@ were reported; those constructs are now supported, so these reports are no longe
 compositions are drawn: all of the `vl-composition-<name>` family is retired) and `vl-layout-autosize-fit`, `-fit-x`,
 and `-fit-y` (the family `vl-layout-autosize-<type>`: the fitting types are drawn) were reported; those constructs
 are now supported, so these reports are no longer produced; the message of `vl-transform-<name>` "not applied: the view
-is a '<composition>' composition" is retired too (the views of every composition are drawn, so nothing is left undrawn
+is a '\<composition>' composition" is retired too (the views of every composition are drawn, so nothing is left undrawn
 by a composition and the documentation's sentinel for an unsupported view is a `projection` or a `geoshape`
 mark); `vl-channel-row`, `-column`, and `-facet` are narrowed to a view that cannot be faceted; and the ids
 `vl-composition-property-ignored`, `vl-concat-axis-shared`, `vl-composition-columns-ignored`,

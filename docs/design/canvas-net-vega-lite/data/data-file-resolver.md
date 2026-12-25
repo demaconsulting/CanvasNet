@@ -58,10 +58,10 @@ UTF-8.
 - `Translate` - turns a `FileReferenceException` into the located `VegaLiteRenderException`, with the exception as the
   inner exception, by its kind (all eleven kinds): "is not allowed" (the empty, control-character, invalid and network
   path kinds, with the reason; on Linux and macOS a drive path is an invalid path), "was denied by the file-access
-  policy '<name>': <reason>" (`AccessDenied`), "cannot be checked: its real path cannot be determined on this system, so
-  the file-access policy '<name>' cannot be applied" (`RealPathUnavailable`), "is not a regular file", "is larger than
-  the limit of ... bytes (MaxDataBytes)", "reads more than the limit of ... data files (MaxDataFiles)", "is not a valid
-  path" (a configured directory), and "cannot be read" for everything else. The messages name the `url` as the
+  policy '\<name>': \<reason>" (`AccessDenied`), "cannot be checked: its real path cannot be determined on this system,
+  so the file-access policy '\<name>' cannot be applied" (`RealPathUnavailable`), "is not a regular file", "is larger
+  than the limit of ... bytes (MaxDataBytes)", "reads more than the limit of ... data files (MaxDataFiles)", "is not a
+  valid path" (a configured directory), and "cannot be read" for everything else. The messages name the `url` as the
   specification wrote it, never a host directory, and the callback's own message is not copied.
 - `Decode` - removes a UTF-8 byte-order mark and decodes strictly (invalid bytes, UTF-16 text, and encoded surrogates
   are errors, never U+FFFD).

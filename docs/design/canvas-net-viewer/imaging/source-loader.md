@@ -551,7 +551,7 @@ the cap. After the render, in strict mode, a selector that matched nothing dispo
 the hint to list the ids with the selector `all` and to check the case of ids and values), before the loaded page
 exists; otherwise `WithPositions` adds to the loaded page the kept positions (`LoadedSource.Positions`, in the pixels of
 the loaded surface), `PositionsTruncated`, and one warning note per unmatched selector, in selection order (`mermaid` or
-`vega-lite`, `warning`, code `positions-unmatched`, "The position selector '<selector>' matched nothing."), a message
+`vega-lite`, `warning`, code `positions-unmatched`, "The position selector '\<selector>' matched nothing."), a message
 that names no option of the command-line tool. Without the option nothing is collected and the page is unchanged. The
 tests are in `SourceLoaderPositionTests.cs`.
 
@@ -780,8 +780,8 @@ hints. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgArrowheadHint`.
 `LoadSvg` and `LoadScopedSvg` (a nested SVG file) both set `SvgLoadOptions.UnsupportedFeatureHandler`, and
 `UnsupportedNotes` turns each `SvgUnsupportedFeature` into an `svg` note of severity `unsupported` with its code
 (`svg-text-not-drawn` or `svg-text-unsupported`), so the CLI prints it as `Unsupported: <code>: <message>`. Under
-`SourceOptions.Strict`, `ThrowForUnsupported` throws `unsupported-feature` for the first report ("'<file>' uses an SVG
-feature that is not supported (<code>): <message>", hint "Without strict mode the file is drawn as far as possible and
+`SourceOptions.Strict`, `ThrowForUnsupported` throws `unsupported-feature` for the first report ("'\<file>' uses an SVG
+feature that is not supported (\<code>): \<message>", hint "Without strict mode the file is drawn as far as possible and
 the feature is reported in the diagnostics."), after the picture and binding checks of `LoadSvg`; its inner exception is
 an `UnsupportedImageFeatureException`, so the resolver of an embedding document reports a nested file's failure as an
 unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsupportedText`.

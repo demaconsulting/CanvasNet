@@ -46,7 +46,7 @@ makes two identities with the same parts equal.
 
 **`ObjectKeyMap<TValue>`** - a `Dictionary<string, Slot>` (ordinal) of the entries, a `LinkedList<string>` of the
 keys that are not array indexes in insertion order, and a `SortedSet<uint>` of the keys that are array indexes. An
-array index is the canonical decimal form of an integer from 0 to 4294967294 (2<sup>32</sup> - 2): no sign, no
+array index is the canonical decimal form of an integer from 0 to 4294967294 (2^32^ - 2): no sign, no
 leading zero except `"0"` itself, no exponent, at most ten digits.
 
 **Invariants**: every node has entries in `_in`, `_out`, `_preds`, and `_sucs` (and in `_parent` and `_children` for

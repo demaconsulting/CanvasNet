@@ -1,0 +1,32 @@
+---
+# CanvasNet Build Notes, built by PrintMark
+printmark: 1
+language: en-US
+theme: [../theme/dema.theme.yaml]
+heading-numbers: {enabled: true, depth: 3}
+pdfa: a3u
+parts:
+  - {id: cover, kind: cover, template: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+  - id: build-notes
+    start: next
+    files:
+      - title.txt
+      - introduction.md
+      - generated/build_notes.md
+      - generated/sbom-CanvasNet.md
+      - generated/sbom-CanvasNet.Charts.md
+      - generated/sbom-CanvasNet.Layout.md
+      - generated/sbom-CanvasNet.MathMl.md
+      - generated/sbom-CanvasNet.Mermaid.md
+      - generated/sbom-CanvasNet.Pdf.md
+      - generated/sbom-CanvasNet.PlantUml.md
+      - generated/sbom-CanvasNet.Pptx.md
+      - generated/sbom-CanvasNet.Render3D.md
+      - generated/sbom-CanvasNet.Scad.md
+      - generated/sbom-CanvasNet.Svg.md
+      - generated/sbom-CanvasNet.VegaLite.md
+      - generated/sbom-CanvasNet.Viewer.md
+      - generated/sbom-CanvasNet.Vsdx.md
+      - generated/sbom-CanvasNet.Tool.md
+      - generated/versions.md

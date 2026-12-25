@@ -140,7 +140,7 @@ sections:
                   symlog transform as d3 does (clamp in the domain, transform, piecewise linear map over the
                   transformed domain, inverse of the transform for the inverse): the natural logarithm with a
                   reflected log below zero, the sign-preserving power with the square root and its square for the
-                  exponent 0.5, and the symmetric log sign(x) * log1p(|x| / c) with an accurate log1p for tiny
+                  exponent 0.5, and the symmetric log sign(x) * log1p(\|x\| / c) with an accurate log1p for tiny
                   numbers; shall give no position (null for a data value) to a number the transform cannot take;
                   shall compute the position of a sequential or diverging color scale from the transformed domain,
                   middle value included; and shall give the fraction of a value along the transformed domain.

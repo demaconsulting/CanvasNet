@@ -88,7 +88,7 @@ sections:
                 title: >-
                   The PathFiller class shall no-op, leaving the surface unchanged and without
                   throwing, when the path is empty or its bounds do not intersect the surface's
-                  [0, Width) x [0, Height) pixel extent.
+                  \[0, Width) x \[0, Height) pixel extent.
                 justification: |
                   Callers building up scenes incrementally will routinely fill empty paths or
                   geometry that falls entirely outside the visible surface; this must be a

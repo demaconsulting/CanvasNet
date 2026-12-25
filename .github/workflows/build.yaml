@@ -691,9 +691,10 @@ jobs:
           merge-multiple: true
         continue-on-error: true
 
-      # The Pandoc filter (docs/filters/canvasnet.lua) draws the models, charts, and pages of the documents
-      # with the canvasnet tool. This job installs the package the build job has just made, as in the
-      # integration tests, so the documents are drawn by the tool that is being released.
+      # The end-to-end test of the shipped Pandoc filter (docs/filters/test-canvasnet.ps1) and the check of the
+      # committed README images run the canvasnet tool. This job installs the package the build job has just made,
+      # as in the integration tests, so both use the tool that is being released. The documents themselves are
+      # compiled by PrintMark, which has CanvasNet built in.
       - name: Download CanvasNet tool package
         uses: actions/download-artifact@v8
         with:
@@ -702,8 +703,8 @@ jobs:
 
       # === INSTALL DEPENDENCIES ===
       # This section installs all required dependencies and tools for document generation.
-      # No step of this job runs Node.js or npm (the Pandoc filter is canvasnet.lua and draws the Mermaid
-      # diagrams with the canvasnet tool), so neither is set up here.
+      # No step of this job runs Node.js or npm (PrintMark draws the Mermaid diagrams of the documents, and the
+      # filter test draws them with the canvasnet tool), so neither is set up here.
       # Downstream projects: Add any additional dependency installations here.
 
       - name: Setup dotnet
@@ -716,12 +717,12 @@ jobs:
 
       # A local install writes the tool into this job's copy of .config/dotnet-tools.json (nothing is
       # committed), which is where "dotnet canvasnet" looks; a global install would not be found by that
-      # command. It must come after "Restore Tools" and before the first Pandoc step.
+      # command. It must come after "Restore Tools" and before the Pandoc filter test.
       # The temporary NuGet configuration clears every other source (the repository nuget.config,
       # nuget.org and every other configured feed), so the install can only use the package this run built.
       # NuGet needs Windows paths in mixed form (D:/a/...), so they are converted with cygpath.
       # textlint:ignore configfile (the 'dotnet tool install' option name)
-      - name: Install CanvasNet tool for the Pandoc filter
+      - name: Install CanvasNet tool for the Pandoc filter test and the image check
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
@@ -755,7 +756,7 @@ jobs:
           echo "Capturing tool versions..."
           dotnet versionmark --capture --job-id "build-docs" \
             --output "artifacts/versionmark-build-docs.json" -- \
-            dotnet git pandoc weasyprint sarifmark sonarmark reqstream \
+            dotnet git printmark pandoc weasyprint sarifmark sonarmark reqstream \
             buildmark versionmark reviewmark fileassert sysml2tools sbommark
           echo "✓ Tool versions captured"
 
@@ -769,9 +770,10 @@ jobs:
         run: mkdir -p docs/generated
 
       # === CHECK THE PANDOC FILTER AND THE COMMITTED IMAGES ===
-      # The filter draws the models, charts, and pages of the documents. Its test runs a few small documents
-      # through Pandoc, and the image check draws the README images again and compares them with the committed
-      # files within a tolerance (see docs/images/README.md). Both use the tool installed above.
+      # The Pandoc filter (the Lua shim docs/filters/canvasnet.lua and the pandoc-filter command) is a feature that
+      # the tool ships. Its end-to-end test runs a few small documents through real Pandoc ("dotnet pandoc") and
+      # WeasyPrint ("dotnet weasyprint"), and the image check draws the README images again and compares them with
+      # the committed files within a tolerance (see docs/images/README.md). Both use the tool installed above.
       # Downstream projects: Remove this section if the repository has no Pandoc filter or committed images.
 
       - name: Test the Pandoc filter
@@ -785,8 +787,8 @@ jobs:
       # === COMPILE BUILD NOTES ===
       # This section generates the Build Notes document. BuildMark and VersionMark self-validations
       # run here to co-locate their evidence with the document that depends on their output.
-      # Pandoc converts the markdown to HTML, WeasyPrint renders the HTML to PDF, and FileAssert
-      # validates the outputs contain expected content.
+      # PrintMark compiles the markdown directly to a tagged PDF/A-3u PDF, and FileAssert validates
+      # the output contains expected content.
       # Downstream projects: Add any additional build notes steps here.
 
       - name: Create build notes output directories
@@ -873,23 +875,17 @@ jobs:
           echo "=== Tool Versions Report ==="
           cat docs/build_notes/generated/versions.md
 
-      - name: Generate Build Notes HTML with Pandoc
+      - name: Generate Build Notes PDF with PrintMark
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/build_notes/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/build_notes/generated/build_notes.html
-
-      - name: Generate Build Notes PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/build_notes/generated/build_notes.html
-          "docs/generated/CanvasNet Build Notes.pdf"
+          dotnet printmark
+          --project docs/build_notes/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Build Notes.pdf"
 
       - name: Assert Build Notes Documents with FileAssert
         run: >
@@ -904,8 +900,8 @@ jobs:
       # === COMPILE CODE QUALITY REPORT ===
       # This section generates the Code Quality document. SarifMark and SonarMark self-validations
       # run here to co-locate their evidence with the document that depends on their output.
-      # Pandoc converts the markdown to HTML, WeasyPrint renders the HTML to PDF, and FileAssert
-      # validates the outputs contain expected content.
+      # PrintMark compiles the markdown directly to a tagged PDF/A-3u PDF, and FileAssert validates
+      # the output contains expected content.
       # Downstream projects: Add any additional code quality steps here.
 
       - name: Create code quality output directory
@@ -962,23 +958,17 @@ jobs:
           echo "=== SonarCloud Quality Report ==="
           cat docs/code_quality/generated/sonar-quality.md
 
-      - name: Generate Code Quality HTML with Pandoc
+      - name: Generate Code Quality PDF with PrintMark
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/code_quality/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/code_quality/generated/quality.html
-
-      - name: Generate Code Quality PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/code_quality/generated/quality.html
-          "docs/generated/CanvasNet Code Quality.pdf"
+          dotnet printmark
+          --project docs/code_quality/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Code Quality.pdf"
 
       - name: Assert Code Quality Documents with FileAssert
         run: >
@@ -989,8 +979,8 @@ jobs:
       # === COMPILE CODE REVIEW ===
       # This section generates the Code Review Plan and Report documents. ReviewMark
       # self-validation runs here to co-locate its evidence with the documents that depend
-      # on its output. Pandoc converts the markdown to HTML, WeasyPrint renders the HTML to
-      # PDF, and FileAssert validates the outputs contain expected content.
+      # on its output. PrintMark compiles the markdown directly to a PDF, and FileAssert
+      # validates the outputs contain expected content.
       # Downstream projects: Add any additional code review steps here.
 
       - name: Create code review output directories
@@ -1025,41 +1015,29 @@ jobs:
           echo "=== Review Report ==="
           cat docs/code_review_report/generated/report.md
 
-      - name: Generate Review Plan HTML with Pandoc
+      - name: Generate Review Plan PDF with PrintMark
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/code_review_plan/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/code_review_plan/generated/plan.html
+          dotnet printmark
+          --project docs/code_review_plan/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Review Plan.pdf"
 
-      - name: Generate Review Plan PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/code_review_plan/generated/plan.html
-          "docs/generated/CanvasNet Review Plan.pdf"
-
-      - name: Generate Review Report HTML with Pandoc
+      - name: Generate Review Report PDF with PrintMark
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/code_review_report/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/code_review_report/generated/report.html
-
-      - name: Generate Review Report PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/code_review_report/generated/report.html
-          "docs/generated/CanvasNet Review Report.pdf"
+          dotnet printmark
+          --project docs/code_review_report/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Review Report.pdf"
 
       - name: Assert Code Review Documents with FileAssert
         run: >
@@ -1068,8 +1046,8 @@ jobs:
           code-review
 
       # === COMPILE DESIGN DOCUMENT ===
-      # This section generates the Design document using Pandoc and WeasyPrint.
-      # FileAssert validates that the HTML and PDF outputs contain expected content.
+      # This section generates the Design document using PrintMark, which draws the rendered
+      # SysML2 SVG views and the figures itself. FileAssert validates that the PDF contains expected content.
       # Downstream projects: Add any additional design document steps here.
 
       - name: Create design output directory
@@ -1091,23 +1069,17 @@ jobs:
           'docs/sysml2/model/**/*.sysml'
           'docs/sysml2/views/design-views.sysml'
 
-      - name: Generate Design HTML with Pandoc
+      - name: Generate Design PDF with PrintMark
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/design/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/design/generated/design.html
-
-      - name: Generate Design PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/design/generated/design.html
-          "docs/generated/CanvasNet Software Design.pdf"
+          dotnet printmark
+          --project docs/design/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Software Design.pdf"
 
       - name: Assert Design Documents with FileAssert
         run: >
@@ -1116,31 +1088,25 @@ jobs:
           design
 
       # === COMPILE VERIFICATION DOCUMENT ===
-      # This section generates the Verification Design document using Pandoc and WeasyPrint.
-      # FileAssert validates that the HTML and PDF outputs contain expected content.
+      # This section generates the Verification Design document using PrintMark.
+      # FileAssert validates that the PDF output contains expected content.
       # Downstream projects: Add any additional verification document steps here.
 
       - name: Create verification output directory
         shell: bash
         run: mkdir -p docs/verification/generated
 
-      - name: Generate Verification HTML with Pandoc
+      - name: Generate Verification PDF with PrintMark
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/verification/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/verification/generated/verification.html
-
-      - name: Generate Verification PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/verification/generated/verification.html
-          "docs/generated/CanvasNet Verification Design.pdf"
+          dotnet printmark
+          --project docs/verification/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Verification Design.pdf"
 
       - name: Assert Verification Documents with FileAssert
         run: >
@@ -1149,31 +1115,32 @@ jobs:
           verification
 
       # === COMPILE USER GUIDE ===
-      # This section generates the User Guide document using Pandoc and WeasyPrint.
-      # FileAssert validates that the HTML and PDF outputs contain expected content.
+      # This section generates the User Guide document using PrintMark, which draws every example picture
+      # (Mermaid, PlantUML, Vega-Lite, MathML and TeX math, OpenSCAD, PDF, PowerPoint, Visio, and SVG) itself.
+      # FileAssert validates that the PDF output contains expected content.
       # Downstream projects: Add any additional user guide steps here.
 
       - name: Create user guide output directory
         shell: bash
         run: mkdir -p docs/user_guide/generated
 
-      - name: Generate User Guide HTML with Pandoc
+      # PrintMark draws every example picture of the guide itself, but a few only as pixels (PM0038, an error under
+      # --strict); the guide shows those as the PNG files that the canvasnet tool installed above draws.
+      - name: Draw the User Guide pictures that PrintMark draws only as pixels
+        shell: pwsh
+        run: ./docs/user_guide/render-pictures.ps1
+
+      - name: Generate User Guide PDF with PrintMark
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/user_guide/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/user_guide/generated/user_guide.html
-
-      - name: Generate User Guide PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/user_guide/generated/user_guide.html
-          "docs/generated/CanvasNet User Guide.pdf"
+          dotnet printmark
+          --project docs/user_guide/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet User Guide.pdf"
 
       - name: Assert User Guide Documents with FileAssert
         run: >
@@ -1182,9 +1149,9 @@ jobs:
           user-guide
 
       # === FILEASSERT SELF-VALIDATION ===
-      # By this point Pandoc and WeasyPrint have each produced 7 validated documents
+      # By this point PrintMark has produced 7 validated documents
       # (Build Notes, Code Quality, Review Plan, Review Report, Design, Verification, User Guide),
-      # providing strong OTS evidence for both tools before ReqStream runs. FileAssert
+      # providing strong OTS evidence for the tool before ReqStream runs. FileAssert
       # self-validation confirms the assertion tool itself is operational.
       # Downstream projects: Add any additional FileAssert self-validation steps here.
 
@@ -1195,12 +1162,13 @@ jobs:
           --results artifacts/fileassert-self-validation.trx
 
       # === COMPILE REQUIREMENTS AND TRACE MATRIX ===
-      # This section generates the Requirements and Trace Matrix documents. ReqStream
-      # self-validation runs here, then ReqStream --enforce consumes all previously generated
-      # TRX evidence (including FileAssert results for Pandoc, WeasyPrint, and FileAssert OTS
-      # requirements). Pandoc and WeasyPrint compile the final documents, and FileAssert
-      # validates their outputs. These final assertions do not contribute to OTS evidence but
-      # confirm the requirements pipeline produced well-formed documents.
+      # This section generates the Requirements and Trace Matrix documents, the eighth and ninth of the nine
+      # documents that PrintMark compiles. ReqStream self-validation runs here. The documents are produced in
+      # two passes because the PrintMark evidence of these two collections can only exist after they are
+      # compiled: pass 1 reports from all previously generated TRX evidence without enforcing, PrintMark compiles
+      # the two documents, and FileAssert validates them (the evidence for the PrintMark OTS requirement).
+      # Pass 2 runs ReqStream --enforce over the complete evidence, including that FileAssert result, regenerates
+      # the reports, and PrintMark and FileAssert build and validate the final documents again.
       # Downstream projects: Add any additional requirements steps here.
 
       - name: Create requirements output directories
@@ -1213,7 +1181,46 @@ jobs:
           --validate
           --results artifacts/reqstream-self-validation.trx
 
-      - name: Generate Requirements Report, Justifications, and Trace Matrix
+      - name: Generate Requirements Report, Justifications, and Trace Matrix (pass 1)
+        run: >
+          dotnet reqstream
+          --requirements requirements.yaml
+          --tests "artifacts/**/*.trx"
+          --report docs/requirements_doc/generated/requirements.md
+          --justifications docs/requirements_doc/generated/justifications.md
+          --matrix docs/requirements_report/generated/trace_matrix.md
+
+      - name: Generate Requirements PDF with PrintMark (pass 1)
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: >
+          dotnet printmark
+          --project docs/requirements_doc/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Requirements.pdf"
+
+      - name: Generate Trace Matrix PDF with PrintMark (pass 1)
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: >
+          dotnet printmark
+          --project docs/requirements_report/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Trace Matrix.pdf"
+
+      - name: Assert Requirements Documents with FileAssert (pass 1)
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-requirements.trx
+          requirements
+
+      - name: Enforce requirements and regenerate the reports (pass 2)
         run: >
           dotnet reqstream
           --requirements requirements.yaml
@@ -1223,145 +1230,42 @@ jobs:
           --matrix docs/requirements_report/generated/trace_matrix.md
           --enforce
 
-      - name: Generate Requirements HTML with Pandoc
+      - name: Generate Requirements PDF with PrintMark (pass 2)
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/requirements_doc/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/requirements_doc/generated/requirements.html
+          dotnet printmark
+          --project docs/requirements_doc/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Requirements.pdf"
 
-      - name: Generate Requirements PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/requirements_doc/generated/requirements.html
-          "docs/generated/CanvasNet Requirements.pdf"
-
-      - name: Generate Trace Matrix HTML with Pandoc
+      - name: Generate Trace Matrix PDF with PrintMark (pass 2)
         env:
           VERSION: ${{ inputs.version }}
         shell: bash
         run: >
-          dotnet pandoc
-          --defaults docs/requirements_report/definition.yaml
-          --metadata version="$VERSION"
-          --metadata date="$(date +'%Y-%m-%d')"
-          --output docs/requirements_report/generated/trace_matrix.html
+          dotnet printmark
+          --project docs/requirements_report/printmark.yaml
+          --meta version="$VERSION"
+          --meta date="$(date +'%Y-%m-%d')"
+          --strict
+          --output "docs/generated/CanvasNet Trace Matrix.pdf"
 
-      - name: Generate Trace Matrix PDF with WeasyPrint
-        run: >
-          dotnet weasyprint
-          --pdf-variant pdf/a-3u
-          docs/requirements_report/generated/trace_matrix.html
-          "docs/generated/CanvasNet Trace Matrix.pdf"
-
-      - name: Assert Requirements Documents with FileAssert
+      - name: Assert Requirements Documents with FileAssert (pass 2)
         run: >
           dotnet fileassert
-          --results artifacts/fileassert-requirements.trx
+          --results artifacts/fileassert-requirements-final.trx
           requirements
-
-      # === CHECK THAT EVERY MERMAID DIAGRAM IS DRAWN ===
-      # canvasnet.lua draws every Mermaid diagram type the tool supports and leaves any other type as written, with a
-      # warning; no other filter draws it. A document that still holds such a diagram fails the build. Pandoc writes
-      # a code block with the class mermaid (class="sourceCode mermaid" when it is highlighted), and a .mmd or
-      # .mermaid picture as an image whose src is still that file (<img src="diagram.mmd">).
-      # Downstream projects: Remove this section if the documents hold no Mermaid diagrams.
-
-      - name: Check every Mermaid diagram is drawn
-        shell: bash
-        run: |
-          if grep -l -E 'class="([^"]* )?mermaid( [^"]*)?"' docs/*/generated/*.html; then
-            echo "✗ The documents above hold a Mermaid block that was not drawn (see the canvasnet.lua warnings)"
-            exit 1
-          fi
-          if grep -l -E 'src="[^"]*\.(mmd|mermaid)(#[^"]*)?"' docs/*/generated/*.html; then
-            echo "✗ The documents above hold a Mermaid picture that was not drawn (see the canvasnet.lua warnings)"
-            exit 1
-          fi
-          echo "✓ Every Mermaid diagram (code block or picture) in the documents is drawn"
-
-      # === CHECK THAT EVERY PLANTUML DIAGRAM IS DRAWN ===
-      # canvasnet.lua draws every PlantUML diagram type the tool supports (sequence and activity diagrams) and leaves
-      # any other type as written, with a warning. A document that still holds such a diagram fails the build. Pandoc
-      # writes a code block with the class plantuml (class="sourceCode plantuml" when it is highlighted), and a .puml,
-      # .plantuml, or .pu picture as an image whose src is still that file (<img src="diagram.puml">).
-      # Downstream projects: Remove this section if the documents hold no PlantUML diagrams.
-
-      - name: Check every PlantUML diagram is drawn
-        shell: bash
-        run: |
-          if grep -l -E 'class="([^"]* )?plantuml( [^"]*)?"' docs/*/generated/*.html; then
-            echo "✗ The documents above hold a PlantUML block that was not drawn (see the canvasnet.lua warnings)"
-            exit 1
-          fi
-          if grep -l -E 'src="[^"]*\.(puml|plantuml|pu)(#[^"]*)?"' docs/*/generated/*.html; then
-            echo "✗ The documents above hold a PlantUML picture that was not drawn (see the canvasnet.lua warnings)"
-            exit 1
-          fi
-          echo "✓ Every PlantUML diagram (code block or picture) in the documents is drawn"
-
-      # === CHECK THAT EVERY MATHML EQUATION IS DRAWN ===
-      # canvasnet.lua draws every MathML equation; a document that still holds one was not filtered (or the equation
-      # could not be drawn, which stops the build). Pandoc writes a code block with the class mathml
-      # (class="sourceCode mathml" when it is highlighted), and a .mml picture as an image whose src is still that file
-      # (<img src="eq.mml"> or <embed src="eq.mml">).
-      # Downstream projects: Remove this section if the documents hold no MathML equations.
-
-      - name: Check every MathML equation is drawn
-        shell: bash
-        run: |
-          if grep -l -E 'class="([^"]* )?mathml( [^"]*)?"' docs/*/generated/*.html; then
-            echo "✗ The documents above hold a MathML block that was not drawn (see the canvasnet.lua warnings)"
-            exit 1
-          fi
-          if grep -l -E 'src="[^"]*\.mml(#[^"]*)?"' docs/*/generated/*.html; then
-            echo "✗ The documents above hold a MathML picture that was not drawn (see the canvasnet.lua warnings)"
-            exit 1
-          fi
-          echo "✓ Every MathML equation (code block or picture) in the documents is drawn"
-
-      # === CHECK THAT EVERY VEGA-LITE CHART AND OPENSCAD MODEL IS DRAWN ===
-      # canvasnet.lua draws every Vega-Lite code block (class vega-lite or vegalite), every OpenSCAD code block that
-      # also has the class draw, and every .vl.json, .vl, and .scad picture; a document that still holds one was not
-      # filtered (a chart or model that cannot be drawn stops the build). A plain openscad block is code by design and
-      # is not checked. Pandoc writes a code block with its classes (class="sourceCode vega-lite" when it is
-      # highlighted), and a picture as an image whose src is still that file (<img src="chart.vl.json">).
-      # Downstream projects: Remove this section if the documents hold no Vega-Lite charts or OpenSCAD models.
-
-      - name: Check every Vega-Lite chart and OpenSCAD model is drawn
-        shell: bash
-        run: |
-          if grep -l -E 'class="([^"]* )?(vega-lite|vegalite)( [^"]*)?"' docs/*/generated/*.html; then
-            echo "✗ The documents above hold a Vega-Lite block that was not drawn (see the canvasnet.lua warnings)"
-            exit 1
-          fi
-          drawn='class="([^"]* )?openscad ([^"]* )?draw( [^"]*)?"|class="([^"]* )?draw ([^"]* )?openscad( [^"]*)?"'
-          if grep -l -E "$drawn" docs/*/generated/*.html; then
-            echo "✗ The documents above hold an OpenSCAD .draw block that was not drawn (see the warnings)"
-            exit 1
-          fi
-          if grep -l -E 'src="[^"]*\.(vl\.json|vl|scad)(#[^"]*)?"' docs/*/generated/*.html; then
-            echo "✗ The documents above hold a Vega-Lite or OpenSCAD picture that was not drawn (see the warnings)"
-            exit 1
-          fi
-          echo "✓ Every Vega-Lite chart and OpenSCAD model (code block or picture) in the documents is drawn"
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated documentation artifacts.
       # Downstream projects: Add any additional artifact uploads here.
 
-      # The Pandoc filter's intermediate PNGs (docs/generated/canvasnet/) stay out of the artifact:
-      # release.yaml attaches everything in the downloaded artifact to the release.
       - name: Upload documentation
         uses: actions/upload-artifact@v7
         with:
           name: documents
-          path: |-
-            docs/generated/*
-            !docs/generated/canvasnet
-            !docs/generated/canvasnet/**
+          path: docs/generated/*

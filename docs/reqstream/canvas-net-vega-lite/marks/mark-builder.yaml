@@ -530,7 +530,7 @@ sections:
                   a line along the top edge of an area whose line property is true or an object - with the base
                   encoding without the secondary channels, the stacked end of a stacked channel, the default
                   opacity of 0.7 for an area that has an overlay and no opacity of its own, and the overlays that
-                  config.<mark>.point and config.<mark>.line enable; shall switch the point overlay on for an
+                  `config.<mark>.point` and `config.<mark>.line` enable; shall switch the point overlay on for an
                   encoding that has a shape channel when the mark definition has no point property and the
                   configuration does not enable it (point false or null keeps it off); and shall draw the
                   channels of a point mark that the path does not draw (the shape, the angle, and the stroke dash,

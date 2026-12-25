@@ -128,7 +128,7 @@ sections:
                   The Extruder Rotate method shall revolve a profile (profile X is the radius, profile Y
                   the height) about the +Z axis by exactly 360 degrees into a closed ring solid with no
                   end caps and no duplicated seam vertices, whose volume is the exact facet volume
-                  n sin(delta) times the integral of |x| over the profile (delta = 2 pi / n), which
+                  n sin(delta) times the integral of \|x\| over the profile (delta = 2 pi / n), which
                   approaches the Pappus volume, including a profile off the axis, a circular profile
                   (torus), and a profile with a hole (a hollow solid with an inward-facing cavity shell).
                 justification: |

@@ -100,7 +100,7 @@ Vega-Lite assigns it) and `bounds` otherwise; the title of a composition anchors
   `label*`/`title*` properties of the header, then `config.title` (a Vega title applies it to these titles too), then
   the style. When the header gives an angle the alignment and baseline are those that fit it (Vega-Lite's
   `defaultHeaderGuideAlign` and `defaultHeaderGuideBaseline`: for a row, `labelAngle: 0` is right aligned and vertically
-  centered; the angle of a title is normalized into [0, 360) for that choice only), and `start`/`end` anchors align
+  centered; the angle of a title is normalized into \[0, 360) for that choice only), and `start`/`end` anchors align
   left/right; an explicit `labelAlign` or `labelBaseline` wins. It returns null for no text, charges the scene budget
   for the title group and its text first, and measures with the `TextMeasurer`.
 - `BuildHeader(role, lines, HeaderSettings, HeaderPart, width, height, axes, budget, location)` - builds the group of

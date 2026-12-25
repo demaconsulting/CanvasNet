@@ -14,7 +14,7 @@ in headless Chrome with the cytoscape, layout-base, cose-base, and cytoscape-cos
 pinned Mermaid bundle, running Mermaid's `createCytoscapeInstance` and layout options verbatim) give, for each tree, the
 node centers, the edge points, and the iteration count, or the JavaScript error of the 3 cases Chrome cannot lay out; a
 theory compares every value bit for bit. The math vectors (`Fixtures/upstream-vectors/js-math.json`, from the same
-page) give Chrome's `Math.sin` and `Math.cos` of 23,480 angles (seeded angles in [0, 2π), angles in [-8, 8], and every
+page) give Chrome's `Math.sin` and `Math.cos` of 23,480 angles (seeded angles in \[0, 2π), angles in [-8, 8], and every
 angle the layout cases used), `Math.log` of 5,002 values, and `Math.pow` of the 850 cooling pairs that layouts of 1 to
 1,016 nodes reach, as hexadecimal bit patterns; the tests compare every result bit for bit. The vectors are generated
 only in Chrome, never in Node, whose math differs. The unit tests then verify each rule on small inputs, with the

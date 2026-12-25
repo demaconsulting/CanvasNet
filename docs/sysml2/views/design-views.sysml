@@ -320,6 +320,10 @@ package CanvasNetDesignViews {
         expose MathMlLayout::**;
     }
 
+    view MathMlTexView : InterconnectionView {
+        expose MathMlTex::**;
+    }
+
     view CanvasNetToolView : InterconnectionView {
         expose CanvasNetToolSystem::**;
     }

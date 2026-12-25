@@ -103,7 +103,7 @@ sections:
               - id: CanvasNetRender3D-SceneRendering-Camera-ProjectPoint
                 title: >-
                   The Camera TryProject method shall map a world point to continuous output-pixel
-                  coordinates (origin at the top-left corner, pixel i spanning [i, i + 1), y growing
+                  coordinates (origin at the top-left corner, pixel i spanning \[i, i + 1), y growing
                   downward) with exactly the projection the renderer uses for that camera and size,
                   so that the projected corners of a box agree with the extent of the pixels the
                   renderer covers; shall return false for a point that is not finite or, with a
