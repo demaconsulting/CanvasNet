@@ -53,8 +53,8 @@ sections:
                 title: >-
                   The StateParser unit shall read composite states (state X { ... } and state X begin ... end state),
                   nested, give their members the composite's id as a prefix, resolve a name in the current composite
-                  state, the composite states around it, or by a unique name, and start a concurrent region at -- or ||,
-                  numbered across the diagram as PlantUML numbers them.
+                  state, the composite states around it, or by a unique name, and start a concurrent region at -- or
+                  \|\|, numbered across the diagram as PlantUML numbers them.
                 justification: |
                   Composite states and their regions structure a state diagram; names resolve as in PlantUML so that a
                   transition reaches the state the author means.

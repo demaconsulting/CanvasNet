@@ -28,8 +28,8 @@ sections:
               - id: CanvasNetVegaLite-Scenegraph-ScenePositions-Ids
                 title: >-
                   The ScenePositions unit shall name a title title, a view by its path, an axis by its channel, a legend
-                  by its first channel, and a mark <mark>-<n>, n counting the items of that mark type in its view from 0
-                  in drawing order, each vertex of a line, area, or trail counted.
+                  by its first channel, and a mark `<mark>-<n>`, n counting the items of that mark type in its view from
+                  0 in drawing order, each vertex of a line, area, or trail counted.
                 justification: |
                   Deterministic ids make the same render give the same list, and the mark type in the id tells the
                   primitives of a composite mark apart.

@@ -171,7 +171,7 @@ exactly `Unknown help card '<segment>'.` (ignoring case), the failure is replace
 wrong option or combination first, so those failures are never replaced, and a different wording in a later HelpCards
 keeps its own failure.
 
-**RenderHelp(string? subject, bool json)** and **RenderHelp(IReadOnlyList<string> path, bool json)** (`public`,
+**RenderHelp(string? subject, bool json)** and **RenderHelp(IReadOnlyList\<string> path, bool json)** (`public`,
 `CommandRegistry.Help.cs`): render the help for a subject or a help path (with help options), as plain text or, with
 `json`, as a JSON document; a failure throws a `ToolException` with the code, message, and hint of the run. They serve
 the tests and callers that need the text.

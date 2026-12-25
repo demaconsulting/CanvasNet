@@ -168,7 +168,7 @@ sections:
                   bundle interpolation (vl-mark-interpolate-bundle-area, drawn with the linear interpolation) and a
                   line or area whose interpolation is not one of the fifteen names of Vega-Lite
                   (vl-mark-interpolate-unknown, drawn with the linear interpolation), read the invalid mode and
-                  the interpolation as the mark builder does (the mark definition, then the styles, config.<mark>,
+                  the interpolation as the mark builder does (the mark definition, then the styles, `config.<mark>`,
                   and config.mark of the specification) and report one that comes from the configuration at the
                   configuration, once, keep
                   reporting geoshape and image, not report the impute of any channel (the stable identifier

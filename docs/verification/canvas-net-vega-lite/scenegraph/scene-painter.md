@@ -32,12 +32,12 @@ The pixel expectations are analytic:
 - A 2 pixel rule at y = 35 from x = 0 to 30 covers rows 34 and 35 and the pixels 0 to 29, with row 33, row 36, and
   column 30 white; a dashed rule with a dash of 4 on and 4 off and butt caps is black at x = 0 to 3 and 8 to 11 and
   white at 4 to 7 and 12 to 15 (the edges fall on pixel boundaries).
-- Clip: a group at (5, 5) clipped to 10 by 10 holding a far larger rectangle paints exactly [5, 15) in each
-  direction; at scale 2 the clip is [10, 30); a rectangle at (1, 1) of size 4 at scale 3 covers [3, 15); fitting a
+- Clip: a group at (5, 5) clipped to 10 by 10 holding a far larger rectangle paints exactly \[5, 15) in each
+  direction; at scale 2 the clip is \[10, 30); a rectangle at (1, 1) of size 4 at scale 3 covers \[3, 15); fitting a
   10 by 10 scene into 40 by 20 scales by 2 and centers horizontally with an offset of 10, so the rectangle covers
-  [12, 20) by [2, 10); a clip on [2.5, 7.5) by [0, 5) is half covering at its edge columns (red over white gives 127
-  or 128 in green and blue) and full inside, and an inner clip cuts the outer one to the intersection [8, 14) by
-  [8, 14).
+  \[12, 20) by \[2, 10); a clip on \[2.5, 7.5) by \[0, 5) is half covering at its edge columns (red over white gives 127
+  or 128 in green and blue) and full inside, and an inner clip cuts the outer one to the intersection \[8, 14) by
+  \[8, 14).
 - Gradients: a 100 by 20 rectangle at (10, 10) filled from red to blue runs along its box, so a pixel column whose
   center
   is at distance d from the left edge has the fraction d / 100 of the way: the column at 59 (center 59.5) is 0.495,
@@ -51,7 +51,7 @@ The pixel expectations are analytic:
   its
   gradient over its box (x from 50 to 70), so the center column is 0.525 of the way (134) while the corners of the box
   stay white.
-- Symbols: a square of size (area) 100 has side 10 and covers [5, 15) by [5, 15); rotated by 45 degrees its corners
+- Symbols: a square of size (area) 100 has side 10 and covers \[5, 15) by \[5, 15); rotated by 45 degrees its corners
   move to the middle of the sides at a distance of 5 x sqrt(2) = 7.07; a circle of area 100 has diameter 10, with its
   center in and the corners of its box out and an area within the anti-aliasing error of the circle of radius 5; for
   size 64 the radius is sqrt(64) / 2 = 4 and a triangle is sqrt(3) / 2 x 4 = 3.4641 high on each side of the center; a

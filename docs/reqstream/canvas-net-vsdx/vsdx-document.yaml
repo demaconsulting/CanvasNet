@@ -111,7 +111,7 @@ sections:
               The VsdxDocument class shall expose a GetPageSize(int) method returning the
               requested page's declared PageWidth/PageHeight (converted from inches to the
               document's internal EMU unit) and name, and throw ArgumentOutOfRangeException for a
-              pageIndex outside [0, PageCount).
+              pageIndex outside \[0, PageCount).
             justification: |
               Callers need a page's physical size to size an output surface correctly before
               rendering, and must receive a clear, documented exception for an invalid index.
@@ -820,7 +820,7 @@ sections:
           - id: CanvasNetVsdx-VsdxDocument-RenderArgumentValidation
             title: >-
               The VsdxDocument class shall validate pageIndex, width/height, and dpi, throwing
-              ArgumentOutOfRangeException for a pageIndex outside [0, PageCount), a non-positive
+              ArgumentOutOfRangeException for a pageIndex outside \[0, PageCount), a non-positive
               width/height/dpi, or a width/height exceeding Surface.MaxDimension.
             justification: |
               Callers must receive a clear, documented exception for an invalid render argument

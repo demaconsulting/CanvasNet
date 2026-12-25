@@ -99,7 +99,7 @@ sections:
                   - Surface_Indexer_SetThenGet_ReturnsStoredPixel
 
               - id: CanvasNet-Canvas-Surface-RowSpanBytes
-                title: The Surface class shall expose a row's raw bytes as a mutable Span<byte>.
+                title: The Surface class shall expose a row's raw bytes as a mutable `Span<byte>`.
                 justification: |
                   Bulk, allocation-free access to a row's raw bytes is required for efficient pixel
                   processing and for interoperating with byte-oriented APIs (for example codecs). The
@@ -110,7 +110,7 @@ sections:
                   - Surface_GetRowSpanBytes_BoundaryWidths_ReturnsWidthTimesFourLength
 
               - id: CanvasNet-Canvas-Surface-RowSpanPixels
-                title: The Surface class shall expose a row's pixels as a mutable Span<Rgba32>.
+                title: The Surface class shall expose a row's pixels as a mutable `Span<Rgba32>`.
                 justification: |
                   Bulk, allocation-free access to a row's pixels as strongly typed Rgba32 values is
                   required for efficient pixel processing without manual byte-offset arithmetic. The
@@ -384,7 +384,7 @@ sections:
 
               - id: CanvasNet-Canvas-Surface-CompositeOverSpanValidation
                 title: >-
-                  The Surface class shall reject a row argument outside [0, Height), or a column
+                  The Surface class shall reject a row argument outside \[0, Height), or a column
                   range extending outside [0, Width], to CompositeOverSpan with
                   ArgumentOutOfRangeException.
                 justification: |

@@ -118,7 +118,7 @@ sections:
               - Surface_Indexer_SetThenGet_ReturnsStoredPixel
 
           - id: CanvasNet-Canvas-RowSpanBytes
-            title: The Canvas subsystem shall expose a row's raw bytes as a mutable Span<byte>.
+            title: The Canvas subsystem shall expose a row's raw bytes as a mutable `Span<byte>`.
             justification: |
               Bulk, allocation-free access to a row's raw bytes is required for efficient pixel
               processing and for interoperating with byte-oriented APIs (for example the Codecs
@@ -129,7 +129,7 @@ sections:
               - Surface_GetRowSpanBytes_WriteToSpan_IndexerReflectsChange
 
           - id: CanvasNet-Canvas-RowSpanPixels
-            title: The Canvas subsystem shall expose a row's pixels as a mutable Span<Rgba32>.
+            title: The Canvas subsystem shall expose a row's pixels as a mutable `Span<Rgba32>`.
             justification: |
               Bulk, allocation-free access to a row's pixels as strongly typed Rgba32 values is
               required for efficient pixel processing without manual byte-offset arithmetic.

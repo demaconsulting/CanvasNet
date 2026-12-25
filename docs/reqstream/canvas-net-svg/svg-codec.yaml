@@ -350,7 +350,7 @@ sections:
             justification: |
               ParseNumberList - the shared parser behind viewBox, every transform function's
               argument list, and stroke-dasharray - previously appended every parsed number to
-              an unbounded List<float> with no upper bound on its length. A single
+              an unbounded `List<float>` with no upper bound on its length. A single
               pathologically long attribute value (for example, an extremely long
               stroke-dasharray) could force an unbounded allocation, independent of both the
               total-rendered-element budget (this is a single attribute, not multiple
@@ -376,7 +376,7 @@ sections:
               (root.DescendantsAndSelf()) up front, before rendering begins and independent of
               it, to build the id index used to resolve href/url(#id) references - completely
               unbounded. The same gap also leaves ParseStops's enumeration of a
-              linearGradient/radialGradient's <stop> children unbounded, since gradients are
+              linearGradient/radialGradient's `<stop>` children unbounded, since gradients are
               non-rendering elements that RenderElement charges only once for the gradient
               itself and never recurses into. Reusing the existing
               MaxTotalRenderedElements-style budget for this whole-document walk closes both
@@ -686,7 +686,7 @@ sections:
             title: >-
               The SvgCodec class shall fit the document's intrinsic viewBox into the
               requested raster size via the root svg element's own preserveAspectRatio
-              attribute ("[defer] <align> [<meetOrSlice>]" - defer parsed and ignored, align
+              attribute (`[defer] <align> [<meetOrSlice>]` - defer parsed and ignored, align
               is "none" or one of the 9 xMin/xMid/xMax x YMin/YMid/YMax combinations,
               meetOrSlice is "meet" (default) or "slice"), defaulting to "xMidYMid meet" (a
               "meet, centered", CSS object-fit: contain equivalent, transform) when the

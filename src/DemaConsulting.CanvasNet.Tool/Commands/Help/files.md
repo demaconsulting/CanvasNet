@@ -35,8 +35,9 @@ examples:
   usage-error; with --file-access any or no-symlinks it is a usage-error that
   names the conflict.
 - `earlier versions`: Exactly the confinement that earlier versions applied by
-  default is --file-access roots,no-symlinks --allow-root <folder of the input>.
-  For a document you do not trust, name its folder with --allow-root.
+  default is
+  `--file-access roots,no-symlinks --allow-root <folder of the input>`. For a
+  document you do not trust, name its folder with --allow-root.
 - `--strict`: A denied picture is the error file-access-denied; the detail of an
   image-access-denied note is in the JSON result.
 

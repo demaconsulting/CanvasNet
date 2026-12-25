@@ -72,7 +72,7 @@ sections:
       - id: CanvasNetTool-PandocFilter-FilterSettings-ToolIdentity
         title: >-
           The FilterSettings unit shall identify the tool by its version text, the label default or
-          CANVASNET_TOOL=<command>, and, when the first leading argument of the command that ends in .dll exists, the
+          `CANVASNET_TOOL=<command>`, and, when the first leading argument of the command that ends in .dll exists, the
           SHA-1 of every .dll file beside it as name=sha1 sorted and joined with semicolons, one per line, and shall
           split CANVASNET_TOOL at white space with double quotes that group and no escapes, refusing an empty quoted
           part or an unclosed quote as the error pandoc-filter-error.

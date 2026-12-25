@@ -288,7 +288,7 @@ units without an encoding.
 Cross-reference to the encoding and the explicit transform (the unit verification designs of `EncodingPlan` and
 `RowTransforms` own the scenarios): the six dates of January (two), February (three, the 29th being a leap day), and
 March (one) are counted per month in first-seen order, 2, 3, 1, with the starts 2024-01-01, 2024-02-01, 2024-03-01 and
-the ends one month later and no end field for a point; the values 5, 15, 15 in the bins [0, 10) and [10, 20) with the
+the ends one month later and no end field for a point; the values 5, 15, 15 in the bins \[0, 10) and \[10, 20) with the
 months January, January, and February of 2012 stack descending on y (February (0, 1) at the bottom and January (1, 2) on
 top in the second bin); the Raw table keeps the unit fields of the six rows while the Main table has three groups; the
 five-day `maxbins` unit is handed on with the day parts and the starts March 1, 3, and 6; the local day of

@@ -93,7 +93,7 @@ sections:
               - id: CanvasNetPlantUml-Sequence-SequenceParser-Separators
                 title: >-
                   The SequenceParser unit shall read dividers (== text ==), delays (... and ... text ...), and spaces
-                  (||| and ||N||).
+                  (\|\|\| and \|\|N\|\|).
                 justification: |
                   These statements structure a sequence diagram vertically.
                 tests:

@@ -58,7 +58,7 @@ sections:
                   The DescriptionParser unit shall read a link with its decorations at both ends (the sockets of
                   required and provided interfaces included), its length, direction hint, style in brackets, a body of
                   dots as dashed and of equal signs as bold, its color, its end labels, and its label with its
-                  direction mark, whose parts written in double angle brackets (<<include>>, <<extend>>) are written
+                  direction mark, whose parts written in double angle brackets (`<<include>>`, `<<extend>>`) are written
                   with guillemets.
                 justification: |
                   The arrow decides the ranks and the look of a link; PlantUML writes the include and extend labels of

@@ -649,7 +649,7 @@ the five statistical transforms (and a regression with an `extent` option), that
 computed and nothing is reported (no `vl-transform-<name>`). As a theory over `concat`, `hconcat`, `vconcat`, and
 `repeat`, asserts that a transform of a view inside the composition is applied and nothing is reported (Phase 11 draws
 them; the earlier message that said the transform was not applied is retired); that a transform of a view inside a
-`facet` is applied as well and nothing is reported, a `loess` in the facet included (the retired text "The '<name>'
+`facet` is applied as well and nothing is reported, a `loess` in the facet included (the retired text "The '\<name>'
 transform is not applied: the view is a 'facet' composition, which is not supported yet." is never produced); and that a
 layered view inside a concatenation or a facet is drawn, so that nothing is reported for the transforms of the layered
 view and of its layers, a `regression` in a layer of a facet included.

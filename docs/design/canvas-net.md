@@ -377,7 +377,7 @@ The system exposes the following public API to external consumers:
   wrapped-around pattern-space offset. Throws the same exceptions as the solid-color overload,
   plus `ArgumentNullException` for a null `paint`.
 - **LineCap** / **LineJoin**: Public enums selecting stroke end-cap and corner-join geometry.
-- **StrokeStyle(float width, LineCap cap, LineJoin join, float miterLimit, IReadOnlyList<float>? dashArray, float
+- **StrokeStyle(float width, LineCap cap, LineJoin join, float miterLimit, IReadOnlyList\<float>? dashArray, float
   dashOffset)**:
   Immutable public stroke-style snapshot. Throws `ArgumentOutOfRangeException` for invalid width,
   enum, miter-limit, or dash-offset values, and `ArgumentException` for invalid dash-array
@@ -429,7 +429,7 @@ The system exposes the following public API to external consumers:
   XML with DTD processing prohibited, no external resolver, and a character bound, as an
   `XDocument` or a forward-only `XmlReader`; malformed, DTD-bearing, or oversized input throws
   `XmlException`.
-- **WordWrap.Pack(IReadOnlyList<T> tokens, float/double availableWidth, Func<T, WordWrapTokenKind>
+- **WordWrap.Pack(IReadOnlyList\<T> tokens, float/double availableWidth, Func<T, WordWrapTokenKind>
   classify, Func<T, TNumber, TNumber> measure)**: Packs tokens into lines with a greedy word wrap
   that never splits a word group, honors explicit line breaks, and lets a token's width depend on
   the width already used on the line.

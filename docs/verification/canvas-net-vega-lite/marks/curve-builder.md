@@ -120,8 +120,8 @@ evaluated for the x and the y coordinate separately:
   turns `t` into `1 - t = 0.5`, the baseline pass continues from (20,15) with a line to its first point (20,0), then
   repeats the step backward through (10,0) and (0,0) with its own final line, and closes:
   `M0,10 L5,10 L5,20 L15,20 L15,15 L20,15 L20,0 L15,0 L15,0 L5,0 L5,0 L0,0 Z`. The step-after area with the baselines 0,
-  2, and 4 flips `t` to 0 so that the baseline, read from right to left, changes at the old x: 4 at x = 20, 2 on [10,
-  20), and 0 on [0, 10), `M0,10 L10,10 L10,20 L20,20 L20,15 L20,4 L20,2 L10,2 L10,0 L0,0 Z`. The monotone area of the
+  2, and 4 flips `t` to 0 so that the baseline, read from right to left, changes at the old x: 4 at x = 20, 2 on \[10,
+  20), and 0 on \[0, 10), `M0,10 L10,10 L10,20 L20,20 L20,15 L20,4 L20,2 L10,2 L10,0 L0,0 Z`. The monotone area of the
   symmetric peak over the baseline y = -10 has the controls of the peak above and, because the flat baseline has zero
   tangents, the thirds of the interval below (`C16.6667,-10 13.3333,-10 10,-10 C6.6667,-10 3.3333,-10 0,-10`), then
   closes; a second run of two points draws lines, `M40,5 L50,15 L50,-10 L40,-10 Z`. The horizontal monotone area is the
