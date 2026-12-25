@@ -751,15 +751,17 @@ public class SvgFontSizeTests
 
     /// <summary>
     ///     Proves an invalid <c>font-weight</c>, <c>font-style</c> or <c>font-family</c> declaration is
-    ///     dropped so a lower source applies, while a valid but not modeled <c>bolder</c> still masks a
-    ///     lower <c>bold</c> (the declaration is valid, it just has no modeled effect).
+    ///     dropped so a lower source applies, while a valid relative keyword (<c>lighter</c>, <c>bolder</c>) still masks a
+    ///     lower declaration (it is valid, and its value is computed from the inherited weight of 400:
+    ///     <c>lighter</c> is 100 and <c>bolder</c> is 700).
     /// </summary>
     /// <param name="textAttributes">The attributes of the <c>text</c> element.</param>
     /// <param name="expectedCoverage">The ink area: 100 regular, 160 bold, 130 italic.</param>
     [Theory]
     [InlineData("font-weight='bold' style='font-weight: abc'", 160.0)]
     [InlineData("font-weight='bold' style='font-weight: 700; font-weight: abc'", 160.0)]
-    [InlineData("font-weight='bold' style='font-weight: bolder'", 100.0)]
+    [InlineData("font-weight='bold' style='font-weight: lighter'", 100.0)]
+    [InlineData("font-weight='100' style='font-weight: bolder'", 160.0)]
     [InlineData("font-style='italic' style='font-style: tilted'", 130.0)]
     [InlineData("font-style='italic' style='font-style: oblique 100deg'", 130.0)]
     [InlineData("style='font-family: &quot;&quot;'", 100.0)]

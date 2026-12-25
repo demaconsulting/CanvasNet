@@ -56,8 +56,9 @@ examples:
   for a 3D model, top-down for a flat 2D model, or the model's own $vpr, $vpt,
   $vpd, and $vpf variables) over a transparent background; an embedded chart
   keeps its own background (white unless it names another).
-- text, best effort, with weight and style: an installed family is used; the
-  generic and unknown families use the Liberation Sans, Serif, and Mono.
+- text, best effort, by weight (a number, bolder, lighter) and style: an
+  installed family or the bundled Montserrat; generic and unknown families use
+  the Liberation Sans, Serif, and Mono.
 - tspan and a in text, as in browsers: a style per run, x, y, dx, and dy lists,
   a new chunk at an absolute x or y, text-anchor per chunk, baseline-shift,
   letter-spacing and word-spacing, and collapsed white space (xml:space=

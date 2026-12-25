@@ -291,8 +291,9 @@ internal static partial class SvgRenderSupport
     /// <param name="raw">The attribute's raw value, or <see langword="null"/> if absent.</param>
     /// <returns>
     ///     The resolved numeric weight, or <see langword="null"/> if <paramref name="raw"/> is
-    ///     absent, blank, the relative keywords <c>bolder</c>/<c>lighter</c> (not implemented -
-    ///     see this class's remarks), or any other unparseable value - each dropped by the cascade, so
+    ///     absent, blank, the relative keywords <c>bolder</c>/<c>lighter</c> (which need the inherited weight and are
+    ///     computed by the typed cascade of the model renderer, not by this text parser), or any other unparseable
+    ///     value - each dropped here, so
     ///     the next lower source applies, else the inherited weight, matching this codec's established
     ///     tolerant-fallback policy for a malformed presentation attribute (for example <c>stroke-miterlimit</c>).
     /// </returns>

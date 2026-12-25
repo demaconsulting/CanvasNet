@@ -152,11 +152,12 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     </para>
 ///     <para>
 ///     Within the supported <c>text</c> feature itself, the <c>font-weight</c> relative
-///     keywords <c>bolder</c>/<c>lighter</c> (which resolve to a value relative to the
-///     inherited weight rather than an absolute one) are not implemented - encountering either
-///     keyword is tolerantly treated the same as an absent/unparseable <c>font-weight</c>,
-///     falling back to the inherited value rather than throwing or guessing a relative
-///     adjustment - and the <c>font-style</c> keyword <c>oblique</c> is not distinguished from
+///     keywords <c>bolder</c>/<c>lighter</c> resolve against the inherited weight by the table of
+///     CSS Fonts Level 4 (<c>bolder</c>: 400 below 350, 700 up to 549, 900 from 550;
+///     <c>lighter</c>: 100 below 550, 400 up to 749, 700 from 750), and the face of a default (not registered)
+///     family is chosen by the weight itself, the nearest face by the CSS rule when the family lacks the weight
+///     (see the default font resolution of <c>SvgRenderSupport</c>); the <c>font-style</c> keyword <c>oblique</c>
+///     is not distinguished from
 ///     <c>italic</c>: both map onto the same <see cref="SvgFontStyle.Italic"/> value (see
 ///     <see cref="SvgFontStyle"/>'s remarks for the rationale).
 ///     </para>

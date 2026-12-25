@@ -424,6 +424,32 @@ sections:
           - SvgCodec_Load_GroupFontStyleInheritance_AppliesToChildTextWithoutOwnFontStyle
           - SvgCodec_Load_TextLegacySingleFontOverload_IgnoresRequestedWeightAndStyle
 
+      - id: CanvasNetSvg-Lib-SvgFontWeightSelection
+        title: >-
+          The library shall select the face of an SVG text by its font-weight when it draws the text
+          with a default font (no caller-registered face): a number from 1 to 1000 or the keywords
+          normal and bold selects the face of the font-family that has that weight, a weight that the
+          family lacks selects its nearest weight by the CSS Fonts Level 4 rule, and the keywords
+          bolder and lighter are computed from the inherited weight by the CSS table (bolder 400 below
+          350, 700 below 550, else 900; lighter 100 below 550, 400 below 750, else 700), so that
+          font-weight 300 and 800 of a family that has Light and ExtraBold faces (Montserrat) draw
+          those faces in the pixels and in the SVG that a flatten writes, while 400 and 700 draw what
+          they drew before.
+        tags: [system]
+        justification: |
+          A document that states a weight other than regular or bold (a light or extra bold title that
+          matches the theme of the document around it) must be drawn with the face that the weight
+          names, not with the regular or bold face of a two-weight reading; the weights that were
+          already drawn correctly must not change.
+        children:
+          - CanvasNetSvg-SvgCodec-TextFontDefaultFallback
+          - CanvasNetSvg-SvgCodec-FontWeightStyleCascade
+        tests:
+          - CanvasNetSvg_SystemIntegration_SvgFontWeight_SelectsFaceByWeight
+          - SvgFontWeight_Montserrat_WeightNumberOrKeyword_DrawsFaceOfNearestWeight
+          - SvgFontWeight_Montserrat_BolderAndLighter_ComputeFromInheritedWeightByCssTable
+          - SvgFontWeight_Liberation_RegularAndBold_AreUnchanged
+
       - id: CanvasNetSvg-Lib-SvgValidationNull
         title: >-
           The library shall reject null stream/path arguments to SVG Load and GetInfo operations

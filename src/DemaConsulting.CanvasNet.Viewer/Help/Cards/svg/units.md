@@ -40,7 +40,8 @@ see-also:
   may be bare). The keywords inherit, initial, and unset (alone as the font
   value, or on font-family, font-weight, and font-style) reset every font
   property including font-family. font-weight and font-style keywords are
-  accepted in any letter case, and font-style takes oblique with an angle in
+  accepted in any letter case; bolder and lighter follow the table of CSS Fonts
+  4 against the parent's weight, and font-style takes oblique with an angle in
   deg, grad, rad, or turn (within 90deg either way). A font-family list splits
   only at commas outside quotes, so a quoted name can contain a comma, and a
   backslash before a newline joins the lines inside a quoted name but

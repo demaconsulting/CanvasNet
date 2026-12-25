@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
@@ -327,6 +328,50 @@ public class SvgFlattenerVectorTests
         Assert.DoesNotContain("script", copy, StringComparison.Ordinal);
         Assert.DoesNotContain("data:", copy, StringComparison.Ordinal);
         Assert.Contains(contained.Diagnostics, d => d.Origin.SequenceEqual(["badge.svg"]) && d.Code.StartsWith("svg-", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a self-contained flatten of a linked SVG file keeps the <c>font-family</c> and the <c>font-weight</c> of
+    ///     its text (300 and 800 of Montserrat), written as the weight that was drawn, and that the pixels of the copy are the
+    ///     pixels of the file drawn directly, so the Light and ExtraBold faces survive the flatten.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_LinkedSvgWithFontWeights_KeepsWeightsAndDrawsTheSameFaces()
+    {
+        // Arrange: a part with a light and an extra bold line of Montserrat, placed at its own size, and no installed fonts
+        using var directory = new TempDirectory();
+        const string PartBody = "<text x='5' y='30' font-size='24' font-family='Montserrat' font-weight='300'>Light</text>"
+            + "<text x='5' y='70' font-size='24' font-family='Montserrat' font-weight='800'>Heavy</text>";
+        var part = FixtureFactory.WriteText(
+            directory.Path,
+            "part.svg",
+            $"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' width='200' height='100'>{PartBody}</svg>");
+        var input = WriteSvg(directory, "board.svg", "<image href='part.svg' x='0' y='0' width='200' height='100'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output, selfContained: true);
+
+        // Assert: spliced as vector, the weights and the family are in the copy as text of the model
+        Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
+        var texts = All(ReadCopy(output).Root).OfType<SvgText>().ToList();
+        Assert.Equal(2, texts.Count);
+        Assert.Equal([300f, 800f], texts.Select(t => t.Style.FontWeight.Value.Value));
+        Assert.All(texts, t => Assert.Equal(["Montserrat"], t.Style.FontFamily.Value));
+
+        // Assert: the copy draws exactly what the part draws (the same faces)
+        var options = new SvgLoadOptions { UseSystemFonts = false };
+        using var directStream = File.OpenRead(part);
+        using var direct = SvgCodec.Load(directStream, 200, 100, null, options);
+        using var copyStream = File.OpenRead(output);
+        using var flat = SvgCodec.Load(copyStream, 200, 100, null, options);
+        for (var y = 0; y < direct.Height; y++)
+        {
+            for (var x = 0; x < direct.Width; x++)
+            {
+                Assert.Equal(direct[x, y], flat[x, y]);
+            }
+        }
     }
 
     /// <summary>

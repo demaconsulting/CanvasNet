@@ -1254,6 +1254,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgUnsupportedFeatureTests.cs"  # unsupported-feature report unit tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgPatternTileSmoothingTests.cs"  # pattern tile sampling unit tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgDefaultFontTests.cs"  # default font resolution unit tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgFontWeightTests.cs"  # font-weight face selection unit tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgFixtureTests.cs"  # fixture conformance tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgFixtures/*.LICENSE"  # fixture licenses
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgLengthUnitTests.cs"  # length unit unit tests

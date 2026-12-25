@@ -303,17 +303,19 @@ only `0` may be bare). It accepts:
 - `larger` and `smaller`, which multiply and divide the parent's size by 1.2;
 - `inherit`, `initial` (16) and `unset`.
 
-The CSS-wide keywords `inherit`, `initial`, `unset` and `revert` (and `revert-layer`) work
-the same way on `font-family`, `font-weight` and `font-style` (`initial` is the default family,
-weight `400` and `normal`; `revert` discards the attribute written below it and gives the inherited value, as `unset`
-does for these properties), and used alone as the `font` value (`font: inherit`, `font: revert`) they reset every
-font property - `font-family` included - not just the size. A quoted `"inherit"` is a family name, not
-a keyword. The `font-weight` and `font-style` keywords (`normal`, `bold`, `italic`, `oblique`) are
-accepted in any letter case in an attribute, a `style` attribute and a `style` element rule.
-`font-style: oblique` and the `font` shorthand also accept an angle after `oblique`, in `deg`,
-`grad`, `rad` or `turn` between -90deg and 90deg (`oblique 10deg`, `oblique 0.25turn`); the angle is
-validated but not used to slant text, and `oblique` renders with the italic face. An out-of-range
-or malformed angle makes the declaration invalid, so it is dropped.
+The CSS-wide keywords `inherit`, `initial`, `unset` and `revert` (and `revert-layer`) work the same way on
+`font-family`, `font-weight` and `font-style` (`initial` is the default family, weight `400` and `normal`; `revert`
+discards the attribute written below it and gives the inherited value, as `unset` does for these properties), and used
+alone as the `font` value (`font: inherit`, `font: revert`) they reset every font property - `font-family` included -
+not just the size. A quoted `"inherit"` is a family name, not a keyword. The `font-weight` and `font-style` keywords
+(`normal`, `bold`, `bolder`, `lighter`, `italic`, `oblique`) are accepted in any letter case in an attribute, a `style`
+attribute and a `style` element rule. `bolder` and `lighter` are relative to the weight inherited from the parent
+element, by the table of CSS Fonts 4: `bolder` is 400 below 350, 700 from 350 to 549, and 900 from 550 (so `bolder` of a
+regular text is 700, and of a bold text 900); `lighter` is 100 below 550, 400 from 550 to 749, and 700 from 750 (so
+`lighter` of a regular text is 100, and of a bold text 400). `font-style: oblique` and the `font` shorthand also accept
+an angle after `oblique`, in `deg`, `grad`, `rad` or `turn` between -90deg and 90deg (`oblique 10deg`,
+`oblique 0.25turn`); the angle is validated but not used to slant text, and `oblique` renders with the italic face. An
+out-of-range or malformed angle makes the declaration invalid, so it is dropped.
 
 A `font-family` list is split only at commas outside quotes, so a quoted name may contain a comma
 (`"Acme, Sans", sans-serif`), the quotes are removed, and a registered family and the default
@@ -688,12 +690,28 @@ chosen in this order:
    (a family named `Noto Sans` is the real Noto Sans, not an alias of Liberation Sans).
 3. **Otherwise,** Liberation Sans.
 
-Bold is chosen when the cascaded `font-weight` is 600 or more, and italic when `font-style` is
-`italic` or `oblique`; the installed or package-provided variant that matches is used. Installed fonts differ
-between machines, so the same SVG can look different on different hosts. For output that is
-identical everywhere, pass `new SvgLoadOptions { UseSystemFonts = false }`: installed fonts are then
-never consulted and every text you did not register a font for uses the fonts of the standard
-`DemaConsulting.Fonts` chain (Liberation first).
+**The face is chosen by the weight.** The cascaded `font-weight` (a number from 1 to 1000, or `normal`, `bold`, `bolder`
+or `lighter` computed as above) selects the face of the family that has that weight, and `font-style` of `italic` or
+`oblique` the italic face. When the family has no face of that weight the face of the nearest weight is drawn, by the
+rule of CSS Fonts 4: below 400 the lighter faces first, then the heavier ones; from 400 to 500 the weights up to 500
+first; above 500 the heavier faces first, then the lighter ones. Liberation has Regular (400) and Bold (700), so its
+text is Regular up to 500 and Bold from 501 (weights from 501 to 599 were Regular before version 0.4.2). A family with
+more weights shows them: Montserrat, bundled with the standard chain, has Light (300), Regular (400), Bold (700) and
+ExtraBold (800), plus Italic and Bold Italic, so
+
+```xml
+<text font-family="Montserrat" font-weight="300">Light</text>
+<text font-family="Montserrat" font-weight="800">ExtraBold</text>
+```
+
+draw the Light and ExtraBold faces, in the pixels and in the SVG that `canvasnet flatten` or
+`canvasnet render x.svg -o y.svg` writes (which keeps the family and the weight), on every machine and without an
+installed font. A family that you register with `LoadWithFontFaces` is matched by the rules of `SvgFontFace` below
+instead. The same text in 400 and 700 draws what it always drew. Installed fonts differ between machines, so the same
+SVG can look different on different hosts. For output that is identical everywhere, pass
+`new SvgLoadOptions { UseSystemFonts = false }`: installed fonts are then never consulted and every text you did not
+register a font for uses the fonts of the standard `DemaConsulting.Fonts` chain (Liberation first, then Montserrat for
+the family named `Montserrat`).
 
 **Characters the font lacks.** Whatever font was chosen, a character it has no glyph for - `∝` (U+221D), `≫` (U+226B),
 most arrows and mathematical operators are not in the Liberation fonts - is drawn per character with the first font of

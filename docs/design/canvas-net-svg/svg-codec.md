@@ -164,9 +164,11 @@ skipping the whole filter. `feImage` is now supported in both its raster-href an
 element-reference forms; because the element-reference form can recurse back into the ordinary
 element walk, filter evaluation now reuses the existing `MaxUseDepth` guard that already bounds
 `use`/marker reference depth, declining the nested render once that limit is reached. Within the
-supported `text` feature itself, the `font-weight` relative keywords `bolder`/`lighter` (which
-resolve to a value relative to the inherited weight rather than an absolute one) are not
-implemented - encountering either keyword tolerantly falls back to the inherited weight - and the
+supported `text` feature itself, the `font-weight` relative keywords `bolder`/`lighter` resolve against the
+inherited weight by the table of CSS Fonts Level 4 (bolder: 400 below 350, 700 up to 549, 900 from 550; lighter: 100
+below 550, 400 up to 749, 700 from 750; computed by the typed cascade of the model renderer), the face of a default
+family is chosen by the weight itself (the nearest weight by the CSS rule when the family lacks it; see *Default font
+resolution*), and the
 `font-style` keyword `oblique` is folded into the same `SvgFontStyle.Italic` value as `italic`
 rather than being distinguished as a third style (see
 `SvgFontStyle`'s remarks in the source for the rationale). Within the supported `clipPath`/`mask`
@@ -411,20 +413,18 @@ regardless of the parent. A number-typed math result (`calc(5 + 5)`) is user uni
 `font-size` presentation attribute; from an inline style, stylesheet rule, the `font` shorthand or the `font` attribute
 it is ignored (class F), as described under *Result type*.
 
-**Invalid font declarations never mask a lower source.** CSS drops a declaration whose value is
-invalid when it is parsed, so the cascade never sees it (CSS Syntax 3; SVG 2 *Styling* 6.6 ranks
-presentation attributes below CSS). The codec resolves each CSS property to one raw string, so this
-is done in two layers. (A) `ParseDeclarationBlock` - the only producer of inline-style and
-stylesheet declarations - drops an invalid `font-size`, `font-family`, `font-weight`, `font-style`
-or `line-height` (`IsValidFontLonghand`: a CSS-wide keyword is valid; `bolder`/`lighter` are valid
-weights with no modeled effect; a family list needs at least one name; other properties are never
-filtered), so `font-size: 20px; font-size: bad` keeps `20px` and an invalid higher-specificity rule
-no longer hides a lower valid rule. (B) `ApplyPresentationAttributes` picks, per property, the first
-valid of CSS, presentation attribute and `font` attribute (`ResolveFontSize` and
-`FirstValidFontValue`; the `font-size` attribute alone allows a number-typed math result), which
-also covers a value that is only invalid against its parent. `ReadRootFontSize` uses the same
-`ResolveFontSize`. Other properties (`fill`, `stroke-*`) still pick the highest raw source before
-parsing, unchanged.
+**Invalid font declarations never mask a lower source.** CSS drops a declaration whose value is invalid when it is
+parsed, so the cascade never sees it (CSS Syntax 3; SVG 2 *Styling* 6.6 ranks presentation attributes below CSS). The
+codec resolves each CSS property to one raw string, so this is done in two layers. (A) `ParseDeclarationBlock` - the
+only producer of inline-style and stylesheet declarations - drops an invalid `font-size`, `font-family`, `font-weight`,
+`font-style` or `line-height` (`IsValidFontLonghand`: a CSS-wide keyword is valid; `bolder`/`lighter` are valid weights,
+whose value the typed cascade computes from the inherited weight; a family list needs at least one name; other
+properties are never filtered), so `font-size: 20px; font-size: bad` keeps `20px` and an invalid higher-specificity rule
+no longer hides a lower valid rule. (B) `ApplyPresentationAttributes` picks, per property, the first valid of CSS,
+presentation attribute and `font` attribute (`ResolveFontSize` and `FirstValidFontValue`; the `font-size` attribute
+alone allows a number-typed math result), which also covers a value that is only invalid against its parent.
+`ReadRootFontSize` uses the same `ResolveFontSize`. Other properties (`fill`, `stroke-*`) still pick the highest raw
+source before parsing, unchanged.
 
 **font shorthand.** `ExpandFontShorthand` parses `[style || variant || weight || stretch]? size [/ line-height]? family`
 and expands it into the longhands `font-style`, `font-weight`, `font-size`, `line-height` and `font-family`, omitted
@@ -1811,22 +1811,23 @@ family's registered `SvgFontFace` list is narrowed to a single face via a privat
 each candidate face against the element's own cascaded `font-weight`/ `font-style` (parsed by private
 `ParseFontWeight`/`ParseFontStyle` helpers alongside every other presentation attribute in
 `ApplyPresentationAttributes` - `font-weight` accepts the keywords `normal`(`400`)/`bold`(`700`), ASCII
-case-insensitively, or a literal integer, tolerantly falling back to the inherited value for the unimplemented relative
-keywords `bolder`/`lighter` or any other unparseable value; `font-style` accepts `normal`/`italic`/`oblique` (ASCII
-case-insensitive, `oblique` optionally with an angle in `deg`/`grad`/`rad`/`turn` within `[-90deg, 90deg]`), the latter
-two both resolving to `SvgFontStyle.Italic`; any other shape is ignored, so the inherited style applies. The CSS-wide
-keywords `inherit`/`initial`/`unset` on `font-family`, `font-weight` and `font-style` take the parent's or the initial
-value - see *font shorthand* above) in priority order: (1) an exact style match always beats a style mismatch,
-regardless of weight; (2) among faces tied on style match, the smallest absolute `font-weight` distance wins; (3) among
-faces tied on both, the face on the same "boldness side" as the request (its own weight and the requested weight are
-both `>= 400` or both `< 400`) wins over one on the opposite side. This is a deliberately simple approximation of the
-CSS Fonts Module Level 4 font-weight fallback cascade - not a byte-for-byte clone of it - matching a documented "do not
-over-engineer" design choice; the first-registered face wins any remaining tie, since the running best is only replaced
-by a strictly better-scoring candidate. A caller registering exactly one `SvgFontFace` per family (including every
-family registered via the legacy single-font-per-family `Load` overload, which always wraps its entries as a single
-normal-weight/normal-style face) is therefore unaffected by this algorithm: with only one candidate, it is always
-selected regardless of the requested `font-weight`/`font-style`, preserving that overload's pre-existing behavior
-exactly.
+case-insensitively, or a literal integer; the relative keywords `bolder`/`lighter` are not numbers and are computed by
+the typed cascade of the model renderer (`ComputeFontWeight`: the CSS Fonts 4 table against the weight of the parent),
+and any other unparseable value tolerantly falls back to the inherited value; `font-style` accepts
+`normal`/`italic`/`oblique` (ASCII case-insensitive, `oblique` optionally with an angle in `deg`/`grad`/`rad`/`turn`
+within `[-90deg, 90deg]`), the latter two both resolving to `SvgFontStyle.Italic`; any other shape is ignored, so the
+inherited style applies. The CSS-wide keywords `inherit`/`initial`/`unset` on `font-family`, `font-weight` and
+`font-style` take the parent's or the initial value - see *font shorthand* above) in priority order: (1) an exact style
+match always beats a style mismatch, regardless of weight; (2) among faces tied on style match, the smallest absolute
+`font-weight` distance wins; (3) among faces tied on both, the face on the same "boldness side" as the request (its own
+weight and the requested weight are both `>= 400` or both `< 400`) wins over one on the opposite side. This is a
+deliberately simple approximation of the CSS Fonts Module Level 4 font-weight fallback cascade - not a byte-for-byte
+clone of it - matching a documented "do not over-engineer" design choice; the first-registered face wins any remaining
+tie, since the running best is only replaced by a strictly better-scoring candidate. A caller registering exactly one
+`SvgFontFace` per family (including every family registered via the legacy single-font-per-family `Load` overload, which
+always wraps its entries as a single normal-weight/normal-style face) is therefore unaffected by this algorithm: with
+only one candidate, it is always selected regardless of the requested `font-weight`/`font-style`, preserving that
+overload's pre-existing behavior exactly.
 
 Each mapped character's glyph outline, advance width, and kerning (against the previous glyph) are
 looked up by core `Rendering.TextRenderer.CreateTextPath` (through `Fonts.TrueTypeFont.GetGlyphIndex`/
@@ -1917,7 +1918,8 @@ child, and the filter bounds pre-pass, always returns a font, in this order:
    standard chain (`FontChain.CreateResolver`; a resolver is
    created once per render, in the `FontEnvironment`, with `UseSystemFonts` from `SvgLoadOptions` and no
    additional directories or alias mapping), whose face the shared `FontChain.LoadResolved` turns into the parsed font
-   (an installed file that cannot be parsed is replaced by the default face of the same weight and style): the list is
+   (an installed file that cannot be parsed is replaced by the default face of the same weight and style; the face of a
+family is chosen by the cascaded weight, see below): the list is
    split by `GenericFontFamilies.SplitFamilyList` (quotes
    respected, so a quoted family may contain a comma); a generic keyword maps to the Liberation
    fonts of the chain (`sans-serif`, `system-ui`,
@@ -1931,18 +1933,25 @@ child, and the filter bounds pre-pass, always returns a font, in this order:
    installed-font step is skipped when `SvgLoadOptions.UseSystemFonts` is `false`; generic keywords never consult
    installed fonts. A name that no installed font has and that is a family of the chain
    (`Liberation Sans`, `Liberation Serif`, `Liberation Mono`, and now also the real `Noto Sans`, `Noto Sans Math`,
-   `Noto Sans Symbols`, `Noto Sans Symbols 2`, and `Noto Emoji`) maps to that font, so an
+   `Noto Sans Symbols`, `Noto Sans Symbols 2`, `Noto Emoji`, and the bundled `Montserrat`) maps to that font, so an
    SVG written for those fonts renders with them, in Serif and Mono as well as Sans, even when nothing is installed
    or the option is `false`.
 3. **Last resort** - Liberation Sans of the standard chain.
 
-The requested weight/style reduce to two flags for steps 2 and 3: bold when the cascaded
-`font-weight` is `>= 600`, italic when `font-style` is `italic`/`oblique`. A `text` with no
-`font-family` at all resolves directly to step 3. The result is cached per render by the
-`FontEnvironment`'s resolver (keyed by the raw `font-family` text and the two flags); the only state
-shared beyond one render is what `DemaConsulting.Fonts` and the core hold (the lazily scanned catalog of installed
-fonts, and the bounded, thread-safe cache of parsed faces behind `FontChain.Load`), so the thread-safety contract is
-unchanged.
+The face of a default family is chosen by the weight. Steps 2 and 3 pass the cascaded `font-weight` itself (an integer,
+brought into 1 to 1000 first, since a model built in code can state any number) and the `font-style` flag to
+`FontResolver.Resolve(families, weight, italic)` of `DemaConsulting.Fonts`, so the face of the family that has that
+weight is drawn (`font-weight: 300` and `800` of `Montserrat` draw its Light and ExtraBold faces), and, for a weight the
+family lacks, the face of the nearest weight by the CSS Fonts Level 4 rule: below 400 the lighter faces nearest first
+and then the heavier ones; from 400 to 500 the faces from the weight up to 500 first, then the lighter ones, then the
+heavier ones; above 500 the heavier faces first and then the lighter ones (so Liberation, which has 400 and 700, draws
+Regular up to 500 and Bold from 501; weights 501 to 599 drew Regular before the weight was used, and now draw Bold as
+CSS says). The results for 400 and 700 are those of the bold flag they replace. A caller-registered family keeps its own
+closest-face policy (step 1), which is unchanged. A `text` with no `font-family` at all resolves directly to step 3; the
+italic flag is `font-style` of `italic`/`oblique`. The result is cached per render by the `FontEnvironment`'s resolver
+(keyed by the raw `font-family` text, the weight and the italic flag); the only state shared beyond one render is what
+`DemaConsulting.Fonts` and the core hold (the lazily scanned catalog of installed fonts, and the bounded, thread-safe
+cache of parsed faces behind `FontChain.Load`), so the thread-safety contract is unchanged.
 
 A character that the resolved font lacks is drawn from the first font of the standard chain's fallback candidates that
 has it (`FontChain.Resolve`; the candidates follow the weight and style of the resolved font where the chain has them),

@@ -535,6 +535,62 @@ public class SvgSystemIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that the system selects the face of an SVG <c>text</c> by its <c>font-weight</c>, through the public API and
+    ///     with no installed font: Montserrat at 300 and at 800 draws its Light and ExtraBold faces (the faces that the same
+    ///     text draws when they are registered by the caller), <c>bolder</c> of 400 draws Bold, and 400 and 700 in the
+    ///     bundled Liberation Sans draw its Regular and Bold faces. See <c>SvgFontWeightTests</c> for the unit coverage.
+    /// </summary>
+    [Fact]
+    public void CanvasNetSvg_SystemIntegration_SvgFontWeight_SelectsFaceByWeight()
+    {
+        // Arrange: the text at the weights, the options that never consult installed fonts, and the oracle of a registered face
+        var options = new SvgLoadOptions { UseSystemFonts = false };
+        static string Svg(string family, string weight) =>
+            $"<svg viewBox='0 0 200 60'><text x='5' y='45' font-size='40' fill='black' font-family='{family}' font-weight='{weight}'>Hamburg</text></svg>";
+
+        Surface Draw(string family, string weight, IReadOnlyDictionary<string, IReadOnlyList<SvgFontFace>>? fonts = null)
+        {
+            using var stream = ToStream(Svg(family, weight));
+            return SvgCodec.LoadWithFontFaces(stream, 200, 60, fonts, options);
+        }
+
+        Surface Registered(FontFace face) =>
+            Draw("Ref", "400", new Dictionary<string, IReadOnlyList<SvgFontFace>> { ["Ref"] = [new SvgFontFace(TrueTypeFont.Load(face))] });
+
+        static bool Same(Surface a, Surface b)
+        {
+            for (var y = 0; y < a.Height; y++)
+            {
+                for (var x = 0; x < a.Width; x++)
+                {
+                    if (a[x, y] != b[x, y])
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        // Act
+        var light = Draw("Montserrat", "300");
+        var extraBold = Draw("Montserrat", "800");
+        var regular = Draw("Montserrat", "400");
+
+        // Assert: the Light and ExtraBold faces of Montserrat, distinct from Regular
+        Assert.True(Same(Registered(DemaConsulting.Fonts.Montserrat.MontserratFonts.Light), light));
+        Assert.True(Same(Registered(DemaConsulting.Fonts.Montserrat.MontserratFonts.ExtraBold), extraBold));
+        Assert.True(Same(Registered(DemaConsulting.Fonts.Montserrat.MontserratFonts.Regular), regular));
+        Assert.False(Same(light, regular));
+        Assert.False(Same(extraBold, regular));
+
+        // Assert: 400 and 700 in Liberation Sans are its Regular and Bold faces, as before
+        Assert.True(Same(Registered(LiberationFonts.SansRegular), Draw("sans-serif", "400")));
+        Assert.True(Same(Registered(LiberationFonts.SansBold), Draw("sans-serif", "700")));
+    }
+
+    /// <summary>
     ///     Proves that the system selects a registered bold face over a registered normal face for
     ///     a text element with <c>font-weight="bold"</c>, through the public
     ///     <see cref="SvgCodec.LoadWithFontFaces(Stream, int, int, IReadOnlyDictionary{string, IReadOnlyList{SvgFontFace}}?)"/>

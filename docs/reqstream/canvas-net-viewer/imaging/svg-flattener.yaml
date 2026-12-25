@@ -232,7 +232,8 @@ sections:
           preserveAspectRatio of the element (xMidYMid meet by default, with a leading defer yielding to the
           preserveAspectRatio of the picture's own root) and compose the transform of the picture's root into the
           placement, isolate it from the properties the drawing inherits (the group states every inherited property as
-          the picture would have it as a separate document) and from the style sheets of the drawing (the model has
+          the picture would have it as a separate document, a relative font-weight of the picture's root being the
+          number it has against the initial weight of 400) and from the style sheets of the drawing (the model has
           resolved the style sheets onto the elements and the copy has none, and the classes of the picture are
           renamed), and prefix every id and every reference to one (the paint, clip path, mask, filter, and marker
           properties, the links of a use, a text path, a gradient, a pattern, an image, and an feImage, and the
@@ -301,6 +302,8 @@ sections:
           - SvgPictureSplicer_Splice_BindingsAndImageFragments_FollowThePrefix
           - SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootValuesApply
           - SvgPictureSplicer_Splice_VisibilityAndPaintOrder_ArePinnedLikeOtherInheritedProperties
+          - SvgPictureSplicer_Splice_RelativeRootFontWeight_IsPinnedAgainstTheInitialWeight
+          - SvgFlattener_Execute_LinkedSvgWithFontWeights_KeepsWeightsAndDrawsTheSameFaces
           - SvgFlattener_Execute_HostStyle_DoesNotChangeASplicedPicture
           - SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture
           - SvgFlattener_Execute_HostStyleSheet_IsResolvedAndNotWritten
