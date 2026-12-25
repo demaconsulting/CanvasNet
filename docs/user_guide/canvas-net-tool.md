@@ -2335,8 +2335,8 @@ This list is also the `canvasnet help files` card, bullet by bullet; a test keep
   folder is taken from the current folder, and a folder that does not exist is a usage-error; with --file-access any or
   no-symlinks it is a usage-error that names the conflict.
 - **`earlier versions`**: Exactly the confinement that earlier versions applied by default is
-  `--file-access roots,no-symlinks --allow-root <folder of the input>`. For a document you do not trust, name its
-  folder with --allow-root.
+  `--file-access roots,no-symlinks --allow-root <folder of the input>`. For an untrusted document, name its folder
+  with --allow-root.
 - **`--strict`**: A denied picture is the error file-access-denied; the detail of an image-access-denied note is in the
   JSON result.
 - **`default`**: The pandoc-filter command passes no mode, so a document reads its pictures, includes, and data as

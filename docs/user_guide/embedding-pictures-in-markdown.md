@@ -315,9 +315,9 @@ without a caption is a display equation of its own:
 ````
 
 PrintMark, which compiles this guide, draws an equation from a `.mml` file but not from a `mathml` code block, so the
-equation below is the same MathML in the file `examples/embedding/pythagoras.mml`:
+equation below is the same MathML in the file `examples/embedding/pythagoras.mml`, shown as a figure:
 
-![](examples/embedding/pythagoras.mml){alt="a squared plus b squared equals c squared"}
+![The Pythagorean theorem](examples/embedding/pythagoras.mml)
 
 With a `caption`, a block becomes a figure:
 
