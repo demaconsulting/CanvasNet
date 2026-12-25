@@ -48,6 +48,27 @@ Regular) with no failure.
 
 **Expected**: The bold italic face of Liberation Mono whose parsed font reports bold, italic and fixed pitch.
 
+#### CanvasNet-Shared-Fonts-FontSelectionWeight
+
+**Tests**: `FontsPackage_Resolve_WeightRequest_SelectsFaceOfThatWeight`
+
+**Scenario**: A resolver over the standard chain with the default options resolves the family Montserrat at the
+weights 300, 400, 700 and 800 (and 700 italic), and with the bold flag false and true.
+
+**Expected**: The Light, Regular, Bold, ExtraBold and Bold Italic faces, no failure, `ResolvedFont.Weight` 300 and 800
+for the first and last, and the faces of weights 400 and 700 equal to the faces that the flags give.
+
+#### CanvasNet-Shared-Fonts-FontSelectionNearestWeight
+
+**Tests**: `FontsPackage_Resolve_WeightMissingFromFamily_SelectsNearestWeightByCss`
+
+**Scenario**: Weights that the family lacks are resolved for Montserrat (300, 400, 700, 800; italic at 400 and 700) and
+for Liberation Sans (400, 700).
+
+**Expected**: By the CSS Fonts Level 4 rule: Montserrat 100, 200 and 350 give Light, 450 and 500 give Regular, 600 gives
+Bold and 900 gives ExtraBold; italic 300 gives Italic and italic 800 gives Bold Italic; Liberation Sans 300 and 500 give
+Regular, and 550, 600 and 900 give Bold.
+
 #### CanvasNet-Shared-Fonts-FontSelectionGenericFamilies
 
 **Tests**: `FontsPackage_Resolve_GenericKeyword_MapsToLiberationFace`
@@ -152,6 +173,14 @@ primary.
 **Expected**: The Liberation Sans, Serif or Mono face of the style (fixed pitch winning over serif), identical to
 `FontChain.LoadDefault` and `TrueTypeFont.Load` of that face, with the bold, italic and fixed-pitch flags of the
 combination.
+
+#### CanvasNet-Shared-Fonts-DefaultFaceByWeight
+
+**Tests**: `FontsPackage_FindDefault_Weight_GivesNearestLiberationFace`
+
+**Scenario**: `FindDefault` is asked for the weights 300, 400, 700 and 800 for the three designs, upright and italic.
+
+**Expected**: The faces that the bold flag gives: weights 300 and 400 the regular faces, 700 and 800 the bold faces.
 
 #### CanvasNet-Shared-Fonts-CandidatesForFaceBestPerStage
 

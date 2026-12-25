@@ -49,20 +49,30 @@ that font.
 - **`Load(face)`** - the parsed font of a face from `FontFaceCache.Shared`.
 - **`LoadResolved(resolved)`** - the parsed font of a `ResolvedFont` that the resolver returned. A face
   whose data this library cannot parse or read (an installed file that is damaged, was removed after
-  the scan, or is in a format that CanvasNet does not read) is replaced by the default face of the same
-  weight and style, so a text path never fails for an unusable installed font.
-- **`LoadDefault(serif, fixedPitch, bold, italic)`** - the always-available default font: the chain's
-  default face for each of the 16 combinations of design and style (Liberation Sans, Serif, or Mono; a
-  fixed-pitch design wins over serif), parsed through the cache.
+  the scan, or is in a format that CanvasNet does not read) is replaced by the default face of the
+  nearest weight (`ResolvedFont.Weight`) and the same style, so a text path never fails for an unusable
+  installed font.
+- **`LoadDefault(serif, fixedPitch, bold, italic)`** and **`LoadDefault(serif, fixedPitch, weight, italic)`** -
+  the always-available default font: the chain's default face for each of the 16 combinations of design
+  and style (Liberation Sans, Serif, or Mono; a fixed-pitch design wins over serif), parsed through the
+  cache. The weight overload takes a CSS weight (1 to 1000) and gives the Liberation face of the nearest
+  weight by the CSS Fonts Level 4 rule (`FontFallbackChain.FindDefault` with a weight): regular up to 500,
+  bold from 600, and the faces of the bold flag at 400 and 700.
 - **`TryLoadInstalled(hint, bold, italic, serif, fixedPitch)`** and **`LoadInstalledOrDefault(...)`** - the
   0.3.0 matching of a family-name hint against the installed fonts, for the Pdf, Pptx, and Vsdx text paths: the
   `SystemFontCatalog.FindBestMatch` of DemaConsulting.Fonts (an exact family match, else the well-known generic
   families), loaded through `Load` by the face and its face index (so a member of a `.ttc` works). The installed
   fonts are consulted unconditionally by these two methods; a caller that must not use them does not call them.
   `TryLoadInstalled` gives `null` when nothing matches or the file cannot be read; `LoadInstalledOrDefault` then
-  gives `LoadDefault` of the design and style.
+  gives `LoadDefault` of the design and style. Both have an overload that takes a CSS weight instead of the bold
+  flag (the weight overload of `SystemFontCatalog.FindBestMatch` and of `LoadDefault`); the Pdf, Pptx, and Vsdx
+  callers carry only a bold flag and keep the flag overloads.
 - **`CreateResolver(options, cancellationToken)`** - a `FontResolver` over the standard chain, with the
-  Liberation Sans face as the last resort. The default options consult no installed font.
+  Liberation Sans face as the last resort. The default options consult no installed font. Callers that
+  know a CSS weight (the Svg, Vega-Lite, and Mermaid packages) call `FontResolver.Resolve(families, weight,
+  italic, out failure)`, which selects the face of the family by weight, taking the face of the nearest
+  weight when the family has none of that weight (a family such as Montserrat has Light, Regular, Bold,
+  and ExtraBold); the bold-flag overload stands for the weights 700 and 400.
 - **`Resolve(primary, codePoint)`** and **`Resolve(primary, codePoint, chain)`** - the primary font and
   its glyph when it maps the code point (the fast path: nothing is read from the chain and no category
   lookup is made, so text the primary font covers is unaffected); otherwise, when
@@ -73,7 +83,8 @@ that font.
   `FontFallbackChain.GetCandidates(face)` when the primary font came from `Load` (the cache knows its
   face, so the design, serif or not, and style are the face's), and those of
   `GetCandidates(serif: false, primary.IsFixedPitch, primary.IsBold, primary.IsItalic)` for any font
-  that a caller parsed itself (a user-supplied font or one embedded in a document).
+  that a caller parsed itself (a user-supplied font or one embedded in a document); such a font carries a
+  bold flag but no weight class, so its candidates are chosen by the flag.
 - **`FindMissing(primary, text)`** - the distinct code points of the text, in ascending order, for which
   `Resolve` ends at glyph 0 and `NeedsGlyph` is true. A lone surrogate is judged as U+FFFD, because the
   text is enumerated as Unicode scalars exactly as the renderers do. White space and invisible

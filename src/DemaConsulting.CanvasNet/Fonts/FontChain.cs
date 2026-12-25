@@ -83,7 +83,7 @@ internal static class FontChain
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return LoadDefault(serif: false, fixedPitch: false, resolved.Bold, resolved.Italic);
+            return LoadDefault(serif: false, fixedPitch: false, resolved.Weight, resolved.Italic);
         }
     }
 
@@ -102,9 +102,89 @@ internal static class FontChain
     ///     The parsed font, or <see langword="null"/> when no installed face matches or the matched file cannot be read
     ///     or parsed (a vanished, unreadable, or damaged file is not a failure).
     /// </returns>
-    public static TrueTypeFont? TryLoadInstalled(string? familyNameHint, bool bold, bool italic, bool serif, bool fixedPitch)
+    public static TrueTypeFont? TryLoadInstalled(string? familyNameHint, bool bold, bool italic, bool serif, bool fixedPitch) =>
+        LoadInstalled(SystemFontCatalog.FindBestMatch(familyNameHint, bold, italic, serif, fixedPitch));
+
+    /// <summary>
+    ///     Gets the parsed font of the installed face that best matches a family-name hint, a CSS weight, and a style:
+    ///     the weight overload of <see cref="TryLoadInstalled(string?, bool, bool, bool, bool)"/>, which takes the face
+    ///     of the nearest weight by the CSS Fonts Level 4 rule instead of a bold flag.
+    /// </summary>
+    /// <param name="familyNameHint">The plain family name, already cleaned of any format-specific decoration.</param>
+    /// <param name="weight">The CSS weight (1 to 1000; 400 is regular and 700 is bold).</param>
+    /// <param name="italic">Whether an italic style is requested.</param>
+    /// <param name="serif">Whether a serif design is requested (for the generic tier).</param>
+    /// <param name="fixedPitch">Whether a fixed-pitch design is requested (for the generic tier).</param>
+    /// <returns>As <see cref="TryLoadInstalled(string?, bool, bool, bool, bool)"/>.</returns>
+    public static TrueTypeFont? TryLoadInstalled(string? familyNameHint, int weight, bool italic, bool serif, bool fixedPitch) =>
+        LoadInstalled(SystemFontCatalog.FindBestMatch(familyNameHint, weight, italic, serif, fixedPitch));
+
+    /// <summary>
+    ///     Gets the font for a family-name hint: the best-matching installed font
+    ///     (<see cref="TryLoadInstalled(string?, bool, bool, bool, bool)"/>), else the default Liberation face of the design and style.
+    /// </summary>
+    /// <param name="familyNameHint">The plain family name.</param>
+    /// <param name="bold">Whether a bold style is requested.</param>
+    /// <param name="italic">Whether an italic style is requested.</param>
+    /// <param name="serif">Whether a serif design is requested.</param>
+    /// <param name="fixedPitch">Whether a fixed-pitch design is requested.</param>
+    /// <returns>The parsed font.</returns>
+    public static TrueTypeFont LoadInstalledOrDefault(string? familyNameHint, bool bold, bool italic, bool serif, bool fixedPitch) =>
+        TryLoadInstalled(familyNameHint, bold, italic, serif, fixedPitch)
+        ?? LoadDefault(serif, fixedPitch, bold, italic);
+
+    /// <summary>
+    ///     Gets the font for a family-name hint and a CSS weight: the weight overload of
+    ///     <see cref="LoadInstalledOrDefault(string?, bool, bool, bool, bool)"/>.
+    /// </summary>
+    /// <param name="familyNameHint">The plain family name.</param>
+    /// <param name="weight">The CSS weight (1 to 1000; 400 is regular and 700 is bold).</param>
+    /// <param name="italic">Whether an italic style is requested.</param>
+    /// <param name="serif">Whether a serif design is requested.</param>
+    /// <param name="fixedPitch">Whether a fixed-pitch design is requested.</param>
+    /// <returns>The parsed font.</returns>
+    public static TrueTypeFont LoadInstalledOrDefault(string? familyNameHint, int weight, bool italic, bool serif, bool fixedPitch) =>
+        TryLoadInstalled(familyNameHint, weight, italic, serif, fixedPitch)
+        ?? LoadDefault(serif, fixedPitch, weight, italic);
+
+    /// <summary>
+    ///     Gets the font that is always available when no family was asked for or none was found: the standard
+    ///     chain's default face for a design and style (Liberation Sans, Serif, or Mono).
+    /// </summary>
+    /// <param name="serif">Whether the design is serif.</param>
+    /// <param name="fixedPitch">Whether the design is monospaced; it wins over <paramref name="serif"/>.</param>
+    /// <param name="bold">Whether the face is bold.</param>
+    /// <param name="italic">Whether the face is italic.</param>
+    /// <returns>The parsed font.</returns>
+    public static TrueTypeFont LoadDefault(bool serif, bool fixedPitch, bool bold, bool italic) =>
+        Load(Standard.FindDefault(serif, fixedPitch, bold, italic)
+            ?? throw new InvalidOperationException("The standard fallback chain has no default face."));
+
+    /// <summary>
+    ///     Gets the font that is always available for a design and a CSS weight: the weight overload of
+    ///     <see cref="LoadDefault(bool, bool, bool, bool)"/>, which takes the Liberation face of the nearest weight by the
+    ///     CSS Fonts Level 4 rule (Liberation has the weights 400 and 700: 500 and below give regular, 600 and above bold,
+    ///     and a weight between them the nearer face in the direction that the rule prefers).
+    /// </summary>
+    /// <param name="serif">Whether the design is serif.</param>
+    /// <param name="fixedPitch">Whether the design is monospaced; it wins over <paramref name="serif"/>.</param>
+    /// <param name="weight">The CSS weight (1 to 1000; 400 is regular and 700 is bold).</param>
+    /// <param name="italic">Whether the face is italic.</param>
+    /// <returns>The parsed font.</returns>
+    public static TrueTypeFont LoadDefault(bool serif, bool fixedPitch, int weight, bool italic) =>
+        Load(Standard.FindDefault(serif, fixedPitch, weight, italic)
+            ?? throw new InvalidOperationException("The standard fallback chain has no default face."));
+
+    /// <summary>
+    ///     Loads a face that the installed-font catalog matched, without failing for a file that cannot be used.
+    /// </summary>
+    /// <param name="face">The matched face, or <see langword="null"/> when nothing matched.</param>
+    /// <returns>
+    ///     The parsed font, or <see langword="null"/> when there is no face or its file cannot be read or parsed (a
+    ///     vanished, unreadable, or damaged file is not a failure).
+    /// </returns>
+    private static TrueTypeFont? LoadInstalled(FontFace? face)
     {
-        var face = SystemFontCatalog.FindBestMatch(familyNameHint, bold, italic, serif, fixedPitch);
         if (face is null)
         {
             return null;
@@ -120,33 +200,6 @@ internal static class FontChain
             return null;
         }
     }
-
-    /// <summary>
-    ///     Gets the font for a family-name hint: the best-matching installed font
-    ///     (<see cref="TryLoadInstalled"/>), else the default Liberation face of the design and style.
-    /// </summary>
-    /// <param name="familyNameHint">The plain family name.</param>
-    /// <param name="bold">Whether a bold style is requested.</param>
-    /// <param name="italic">Whether an italic style is requested.</param>
-    /// <param name="serif">Whether a serif design is requested.</param>
-    /// <param name="fixedPitch">Whether a fixed-pitch design is requested.</param>
-    /// <returns>The parsed font.</returns>
-    public static TrueTypeFont LoadInstalledOrDefault(string? familyNameHint, bool bold, bool italic, bool serif, bool fixedPitch) =>
-        TryLoadInstalled(familyNameHint, bold, italic, serif, fixedPitch)
-        ?? LoadDefault(serif, fixedPitch, bold, italic);
-
-    /// <summary>
-    ///     Gets the font that is always available when no family was asked for or none was found: the standard
-    ///     chain's default face for a design and style (Liberation Sans, Serif, or Mono).
-    /// </summary>
-    /// <param name="serif">Whether the design is serif.</param>
-    /// <param name="fixedPitch">Whether the design is monospaced; it wins over <paramref name="serif"/>.</param>
-    /// <param name="bold">Whether the face is bold.</param>
-    /// <param name="italic">Whether the face is italic.</param>
-    /// <returns>The parsed font.</returns>
-    public static TrueTypeFont LoadDefault(bool serif, bool fixedPitch, bool bold, bool italic) =>
-        Load(Standard.FindDefault(serif, fixedPitch, bold, italic)
-            ?? throw new InvalidOperationException("The standard fallback chain has no default face."));
 
     /// <summary>
     ///     Resolves the font and glyph index to draw a code point with, falling back to the standard chain when the

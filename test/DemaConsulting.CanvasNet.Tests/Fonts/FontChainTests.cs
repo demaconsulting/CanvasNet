@@ -22,7 +22,7 @@ public class FontChainTests
     private const int UncoveredCodePoint = 0x10FFFD;
 
     /// <summary>
-    ///     Gets the design and style combinations of <see cref="FontChain.LoadDefault"/> with the Liberation family and
+    ///     Gets the design and style combinations of <see cref="FontChain.LoadDefault(bool, bool, bool, bool)"/> with the Liberation family and
     ///     style they must give.
     /// </summary>
     public static TheoryData<bool, bool, bool, bool, string> DefaultFaceCombinations
@@ -198,6 +198,70 @@ public class FontChainTests
         Assert.Same(TrueTypeFont.Load(LiberationFonts.SansBoldItalic), fallback);
         Assert.Same(TrueTypeFont.Load(LiberationFonts.SerifItalic), loaded);
         Assert.Throws<ArgumentNullException>("resolved", () => FontChain.LoadResolved(null!));
+    }
+
+    /// <summary>
+    ///     Proves that an unreadable face is replaced by the default face of the nearest weight, not only of the same bold
+    ///     flag: a face of weight 550 (a bold flag of false) is replaced by the bold default (CSS prefers the heavier face
+    ///     for a weight above 500 that the family lacks), and a face of weight 300 by the regular one.
+    /// </summary>
+    [Theory]
+    [InlineData(550, true)]
+    [InlineData(300, false)]
+    [InlineData(800, true)]
+    public void FontChain_LoadResolved_UnreadableFaceOfAnyWeight_FallsBackToDefaultOfNearestWeight(int weight, bool expectBold)
+    {
+        // Arrange: a font file whose face is read, restyled to the weight, and then removed
+        var path = System.IO.Path.Join(System.IO.Path.GetTempPath(), $"FontChainTests-{Guid.NewGuid():N}.ttf");
+        File.WriteAllBytes(path, LiberationFonts.MonoRegular.ReadAllBytes());
+        FontFace face;
+        try
+        {
+            face = FontFace.FromFile(path).WithStyle(weight, false);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        var unreadable = new ResolvedFont(face, "Removed", FontSource.System, Bold: false, Italic: false);
+
+        // Act
+        var fallback = FontChain.LoadResolved(unreadable);
+
+        // Assert
+        Assert.Same(TrueTypeFont.Load(expectBold ? LiberationFonts.SansBold : LiberationFonts.SansRegular), fallback);
+    }
+
+    /// <summary>
+    ///     Proves that the default font of a weight is the Liberation face of the nearest weight by the CSS Fonts Level 4
+    ///     rule: 400 and 700 are the regular and bold faces that the bold flag gives, weights up to 500 give regular, and
+    ///     weights from 600 give bold, for every design and for italic.
+    /// </summary>
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(100, false)]
+    [InlineData(300, false)]
+    [InlineData(400, false)]
+    [InlineData(500, false)]
+    [InlineData(600, true)]
+    [InlineData(700, true)]
+    [InlineData(800, true)]
+    [InlineData(900, true)]
+    [InlineData(1000, true)]
+    public void FontChain_LoadDefault_Weight_ReturnsLiberationFaceOfNearestWeight(int weight, bool expectBold)
+    {
+        foreach (var (serif, fixedPitch) in new[] { (false, false), (true, false), (false, true) })
+        {
+            foreach (var italic in new[] { false, true })
+            {
+                // Act
+                var font = FontChain.LoadDefault(serif, fixedPitch, weight, italic);
+
+                // Assert: the same cached font as the bold-flag overload gives for that style
+                Assert.Same(FontChain.LoadDefault(serif, fixedPitch, expectBold, italic), font);
+            }
+        }
     }
 
     /// <summary>

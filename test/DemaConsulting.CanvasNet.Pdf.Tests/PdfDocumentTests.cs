@@ -8785,7 +8785,7 @@ public class PdfDocumentTests
     ///     Proves that a non-Standard-14 simple <c>/Subtype /TrueType</c> font with no embedded
     ///     <c>/FontFile2</c>, no <c>/FontDescriptor</c> flags, and a <c>/BaseFont</c> family name
     ///     unlikely to be installed on any host resolves via the bundled Liberation Sans fallback
-    ///     (<see cref="FontChain.LoadDefault"/>) rather than throwing.
+    ///     (<see cref="FontChain.LoadDefault(bool, bool, bool, bool)"/>) rather than throwing.
     /// </summary>
     [Fact]
     public void PdfDocument_BuildResolvedFont_NonStandard14FlagsOnlyUnmatchedFamily_ResolvesViaBundledFallback()

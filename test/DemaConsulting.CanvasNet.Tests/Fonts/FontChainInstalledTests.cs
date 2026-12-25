@@ -1,11 +1,12 @@
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Liberation;
 
 namespace DemaConsulting.CanvasNet.Tests.Fonts;
 
 /// <summary>
-///     Tests for the installed-font path of <see cref="FontChain"/> (<see cref="FontChain.TryLoadInstalled"/> and
-///     <see cref="FontChain.LoadInstalledOrDefault"/>), which keeps the 0.3.0 matching of a family-name hint against the
+///     Tests for the installed-font path of <see cref="FontChain"/> (<see cref="FontChain.TryLoadInstalled(string?, bool, bool, bool, bool)"/> and
+///     <see cref="FontChain.LoadInstalledOrDefault(string?, bool, bool, bool, bool)"/> and their weight overloads), which keeps the 0.3.0 matching of a family-name hint against the
 ///     operating system's installed fonts for the Pdf, Pptx, and Vsdx text paths. They run unconditionally on every runner
 ///     and strengthen their assertions when a well-known family is installed, so each asserts something that is true
 ///     however many (or few) fonts the machine has.
@@ -109,5 +110,49 @@ public class FontChainInstalledTests
 
         Assert.True(font.GlyphCount > 0);
         Assert.Same(font, FontChain.Load(member));
+    }
+
+    /// <summary>
+    ///     The weight overload of the installed-font match gives the same font as the bold flag for the weights that the
+    ///     flag stands for (400 regular, 700 bold) and finds nothing for a made-up family, however many fonts the machine has.
+    /// </summary>
+    [Fact]
+    public void FontChain_TryLoadInstalled_WeightOverload_AgreesWithBoldFlagAtRegularAndBold()
+    {
+        var family = InstalledPlatformFamily();
+
+        if (family is null)
+        {
+            // The generic tier of the match searches exactly the platform families, so nothing matches a made-up name
+            Assert.Null(FontChain.TryLoadInstalled(MadeUpFamily, 300, false, serif: false, fixedPitch: false));
+            return;
+        }
+
+        Assert.Same(
+            FontChain.TryLoadInstalled(family, false, false, serif: false, fixedPitch: false),
+            FontChain.TryLoadInstalled(family, 400, false, serif: false, fixedPitch: false));
+        Assert.Same(
+            FontChain.TryLoadInstalled(family, true, false, serif: false, fixedPitch: false),
+            FontChain.TryLoadInstalled(family, 700, false, serif: false, fixedPitch: false));
+    }
+
+    /// <summary>
+    ///     With no installed match the weight overload falls back to the default face of the nearest weight of the standard
+    ///     chain (Liberation: 800 gives bold, 300 gives regular), so an unknown family never fails.
+    /// </summary>
+    [Fact]
+    public void FontChain_LoadInstalledOrDefault_WeightOverload_NoInstalledMatch_IsTheDefaultFaceOfTheNearestWeight()
+    {
+        if (FontChain.TryLoadInstalled(MadeUpFamily, 800, false, serif: false, fixedPitch: false) is not null)
+        {
+            // An installed generic sans family was matched on this machine, which is the documented tier 2 of the match
+            return;
+        }
+
+        var heavy = FontChain.LoadInstalledOrDefault(MadeUpFamily, 800, false, serif: false, fixedPitch: false);
+        var light = FontChain.LoadInstalledOrDefault(MadeUpFamily, 300, false, serif: false, fixedPitch: false);
+
+        Assert.Same(TrueTypeFont.Load(LiberationFonts.SansBold), heavy);
+        Assert.Same(TrueTypeFont.Load(LiberationFonts.SansRegular), light);
     }
 }

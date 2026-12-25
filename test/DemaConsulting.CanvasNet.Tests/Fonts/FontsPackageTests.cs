@@ -125,6 +125,93 @@ public class FontsPackageTests
     }
 
     /// <summary>
+    ///     Proves that a CSS weight of a request selects the face of that weight in the resolved family, and that the
+    ///     weights that the bold flag stands for (400 and 700) select the faces that the flag selects.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_Resolve_WeightRequest_SelectsFaceOfThatWeight()
+    {
+        // Arrange: a resolver over the standard chain (no installed font) and the Montserrat faces by weight
+        var resolver = Resolver();
+
+        // Act: resolve each weight that Montserrat has, and the weights that the bold flag stands for
+        var light = resolver.Resolve("Montserrat", 300, false, out var lightFailure);
+        var regular = resolver.Resolve("Montserrat", 400, false, out _);
+        var bold = resolver.Resolve("Montserrat", 700, false, out _);
+        var extraBold = resolver.Resolve("Montserrat", 800, false, out _);
+        var boldItalic = resolver.Resolve("Montserrat", 700, true, out _);
+        var flagRegular = resolver.Resolve("Montserrat", false, false, out _);
+        var flagBold = resolver.Resolve("Montserrat", true, false, out _);
+
+        // Assert: each weight gives its own face, the resolved weight reports it, and 400 and 700 equal the bold flag
+        Assert.Equal(MontserratFonts.Light, light.Face);
+        Assert.Equal(300, light.Weight);
+        Assert.Null(lightFailure);
+        Assert.Equal(MontserratFonts.Regular, regular.Face);
+        Assert.Equal(MontserratFonts.Bold, bold.Face);
+        Assert.Equal(MontserratFonts.ExtraBold, extraBold.Face);
+        Assert.Equal(800, extraBold.Weight);
+        Assert.Equal(MontserratFonts.BoldItalic, boldItalic.Face);
+        Assert.Equal(flagRegular.Face, regular.Face);
+        Assert.Equal(flagBold.Face, bold.Face);
+    }
+
+    /// <summary>
+    ///     Proves that a weight that the resolved family lacks selects the nearest face by the CSS Fonts Level 4 rule:
+    ///     lighter faces first below 400, the regular face for 500, heavier faces first above 500, and the italic face of
+    ///     the family for an italic request that it has only at one weight.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_Resolve_WeightMissingFromFamily_SelectsNearestWeightByCss()
+    {
+        // Arrange: a resolver over the standard chain
+        var resolver = Resolver();
+
+        // Act and assert: Montserrat (300, 400, 700, 800) for the weights between and beyond its faces
+        Assert.Equal(MontserratFonts.Light, resolver.Resolve("Montserrat", 100, false, out _).Face);
+        Assert.Equal(MontserratFonts.Light, resolver.Resolve("Montserrat", 200, false, out _).Face);
+        Assert.Equal(MontserratFonts.Light, resolver.Resolve("Montserrat", 350, false, out _).Face);
+        Assert.Equal(MontserratFonts.Regular, resolver.Resolve("Montserrat", 450, false, out _).Face);
+        Assert.Equal(MontserratFonts.Regular, resolver.Resolve("Montserrat", 500, false, out _).Face);
+        Assert.Equal(MontserratFonts.Bold, resolver.Resolve("Montserrat", 600, false, out _).Face);
+        Assert.Equal(MontserratFonts.ExtraBold, resolver.Resolve("Montserrat", 900, false, out _).Face);
+
+        // Act and assert: Montserrat italic exists at 400 and 700 only
+        Assert.Equal(MontserratFonts.Italic, resolver.Resolve("Montserrat", 300, true, out _).Face);
+        Assert.Equal(MontserratFonts.BoldItalic, resolver.Resolve("Montserrat", 800, true, out _).Face);
+
+        // Act and assert: Liberation Sans (400, 700) takes regular up to 500 and bold from 600, and 550 the heavier face
+        Assert.Equal(LiberationFonts.SansRegular, resolver.Resolve("Liberation Sans", 300, false, out _).Face);
+        Assert.Equal(LiberationFonts.SansRegular, resolver.Resolve("Liberation Sans", 500, false, out _).Face);
+        Assert.Equal(LiberationFonts.SansBold, resolver.Resolve("Liberation Sans", 550, false, out _).Face);
+        Assert.Equal(LiberationFonts.SansBold, resolver.Resolve("Liberation Sans", 600, false, out _).Face);
+        Assert.Equal(LiberationFonts.SansBold, resolver.Resolve("Liberation Sans", 900, false, out _).Face);
+    }
+
+    /// <summary>
+    ///     Proves that the default face of a weight is the Liberation face of the nearest weight, the faces that the bold
+    ///     flag gives at 400 and 700.
+    /// </summary>
+    [Fact]
+    public void FontsPackage_FindDefault_Weight_GivesNearestLiberationFace()
+    {
+        // Arrange: the standard chain
+        var chain = FontChain.Standard;
+
+        // Act and assert: 400 and 700 are the regular and bold faces of the flags, for every design and italic
+        foreach (var (serif, fixedPitch) in new[] { (false, false), (true, false), (false, true) })
+        {
+            foreach (var italic in new[] { false, true })
+            {
+                Assert.Equal(chain.FindDefault(serif, fixedPitch, false, italic), chain.FindDefault(serif, fixedPitch, 400, italic));
+                Assert.Equal(chain.FindDefault(serif, fixedPitch, true, italic), chain.FindDefault(serif, fixedPitch, 700, italic));
+                Assert.Equal(chain.FindDefault(serif, fixedPitch, false, italic), chain.FindDefault(serif, fixedPitch, 300, italic));
+                Assert.Equal(chain.FindDefault(serif, fixedPitch, true, italic), chain.FindDefault(serif, fixedPitch, 800, italic));
+            }
+        }
+    }
+
+    /// <summary>
     ///     Proves that the bold and italic flags of a request select the matching style of the resolved family.
     /// </summary>
     [Fact]

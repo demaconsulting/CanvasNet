@@ -18,22 +18,25 @@ text layout.
 - **Font selection** (`CanvasNet-Shared-Fonts-FontSelectionFirstFamily`, `-FontSelectionStyle`,
   `-FontSelectionGenericFamilies`, `-FontSelectionCommonAliasesEnabled`, `-FontSelectionCommonAliasesDisabled`,
   `-FontSelectionUnknownFamilyFailure`, `-FontSelectionUnknownFamilyDefaultFace`, `-FontSelectionEmptyFamilyList`,
-  `-FontSelectionSystemFontsOptIn`, `-FontSelectionSystemFontsByFamily`): `FontResolver.Resolve`
-  turns a CSS family list and the bold and italic flags into a `ResolvedFont` (the face, the family, its `FontSource`
-  and the style): the first family that resolves wins; the generic keywords and, when
+  `-FontSelectionSystemFontsOptIn`, `-FontSelectionSystemFontsByFamily`, `-FontSelectionWeight`,
+  `-FontSelectionNearestWeight`): `FontResolver.Resolve`
+  turns a CSS family list and the bold and italic flags, or a CSS weight (1 to 1000) and the italic flag, into a
+  `ResolvedFont` (the face, the family, its `FontSource`, the style and the `Weight`): the weight overload selects the
+  face of the family that has that weight and, for a weight the family lacks, the face of the nearest weight by the
+  CSS Fonts Level 4 rule (the bold-flag overload stands for 700 and 400, and shares its cache entries); the first
+  family that resolves wins; the generic keywords and, when
   `FontResolverOptions.MapCommonAliasesToBundled` is set, common names such as Arial or Times New Roman map to the
   Liberation faces; a family found nowhere gives the default face and a failure text; the installed fonts are
   consulted only when `FontResolverOptions.UseSystemFonts` is set.
 - **The default fallback chain** (`CanvasNet-Shared-Fonts-ChainFamilyOrder`, `-ChainArgumentOrderIndependent`,
   `-ChainEarlierStageWins`, `-DefaultFace`, `-CandidatesForFaceBestPerStage`, `-CandidatesFollowPrimaryStyle`,
-  `-CandidatesForDesign`): `FontFallbackChain.CreateStandard` over the six collections gives Liberation, Noto Sans,
-  Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2 and Noto Emoji, in that order, and the collection of a family
-  that is not one of those stages (Montserrat) after them, so a family list naming `Montserrat` finds its faces by
-  name in the chain without any installed font and the glyph fallback of the standard stages is unchanged;
-  `FindDefault` gives the
-  Liberation face of each of the 16 design and style combinations; `GetCandidates(FontFace)` and
-  `GetCandidates(serif, fixedPitch, bold, italic)` give the best face of each stage for a face or for the flags of a
-  font that has no face.
+  `-CandidatesForDesign`, `-DefaultFaceByWeight`): `FontFallbackChain.CreateStandard` over the six collections gives
+  Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2 and Noto Emoji, in that order, and the
+  collection of a family that is not one of those stages (Montserrat) after them, so a family list naming `Montserrat`
+  finds its faces by name in the chain without any installed font and the glyph fallback of the standard stages is
+  unchanged; `FindDefault` gives the Liberation face of each of the 16 design and style combinations;
+  `GetCandidates(FontFace)` and `GetCandidates(serif, fixedPitch, bold, italic)` give the best face of each stage for a
+  face or for the flags of a font that has no face.
 - **Glyph fallback** (`CanvasNet-Shared-Fonts-GlyphFallbackKeepsPrimary`, `-GlyphFallbackUsesChainFace`,
   `-GlyphFallbackUncovered`, `-GlyphFallbackRunsContiguous`, `-GlyphFallbackRunFaces`,
   `-GlyphFallbackRunSurrogatePair`, `-GlyphFallbackRunCombiningMark`, `-GlyphFallbackRunJoiner`,

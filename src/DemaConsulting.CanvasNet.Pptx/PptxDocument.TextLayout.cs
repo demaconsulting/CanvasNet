@@ -54,7 +54,7 @@ public sealed partial class PptxDocument
         ///     Gets the resolver mapping a <c>(bold, italic)</c> pair to a fallback
         ///     <see cref="TrueTypeFont"/>, consulted only when a character is missing from its
         ///     run's own primary font (per-character glyph-coverage fallback). <see langword="null"/>
-        ///     selects <see cref="FontChain.LoadDefault"/> with the same
+        ///     selects <see cref="FontChain.LoadDefault(bool, bool, bool, bool)"/> with the same
         ///     <c>serif: false, fixedPitch: false</c> convention <see cref="ResolveTextFont"/> uses;
         ///     tests may inject a deterministic synthetic fallback font instead.
         /// </summary>
