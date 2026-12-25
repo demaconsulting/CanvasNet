@@ -880,7 +880,11 @@ internal sealed record SceneText : SceneItem
     /// <summary>Gets the font size in pixels; 11 by default (Vega's default).</summary>
     public double FontSize { get; init; } = 11;
 
-    /// <summary>Gets the font weight (<c>normal</c>, <c>bold</c> or a number; 600 and above is bold), or <see langword="null"/> for normal.</summary>
+    /// <summary>
+    ///     Gets the font weight (<c>normal</c>, <c>bold</c>, <c>bolder</c>, <c>lighter</c> or a number from 1 to 1000), or
+    ///     <see langword="null"/> for normal. The face is the one of the family with that weight, or of the nearest weight by
+    ///     the CSS Fonts Level 4 rule (Liberation has Regular and Bold: 501 and above is Bold).
+    /// </summary>
     public string? FontWeight { get; init; }
 
     /// <summary>Gets the font style (<c>normal</c> or <c>italic</c>/<c>oblique</c>), or <see langword="null"/> for normal.</summary>

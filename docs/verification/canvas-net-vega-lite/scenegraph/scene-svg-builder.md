@@ -133,6 +133,7 @@ a number hides the children and keeps the background, and that a clip beyond the
 ##### CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Text: Text
 
 **Tests**: `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_Text_IsTextOnItsBaselineWithTheAnchorOfTheScene`,
+`SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_TextWeight_IsTheWeightOfTheFaceThatWasDrawn`,
 `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_TextThePainterSkips_IsNotWritten`,
 `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_ExtremeAngles_AreTheRotationOfThePainter`,
 `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_ZeroAngleIsNotRotated_AndAnAngleThePainterRejectsIsNotWritten`,
@@ -148,7 +149,11 @@ only white space, no opacity, or an angle that is not a number is not written. T
 the painter (`ScenePainter.Rotation`: the angle itself as single-precision radians): the extreme angles (plus and minus
 720, 89.999, 30000.5) are written as the rotation the painter turns by and drawn the same by both outputs, a zero of
 either sign turns nothing, and an angle that is infinite or not a number (or a text angle beyond the bound) writes
-nothing, as the painter draws nothing.
+nothing, as the painter draws nothing. `VegaLiteSceneSvgBuilder_Build_TextWeight_IsTheWeightOfTheFaceThatWasDrawn`
+asserts the weight that is written for a text: Montserrat 300 and 800 are written as 300 and 800 (200 and 900, which it
+lacks, as 300 and 800, `lighter` as 300, `bold` and `bolder` as 700, no weight as 400) with its own family first in the
+chain, and Liberation writes the weight of the face it drew (600 and 800 write 700; 500 and 300 write 400; `bold` 700;
+`normal` 400), as the two-weight reading wrote them.
 
 ##### CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Fonts: Font Chains
 

@@ -102,7 +102,8 @@ internal sealed partial class SceneSvgBuilder
     ///     Creates the style of the lines of a text item: the font, the size, the weight, the slant, the anchor, and the fill.
     /// </summary>
     /// <param name="item">The text item.</param>
-    /// <param name="face">The face the font request resolves to.</param>
+    /// <param name="face">The face the font request resolves to; its weight is the one that is written, so that the SVG says
+    /// what was drawn (a weight of 300 that Montserrat has is 300, and one that Liberation lacks is its Regular or Bold).</param>
     /// <param name="color">The fill color with the opacity folded in.</param>
     /// <returns>The style, not yet interned.</returns>
     private static SvgStyle TextStyle(SceneText item, ResolvedFont face, Rgba32 color)
@@ -112,7 +113,7 @@ internal sealed partial class SceneSvgBuilder
             Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(color)),
             FontFamily = SvgValue<IReadOnlyList<string>>.Of(Families(face)),
             FontSize = SvgValue<SvgFontSize>.Of(SvgLength.User((float)item.FontSize)),
-            FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, TextMeasurer.IsBold(item.FontWeight) ? BoldWeight : NormalWeight)),
+            FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, face.Weight)),
             FontStyle = SvgValue<SvgFontSlant>.Of(TextMeasurer.IsItalic(item.FontStyle) ? SvgFontSlant.Italic : SvgFontSlant.Normal),
         };
         switch (item.Align)

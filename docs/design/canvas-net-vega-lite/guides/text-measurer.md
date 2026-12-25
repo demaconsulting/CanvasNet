@@ -28,12 +28,12 @@ The unit's behavior is specified by the `CanvasNetVegaLite-Guides-TextMeasurer-*
 - **`FontMetrics`** `(double Ascent, double Descent)` - the font's own line box at a size (for painters that need it;
   the layout does not).
 - **`TextMeasurer`** (sealed class, thread-safe) holds one `DemaConsulting.Fonts.FontResolver` over the standard chain
-  (`FontChain.CreateResolver`), created from the `VegaLiteFontOptions`
-  (`AdditionalDirectories`, `UseSystemFonts`, and `MapCommonAliasesToBundled` set), which caches the resolved faces by
-  family list, bold, and italic. A resolved face is the `ResolvedFont` `(FontFace Face, string Family,
-  FontSource Source, bool Bold, bool Italic)` of `DemaConsulting.Fonts`, where `FontSource` is `Bundled` (a face of the
-  chain), `AdditionalDirectory`, or `System`; `ResolveFont` turns it into the parsed `TrueTypeFont` through the shared,
-  bounded face cache of the core (`FontChain.LoadResolved`).
+  (`FontChain.CreateResolver`), created from the `VegaLiteFontOptions` (`AdditionalDirectories`, `UseSystemFonts`, and
+  `MapCommonAliasesToBundled` set), which caches the resolved faces by family list, weight, and italic. A resolved face
+  is the `ResolvedFont` `(FontFace Face, string Family, FontSource Source, bool Bold, bool Italic)` of
+  `DemaConsulting.Fonts` (with the `Weight` of its face), where `FontSource` is `Bundled` (a face of the chain),
+  `AdditionalDirectory`, or `System`; `ResolveFont` turns it into the parsed `TrueTypeFont` through the shared, bounded
+  face cache of the core (`FontChain.LoadResolved`).
 
 **Resolution rules.** They are those of the `FontResolver` of `DemaConsulting.Fonts` with the common aliases mapped to
 the Liberation designs. The family list is split at commas (quotes respected) and read left to right; the first family
@@ -44,8 +44,14 @@ New, Menlo, Consolas, Monaco, Lucida Console, and similar to Liberation Mono; th
 Any other family is looked up by name (case-insensitive) first in additional directories and then, when `UseSystemFonts`
 is set, in the installed fonts, preferring the face whose weight and style match; when nothing matches, the next family
 is tried, and an empty or exhausted list means Liberation Sans. A family that is itself in the chain (for example
-`Noto Sans`) resolves to that font of the chain after the directories and the installed fonts. A weight of 600 or more,
-`bold`, or `bolder` selects the bold face; `italic` or `oblique` the italic face; a family that lacks the requested
+`Noto Sans`, or `Montserrat`) resolves to that font of the chain after the directories and the installed fonts. The face
+is chosen by the weight (`ParseWeight`: `normal` and a missing or unreadable weight are 400, `bold` 700, a number from 1
+to 1000 itself, with its fraction dropped and brought into that range, and `bolder` and `lighter` are the numbers they
+have against the initial weight of 400 by the table of CSS Fonts 4, 700 and 100, because a title or a label has no
+inherited weight to be relative to): the face of the family that has that weight, else the face of the nearest weight by
+the CSS Fonts Level 4 rule (Liberation has Regular and Bold, so it draws Regular up to 500 and Bold from 501, where the
+weights 501 to 599 drew Regular before the weight was used; Montserrat has Light 300, Regular, Bold, and ExtraBold 800).
+`italic` or `oblique` selects the italic face; a family that lacks the requested
 style is used as it is.
 
 **Directory scan.** The additional directories are scanned on first use by the `FontDirectoryScanner` of
@@ -83,11 +89,12 @@ and a face that does not parse are skipped.
   the position, shifted by the baseline offset less 80% of the size (Vega's 4/5 offset), rotated about the position, and
   translated.
 - `GetMetrics(font)` - the ascent and descent of the font's own line box.
-- Static helpers: `IsBold`, `IsItalic`, `IsMappedFamily` (whether the `GenericFontFamilies` of `DemaConsulting.Fonts`,
-  with the common aliases, maps a family name to a Liberation font), `SplitLines` (at line feeds; a carriage return also
-  ends a line), `LineHeight(fontSize, lineHeight)` (font size plus 2 by default),
-  `BaselineOffset(baseline, fontSize, lineHeight)` (Vega's offsets: top 0.79, middle 0.30, bottom -0.21 of the font
-  size, and line-top and line-bottom 0.29 of it plus or minus half a line, rounded half up), and `RoundHalfUp`
+- Static helpers: `ParseWeight` (a weight as the CSS number that selects a face), `IsBold` (the two-weight reading of
+  earlier versions, kept for callers that only need a flag), `IsItalic`, `IsMappedFamily` (whether the
+  `GenericFontFamilies` of `DemaConsulting.Fonts`, with the common aliases, maps a family name to a Liberation font),
+  `SplitLines` (at line feeds; a carriage return also ends a line), `LineHeight(fontSize, lineHeight)` (font size plus 2
+  by default), `BaselineOffset(baseline, fontSize, lineHeight)` (Vega's offsets: top 0.79, middle 0.30, bottom -0.21 of
+  the font size, and line-top and line-bottom 0.29 of it plus or minus half a line, rounded half up), and `RoundHalfUp`
   (JavaScript's `Math.round`).
 
 **Preconditions and postconditions**: text and lines are non-null where documented; results are deterministic for the

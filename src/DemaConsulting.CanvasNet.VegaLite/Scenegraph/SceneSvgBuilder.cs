@@ -75,12 +75,6 @@ namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 /// </remarks>
 internal sealed partial class SceneSvgBuilder
 {
-    /// <summary>The weight of bold text.</summary>
-    private const float BoldWeight = 700;
-
-    /// <summary>The weight of other text.</summary>
-    private const float NormalWeight = 400;
-
     /// <summary>The replacement of a character that XML cannot carry.</summary>
     private const char Replacement = '\uFFFD';
 

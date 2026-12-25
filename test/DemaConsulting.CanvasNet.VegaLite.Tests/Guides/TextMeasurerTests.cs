@@ -4,6 +4,7 @@ using DemaConsulting.CanvasNet.Rendering;
 using DemaConsulting.CanvasNet.VegaLite.Guides;
 using DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Montserrat;
 using DemaConsulting.Fonts.NotoSans;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Tests.Guides;
@@ -128,7 +129,9 @@ public class TextMeasurerTests
     }
 
     /// <summary>
-    ///     Validates the weight and style rules: 600 and above or bold selects the bold face, italic and oblique the italic face.
+    ///     Validates the weight and style rules: a weight above 500 or bold selects the bold face of Liberation (which has
+    ///     Regular and Bold; the weights from 501 to 599 selected Regular before the weight was used), 500 and below the
+    ///     regular face, and italic and oblique the italic face.
     /// </summary>
     [Fact]
     public void TextMeasurer_Resolve_WeightAndStyleSelectTheFace()
@@ -141,7 +144,8 @@ public class TextMeasurerTests
         var bold = measurer.Resolve("sans-serif", "bold", null);
         var heavy = measurer.Resolve("sans-serif", "700", null);
         var semi = measurer.Resolve("sans-serif", "600", null);
-        var medium = measurer.Resolve("sans-serif", "599", null);
+        var medium = measurer.Resolve("sans-serif", "500", null);
+        var aboveMedium = measurer.Resolve("sans-serif", "599", null);
         var italic = measurer.Resolve("sans-serif", null, "italic");
         var oblique = measurer.Resolve("sans-serif", null, "oblique");
         var boldItalicSerif = measurer.Resolve("serif", "bold", "italic");
@@ -152,6 +156,7 @@ public class TextMeasurerTests
         Assert.Same(FontChain.LoadResolved(bold), FontChain.LoadResolved(heavy));
         Assert.Same(FontChain.LoadResolved(bold), FontChain.LoadResolved(semi));
         Assert.Same(FontChain.LoadResolved(regular), FontChain.LoadResolved(medium));
+        Assert.Same(FontChain.LoadResolved(bold), FontChain.LoadResolved(aboveMedium));
         Assert.Same(FontChain.LoadDefault(false, false, false, true), FontChain.LoadResolved(italic));
         Assert.Same(FontChain.LoadResolved(italic), FontChain.LoadResolved(oblique));
         Assert.Same(FontChain.LoadDefault(true, false, true, true), FontChain.LoadResolved(boldItalicSerif));
@@ -161,6 +166,113 @@ public class TextMeasurerTests
         Assert.False(TextMeasurer.IsBold(null));
         Assert.False(TextMeasurer.IsItalic("normal"));
         Assert.Same(regular, measurer.Resolve("sans-serif", "normal", "normal"));
+    }
+
+    /// <summary>
+    ///     Validates the reading of a weight as a CSS number: the keywords, numbers (the fraction dropped and the range
+    ///     kept), and a weight that is missing or cannot be read.
+    /// </summary>
+    /// <param name="weight">The weight.</param>
+    /// <param name="expected">The CSS number.</param>
+    [Theory]
+    [InlineData(null, 400)]
+    [InlineData("", 400)]
+    [InlineData("  ", 400)]
+    [InlineData("normal", 400)]
+    [InlineData("NORMAL", 400)]
+    [InlineData("bold", 700)]
+    [InlineData(" Bold ", 700)]
+    [InlineData("bolder", 700)]
+    [InlineData("lighter", 100)]
+    [InlineData("300", 300)]
+    [InlineData("800", 800)]
+    [InlineData("300.9", 300)]
+    [InlineData("1e2", 100)]
+    [InlineData("1", 1)]
+    [InlineData("0", 1)]
+    [InlineData("-5", 1)]
+    [InlineData("1000", 1000)]
+    [InlineData("1001", 1000)]
+    [InlineData("1e9", 1000)]
+    [InlineData("Infinity", 1000)]
+    [InlineData("-Infinity", 1)]
+    [InlineData("NaN", 400)]
+    [InlineData("heavy", 400)]
+    [InlineData("12px", 400)]
+    public void TextMeasurer_ParseWeight_ReadsKeywordsAndNumbersAsCssWeights(string? weight, int expected)
+    {
+        // Act and assert
+        Assert.Equal(expected, TextMeasurer.ParseWeight(weight));
+    }
+
+    /// <summary>
+    ///     Validates that a family with more than two weights (Montserrat, which the standard chain holds) resolves to the face
+    ///     of the weight, whether the weight is a number or a keyword, and to the nearest weight when it has none, and that
+    ///     <c>bolder</c> and <c>lighter</c> are relative to the initial weight.
+    /// </summary>
+    /// <param name="weight">The weight.</param>
+    /// <param name="face">The Montserrat face (<c>Light</c>, <c>Regular</c>, <c>Bold</c>, or <c>ExtraBold</c>).</param>
+    [Theory]
+    [InlineData("300", "Light")]
+    [InlineData("100", "Light")]
+    [InlineData("lighter", "Light")]
+    [InlineData("400", "Regular")]
+    [InlineData("normal", "Regular")]
+    [InlineData(null, "Regular")]
+    [InlineData("500", "Regular")]
+    [InlineData("600", "Bold")]
+    [InlineData("700", "Bold")]
+    [InlineData("bold", "Bold")]
+    [InlineData("bolder", "Bold")]
+    [InlineData("800", "ExtraBold")]
+    [InlineData("900", "ExtraBold")]
+    public void TextMeasurer_Resolve_MontserratWeight_SelectsTheFaceOfThatWeight(string? weight, string face)
+    {
+        // Arrange: no installed font is consulted by default
+        var measurer = new TextMeasurer();
+        var expected = face switch
+        {
+            "Light" => MontserratFonts.Light,
+            "Regular" => MontserratFonts.Regular,
+            "Bold" => MontserratFonts.Bold,
+            _ => MontserratFonts.ExtraBold,
+        };
+
+        // Act
+        var resolved = measurer.Resolve("Montserrat, sans-serif", weight, null);
+
+        // Assert
+        Assert.Equal(expected, resolved.Face);
+        Assert.Same(FontChain.Load(expected), measurer.ResolveFont(new TextFont("Montserrat", 11, weight, null)));
+    }
+
+    /// <summary>
+    ///     Validates that the weights 400 and 700 resolve to the same faces as before the weight was used, for every design and
+    ///     style of Liberation, and that Montserrat italic takes the italic face of the nearest weight.
+    /// </summary>
+    [Fact]
+    public void TextMeasurer_Resolve_RegularAndBold_AreUnchangedAndItalicTakesNearestWeight()
+    {
+        // Arrange
+        var measurer = new TextMeasurer();
+
+        // Act and assert: 400 and 700 are the faces of the flags, upright and italic, for the three designs
+        foreach (var family in new[] { "sans-serif", "serif", "monospace" })
+        {
+            foreach (var italic in new[] { null, "italic" })
+            {
+                var isItalic = italic is not null;
+                Assert.Equal(measurer.Resolve(family, null, italic).Face, measurer.Resolve(family, "400", italic).Face);
+                Assert.Equal(measurer.Resolve(family, "bold", italic).Face, measurer.Resolve(family, "700", italic).Face);
+                Assert.Equal(isItalic, measurer.Resolve(family, "400", italic).Italic);
+                Assert.True(measurer.Resolve(family, "700", italic).Bold);
+                Assert.False(measurer.Resolve(family, "400", italic).Bold);
+            }
+        }
+
+        // Act and assert: Montserrat italic has 400 and 700 only
+        Assert.Equal(MontserratFonts.Italic, measurer.Resolve("Montserrat", "300", "italic").Face);
+        Assert.Equal(MontserratFonts.BoldItalic, measurer.Resolve("Montserrat", "800", "italic").Face);
     }
 
     /// <summary>

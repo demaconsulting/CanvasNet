@@ -2,7 +2,10 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.VegaLite.Tests.Data;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Montserrat;
 using DemaConsulting.Fonts.NotoSans;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Tests;
@@ -1802,5 +1805,179 @@ public class VegaLiteSystemIntegrationTests
         Assert.True(bar.TryGetData("count", out var count));
         Assert.Equal(DemaConsulting.CanvasNet.Positions.PositionValue.FromNumber(5), count);
         Assert.True(DemaConsulting.CanvasNet.Positions.PositionSelector.Parse("mark:day=b+count=5").Matches(bar));
+    }
+
+    /// <summary>
+    ///     Draws a chart with the chart's own font options and the fonts of the system only (no installed font, no directory).
+    /// </summary>
+    /// <param name="spec">The specification.</param>
+    /// <param name="options">The render options, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The pixels.</returns>
+    private static byte[] DrawChart(string spec, VegaLiteRenderOptions? options = null)
+    {
+        using var surface = VegaLiteDocument.Parse(spec).Render(options, Ct);
+        return VegaLiteTestHelpers.Snapshot(surface);
+    }
+
+    /// <summary>
+    ///     Writes one face into a folder, so that a font request for its family can only be answered with that face: the oracle of
+    ///     the face that a weight must have selected from the whole family.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="face">The face.</param>
+    /// <returns>The render options that scan the folder.</returns>
+    private static VegaLiteRenderOptions OnlyFace(string folder, FontFace face)
+    {
+        File.WriteAllBytes(Path.Join(folder, face.FileName), face.ReadAllBytes());
+        return new VegaLiteRenderOptions { Fonts = new VegaLiteFontOptions { AdditionalDirectories = [folder] } };
+    }
+
+    /// <summary>
+    ///     Gets the weights of the text of a chart as written in its SVG.
+    /// </summary>
+    /// <param name="spec">The specification.</param>
+    /// <returns>The distinct weights of the <c>text</c> elements, in order.</returns>
+    private static List<float> SvgWeights(string spec)
+    {
+        var picture = VegaLiteDocument.Parse(spec).RenderSvg(null, Ct);
+        return [.. picture.Document.Root.DescendantsAndSelf().OfType<SvgText>().Select(t => t.Style.FontWeight.Value.Value).Distinct()];
+    }
+
+    /// <summary>
+    ///     Validates that <c>fontWeight</c> of a title and a subtitle selects the face of the weight when the family has it: Montserrat
+    ///     at 300 and at 800 draws its Light and ExtraBold faces (the pixels of the same chart with the family reduced to that one
+    ///     face), a number and a keyword that name the same face draw the same pixels, and 400 and 700 draw the Regular and Bold faces.
+    /// </summary>
+    [Fact]
+    public void CanvasNetVegaLite_SystemIntegration_FontWeight_TitleAndSubtitleSelectTheFaceOfTheWeight()
+    {
+        // Arrange
+        static string Chart(object weight) =>
+            """{"data":{"values":[{"a":"x","b":1}]},"width":120,"height":60,"mark":"bar","encoding":{"x":{"field":"a","type":"nominal","axis":null},"y":{"field":"b","type":"quantitative","axis":null}},"""
+            + $$$"""
+            "title":{"text":"Light heavy","subtitle":"Weights","font":"Montserrat","subtitleFont":"Montserrat","fontSize":24,"subtitleFontSize":16,"fontWeight":{{{weight}}},"subtitleFontWeight":{{{weight}}}}}
+            """;
+        var folder = Path.Join(Path.GetTempPath(), "vegalite-weights-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            // Act: the chart at the weights, and the oracles with only one face in the folder (every Montserrat request takes it)
+            var light = DrawChart(Chart(300));
+            var regular = DrawChart(Chart(400));
+            var bold = DrawChart(Chart(700));
+            var extraBold = DrawChart(Chart(800));
+            var lightOracle = DrawChart(Chart(400), OnlyFace(folder, MontserratFonts.Light));
+            var extraBoldOracle = DrawChart(Chart(400), OnlyFace(Directory.CreateDirectory(Path.Join(folder, "heavy")).FullName, MontserratFonts.ExtraBold));
+
+            // Assert: the Light and ExtraBold faces were drawn, and the four weights are four different faces
+            Assert.Equal(lightOracle, light);
+            Assert.Equal(extraBoldOracle, extraBold);
+            Assert.Equal(4, new[] { light, regular, bold, extraBold }.Select(Convert.ToBase64String).Distinct().Count());
+
+            // Assert: numbers and keywords that name the same face draw the same pixels
+            Assert.Equal(light, DrawChart(Chart(100)));
+            Assert.Equal(light, DrawChart(Chart("\"lighter\"")));
+            Assert.Equal(regular, DrawChart(Chart("\"normal\"")));
+            Assert.Equal(bold, DrawChart(Chart("\"bold\"")));
+            Assert.Equal(bold, DrawChart(Chart("\"bolder\"")));
+            Assert.Equal(extraBold, DrawChart(Chart(900)));
+
+            // Assert: the SVG of the chart says the weight of the face that was drawn, and its family
+            Assert.Equal([300f], SvgWeights(Chart(300)));
+            Assert.Equal([800f], SvgWeights(Chart(800)));
+            Assert.Equal([800f], SvgWeights(Chart(900)));
+            Assert.Equal([400f], SvgWeights(Chart(400)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Validates that the weights of the axes (labels and titles) and of the legend (labels and title) select the face of the
+    ///     weight: a chart whose guides all say 300 and 800 draws the Light and ExtraBold faces of Montserrat.
+    /// </summary>
+    [Fact]
+    public void CanvasNetVegaLite_SystemIntegration_FontWeight_AxesAndLegendSelectTheFaceOfTheWeight()
+    {
+        // Arrange: a point chart whose axes and legend are all in Montserrat at the weight
+        static string Chart(int weight) =>
+            $$$"""
+            {"data":{"values":[{"a":1,"b":2,"c":"u"},{"a":3,"b":1,"c":"v"}]},"width":120,"height":80,"mark":"point",
+             "encoding":{
+              "x":{"field":"a","type":"quantitative","axis":{"title":"Across","labelFont":"Montserrat","titleFont":"Montserrat","labelFontWeight":{{{weight}}},"titleFontWeight":{{{weight}}}}},
+              "y":{"field":"b","type":"quantitative","axis":{"title":"Up","labelFont":"Montserrat","titleFont":"Montserrat","labelFontWeight":{{{weight}}},"titleFontWeight":{{{weight}}}}},
+              "color":{"field":"c","type":"nominal","legend":{"title":"Kind","labelFont":"Montserrat","titleFont":"Montserrat","labelFontWeight":{{{weight}}},"titleFontWeight":{{{weight}}} } } } }
+            """;
+        var folder = Path.Join(Path.GetTempPath(), "vegalite-weights-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            // Act
+            var light = DrawChart(Chart(300));
+            var regular = DrawChart(Chart(400));
+            var extraBold = DrawChart(Chart(800));
+            var lightOracle = DrawChart(Chart(400), OnlyFace(folder, MontserratFonts.Light));
+            var extraBoldOracle = DrawChart(Chart(400), OnlyFace(Directory.CreateDirectory(Path.Join(folder, "heavy")).FullName, MontserratFonts.ExtraBold));
+
+            // Assert
+            Assert.Equal(lightOracle, light);
+            Assert.Equal(extraBoldOracle, extraBold);
+            Assert.NotEqual(light, regular);
+            Assert.NotEqual(extraBold, regular);
+            Assert.Equal([300f], SvgWeights(Chart(300)));
+            Assert.Equal([800f], SvgWeights(Chart(800)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Validates that the weight of a text mark selects the face: a text mark in Montserrat at 800 draws the ExtraBold face, at
+    ///     300 the Light face, and the text of the Liberation fonts at 400 and 700 is the Regular and Bold face as before.
+    /// </summary>
+    [Fact]
+    public void CanvasNetVegaLite_SystemIntegration_FontWeight_TextMarkSelectsTheFaceOfTheWeight()
+    {
+        // Arrange
+        static string Chart(string font, object weight) =>
+            $$$"""
+            {"data":{"values":[{"a":"x","b":1,"t":"Marks"}]},"width":140,"height":60,
+             "mark":{"type":"text","font":"{{{font}}}","fontSize":28,"fontWeight":{{{weight}}} },
+             "encoding":{"x":{"field":"a","type":"nominal","axis":null},"y":{"field":"b","type":"quantitative","axis":null},"text":{"field":"t"} } }
+            """;
+        var folder = Path.Join(Path.GetTempPath(), "vegalite-weights-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            // Act
+            var light = DrawChart(Chart("Montserrat", 300));
+            var extraBold = DrawChart(Chart("Montserrat", 800));
+            var lightOracle = DrawChart(Chart("Montserrat", 400), OnlyFace(folder, MontserratFonts.Light));
+            var extraBoldOracle = DrawChart(Chart("Montserrat", 400), OnlyFace(Directory.CreateDirectory(Path.Join(folder, "heavy")).FullName, MontserratFonts.ExtraBold));
+
+            // Assert
+            Assert.Equal(lightOracle, light);
+            Assert.Equal(extraBoldOracle, extraBold);
+            Assert.NotEqual(light, extraBold);
+            Assert.Equal([300f], SvgWeights(Chart("Montserrat", 300)));
+            Assert.Equal([800f], SvgWeights(Chart("Montserrat", 800)));
+
+            // Assert: Liberation (Regular and Bold) is unchanged at 400 and 700, and a weight that it lacks takes the nearest face
+            Assert.Equal(DrawChart(Chart("sans-serif", 400)), DrawChart(Chart("sans-serif", "\"normal\"")));
+            Assert.Equal(DrawChart(Chart("sans-serif", 700)), DrawChart(Chart("sans-serif", "\"bold\"")));
+            Assert.NotEqual(DrawChart(Chart("sans-serif", 400)), DrawChart(Chart("sans-serif", 700)));
+            Assert.Equal(DrawChart(Chart("sans-serif", 400)), DrawChart(Chart("sans-serif", 300)));
+            Assert.Equal(DrawChart(Chart("sans-serif", 700)), DrawChart(Chart("sans-serif", 800)));
+            Assert.Equal([400f], SvgWeights(Chart("sans-serif", 300)));
+            Assert.Equal([700f], SvgWeights(Chart("sans-serif", 800)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

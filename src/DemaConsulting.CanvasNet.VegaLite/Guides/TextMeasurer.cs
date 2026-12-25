@@ -1,6 +1,7 @@
 // Portions derived from Vega (BSD-3-Clause); see third-party/README.md
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Rendering;
+using DemaConsulting.CanvasNet.VegaLite.Data;
 using DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 using DemaConsulting.Fonts;
 
@@ -49,9 +50,11 @@ internal readonly record struct FontMetrics(double Ascent, double Descent);
 ///         Courier, Courier New, Menlo, Consolas and similar to Liberation Mono. Any other family is looked up by name
 ///         (case-insensitive) in the <see cref="VegaLiteFontOptions.AdditionalDirectories"/> and then, only when
 ///         <see cref="VegaLiteFontOptions.UseSystemFonts"/> is set, among the installed fonts; when nothing matches the
-///         next family is tried, and an empty or exhausted list means Liberation Sans. A weight of 600 or more, or
-///         <c>bold</c>/<c>bolder</c>, selects the bold face; <c>italic</c> or <c>oblique</c> the italic face. A family
-///         that lacks the requested style is used as it is.
+///         next family is tried, and an empty or exhausted list means Liberation Sans. The face is chosen by the weight
+///         (<see cref="ParseWeight"/>: a number, <c>normal</c>, <c>bold</c>, <c>bolder</c> or <c>lighter</c>): the face
+///         of the family that has it, else the nearest weight by the CSS Fonts Level 4 rule (Liberation has Regular
+///         and Bold, so it draws Regular up to 500 and Bold from 501; Montserrat has Light 300, Regular, Bold and
+///         ExtraBold 800); <c>italic</c> or <c>oblique</c> selects the italic face. A family that lacks the requested style is used as it is.
 ///     </para>
 ///     <para>
 ///         <b>Measuring.</b> Widths are the advance widths (with kerning) from the font at the requested size, computed
@@ -71,6 +74,21 @@ internal readonly record struct FontMetrics(double Ascent, double Descent);
 /// </remarks>
 internal sealed class TextMeasurer
 {
+    /// <summary>The weight of <c>normal</c> text, and of a weight that is missing or cannot be read.</summary>
+    private const int NormalWeight = 400;
+
+    /// <summary>The weight of <c>bold</c> text.</summary>
+    private const int BoldWeight = 700;
+
+    /// <summary>The lowest CSS font weight.</summary>
+    private const int LightestWeight = 1;
+
+    /// <summary>The weight that <c>lighter</c> is of the initial weight of 400, by the table of CSS Fonts 4.</summary>
+    private const int LighterWeight = 100;
+
+    /// <summary>The highest CSS font weight.</summary>
+    private const int HeaviestWeight = 1000;
+
     /// <summary>The resolver that picks the face for a request; it caches the faces already resolved.</summary>
     private readonly FontResolver _resolver;
 
@@ -92,10 +110,14 @@ internal sealed class TextMeasurer
     }
 
     /// <summary>
-    ///     Determines whether a font weight selects the bold face.
+    ///     Determines whether a font weight selects the bold face by the two-weight reading that earlier versions used.
     /// </summary>
     /// <param name="weight">The weight: <c>bold</c>, <c>bolder</c>, <c>normal</c>, <c>lighter</c> or a number.</param>
     /// <returns><see langword="true"/> for <c>bold</c>, <c>bolder</c> and numbers of 600 or more.</returns>
+    /// <remarks>
+    ///     Faces are chosen by <see cref="ParseWeight"/> now; this reading is the same as the weight of the face for
+    ///     a family with a regular and a bold face only (Liberation), except for the weights from 501 to 599.
+    /// </remarks>
     public static bool IsBold(string? weight)
     {
         if (string.IsNullOrWhiteSpace(weight))
@@ -107,6 +129,43 @@ internal sealed class TextMeasurer
         return string.Equals(text, "bold", StringComparison.OrdinalIgnoreCase)
             || string.Equals(text, "bolder", StringComparison.OrdinalIgnoreCase)
             || (double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 600);
+    }
+
+    /// <summary>
+    ///     Reads a font weight as the CSS number that selects a face.
+    /// </summary>
+    /// <param name="weight">The weight: <c>normal</c>, <c>bold</c>, <c>bolder</c>, <c>lighter</c>, a number, or null.</param>
+    /// <returns>
+    ///     The weight from 1 to 1000: <c>normal</c> and a missing or unreadable weight 400, <c>bold</c> 700, a number itself
+    ///     (its fraction dropped, and brought into the range), and, since a chart title or an axis has no inherited weight to
+    ///     be relative to, <c>bolder</c> and <c>lighter</c> as they are of the initial weight 400 by the table of CSS Fonts 4
+    ///     (700 and 100).
+    /// </returns>
+    public static int ParseWeight(string? weight)
+    {
+        if (string.IsNullOrWhiteSpace(weight))
+        {
+            return NormalWeight;
+        }
+
+        var text = weight.Trim();
+        if (string.Equals(text, "bold", StringComparison.OrdinalIgnoreCase) || string.Equals(text, "bolder", StringComparison.OrdinalIgnoreCase))
+        {
+            return BoldWeight;
+        }
+
+        if (string.Equals(text, "lighter", StringComparison.OrdinalIgnoreCase))
+        {
+            return LighterWeight;
+        }
+
+        if (!double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number)
+            || double.IsNaN(number))
+        {
+            return NormalWeight;
+        }
+
+        return Math.Clamp(NumericConversions.ToInt32Saturating(number), LightestWeight, HeaviestWeight);
     }
 
     /// <summary>
@@ -183,7 +242,7 @@ internal sealed class TextMeasurer
     /// <param name="style">The style, or null for normal.</param>
     /// <returns>The face; never null, because the Liberation Sans of the standard chain is the last resort.</returns>
     public ResolvedFont Resolve(string? family, string? weight, string? style) =>
-        _resolver.Resolve(family, IsBold(weight), IsItalic(style), out _);
+        _resolver.Resolve(family, ParseWeight(weight), IsItalic(style), out _);
 
     /// <summary>
     ///     Resolves a font request to the parsed font.

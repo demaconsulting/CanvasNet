@@ -3,11 +3,11 @@
 This document describes the unit-level verification strategy for the `TextMeasurer` unit in the
 `DemaConsulting.CanvasNet.VegaLite.Guides` namespace: the internal `TextMeasurer` class (`Resolve`, `MeasureWidth`,
 `Truncate`, `TextValue`, `Measure`, `GetBounds`, `GetMetrics`, and the static `BaselineOffset`, `LineHeight`,
-`RoundHalfUp`, `SplitLines`, `IsMappedFamily`, `IsBold`, and `IsItalic`), and the `TextFont`, `TextExtent`, and
-`FontMetrics` types of its file (the resolved face is the `ResolvedFont` of `DemaConsulting.Fonts`). The unit resolves
-CSS family lists to fonts through the `FontResolver` of `DemaConsulting.Fonts` (the Liberation fonts of the standard
-chain by default, additional directories and installed fonts only on request), measures text with the advance widths of
-the resolved font, and applies the Vega text rules for truncation, line height, baselines, and bounds.
+`RoundHalfUp`, `SplitLines`, `IsMappedFamily`, `ParseWeight`, `IsBold`, and `IsItalic`), and the `TextFont`,
+`TextExtent`, and `FontMetrics` types of its file (the resolved face is the `ResolvedFont` of `DemaConsulting.Fonts`).
+The unit resolves CSS family lists to fonts through the `FontResolver` of `DemaConsulting.Fonts` (the Liberation fonts
+of the standard chain by default, additional directories and installed fonts only on request), measures text with the
+advance widths of the resolved font, and applies the Vega text rules for truncation, line height, baselines, and bounds.
 
 #### Verification Approach
 
@@ -74,12 +74,23 @@ resolve to Liberation Mono, in every case with the source `Bundled`.
 
 ##### Weight And Style Select The Face
 
-**Tests**: `TextMeasurerTests.TextMeasurer_Resolve_WeightAndStyleSelectTheFace`
+**Tests**: `TextMeasurerTests.TextMeasurer_Resolve_WeightAndStyleSelectTheFace`,
+`TextMeasurerTests.TextMeasurer_ParseWeight_ReadsKeywordsAndNumbersAsCssWeights`,
+`TextMeasurerTests.TextMeasurer_Resolve_MontserratWeight_SelectsTheFaceOfThatWeight`,
+`TextMeasurerTests.TextMeasurer_Resolve_RegularAndBold_AreUnchangedAndItalicTakesNearestWeight`
 
-Asserts that weights `bold`, `700`, and `600` select the bold face and `599` and `normal` the regular face; that
-`italic` and `oblique` select the italic face; that a bold italic serif is the bold italic Liberation Serif; that
-`bolder` is bold, `lighter` and null are not, and `normal` is not italic; and that resolving the same font twice
-returns the same object.
+Asserts that weights `bold`, `700`, `600`, and `599` select the bold face of Liberation and `500` and `normal` the
+regular face (the weights 501 to 599 selected the regular face before the weight was used, which is the one changed
+result); that `italic` and `oblique` select the italic face; that a bold italic serif is the bold italic Liberation
+Serif; that `bolder` is bold, `lighter` and null are not, and `normal` is not italic; and that resolving the same font
+twice returns the same object. `ParseWeight` is asserted for 24 inputs: `normal`, `bold`, `bolder` (700), and
+`lighter` (100) in any case and with white space; numbers (300, 800, `300.9` dropping its fraction, `1e2`); the range
+kept (0, -5, 1001, `1e9`, and the two infinities give 1 or 1000); and a missing, blank, `NaN`, or unreadable weight
+(400). `Resolve_MontserratWeight` asserts, with no installed font, that 300, 100, and `lighter` give the Montserrat
+Light face, 400, `normal`, none, and 500 Regular, 600, 700, `bold`, and `bolder` Bold, and 800 and 900 ExtraBold, and
+that the parsed font is the cached font of that face. `RegularAndBold_AreUnchanged` asserts, for the three Liberation
+designs, upright and italic, that 400 and 700 are the faces of no weight and `bold`, with the bold and italic flags of
+the face, and that Montserrat italic at 300 and 800 takes its Italic and Bold Italic faces.
 
 ##### Named Families Need The System Option Or A Directory
 
