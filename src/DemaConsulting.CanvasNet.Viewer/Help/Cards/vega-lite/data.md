@@ -22,10 +22,8 @@ see-also:
 - Dates in UTC; text drawn with the Liberation fonts, and a character
   they lack (such as the math sign U+221D) taken from the Noto Sans,
   Noto Sans Math, Noto Sans Symbols, Noto Emoji, or Montserrat fonts, per
-  character; a
-  character none covers
-  is drawn as the font's missing-glyph box and warned about
-  (vl-text-missing-glyph).
+  character; a character none covers is drawn as the font's missing-glyph box
+  and warned about (vl-text-missing-glyph).
 
 ## Known differences
 
