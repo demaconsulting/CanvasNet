@@ -504,7 +504,9 @@ internal static class StyleDeclarations
                 return true;
         }
 
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || number is < 1 or > 1000)
+        // A number is a weight only when it is finite and within 1 to 1000: NaN, the infinities (which "1e309" parses to), and
+        // anything outside the range are not valid, so the inherited weight is kept (and the conversion below never throws)
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number) || number is < 1 or > 1000)
         {
             weight = inherited;
             return false;
