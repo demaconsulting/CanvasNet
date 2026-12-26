@@ -293,8 +293,9 @@ internal static partial class SvgModelRenderer
     /// <returns>
     ///     A number is the weight itself (its fraction dropped; a weight of 349.9 is 349, which is exact at every threshold
     ///     of the table because the thresholds are whole numbers). <c>bolder</c> and <c>lighter</c> follow the table of
-    ///     CSS Fonts Level 4, "Relative weights": <c>bolder</c> gives 400 below 350, 700 from 350 to 549, and 900 from 550;
-    ///     <c>lighter</c> gives 100 below 550 (a weight below 100 stays), 400 from 550 to 749, and 700 from 750.
+    ///     CSS Fonts Level 4, "Relative weights": <c>bolder</c> gives 400 below 350, 700 from 350 to 549, 900 from 550 to 899,
+    ///     and no change from 900 (a weight of 1000 stays 1000); <c>lighter</c> gives 100 from 100 to 549 (a weight below
+    ///     100 stays), 400 from 550 to 749, and 700 from 750.
     /// </returns>
     private static int ComputeFontWeight(SvgFontWeight specified, int inherited) => specified.Kind switch
     {
@@ -302,7 +303,8 @@ internal static partial class SvgModelRenderer
         {
             < 350 => 400,
             < 550 => 700,
-            _ => 900
+            < 900 => 900,
+            _ => inherited
         },
         SvgFontWeightKind.Lighter => inherited switch
         {

@@ -221,14 +221,14 @@ The font properties are handed to the shared helpers as text, the form the share
 from its literal): `ResolveFontSize` (keywords, `larger`, `smaller`, percentages, expressions),
 `ResolveComputedLineHeight`, and `ResolveTextSpacing`. The family list is formatted back to the text the shared font
 resolution splits; a relative `font-weight` (`bolder`, `lighter`) is computed from the weight of the parent by the table
-of CSS Fonts 4 (`ComputeFontWeight`: bolder is 400 below 350, 700 below 550, else 900; lighter is 100 below 550 (a
-weight below 100 stays), 400 below 750, else 700) and a number keeps its integer part, and `oblique` is `italic`, as
-there; `text-anchor` ignores `inherit` and `initial`. The metrics behind `ex` and `ch` are created once per font and
-measured on first use, the root's font size and line height are the `rem` and `rlh` basis, and the root's own `width`
-and `height` resolve against a root-size state whose font size and line height are probed with two viewport sizes (one
-that depends on the viewport is NaN). The reader expands the `font` shorthand (attribute and style) into the longhands.
-`FontEnvironment` holds the caller's faces and the default resolver and resolves through the shared `ResolveFontCore`,
-which hands the computed weight (an integer from 1 to 1000) and the style to the default resolver of
+of CSS Fonts 4 (`ComputeFontWeight`: bolder is 400 below 350, 700 below 550, 900 below 900, else unchanged; lighter is
+100 below 550 (a weight below 100 stays), 400 below 750, else 700) and a number keeps its integer part, and `oblique` is
+`italic`, as there; `text-anchor` ignores `inherit` and `initial`. The metrics behind `ex` and `ch` are created once per
+font and measured on first use, the root's font size and line height are the `rem` and `rlh` basis, and the root's own
+`width` and `height` resolve against a root-size state whose font size and line height are probed with two viewport
+sizes (one that depends on the viewport is NaN). The reader expands the `font` shorthand (attribute and style) into the
+longhands. `FontEnvironment` holds the caller's faces and the default resolver and resolves through the shared
+`ResolveFontCore`, which hands the computed weight (an integer from 1 to 1000) and the style to the default resolver of
 DemaConsulting.Fonts, so a family with more than two weights (Montserrat) draws the face of the weight, and the face of
 the nearest weight by the CSS rule when it has none.
 

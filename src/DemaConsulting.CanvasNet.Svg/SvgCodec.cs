@@ -153,7 +153,7 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     <para>
 ///     Within the supported <c>text</c> feature itself, the <c>font-weight</c> relative
 ///     keywords <c>bolder</c>/<c>lighter</c> resolve against the inherited weight by the table of
-///     CSS Fonts Level 4 (<c>bolder</c>: 400 below 350, 700 up to 549, 900 from 550;
+///     CSS Fonts Level 4 (<c>bolder</c>: 400 below 350, 700 up to 549, 900 up to 899, unchanged from 900;
 ///     <c>lighter</c>: 100 below 550, 400 up to 749, 700 from 750), and the face of a default (not registered)
 ///     family is chosen by the weight itself, the nearest face by the CSS rule when the family lacks the weight
 ///     (see the default font resolution of <c>SvgRenderSupport</c>); the <c>font-style</c> keyword <c>oblique</c>

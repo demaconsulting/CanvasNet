@@ -271,6 +271,18 @@ public class StyleDeclarationsTests
     [InlineData("bolder", 549, true, 700)]
     [InlineData("bolder", 550, true, 900)]
     [InlineData("bolder", 900, true, 900)]
+    [InlineData("bolder", 1, true, 400)]
+    [InlineData("bolder", 749, true, 900)]
+    [InlineData("bolder", 750, true, 900)]
+    [InlineData("bolder", 899, true, 900)]
+    [InlineData("bolder", 950, true, 950)]
+    [InlineData("bolder", 1000, true, 1000)]
+    [InlineData("lighter", 1000, true, 700)]
+    [InlineData("lighter", 899, true, 700)]
+    [InlineData("lighter", 350, true, 100)]
+    [InlineData("lighter", 349, true, 100)]
+    [InlineData("lighter", 1, true, 1)]
+    [InlineData("lighter", 99, true, 99)]
     [InlineData("lighter", 900, true, 700)]
     [InlineData("lighter", 750, true, 700)]
     [InlineData("lighter", 749, true, 400)]
@@ -306,6 +318,8 @@ public class StyleDeclarationsTests
 
         // Act and assert: the relative weights and the flag reading
         Assert.Equal(900, StyleDeclarations.Bolder(StyleDeclarations.Bolder(400)));
+        Assert.Equal(1000, StyleDeclarations.Bolder(1000));
+        Assert.Equal(1, StyleDeclarations.Lighter(1));
         Assert.Equal(100, StyleDeclarations.Lighter(StyleDeclarations.Lighter(StyleDeclarations.Lighter(900))));
         Assert.True(StyleDeclarations.TryParseBold("bolder", out var bolder) && bolder);
         Assert.True(StyleDeclarations.TryParseBold("lighter", out var lighter) && !lighter);

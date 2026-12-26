@@ -779,13 +779,14 @@ The relative keywords are verified in `SvgFontWeightTests.cs` with Montserrat (L
 whose four weights tell the results of the table of CSS Fonts 4 apart; each expectation is the same text drawn with the
 expected face registered by the caller. `BolderAndLighter_ComputeFromInheritedWeightByCssTable` asserts, in chains of
 groups, that `bolder` is Regular below 350 (349 and 349.9, whose fraction is dropped), Bold from 350 to 549 (350, 400,
-549), and ExtraBold from 550 (550, 900 and bold), that `bolder` twice from 400 is ExtraBold, that `lighter` is Light
-below 550 (549, 400, 100, with the root default 400), Regular from 550 to 749 (550, 700, 749), and Bold from 750 (750,
-800, 900), that `lighter` three times from 900 is Light, that the keyword works from the `style` attribute and from the
-`font` shorthand, and that it needs the inherited weight (`bolder` of `300` is Regular).
-`RelativeWeightInTspanAndStyleSheet_ComputesFromParentWeight` asserts that a `tspan` of `bolder` inside a text of 300 is
-Regular and a rule of `lighter` on a text inside a group of 800 is Bold, so the base is the weight of the parent element
-and not the initial weight.
+549), and ExtraBold from 550 (550, 749, 750, 899, 900, 1000 and bold; `bolder` of 1000 stays 1000, which the test
+`BolderAtOrAbove900_KeepsInheritedWeight` tells from 900 with faces registered at 900 and 1000), that `bolder` twice
+from 400 is ExtraBold, that `lighter` is Light below 550 (1, 100, 349, 350, 549, 400, with the root default 400),
+Regular from 550 to 749 (550, 700, 749), and Bold from 750 (750, 800, 899, 900, 1000), that `lighter` three times from
+900 is Light, that the keyword works from the `style` attribute and from the `font` shorthand, and that it needs the
+inherited weight (`bolder` of `300` is Regular). `RelativeWeightInTspanAndStyleSheet_ComputesFromParentWeight` asserts
+that a `tspan` of `bolder` inside a text of 300 is Regular and a rule of `lighter` on a text inside a group of 800 is
+Bold, so the base is the weight of the parent element and not the initial weight.
 
 #### CanvasNetSvg-SvgCodec-FontFaceMatching: Closest-Face Selection Algorithm
 

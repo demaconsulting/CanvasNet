@@ -310,12 +310,13 @@ alone as the `font` value (`font: inherit`, `font: revert`) they reset every fon
 not just the size. A quoted `"inherit"` is a family name, not a keyword. The `font-weight` and `font-style` keywords
 (`normal`, `bold`, `bolder`, `lighter`, `italic`, `oblique`) are accepted in any letter case in an attribute, a `style`
 attribute and a `style` element rule. `bolder` and `lighter` are relative to the weight inherited from the parent
-element, by the table of CSS Fonts 4: `bolder` is 400 below 350, 700 from 350 to 549, and 900 from 550 (so `bolder` of a
-regular text is 700, and of a bold text 900); `lighter` is 100 below 550, 400 from 550 to 749, and 700 from 750 (so
-`lighter` of a regular text is 100, and of a bold text 400). `font-style: oblique` and the `font` shorthand also accept
-an angle after `oblique`, in `deg`, `grad`, `rad` or `turn` between -90deg and 90deg (`oblique 10deg`,
-`oblique 0.25turn`); the angle is validated but not used to slant text, and `oblique` renders with the italic face. An
-out-of-range or malformed angle makes the declaration invalid, so it is dropped.
+element, by the table of CSS Fonts 4: `bolder` is 400 below 350, 700 from 350 to 549, 900 from 550 to 899, and unchanged
+from 900 (so `bolder` of a regular text is 700, of a bold text 900, and of a text of 1000 still 1000); `lighter` is 100
+below 550 (a weight below 100 stays), 400 from 550 to 749, and 700 from 750 (so `lighter` of a regular text is 100, and
+of a bold text 400). `font-style: oblique` and the `font` shorthand also accept an angle after `oblique`, in `deg`,
+`grad`, `rad` or `turn` between -90deg and 90deg (`oblique 10deg`, `oblique 0.25turn`); the angle is validated but not
+used to slant text, and `oblique` renders with the italic face. An out-of-range or malformed angle makes the declaration
+invalid, so it is dropped.
 
 A `font-family` list is split only at commas outside quotes, so a quoted name may contain a comma
 (`"Acme, Sans", sans-serif`), the quotes are removed, and a registered family and the default

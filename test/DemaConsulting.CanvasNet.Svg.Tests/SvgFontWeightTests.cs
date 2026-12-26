@@ -229,8 +229,8 @@ public class SvgFontWeightTests
 
     /// <summary>
     ///     Proves that <c>bolder</c> and <c>lighter</c> compute from the inherited weight by the table of CSS Fonts 4, in
-    ///     chains of groups: bolder is 400 below 350, 700 from 350, and 900 from 550; lighter is 100 below 550, 400 from 550,
-    ///     and 700 from 750.
+    ///     chains of groups: bolder is 400 below 350, 700 from 350, 900 from 550, and unchanged from 900; lighter is 100 from
+    ///     100 to 549 (a weight below 100 stays), 400 from 550, and 700 from 750.
     /// </summary>
     /// <param name="open">The groups that open before the text.</param>
     /// <param name="textAttributes">The attributes of the text element.</param>
@@ -244,6 +244,16 @@ public class SvgFontWeightTests
     [InlineData("<g font-weight='549'>", "font-weight='bolder'", "Bold")]
     [InlineData("<g font-weight='550'>", "font-weight='bolder'", "ExtraBold")]
     [InlineData("<g font-weight='900'>", "font-weight='bolder'", "ExtraBold")]
+    [InlineData("<g font-weight='1'>", "font-weight='bolder'", "Regular")]
+    [InlineData("<g font-weight='749'>", "font-weight='bolder'", "ExtraBold")]
+    [InlineData("<g font-weight='750'>", "font-weight='bolder'", "ExtraBold")]
+    [InlineData("<g font-weight='899'>", "font-weight='bolder'", "ExtraBold")]
+    [InlineData("<g font-weight='1000'>", "font-weight='bolder'", "ExtraBold")]
+    [InlineData("<g font-weight='1'>", "font-weight='lighter'", "Light")]
+    [InlineData("<g font-weight='349'>", "font-weight='lighter'", "Light")]
+    [InlineData("<g font-weight='350'>", "font-weight='lighter'", "Light")]
+    [InlineData("<g font-weight='899'>", "font-weight='lighter'", "Bold")]
+    [InlineData("<g font-weight='1000'>", "font-weight='lighter'", "Bold")]
     [InlineData("<g font-weight='300'>", "font-weight='bolder'", "Regular")]
     [InlineData("<g font-weight='400'><g font-weight='bolder'>", "font-weight='bolder'", "ExtraBold")]
     [InlineData("<g font-weight='900'>", "font-weight='lighter'", "Bold")]
@@ -269,6 +279,35 @@ public class SvgFontWeightTests
 
         // Act and assert
         AssertDrawsWith(svg, Montserrat(face));
+    }
+
+    /// <summary>
+    ///     Proves that <c>bolder</c> leaves an inherited weight of 900 or more unchanged (CSS Fonts 4, "Relative weights"),
+    ///     with a registered family whose faces are at 900 and 1000, so that a result of 900 is told from 1000: <c>bolder</c>
+    ///     of 1000 is the face at 1000, <c>bolder</c> of 900 is the face at 900, and <c>bolder</c> of 899 is the face at 900.
+    /// </summary>
+    /// <param name="inherited">The inherited weight.</param>
+    /// <param name="face">The Montserrat face registered at the computed weight.</param>
+    [Theory]
+    [InlineData("899", "Regular")]
+    [InlineData("900", "Regular")]
+    [InlineData("1000", "Bold")]
+    public void SvgFontWeight_RegisteredFaces_BolderAtOrAbove900_KeepsInheritedWeight(string inherited, string face)
+    {
+        // Arrange: Regular is registered at 900 and Bold at 1000
+        var fonts = new Dictionary<string, IReadOnlyList<SvgFontFace>>
+        {
+            ["Multi"] = [new SvgFontFace(FontChain.Load(MontserratFonts.Regular), 900), new SvgFontFace(FontChain.Load(MontserratFonts.Bold), 1000)]
+        };
+        var svg = BuildSvg($"<g font-family='Multi' font-weight='{inherited}'>", "font-weight='bolder'", "</g>");
+
+        // Act
+        using var actual = Render(svg, fonts);
+
+        // Assert
+        using var reference = Oracle(Montserrat(face));
+        Assert.True(CountInk(actual) > 0, "The text drew no ink.");
+        Assert.True(SameSurface(reference, actual), $"The text was not drawn with the {face} face.");
     }
 
     /// <summary>

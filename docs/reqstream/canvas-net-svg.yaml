@@ -431,7 +431,7 @@ sections:
           normal and bold selects the face of the font-family that has that weight, a weight that the
           family lacks selects its nearest weight by the CSS Fonts Level 4 rule, and the keywords
           bolder and lighter are computed from the inherited weight by the CSS table (bolder 400 below
-          350, 700 below 550, else 900; lighter 100 below 550, 400 below 750, else 700), so that
+          350, 700 below 550, 900 below 900, else unchanged; lighter 100 below 550, 400 below 750, else 700), so that
           font-weight 300 and 800 of a family that has Light and ExtraBold faces (Montserrat) draw
           those faces in the pixels and in the SVG that a flatten writes, while 400 and 700 draw what
           they drew before.

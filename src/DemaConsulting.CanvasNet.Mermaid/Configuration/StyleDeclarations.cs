@@ -481,8 +481,8 @@ internal static class StyleDeclarations
     /// <returns>Whether the value is a font weight.</returns>
     /// <remarks>
     ///     <c>normal</c> is 400 and <c>bold</c> 700, a number is itself (its fraction dropped), and <c>bolder</c> and
-    ///     <c>lighter</c> follow the table of CSS Fonts 4: <c>bolder</c> is 400 below 350, 700 from 350 to 549 and 900 from
-    ///     550; <c>lighter</c> is 100 below 550 (a weight below 100 stays), 400 from 550 to 749 and 700 from 750.
+    ///     <c>lighter</c> follow the table of CSS Fonts 4: <c>bolder</c> is 400 below 350, 700 from 350 to 549, 900 from
+    ///     550 to 899 and unchanged from 900; <c>lighter</c> is 100 below 550 (a weight below 100 stays), 400 from 550 to 749 and 700 from 750.
     /// </remarks>
     public static bool TryParseWeight(string value, int inherited, out int weight)
     {
@@ -526,8 +526,8 @@ internal static class StyleDeclarations
     ///     Gets the weight of <c>bolder</c> against an inherited weight, by the table of CSS Fonts 4.
     /// </summary>
     /// <param name="inherited">The weight of the parent.</param>
-    /// <returns>400 below 350, 700 from 350 to 549, and 900 from 550.</returns>
-    public static int Bolder(int inherited) => inherited switch { < 350 => 400, < 550 => 700, _ => 900 };
+    /// <returns>400 below 350, 700 from 350 to 549, 900 from 550 to 899, and the inherited weight from 900 (no change).</returns>
+    public static int Bolder(int inherited) => inherited switch { < 350 => 400, < 550 => 700, < 900 => 900, _ => inherited };
 
     /// <summary>
     ///     Gets the weight of <c>lighter</c> against an inherited weight, by the table of CSS Fonts 4.

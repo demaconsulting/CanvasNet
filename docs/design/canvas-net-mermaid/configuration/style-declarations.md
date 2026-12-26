@@ -52,11 +52,11 @@ The unit's behavior is specified by the `CanvasNetMermaid-Configuration-StyleDec
   magnitude), `TryParseDashArray` (numbers separated by commas or spaces, an odd list repeated, `0` meaning solid),
   `TryParseOpacity` (a number or a percentage), `TryParseWeight` (a font weight as the CSS number that selects a face:
   `normal` 400, `bold` 700, a number from 1 to 1000 with its fraction dropped, and `bolder` and `lighter` by the table
-  of CSS Fonts 4 against the inherited weight that the caller passes: `bolder` is 400 below 350, 700 up to 549, and 900
-  from 550, `lighter` is 100 below 550, 400 up to 749, and 700 from 750; with `Bolder`, `Lighter`, and `WeightOrRegular`
-  for the callers that start from the initial weight), `TryParseBold` (the same reading as a flag against the initial
-  400, for the callers that need only a flag: `bolder` is bold and `lighter` is not), and `TryParseItalic` (`italic` and
-  `oblique`, with an optional angle, and `normal`).
+  of CSS Fonts 4 against the inherited weight that the caller passes: `bolder` is 400 below 350, 700 up to 549, 900 up
+  to 899, and unchanged from 900, `lighter` is 100 below 550 (a weight below 100 stays), 400 up to 749, and 700 from
+  750; with `Bolder`, `Lighter`, and `WeightOrRegular` for the callers that start from the initial weight),
+  `TryParseBold` (the same reading as a flag against the initial 400, for the callers that need only a flag: `bolder` is
+  bold and `lighter` is not), and `TryParseItalic` (`italic` and `oblique`, with an optional angle, and `normal`).
 
 **Preconditions and postconditions**: the text arguments must not be null (`ArgumentNullException`); the methods are
 pure functions of their arguments except for the reports, culture-invariant, and linear in the length of the text.

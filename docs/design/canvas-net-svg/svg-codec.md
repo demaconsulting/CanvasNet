@@ -140,77 +140,62 @@ nor cacheable) - see *ViewBox Fitting Policy* below
 
 #### Out-of-scope subset (tolerated, skipped)
 
-`animate`/other SMIL
-animation elements and `foreignObject` are both well-formed SVG
-constructs this codec does not implement. Encountering one of these does not fail the whole
-document: `SvgCodec` skips just that element (and, for a container element, everything
-nested inside it) and continues walking the rest of the tree; text inside it is reported (see
-*Unsupported-Feature Reports* below). This is a deliberate,
-tolerant-parsing policy distinct from the codec's malformed-input rejection policy (see
-*Error Handling* below) — a document using an out-of-scope construct is not itself invalid SVG,
-only partially outside this codec's supported feature set. Within a `style` element's own CSS
-engine (see *CSS `<style>` Element and Selector-Based Styling* below), sibling (`+`/`~`)
-combinators, pseudo-classes, at-rules other than `@media`, and `!important` are explicitly out of
-scope - see that section for the per-construct rationale and failure-mode. Within the supported
-`marker` feature itself, `markerContentUnits` (a rarely-used SVG 2 attribute) is explicitly out of scope; marker
-content is clipped to its `markerWidth`/`markerHeight` viewport per `overflow` (see *Marker viewport clipping*
-below). Within the supported `filter` feature itself, `primitiveUnits` and primitive subregions are drawn as
-specified (see *Primitive units and subregions*), while a `filter` on a shape's own `marker`
-content (has no effect - `marker` content is never recursed into by the ordinary element walk, so
-a group-level filter on a `<g>` inside a `marker` is never reached) is explicitly out of
-scope. Encountering a genuinely unrecognized `fe*` primitive name (any type this codec does not
-recognize by name) tolerantly passes through its resolved input rather than rejecting or
-skipping the whole filter. `feImage` is now supported in both its raster-href and
-element-reference forms; because the element-reference form can recurse back into the ordinary
-element walk, filter evaluation now reuses the existing `MaxUseDepth` guard that already bounds
-`use`/marker reference depth, declining the nested render once that limit is reached. Within the
-supported `text` feature itself, the `font-weight` relative keywords `bolder`/`lighter` resolve against the
-inherited weight by the table of CSS Fonts Level 4 (bolder: 400 below 350, 700 up to 549, 900 from 550; lighter: 100
-below 550, 400 up to 749, 700 from 750; computed by the typed cascade of the model renderer), the face of a default
-family is chosen by the weight itself (the nearest weight by the CSS rule when the family lacks it; see *Default font
-resolution*), and the
-`font-style` keyword `oblique` is folded into the same `SvgFontStyle.Italic` value as `italic`
-rather than being distinguished as a third style (see
-`SvgFontStyle`'s remarks in the source for the rationale). Within the supported `clipPath`/`mask`
-features themselves, the following are explicitly out of scope (see *Clipping and Masking* below
-for the full rationale behind each): a nested `clip-path`/`mask`/`filter` applied to a `clipPath`
-element's own children (clip children are rasterized directly, not walked through the ordinary
-element-rendering recursion that resolves those attributes elsewhere); a `clip-path`/`mask`/
-`filter` attribute placed on the `clipPath`/`mask` element itself (both are `NonRenderingElements`
-never reached by the top-down walk, so any such attribute is inert); `<use>`/`<g>`/`<line>`
-children of a `clipPath` (only `rect`/`circle`/`ellipse`/`polyline`/`polygon`/`path`/`text` clip
-children are supported - `<line>` is excluded because a zero-area centerline contributes nothing
-to a union clip, matching the SVG specification); `mask-type`/`mask-mode: alpha` (only luminance
-mask semantics are implemented; an alpha-mode request tolerantly falls back to luminance); and a
-`clipPath`/`mask` `href`/`xlink:href` template-inheritance chain (mirroring the gradient
-chain-walk pattern) - an empty `clipPath`/`mask` with only an `href` resolves to "no children."
-Within the supported `pattern` feature itself, the following are explicitly out of scope (see
-*Pattern Paint-Server* below for the full rationale behind each): `href`/`xlink:href` inheritance
-of a pattern's own `x`/`y`/`width`/`height`/`patternUnits`/`patternContentUnits`/
-`patternTransform`/`viewBox`/`preserveAspectRatio` geometry attributes (only tile *content* is
-inherited through the chain, mirroring the gradient `href` chain's identical "geometry is never
-inherited, only stops/content are" simplification); a rendered tile-buffer cache (every pattern
-fill/stroke re-renders its own tile from scratch, since a tile's own pixel size depends on the
-referencing shape's own bounding box, not only the `pattern` element itself); a dedicated
-pattern-reference cycle-depth counter (a pattern-content cycle is instead caught for free by the
-pre-existing `MaxElementDepth` guard, mirroring `mask`'s identical reliance); and per-element
-control of tile resampling beyond the automatic magnified/minified smoothing described below. Within the supported
-`image` feature itself, the following are explicitly
-out of scope (see *Image* below for the full rationale behind each): an `href`/`xlink:href` that
-is not a base64-encoded `data:` URI - an external file path or URL is tolerantly rendered as
-nothing unless the caller opts in with `SvgLoadOptions.ImageResolver` (an `IImageResolver`; see *Image Resolver* below):
-the codec itself never opens a file or the network, since a base path inferred from the document
-would be an arbitrary-file-read vector, and what a resolver may reach is the caller's decision; a
-`data:image/svg+xml` payload (a
-nested SVG document, whether base64-encoded or not) - tolerantly rendered as nothing, for the
-same recursive-parsing-complexity reasoning that already excludes `feImage`'s own
-referenced-element case (an external `.svg` reference can be embedded only through a resolver); an
-external `feImage` `href`, which never uses the resolver; auto-sizing from the decoded raster's own intrinsic
-dimensions when
-`width`/`height` are absent (both default to `0`, rendering nothing, rather than inferring a size
-from the decoded content); and `image-rendering` values other than the recognized keywords
-(`auto`, `optimizeQuality`, `smooth` and `high-quality` select smooth sampling; `pixelated`,
-`crisp-edges` and `optimizeSpeed` select nearest-neighbor sampling), which are ignored.
+`animate`/other SMIL animation elements and `foreignObject` are both well-formed SVG constructs this codec does not
+implement. Encountering one of these does not fail the whole document: `SvgCodec` skips just that element (and, for a
+container element, everything nested inside it) and continues walking the rest of the tree; text inside it is reported
+(see *Unsupported-Feature Reports* below). This is a deliberate, tolerant-parsing policy distinct from the codec's
+malformed-input rejection policy (see *Error Handling* below) — a document using an out-of-scope construct is not itself
+invalid SVG, only partially outside this codec's supported feature set. Within a `style` element's own CSS engine (see
+*CSS `<style>` Element and Selector-Based Styling* below), sibling (`+`/`~`) combinators, pseudo-classes, at-rules other
+than `@media`, and `!important` are explicitly out of scope - see that section for the per-construct rationale and
+failure-mode. Within the supported `marker` feature itself, `markerContentUnits` (a rarely-used SVG 2 attribute) is
+explicitly out of scope; marker content is clipped to its `markerWidth`/`markerHeight` viewport per `overflow` (see
+*Marker viewport clipping* below). Within the supported `filter` feature itself, `primitiveUnits` and primitive
+subregions are drawn as specified (see *Primitive units and subregions*), while a `filter` on a shape's own `marker`
+content (has no effect - `marker` content is never recursed into by the ordinary element walk, so a group-level filter
+on a `<g>` inside a `marker` is never reached) is explicitly out of scope. Encountering a genuinely unrecognized `fe*`
+primitive name (any type this codec does not recognize by name) tolerantly passes through its resolved input rather than
+rejecting or skipping the whole filter. `feImage` is now supported in both its raster-href and element-reference forms;
+because the element-reference form can recurse back into the ordinary element walk, filter evaluation now reuses the
+existing `MaxUseDepth` guard that already bounds `use`/marker reference depth, declining the nested render once that
+limit is reached. Within the supported `text` feature itself, the `font-weight` relative keywords `bolder`/`lighter`
+resolve against the inherited weight by the table of CSS Fonts Level 4 (bolder: 400 below 350, 700 up to 549, 900 up to
+899, unchanged from 900; lighter: 100 below 550, 400 up to 749, 700 from 750; computed by the typed cascade of the model
+renderer), the face of a default family is chosen by the weight itself (the nearest weight by the CSS rule when the
+family lacks it; see *Default font resolution*), and the `font-style` keyword `oblique` is folded into the same
+`SvgFontStyle.Italic` value as `italic` rather than being distinguished as a third style (see `SvgFontStyle`'s remarks
+in the source for the rationale). Within the supported `clipPath`/`mask` features themselves, the following are
+explicitly out of scope (see *Clipping and Masking* below for the full rationale behind each): a nested
+`clip-path`/`mask`/`filter` applied to a `clipPath` element's own children (clip children are rasterized directly, not
+walked through the ordinary element-rendering recursion that resolves those attributes elsewhere); a `clip-path`/`mask`/
+`filter` attribute placed on the `clipPath`/`mask` element itself (both are `NonRenderingElements` never reached by the
+top-down walk, so any such attribute is inert); `<use>`/`<g>`/`<line>` children of a `clipPath` (only
+`rect`/`circle`/`ellipse`/`polyline`/`polygon`/`path`/`text` clip children are supported - `<line>` is excluded because
+a zero-area centerline contributes nothing to a union clip, matching the SVG specification);
+`mask-type`/`mask-mode: alpha` (only luminance mask semantics are implemented; an alpha-mode request tolerantly falls
+back to luminance); and a `clipPath`/`mask` `href`/`xlink:href` template-inheritance chain (mirroring the gradient
+chain-walk pattern) - an empty `clipPath`/`mask` with only an `href` resolves to "no children." Within the supported
+`pattern` feature itself, the following are explicitly out of scope (see *Pattern Paint-Server* below for the full
+rationale behind each): `href`/`xlink:href` inheritance of a pattern's own
+`x`/`y`/`width`/`height`/`patternUnits`/`patternContentUnits`/ `patternTransform`/`viewBox`/`preserveAspectRatio`
+geometry attributes (only tile *content* is inherited through the chain, mirroring the gradient `href` chain's identical
+"geometry is never inherited, only stops/content are" simplification); a rendered tile-buffer cache (every pattern
+fill/stroke re-renders its own tile from scratch, since a tile's own pixel size depends on the referencing shape's own
+bounding box, not only the `pattern` element itself); a dedicated pattern-reference cycle-depth counter (a
+pattern-content cycle is instead caught for free by the pre-existing `MaxElementDepth` guard, mirroring `mask`'s
+identical reliance); and per-element control of tile resampling beyond the automatic magnified/minified smoothing
+described below. Within the supported `image` feature itself, the following are explicitly out of scope (see *Image*
+below for the full rationale behind each): an `href`/`xlink:href` that is not a base64-encoded `data:` URI - an external
+file path or URL is tolerantly rendered as nothing unless the caller opts in with `SvgLoadOptions.ImageResolver` (an
+`IImageResolver`; see *Image Resolver* below): the codec itself never opens a file or the network, since a base path
+inferred from the document would be an arbitrary-file-read vector, and what a resolver may reach is the caller's
+decision; a `data:image/svg+xml` payload (a nested SVG document, whether base64-encoded or not) - tolerantly rendered as
+nothing, for the same recursive-parsing-complexity reasoning that already excludes `feImage`'s own referenced-element
+case (an external `.svg` reference can be embedded only through a resolver); an external `feImage` `href`, which never
+uses the resolver; auto-sizing from the decoded raster's own intrinsic dimensions when `width`/`height` are absent (both
+default to `0`, rendering nothing, rather than inferring a size from the decoded content); and `image-rendering` values
+other than the recognized keywords (`auto`, `optimizeQuality`, `smooth` and `high-quality` select smooth sampling;
+`pixelated`, `crisp-edges` and `optimizeSpeed` select nearest-neighbor sampling), which are ignored.
 
 A percentage value on a shape/text geometry attribute (`x`, `y`, `width`, `height`, `rx`, `ry`,
 `cx`, `cy`, `r`, `x1`/`y1`/`x2`/`y2`, `font-size`, `stroke-width`, `stroke-dasharray`,
