@@ -95,7 +95,7 @@ public class PlantUmlSvgExportTests
         }
 
         Assert.Equal((raster.Width, raster.Height), (fromSvg.Width, fromSvg.Height));
-        Assert.True(differing <= raster.Width * raster.Height * 0.05, $"{differing} pixels differ");
+        Assert.True(differing <= raster.Width * (double)raster.Height * 0.05, $"{differing} pixels differ");
         Assert.True(changed > 0 || other.Width != raster.Width);
     }
 
