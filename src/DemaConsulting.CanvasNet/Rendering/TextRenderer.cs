@@ -17,7 +17,7 @@ namespace DemaConsulting.CanvasNet.Rendering;
 ///     <para>
 ///     A character the chosen font has no glyph for (for example U+221D or U+226B in a Liberation font)
 ///     is taken from the standard fallback chain of DemaConsulting.Fonts (Liberation, Noto Sans, Noto Sans Math,
-///     Noto Sans Symbols and Symbols 2, and Noto Emoji), per character, scaled by its own
+///     Noto Sans Symbols and Symbols 2, Noto Emoji, and Montserrat), per character, scaled by its own
 ///     font's em size; <see cref="MeasureText"/>, <see cref="DrawText"/>, <see cref="CreateTextPath"/>, and
 ///     <see cref="TruncateToWidth"/> all use the same placement, so they always agree. The fallback is
 ///     deterministic: it never consults an installed font, it follows the style of the chosen font where the
