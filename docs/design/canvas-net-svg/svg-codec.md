@@ -1796,23 +1796,23 @@ family's registered `SvgFontFace` list is narrowed to a single face via a privat
 each candidate face against the element's own cascaded `font-weight`/ `font-style` (parsed by private
 `ParseFontWeight`/`ParseFontStyle` helpers alongside every other presentation attribute in
 `ApplyPresentationAttributes` - `font-weight` accepts the keywords `normal`(`400`)/`bold`(`700`), ASCII
-case-insensitively, or a literal integer; the relative keywords `bolder`/`lighter` are not numbers and are computed by
-the typed cascade of the model renderer (`ComputeFontWeight`: the CSS Fonts 4 table against the weight of the parent),
-and any other unparseable value tolerantly falls back to the inherited value; `font-style` accepts
-`normal`/`italic`/`oblique` (ASCII case-insensitive, `oblique` optionally with an angle in `deg`/`grad`/`rad`/`turn`
-within `[-90deg, 90deg]`), the latter two both resolving to `SvgFontStyle.Italic`; any other shape is ignored, so the
-inherited style applies. The CSS-wide keywords `inherit`/`initial`/`unset` on `font-family`, `font-weight` and
-`font-style` take the parent's or the initial value - see *font shorthand* above) in priority order: (1) an exact style
-match always beats a style mismatch, regardless of weight; (2) among faces tied on style match, the smallest absolute
-`font-weight` distance wins; (3) among faces tied on both, the face on the same "boldness side" as the request (its own
-weight and the requested weight are both `>= 400` or both `< 400`) wins over one on the opposite side. This is a
-deliberately simple approximation of the CSS Fonts Module Level 4 font-weight fallback cascade - not a byte-for-byte
-clone of it - matching a documented "do not over-engineer" design choice; the first-registered face wins any remaining
-tie, since the running best is only replaced by a strictly better-scoring candidate. A caller registering exactly one
-`SvgFontFace` per family (including every family registered via the legacy single-font-per-family `Load` overload, which
-always wraps its entries as a single normal-weight/normal-style face) is therefore unaffected by this algorithm: with
-only one candidate, it is always selected regardless of the requested `font-weight`/`font-style`, preserving that
-overload's pre-existing behavior exactly.
+case-insensitively, or a literal integer from 1 to 1000 (any other number is invalid); the relative keywords
+`bolder`/`lighter` are not numbers and are computed by the typed cascade of the model renderer (`ComputeFontWeight`: the
+CSS Fonts 4 table against the weight of the parent), and any other unparseable value tolerantly falls back to the
+inherited value; `font-style` accepts `normal`/`italic`/`oblique` (ASCII case-insensitive, `oblique` optionally with an
+angle in `deg`/`grad`/`rad`/`turn` within `[-90deg, 90deg]`), the latter two both resolving to `SvgFontStyle.Italic`;
+any other shape is ignored, so the inherited style applies. The CSS-wide keywords `inherit`/`initial`/`unset` on
+`font-family`, `font-weight` and `font-style` take the parent's or the initial value - see *font shorthand* above) in
+priority order: (1) an exact style match always beats a style mismatch, regardless of weight; (2) among faces tied on
+style match, the smallest absolute `font-weight` distance wins; (3) among faces tied on both, the face on the same
+"boldness side" as the request (its own weight and the requested weight are both `>= 400` or both `< 400`) wins over one
+on the opposite side. This is a deliberately simple approximation of the CSS Fonts Module Level 4 font-weight fallback
+cascade - not a byte-for-byte clone of it - matching a documented "do not over-engineer" design choice; the
+first-registered face wins any remaining tie, since the running best is only replaced by a strictly better-scoring
+candidate. A caller registering exactly one `SvgFontFace` per family (including every family registered via the legacy
+single-font-per-family `Load` overload, which always wraps its entries as a single normal-weight/normal-style face) is
+therefore unaffected by this algorithm: with only one candidate, it is always selected regardless of the requested
+`font-weight`/`font-style`, preserving that overload's pre-existing behavior exactly.
 
 Each mapped character's glyph outline, advance width, and kerning (against the previous glyph) are
 looked up by core `Rendering.TextRenderer.CreateTextPath` (through `Fonts.TrueTypeFont.GetGlyphIndex`/

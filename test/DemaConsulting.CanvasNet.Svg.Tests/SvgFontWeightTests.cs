@@ -2,6 +2,7 @@ using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg.ModelRenderer;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.Fonts;
 using DemaConsulting.Fonts.Liberation;
 using DemaConsulting.Fonts.Montserrat;
@@ -179,6 +180,57 @@ public class SvgFontWeightTests
 
         // Act and assert
         AssertDrawsWith(svg, Montserrat(face));
+    }
+
+    /// <summary>
+    ///     Proves that a <c>font-weight</c> that is not a valid weight (not a number, not finite, an overflow, or outside 1 to
+    ///     1000, or empty) is ignored from every source - the presentation attribute, the <c>style</c> attribute, and a style
+    ///     sheet rule - and never throws, so the weight of the group around the text (Light, 300) is kept.
+    /// </summary>
+    /// <param name="value">The invalid <c>font-weight</c> value.</param>
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("-Infinity")]
+    [InlineData("1e309")]
+    [InlineData("0")]
+    [InlineData("1001")]
+    [InlineData("-5")]
+    [InlineData("")]
+    public void SvgFontWeight_InvalidWeight_IsIgnoredAndKeepsTheInheritedWeight(string value)
+    {
+        // Arrange: the same invalid value from the attribute, the style attribute, and a style sheet
+        var attribute = BuildSvg("<g font-family='Montserrat' font-weight='300'>", $"font-weight='{value}'", "</g>");
+        var inline = BuildSvg("<g font-family='Montserrat' font-weight='300'>", $"style='font-weight: {value}'", "</g>");
+        var sheet = BuildSvg($"<style>.bad {{ font-weight: {value} }}</style><g font-family='Montserrat' font-weight='300'>", "class='bad'", "</g>");
+
+        // Act and assert: each draws the Light face of the inherited weight
+        AssertDrawsWith(attribute, Montserrat("Light"));
+        AssertDrawsWith(inline, Montserrat("Light"));
+        AssertDrawsWith(sheet, Montserrat("Light"));
+    }
+
+    /// <summary>
+    ///     Proves that the typed parser of <c>font-weight</c> rejects a value that is not a weight - NaN, the infinities, an
+    ///     overflow, zero, a negative number, a number above 1000, and an empty value - without throwing.
+    /// </summary>
+    /// <param name="value">The invalid value.</param>
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("-Infinity")]
+    [InlineData("1e309")]
+    [InlineData("0")]
+    [InlineData("1001")]
+    [InlineData("-5")]
+    [InlineData("")]
+    public void SvgFontWeight_TryParseFontWeight_InvalidValue_ReturnsFalse(string value)
+    {
+        // Act
+        var parsed = SvgValueParser.TryParseFontWeight(value, out _);
+
+        // Assert
+        Assert.False(parsed);
     }
 
     /// <summary>

@@ -439,6 +439,8 @@ sections:
               - SvgFontWeight_Liberation_RegularAndBold_AreUnchanged
               - SvgFontWeight_Liberation_WeightMissingFromFamily_DrawsNearestFace
               - SvgFontWeight_ResolveFontCore_WeightOutsideRange_IsClampedAndSelectsExtremeFace
+              - SvgFontWeight_InvalidWeight_IsIgnoredAndKeepsTheInheritedWeight
+              - SvgFontWeight_TryParseFontWeight_InvalidValue_ReturnsFalse
               - SvgCodec_Load_TextWithoutFontsDictionary_RendersWithDefaultFont
               - SvgCodec_Load_TextFontFamilyNoMatch_RendersDefaultFontNotUnrelatedRegisteredFont
               - SvgCodec_Load_TextGenericFamilyWithoutRegisteredFonts_RendersBundledLiberationFont

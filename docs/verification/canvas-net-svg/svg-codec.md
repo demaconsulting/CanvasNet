@@ -547,7 +547,9 @@ equivalence test against the algorithm this codec used before the method existed
 `SvgFontWeight_Montserrat_FacesOfDifferentWeights_DrawDifferently`,
 `SvgFontWeight_Liberation_RegularAndBold_AreUnchanged`,
 `SvgFontWeight_Liberation_WeightMissingFromFamily_DrawsNearestFace`,
-`SvgFontWeight_ResolveFontCore_WeightOutsideRange_IsClampedAndSelectsExtremeFace`
+`SvgFontWeight_ResolveFontCore_WeightOutsideRange_IsClampedAndSelectsExtremeFace`,
+`SvgFontWeight_InvalidWeight_IsIgnoredAndKeepsTheInheritedWeight`,
+`SvgFontWeight_TryParseFontWeight_InvalidValue_ReturnsFalse`
 
 The face by weight is verified in `SvgFontWeightTests.cs` (no installed font is consulted: every document is loaded with
 `UseSystemFonts = false`), again against an oracle, the same text with the expected face registered by the caller.
@@ -564,8 +566,11 @@ sans-serif, serif and monospace, upright and italic, that 400, `normal` and no w
 asserts that Liberation Sans (400 and 700 only) draws Regular for 1 to 500 and Bold for 501 to 1000, 501 to 599 being
 the weights that drew Regular before. `ResolveFontCore_WeightOutsideRange` asserts that a computed weight that a model
 built in code can state (0, negative, 1001, and the extremes of `int`) never throws and gives the lightest or the
-heaviest face. `CanvasNetSvg_SystemIntegration_SvgFontWeight_SelectsFaceByWeight` repeats the Montserrat 300, 400 and
-800 and the Liberation 400 and 700 results through the public API.
+heaviest face. `InvalidWeight_IsIgnoredAndKeepsTheInheritedWeight` and `TryParseFontWeight_InvalidValue` assert that a
+`font-weight` of `NaN`, `Infinity`, `-Infinity`, `1e309`, `0`, `1001`, `-5`, or nothing is dropped from the attribute,
+the `style` attribute, and a style sheet rule without throwing, so a group's Light weight (300) is still drawn, and that
+the typed parser rejects each. `CanvasNetSvg_SystemIntegration_SvgFontWeight_SelectsFaceByWeight` repeats the Montserrat
+300, 400 and 800 and the Liberation 400 and 700 results through the public API.
 
 The new `SvgDefaultFontTests.cs` class compares each rendering pixel-for-pixel against an oracle:
 the same text rendered with the expected Liberation font of the standard chain (obtained from

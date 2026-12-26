@@ -286,14 +286,14 @@ internal static partial class SvgRenderSupport
     /// <summary>
     ///     Parses a <c>font-weight</c> value: the keywords <c>normal</c> (<c>400</c>) and
     ///     <c>bold</c> (<c>700</c>), matched ASCII case-insensitively (CSS Values 4, "Keywords"), or
-    ///     a literal integer.
+    ///     a literal integer from 1 to 1000.
     /// </summary>
     /// <param name="raw">The attribute's raw value, or <see langword="null"/> if absent.</param>
     /// <returns>
     ///     The resolved numeric weight, or <see langword="null"/> if <paramref name="raw"/> is
     ///     absent, blank, the relative keywords <c>bolder</c>/<c>lighter</c> (which need the inherited weight and are
-    ///     computed by the typed cascade of the model renderer, not by this text parser), or any other unparseable
-    ///     value - each dropped here, so
+    ///     computed by the typed cascade of the model renderer, not by this text parser), a number outside 1 to 1000, or
+    ///     any other unparseable value - each dropped here, so
     ///     the next lower source applies, else the inherited weight, matching this codec's established
     ///     tolerant-fallback policy for a malformed presentation attribute (for example <c>stroke-miterlimit</c>).
     /// </returns>
@@ -315,7 +315,11 @@ internal static partial class SvgRenderSupport
             return 700;
         }
 
-        return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
+        // A number is a weight only within the CSS range of 1 to 1000; anything else (0, a negative number, 1001, or a
+        // number too large for an int) is invalid, so the declaration is dropped and the inherited weight applies
+        return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value is >= 1 and <= 1000
+            ? value
+            : null;
     }
 
     /// <summary>
