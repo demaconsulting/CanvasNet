@@ -32,7 +32,6 @@ needs-review:
   - "docs/user_guide/examples/*.puml"  # User guide gallery diagram sources (PlantUML)
   - "docs/user_guide/examples/tex-*.tex"  # User guide gallery equations (TeX math)
   - "docs/user_guide/examples/embedding/*"  # Example sources of the chapter "Embedding Pictures in Markdown"
-  - "docs/user_guide/examples/ohms-law.mml"  # Equation the MathML chapter draws from a file
   - "src/Directory.Build.props"   # Shared build, SBOM, and reviewed license-conclusion settings of every package
   - "src/**/sbom-decoration*.yaml"  # SBOM decorations (third-party content that a package bundles or ports)
   - ".fileassert.yaml"            # FileAssert document and package assertions
@@ -42,7 +41,6 @@ needs-review:
   - "src/**/third-party/*.txt"    # Shipped third-party license texts and notices
   - "test/**/*.LICENSE"           # License texts of third-party test fixtures
   - "docs/filters/*.ps1"          # End-to-end test script of the Pandoc filter
-  - "docs/user_guide/*.ps1"       # Script that draws the User Guide pictures PrintMark draws only as pixels
   - "tools/**/*.ps1"              # Developer scripts (golden generators, visual-diff harness)
   - "fuzz/**/*.ps1"               # Fuzz harness runner script
   - "test/**/Fixtures/**/*.mmd"   # Original Mermaid test fixtures (not the generated reference/ goldens)
@@ -85,8 +83,6 @@ reviews:
       - "docs/images/README.md"                                     # README image provenance and licensing
       - "docs/user_guide/**/*.md"                                   # user guide
       - "docs/user_guide/examples/embedding/*"                      # example sources of the embedding chapter
-      - "docs/user_guide/render-pictures.ps1"                       # guide pictures PrintMark draws as pixels
-      - "docs/user_guide/examples/ohms-law.mml"                     # equation of the MathML chapter
 
   # Decomposition Review (only one per repository)
   - id: Decomposition

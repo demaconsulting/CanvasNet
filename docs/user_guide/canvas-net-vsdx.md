@@ -219,11 +219,10 @@ The Pandoc filter `docs/filters/canvasnet.lua` draws one page of a `.vsdx` file;
 sets the resolution (a whole number for Visio). The drawing below is page 2 of `test4_connectors.vsdx` from the
 [dave-howard/vsdx](https://github.com/dave-howard/vsdx) project (BSD 3-Clause License; the notice is in
 `docs/images/README.md`), which this repository keeps unmodified as a test fixture. The page is A4, so most of it is
-blank. This guide is compiled with PrintMark, which has CanvasNet built in and draws the page at its own resolution, so
-the picture below is written without `dpi`.
+blank.
 
 ```markdown
 ![Page 2 of a Visio drawing with three connected shapes](davehoward-test4-connectors.vsdx){page=2 dpi=96 width=40%}
 ```
 
-![Page 2 of a Visio drawing with three connected shapes](davehoward-test4-connectors.vsdx){page=2 width=40%}
+![Page 2 of a Visio drawing with three connected shapes](davehoward-test4-connectors.vsdx){page=2 dpi=96 width=40%}

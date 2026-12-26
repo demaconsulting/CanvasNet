@@ -56,13 +56,12 @@ CI workflow. None of them is linked into, or shipped with, the compiled packages
 | xUnit | Discovers and executes unit and integration tests |
 | YamlLint | Lints and auto-fixes the YAML files |
 
-The repository's own `canvasnet` tool, which draws the committed README images and the few User Guide pictures that
-PrintMark can draw only as pixels, is the product itself, built and installed from this repository's package; it is
-not an OTS tool. Pandoc (`DemaConsulting.PandocTool`) and WeasyPrint (`DemaConsulting.WeasyPrintTool`) stay in the
-tool manifest only as the host programs of the end-to-end test of the Pandoc filter that the tool ships
-(`docs/filters/test-canvasnet.ps1`): they are the environment that product feature is verified in, a failure of
-either shows as a failed check of that test, and no document or package of the repository is made with them, so they
-are not OTS tools of the repository.
+The repository's own `canvasnet` tool, which draws the committed README images, is the product itself, built and
+installed from this repository's package; it is not an OTS tool. Pandoc (`DemaConsulting.PandocTool`) and WeasyPrint
+(`DemaConsulting.WeasyPrintTool`) stay in the tool manifest only as the host programs of the end-to-end test of the
+Pandoc filter that the tool ships (`docs/filters/test-canvasnet.ps1`): they are the environment that product feature is
+verified in, a failure of either shows as a failed check of that test, and no document or package of the repository is
+made with them, so they are not OTS tools of the repository.
 
 Each tool's design document is `docs/design/ots/tools/{tool-name}.md`; its requirements and verification evidence
 are in `docs/reqstream/ots/tools/{tool-name}.yaml` and `docs/verification/ots/tools/{tool-name}.md`.

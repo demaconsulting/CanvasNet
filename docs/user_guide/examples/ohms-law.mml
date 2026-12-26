@@ -1,5 +1,0 @@
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
-  <mi>P</mi><mo>=</mo><mi>V</mi><mo>&InvisibleTimes;</mo><mi>I</mi>
-  <mo>=</mo><msup><mi>I</mi><mn>2</mn></msup><mo>&InvisibleTimes;</mo><mi>R</mi>
-  <mo>=</mo><mfrac><msup><mi>V</mi><mn>2</mn></msup><mi>R</mi></mfrac>
-</math>

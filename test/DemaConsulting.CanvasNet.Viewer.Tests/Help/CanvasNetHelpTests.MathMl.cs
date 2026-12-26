@@ -43,7 +43,7 @@ public partial class CanvasNetHelpTests
         new(@"\\(?<name>[A-Za-z]+)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     /// <summary>
-    ///     Matches a Pandoc code block of class <c>mathml</c> (<c>```{.mathml ...}</c>) of a guide, a live block and the
+    ///     Matches a Pandoc code block of class <c>mathml</c> (<c>```{.mathml ...}</c>) of a guide, the live block and the
     ///     copy shown inside a <c>markdown</c> block alike: its content.
     /// </summary>
     private static readonly Regex PandocMathMlBlock =
@@ -90,10 +90,9 @@ public partial class CanvasNetHelpTests
         var guide = File.ReadAllText(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-math-ml.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
         var equations = MathMlEquations(guide).ToList();
 
-        // Act / Assert: there are some, the Pandoc block among them (shown as Markdown; PrintMark, which compiles the
-        // guide, draws the live equation from a .mml file), and each renders strictly without a diagnostic
+        // Act / Assert: there are some, the Pandoc blocks among them, and each renders strictly without a diagnostic
         Assert.True(equations.Count >= 3, $"Only {equations.Count} fenced equations were found in the MathML guide.");
-        Assert.True(PandocMathMlBlock.Matches(guide).Count >= 1, "The Pandoc mathml block of the MathML guide was not found.");
+        Assert.True(PandocMathMlBlock.Matches(guide).Count >= 2, "The Pandoc mathml blocks of the MathML guide were not found.");
         foreach (var equation in equations)
         {
             AssertRendersStrictlyWithoutDiagnostics("canvas-net-math-ml.md", equation);
