@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Mermaid.Configuration;
 using DemaConsulting.CanvasNet.Mermaid.Rendering;
 using DemaConsulting.CanvasNet.Mermaid.Scenegraph;
+using DemaConsulting.CanvasNet.Rendering;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Montserrat;
 
 namespace DemaConsulting.CanvasNet.Mermaid.Tests.Rendering;
 
@@ -400,7 +404,106 @@ public sealed class LabelBuilderTests
     }
 
     /// <summary>
-    ///     Checks that an SVG label takes the weight of its font only when asked (a class box's name), and is otherwise
+    ///     Checks that a label font names the face by its weight: Montserrat (Light 300, Regular, Bold, ExtraBold 800) resolves to the
+    ///     face of the weight, or the nearest weight by CSS when it has none, and the two-weight overload is 400 and 700.
+    /// </summary>
+    /// <param name="weight">The weight.</param>
+    /// <param name="face">The Montserrat face.</param>
+    [Theory]
+    [InlineData(100, "Light")]
+    [InlineData(300, "Light")]
+    [InlineData(400, "Regular")]
+    [InlineData(500, "Regular")]
+    [InlineData(600, "Bold")]
+    [InlineData(700, "Bold")]
+    [InlineData(800, "ExtraBold")]
+    [InlineData(900, "ExtraBold")]
+    public void LabelBuilder_Face_MontserratWeight_ResolvesTheFaceOfTheWeight(int weight, string face)
+    {
+        // Arrange
+        var builder = NewBuilder(out _);
+        var expected = TrueTypeFont.Load(face switch
+        {
+            "Light" => MontserratFonts.Light,
+            "Regular" => MontserratFonts.Regular,
+            "Bold" => MontserratFonts.Bold,
+            _ => MontserratFonts.ExtraBold,
+        });
+
+        // Act and assert: the weight resolves to the face (the same cached font), and the flags are 700 and 400
+        Assert.Same(expected, builder.Face("Montserrat", weight, false));
+        Assert.Same(builder.Face("Montserrat", 700, false), builder.Face("Montserrat", true, false));
+        Assert.Same(builder.Face("Montserrat", 400, false), builder.Face("Montserrat", false, false));
+        Assert.Same(builder.Face("sans-serif", 700, false), builder.Face("sans-serif", true, false));
+        Assert.Equal(weight >= 600, new SceneFont("Montserrat", 12, weight, false).Bold);
+        Assert.Equal(700, new SceneFont("Montserrat", 12, true, false).Weight);
+        Assert.Equal(400, new LabelFont("Montserrat", 12, false, false, new Rgba32(0, 0, 0, 255)).Weight);
+    }
+
+    /// <summary>
+    ///     Checks that the weight of a label style is measured with the face of the weight: a span of <c>font-weight:300</c> and
+    ///     <c>800</c> in Montserrat is as wide as the text in the Light and ExtraBold face, <c>bolder</c> and <c>lighter</c> are
+    ///     relative to the weight around the span, and <c>&lt;b&gt;</c> is <c>bolder</c> of the weight around it.
+    /// </summary>
+    [Fact]
+    public void LabelBuilder_Build_HtmlWeights_MeasureTheFaceOfTheWeight()
+    {
+        // Arrange
+        const string Word = "Hamburg";
+        var builder = NewBuilder(out _);
+        var montserrat = new LabelFont("Montserrat", 20, false, false, new Rgba32(51, 51, 51, 255));
+        double Width(FontFace face) => TextRenderer.MeasureText(Word, TrueTypeFont.Load(face), 20).Width;
+        (int Weight, double Width) Measure(string html, LabelFont? font = null)
+        {
+            var run = builder.Build(new LabelRequest(html, font ?? montserrat) { Width = double.PositiveInfinity }).Lines[0].Runs[0];
+            return (run.Font.Weight, builder.Advance(Word, run.Font));
+        }
+
+        // Act and assert: a span of a weight is that weight, measured with its face
+        Assert.Equal((300, Width(MontserratFonts.Light)), Measure($"<span style=\"font-weight:300\">{Word}</span>"));
+        Assert.Equal((800, Width(MontserratFonts.ExtraBold)), Measure($"<span style=\"font-weight: 800\">{Word}</span>"));
+        Assert.Equal((400, Width(MontserratFonts.Regular)), Measure(Word));
+        Assert.Equal((700, Width(MontserratFonts.Bold)), Measure($"<span style=\"font-weight:bold\">{Word}</span>"));
+
+        // Act and assert: bolder and lighter are relative to the weight around them
+        Assert.Equal((700, Width(MontserratFonts.Bold)), Measure($"<b>{Word}</b>"));
+        Assert.Equal((900, Width(MontserratFonts.ExtraBold)), Measure($"<b><strong>{Word}</strong></b>"));
+        Assert.Equal((400, Width(MontserratFonts.Regular)), Measure($"<b>{Word}</b>", montserrat with { Weight = 300 }));
+        Assert.Equal((900, Width(MontserratFonts.ExtraBold)), Measure($"<span style=\"font-weight:bolder\">{Word}</span>", montserrat with { Weight = 700 }));
+        Assert.Equal((400, Width(MontserratFonts.Regular)), Measure($"<span style=\"font-weight:lighter\">{Word}</span>", montserrat with { Weight = 700 }));
+        Assert.Equal((100, Width(MontserratFonts.Light)), Measure($"<span style=\"font-weight:lighter\">{Word}</span>"));
+        Assert.Equal((400, Width(MontserratFonts.Regular)), Measure($"<b><span style=\"font-weight:lighter\">{Word}</span></b>"));
+
+        // Act and assert: the widths of the four faces differ, so the equalities above prove the face
+        Assert.Equal(4, new[] { MontserratFonts.Light, MontserratFonts.Regular, MontserratFonts.Bold, MontserratFonts.ExtraBold }.Select(Width).Distinct().Count());
+    }
+
+    /// <summary>
+    ///     Checks that an SVG label that inherits the weight of its font (a class box's name) takes that weight, not only bold: a font
+    ///     of weight 300 is drawn and measured in the Light face, and a strong word is bold.
+    /// </summary>
+    [Fact]
+    public void LabelBuilder_Build_SvgInheritsWeight_TakesTheWeightOfTheFont()
+    {
+        // Arrange
+        var builder = NewBuilder(out _);
+        var light = new LabelFont("Montserrat", 16, 300, false, new Rgba32(51, 51, 51, 255));
+
+        // Act
+        var inherited = builder.Build(new LabelRequest("Name", light) { HtmlLabels = false, SvgInheritsWeight = true, CenterSvgText = false });
+        var plain = builder.Build(new LabelRequest("Name", light) { HtmlLabels = false, CenterSvgText = false });
+        var strong = builder.Build(new LabelRequest("**Name**", light) { HtmlLabels = false, Markdown = true, SvgInheritsWeight = true, CenterSvgText = false });
+
+        // Assert: 300 where the font is inherited, the initial 400 where it is not, and bold for a strong word
+        Assert.Equal(300, inherited.Lines[0].Runs[0].Font.Weight);
+        Assert.Equal(400, plain.Lines[0].Runs[0].Font.Weight);
+        Assert.Equal(700, strong.Lines[0].Runs[0].Font.Weight);
+        Assert.Equal(TextRenderer.MeasureText("Name", TrueTypeFont.Load(MontserratFonts.Light), 16).Width, builder.Advance("Name", inherited.Lines[0].Runs[0].Font));
+        Assert.True(strong.Lines[0].Width > inherited.Lines[0].Width);
+    }
+
+    /// <summary>
+    ///     Checks that an SVG label that inherits the weight of its font takes the weight of the font only when asked (a class box's name), and is otherwise
     ///     drawn in the weight of its markdown.
     /// </summary>
     [Fact]
@@ -408,7 +511,7 @@ public sealed class LabelBuilderTests
     {
         // Arrange
         var builder = NewBuilder(out _);
-        var bold = Font with { Bold = true };
+        var bold = Font with { Weight = SceneFont.BoldWeight };
 
         // Act
         var inherited = builder.Build(new LabelRequest("Name", bold) { HtmlLabels = false, SvgInheritsWeight = true, CenterSvgText = false });

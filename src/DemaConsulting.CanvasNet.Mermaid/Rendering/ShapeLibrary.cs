@@ -337,9 +337,11 @@ internal static partial class ShapeLibrary
         var size = labelStyles["font-size"] is { } value && StyleDeclarations.TryParseFontSize(value, css.FontSize, out var length)
             ? length
             : css.FontSize;
-        var bold = labelStyles["font-weight"] is { } weight && StyleDeclarations.TryParseBold(weight, out var isBold) && isBold;
+        var weight = labelStyles["font-weight"] is { } weightValue && StyleDeclarations.TryParseWeight(weightValue, StyleDeclarations.RegularWeight, out var parsed)
+            ? parsed
+            : StyleDeclarations.RegularWeight;
         var italic = labelStyles["font-style"] is { } style && StyleDeclarations.TryParseItalic(style, out var isItalic) && isItalic;
-        return new LabelFont(family, size, bold, italic, labelStyles.Paint("color") ?? css.Color);
+        return new LabelFont(family, size, weight, italic, labelStyles.Paint("color") ?? css.Color);
     }
 
     /// <summary>

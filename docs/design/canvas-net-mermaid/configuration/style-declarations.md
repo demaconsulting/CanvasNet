@@ -47,12 +47,16 @@ The unit's behavior is specified by the `CanvasNetMermaid-Configuration-StyleDec
   `IsImportant(property)` - the cascade and the typed reading of a property.
 - The value parsers: `TryParsePaint` (a CSS color through the core `CssColor` grammar, or `none` as no paint),
   `TryParseLength` (pixels, unitless numbers, `em` and `rem` relative to the font size and 16 pixels, and points;
-  negative lengths refused), `TryParseFontSize` (a length that `IsDrawableFontSize` accepts: above zero also in
-  single precision, the precision of the text renderer, and at most `MaxFontSize` = 32,768 pixels, the painter's
-  largest drawn magnitude), `TryParseDashArray` (numbers separated by commas or spaces, an odd list repeated, `0`
-  meaning solid), `TryParseOpacity` (a number or a percentage), `TryParseBold` (`bold`, `bolder`, `normal`,
-  `lighter`, and the numeric weights), and `TryParseItalic` (`italic` and `oblique`, with an optional angle, and
-  `normal`).
+  negative lengths refused), `TryParseFontSize` (a length that `IsDrawableFontSize` accepts: above zero also in single
+  precision, the precision of the text renderer, and at most `MaxFontSize` = 32,768 pixels, the painter's largest drawn
+  magnitude), `TryParseDashArray` (numbers separated by commas or spaces, an odd list repeated, `0` meaning solid),
+  `TryParseOpacity` (a number or a percentage), `TryParseWeight` (a font weight as the CSS number that selects a face:
+  `normal` 400, `bold` 700, a number from 1 to 1000 with its fraction dropped, and `bolder` and `lighter` by the table
+  of CSS Fonts 4 against the inherited weight that the caller passes: `bolder` is 400 below 350, 700 up to 549, 900 up
+  to 899, and unchanged from 900, `lighter` is 100 below 550 (a weight below 100 stays), 400 up to 749, and 700 from
+  750; with `Bolder`, `Lighter`, and `WeightOrRegular` for the callers that start from the initial weight),
+  `TryParseBold` (the same reading as a flag against the initial 400, for the callers that need only a flag: `bolder` is
+  bold and `lighter` is not), and `TryParseItalic` (`italic` and `oblique`, with an optional angle, and `normal`).
 
 **Preconditions and postconditions**: the text arguments must not be null (`ArgumentNullException`); the methods are
 pure functions of their arguments except for the reports, culture-invariant, and linear in the length of the text.

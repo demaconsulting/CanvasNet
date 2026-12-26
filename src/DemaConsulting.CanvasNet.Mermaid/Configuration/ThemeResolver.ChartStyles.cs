@@ -405,7 +405,7 @@ internal sealed record GanttElement(string Tag, IReadOnlyList<string> Classes)
 /// <param name="Opacity">The opacity of the element times the opacities of its groups.</param>
 /// <param name="FontFamily">The font family.</param>
 /// <param name="FontSize">The font size in pixels.</param>
-/// <param name="Bold">Whether the font is bold.</param>
+/// <param name="Weight">The CSS font weight, 1 to 1000 (400 is regular and 700 is bold).</param>
 /// <param name="Italic">Whether the font is italic.</param>
 /// <param name="TextAnchor">The text anchor: <c>start</c>, <c>middle</c> or <c>end</c>.</param>
 /// <param name="Transform">The CSS transform of the element, or null.</param>
@@ -417,11 +417,13 @@ internal sealed record GanttComputedStyle(
     double Opacity,
     string FontFamily,
     double FontSize,
-    bool Bold,
+    int Weight,
     bool Italic,
     string TextAnchor,
     string? Transform)
 {
+    /// <summary>Gets a value indicating whether the weight is bold (600 or more).</summary>
+    public bool Bold => Weight >= 600;
     /// <summary>
     ///     Gets a color with the opacity folded into its alpha.
     /// </summary>
@@ -509,7 +511,7 @@ internal sealed class GanttStyles : DiagramStyles
         IReadOnlyList<double> dash = [];
         var family = MermaidConfigResolver.DefaultFontFamily;
         var size = 16.0;
-        var bold = false;
+        var weight = StyleDeclarations.RegularWeight;
         var italic = false;
         var anchor = "start";
         var opacity = 1.0;
@@ -540,14 +542,14 @@ internal sealed class GanttStyles : DiagramStyles
 
             family = set["font-family"] ?? family;
             size = set["font-size"] is { } sizeValue && StyleDeclarations.TryParseFontSize(sizeValue, size, out var parsedSize) ? parsedSize : size;
-            bold = set["font-weight"] is { } weight && StyleDeclarations.TryParseBold(weight, out var isBold) ? isBold : bold;
+            weight = set["font-weight"] is { } weightValue && StyleDeclarations.TryParseWeight(weightValue, weight, out var parsedWeight) ? parsedWeight : weight;
             italic = set["font-style"] is { } style && StyleDeclarations.TryParseItalic(style, out var isItalic) ? isItalic : italic;
             anchor = set["text-anchor"] is { } anchorValue && anchorValue.Trim() is "start" or "middle" or "end" ? anchorValue.Trim() : anchor;
             opacity *= set["opacity"] is { } opacityValue && StyleDeclarations.TryParseOpacity(opacityValue, out var parsedOpacity) ? parsedOpacity : 1;
             transform = depth == chain.Count - 1 ? set["transform"] : null;
         }
 
-        return new GanttComputedStyle(fill, stroke, strokeWidth, dash, opacity, family, size, bold, italic, anchor, transform);
+        return new GanttComputedStyle(fill, stroke, strokeWidth, dash, opacity, family, size, weight, italic, anchor, transform);
     }
 
     /// <summary>

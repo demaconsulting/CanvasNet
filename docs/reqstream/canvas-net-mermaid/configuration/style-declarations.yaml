@@ -72,13 +72,17 @@ sections:
                 title: >-
                   The StyleDeclarations unit shall read CSS lengths (pixels, unitless numbers, em, rem, and points,
                   refusing negative lengths), dash arrays (an odd list repeated, zero meaning solid), opacities
-                  (numbers and percentages), font weights, font styles, and paints (colors and none).
+                  (numbers and percentages), font weights (a number from 1 to 1000, normal, bold, and bolder and
+                  lighter by the table of CSS Fonts 4 against the inherited weight, so that the weight selects the
+                  face), font styles, and paints (colors and none).
                 justification: |
                   The drawing needs the values of the declarations as numbers and colors, read as a browser reads
-                  them.
+                  them; a weight such as 300 or 800 must reach the font as the number it is, not as a bold flag.
                 tests:
                   - StyleDeclarations_TryParseLength
                   - StyleDeclarations_ValueParsers
+                  - StyleDeclarations_TryParseWeight_ReadsKeywordsNumbersAndTheCssTable
+                  - StyleDeclarations_WeightHelpers_AreRelativeToTheInitialWeightAndKeepTheFlagReading
 
               - id: CanvasNetMermaid-Configuration-StyleDeclarations-FontSizes
                 title: >-

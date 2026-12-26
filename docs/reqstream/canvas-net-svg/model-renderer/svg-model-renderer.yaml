@@ -238,16 +238,18 @@ sections:
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-FontCascade
                 title: >-
                   The SvgModelRenderer unit shall resolve font-size (keywords, larger and smaller, percentages, and
-                  expressions), font-family, font-weight, font-style, line-height, letter-spacing, and word-spacing down
-                  the tree with the rules of CSS Fonts 4 and CSS Values 4, read the font shorthand as its longhands, and
-                  resolve the font-relative lengths em, ex, ch, rem, lh, and rlh against the font and the root of the
-                  element, including the size of the root itself.
+                  expressions), font-family, font-weight (with bolder and lighter computed from the inherited weight by
+                  the table of CSS Fonts 4), font-style, line-height, letter-spacing, and word-spacing down the tree
+                  with the rules of CSS Fonts 4 and CSS Values 4, read the font shorthand as its longhands, and resolve
+                  the font-relative lengths em, ex, ch, rem, lh, and rlh against the font and the root of the element,
+                  including the size of the root itself.
                 justification: |
                   Every length in a document with a font property depends on this cascade, and ex and ch depend on the
                   measured font.
                 tests:
                   - SvgModelRenderer_Render_FontRelativeLengths_FollowTheFontCascade
                   - SvgReader_Read_FontShorthand_ExpandsBelowTheLonghands
+                  - SvgFontWeight_Montserrat_BolderAndLighter_ComputeFromInheritedWeightByCssTable
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Text
                 title: >-

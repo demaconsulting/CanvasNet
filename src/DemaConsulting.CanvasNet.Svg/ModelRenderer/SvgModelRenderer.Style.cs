@@ -228,7 +228,8 @@ internal static partial class SvgModelRenderer
     /// <remarks>
     ///     The shared helpers read these properties as text, so the renderer hands them the text of the typed value
     ///     (a length is written back from its literal), so a size keyword, a math expression, and a percentage resolve as CSS
-    ///     says. A relative <c>font-weight</c> keeps the inherited weight, a <c>font-style</c> of <c>oblique</c> is
+    ///     says. A relative <c>font-weight</c> (<c>bolder</c> or <c>lighter</c>) is computed from the inherited weight by the
+    ///     table of CSS Fonts 4 (<see cref="ComputeFontWeight"/>), a <c>font-style</c> of <c>oblique</c> is
     ///     <c>italic</c>, and <c>text-anchor</c> takes <c>inherit</c> and <c>initial</c> as the inherited value.
     /// </remarks>
     private static RenderState ApplyFontStyle(RenderState parent, SvgStyle style, FontEnvironment fonts, bool isRoot)
@@ -242,7 +243,7 @@ internal static partial class SvgModelRenderer
         };
         var fontWeight = style.FontWeight.Kind switch
         {
-            SvgValueKind.Value => style.FontWeight.Value.Kind == SvgFontWeightKind.Number ? (int)style.FontWeight.Value.Value : parent.FontWeight,
+            SvgValueKind.Value => ComputeFontWeight(style.FontWeight.Value, parent.FontWeight),
             SvgValueKind.Initial => 400,
             _ => parent.FontWeight
         };
@@ -282,6 +283,38 @@ internal static partial class SvgModelRenderer
             WordSpacing = ResolveTextSpacing(ValueText(style.WordSpacing), null, fontState, parent.WordSpacing)
         };
     }
+
+    /// <summary>
+    ///     Computes the <c>font-weight</c> of an element from its specified value and the inherited weight.
+    /// </summary>
+    /// <param name="specified">The specified value: a number, <c>bolder</c>, or <c>lighter</c> (the keywords <c>normal</c>
+    /// and <c>bold</c> are the numbers 400 and 700 when they are parsed).</param>
+    /// <param name="inherited">The computed weight of the parent.</param>
+    /// <returns>
+    ///     A number is the weight itself (its fraction dropped; a weight of 349.9 is 349, which is exact at every threshold
+    ///     of the table because the thresholds are whole numbers). <c>bolder</c> and <c>lighter</c> follow the table of
+    ///     CSS Fonts Level 4, "Relative weights": <c>bolder</c> gives 400 below 350, 700 from 350 to 549, 900 from 550 to 899,
+    ///     and no change from 900 (a weight of 1000 stays 1000); <c>lighter</c> gives 100 from 100 to 549 (a weight below
+    ///     100 stays), 400 from 550 to 749, and 700 from 750.
+    /// </returns>
+    private static int ComputeFontWeight(SvgFontWeight specified, int inherited) => specified.Kind switch
+    {
+        SvgFontWeightKind.Bolder => inherited switch
+        {
+            < 350 => 400,
+            < 550 => 700,
+            < 900 => 900,
+            _ => inherited
+        },
+        SvgFontWeightKind.Lighter => inherited switch
+        {
+            < 100 => inherited,
+            < 550 => 100,
+            < 750 => 400,
+            _ => 700
+        },
+        _ => (int)specified.Value
+    };
 
     /// <summary>Writes a specified length-valued font property back as text for the text resolver.</summary>
     /// <param name="value">The specified value.</param>

@@ -3161,7 +3161,15 @@ are used unless you say otherwise.
   `ScadFontResolutionOptions` and the core catalog) so that the output does not depend on the host; set it to `true`,
   and/or give `AdditionalDirectories`, to let a **named** family (`"font": "Verdana"`) be found in your directories
   first and then among the installed fonts. A family that cannot be found falls back to Liberation Sans; a family named
-  like a font of the chain (for example `"font": "Noto Sans"`) is that font.
+  like a font of the chain (for example `"font": "Noto Sans"` or `"font": "Montserrat"`) is that font.
+- **Font weights.** `fontWeight` (of titles and subtitles, `labelFontWeight` and `titleFontWeight` of axes, legends,
+  and headers, and of text marks) takes a number from 1 to 1000 or `normal`, `bold`, `bolder`, or `lighter`, and the
+  face of the family that has that weight is drawn: `"font": "Montserrat", "fontWeight": 300` draws its Light face and
+  `800` its ExtraBold face (Montserrat is part of the standard chain, so no installed font is needed). A family that
+  lacks the weight draws the face of the nearest weight by the rule of CSS Fonts 4, so the Liberation fonts, which have
+  Regular and Bold, draw Regular up to 500 and Bold from 501; `bolder` and `lighter` are relative to the initial weight
+  of 400 (700 and 100) because a chart has no parent weight. 400 and 700 draw what they always drew (the weights from
+  501 to 599 were Regular before version 0.4.2). The SVG of a chart writes the weight of the face that was drawn.
 - **Characters a font lacks.** A character that the chosen font has no glyph for - `∝` (U+221D), `≫` (U+226B), and most
   arrows and mathematical operators are not in the Liberation fonts - is measured and drawn, per character, with the
   first font of the standard chain that has it (Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and the
@@ -3710,8 +3718,11 @@ by the `canvasnet` tool and the Viewer package, not by `VegaLiteDocument`.
   `VegaLiteLimits.MaxPaintedPixels`). The geometry comes from the same code that paints the pixels, so the two outputs
   are one scene drawn twice.
 - **Fonts.** The `font-family` names the Liberation face of the standard chain that the text was measured with first
-  (for a face that is not a Liberation one, such as a named Noto Sans, its own family first), then the installed
-  equivalents (Arial, Helvetica, Times, Courier) and a CSS generic family. Text is real text, so another viewer with
+  (for a face that is not a Liberation one, such as a named Noto Sans or Montserrat, its own family first), then the
+  installed
+  equivalents (Arial, Helvetica, Times, Courier) and a CSS generic family; the `font-weight` is the weight of the face
+  that was drawn (300 for the Light face of Montserrat, 700 for the Bold face that a Liberation weight of 600 draws).
+  Text is real text, so another viewer with
   other fonts draws other glyph shapes and widths.
 - **Nothing is lost silently.** Every kind of scene item is written. A construct that the pixels leave out is left out
   and reported the same way (and an error with `--strict`); a character the font lacks is the warning

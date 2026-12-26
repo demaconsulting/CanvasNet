@@ -395,11 +395,19 @@ group with an `opacity`, spliced self-contained into a hidden group with a paint
 value is where it was (the file's with its ids prefixed), and the group of the content states `visible` and `normal`
 again, so the picture is neither hidden nor stroked first by the drawing around it; the splicer pins both properties as
 it does the other inherited ones, keeps the root's own values, and takes `inherit` as the initial value.
-**SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_IsSplicedIntoTheSvgNamespace**: an `s:image` that declares
-`xmlns='urn:host'` is spliced like any `image`, the copy reads back with the diagram's text, and holds no `urn:host`.
-**SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget**: two different diagrams shown 6000 by 6000
-(36,000,000 pixels each) do not fit the budget of 64,000,000 together: the first is vector, the second gets the warning
-`svg-image-too-large` and stays a link.
+**SvgPictureSplicer_Splice_RelativeRootFontWeight_IsPinnedAgainstTheInitialWeight**: a picture whose root says
+`font-weight="bolder"` or `lighter`, spliced into a drawing around which any weight may be inherited, states the number
+that the keyword has in a separate document (700 and 100, against the initial 400), an absolute `300` is kept, and
+`inherit` and no value are the initial value.
+**SvgFlattener_Execute_LinkedSvgWithFontWeights_KeepsWeightsAndDrawsTheSameFaces**: a linked SVG file with a Montserrat
+line of weight 300 and one of weight 800, flattened self-contained at its own size, is spliced as vector graphics, the
+copy reads back with two texts of the weights 300 and 800 and the family `Montserrat`, and the copy drawn with
+`UseSystemFonts = false` has exactly the pixels of the file drawn the same way, so the Light and ExtraBold faces survive
+the flatten. **SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_IsSplicedIntoTheSvgNamespace**: an `s:image`
+that declares `xmlns='urn:host'` is spliced like any `image`, the copy reads back with the diagram's text, and holds no
+`urn:host`. **SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget**: two different diagrams shown 6000
+by 6000 (36,000,000 pixels each) do not fit the budget of 64,000,000 together: the first is vector, the second gets the
+warning `svg-image-too-large` and stays a link.
 
 **SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform**: a picture whose root has the transform
 `translate(10 0)`, `rotate(90)`, `skewX(30) scale(0.5, 2)`, or `matrix(1 0 0 1 5 6)` (as the reader binds it) has a

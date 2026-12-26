@@ -61,7 +61,9 @@ made by the code of the painter (`ScenePainter.SegmentsPath`, `SymbolPath`, `Arc
     is an `SvgLinearGradient` in user space with the vector the painter places on the bounding box of the geometry,
     stops with the fill opacity as `stop-opacity`, equal gradients shared; an unusable gradient is the solid fill;
   - a `SceneText` is one `SvgText` for each line the measurer draws (trimmed, truncated, not empty) at its baseline,
-    with `xml:space="preserve"`, the anchor, the font family chain, size, weight, style, and fill; a rotated item is an
+    with `xml:space="preserve"`, the anchor, the font family chain, size, weight (the weight of the face that was
+    drawn: `ResolvedFont.Weight`, so the SVG says 300 for the Light face of Montserrat and 700 for the Bold face that a
+    Liberation weight of 600 selects, as the raster picture draws them), style, and fill; a rotated item is an
     `SvgGroup` that turns about the position, by `ScenePainter.Rotation` (the angle itself, as the painter turns, not
     reduced modulo a turn; a symbol turns by the same definition, and an angle of zero of either sign does not turn);
     text the painter does not draw (`ScenePainter.IsDrawable`) is not written;

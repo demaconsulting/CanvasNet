@@ -1538,8 +1538,8 @@ work unchanged against the first face of a collection.
 CanvasNet draws text but neither bundles a font nor selects one itself: the fonts, the font selection and the glyph
 fallback come from the [DemaConsulting.Fonts](https://github.com/demaconsulting/Fonts) packages, which the
 `DemaConsulting.CanvasNet` package depends on (`DemaConsulting.Fonts` itself, MIT licensed and without font data, and
-the data packages `.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`, and `.NotoEmoji`, whose fonts are licensed
-under the SIL Open Font License 1.1). A `FontFace` of that package identifies a font and gives its data;
+the data packages `.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`, `.NotoEmoji`, and `.Montserrat`, whose fonts
+are licensed under the SIL Open Font License 1.1). A `FontFace` of that package identifies a font and gives its data;
 `TrueTypeFont.Load(FontFace)` turns it into the parsed font that every CanvasNet text path draws with:
 
 ```csharp
@@ -1560,12 +1560,14 @@ after the cache has evicted it. A face that comes from a file (`FontFace.FromFil
 **The standard fallback chain.** A font rarely covers every character: the Liberation fonts, for instance, have no
 `∝` (U+221D), `≫` (U+226B), most arrows, or mathematical operators, and a character that the chosen font has no glyph
 for is looked up, per character, in this order: the Liberation Sans, Serif, or Mono face that matches the design and
-the style of the chosen font, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji. The
+the style of the chosen font, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji, and
+Montserrat. The
 first font that maps the character draws it, scaled by its own em size, and a character that no font of the chain
 covers is drawn as the missing-glyph box of the chosen font. Noto Emoji is monochrome: emoji are drawn as single-color
 outlines in the text color, never as color glyphs. The fallback is deterministic and does not depend on the machine:
 only the faces of the packages are used, never an installed font. It follows the weight and style of the chosen
-font where the chain has them (the Liberation faces have all four styles; the Noto faces are regular only, and no
+font where the chain has them (the Liberation faces and the Noto Sans faces have Regular, Bold, Italic, and Bold
+Italic; the other Noto faces are regular only, and no
 style is synthesized), and it has no shaping or combining-mark attachment. Characters outside the coverage of the
 chain - CJK ideographs, private-use characters, and most box-drawing and block characters - stay missing.
 `TextRenderer`, the OpenSCAD `text()` module, and the text of the Svg, Pdf, Pptx, Vsdx, Mermaid, PlantUml, MathMl,
@@ -1579,6 +1581,12 @@ them (not even the missing-glyph box), give them no space, and do not break kern
 `"A\uFE0FA"` measures exactly like `"AA"`. `GlyphFallback.NeedsGlyph` and `GlyphFallback.IsIgnorable` of
 DemaConsulting.Fonts define both rules.
 
+**Montserrat.** The Montserrat family (Light 300, Regular, Bold, ExtraBold 800, Italic, and Bold Italic) is the last
+stage of the chain, so a `font-family` that names `Montserrat` (in an SVG, a Vega-Lite `font`, a Mermaid or PlantUML
+font, or a `FontResolver` request) draws with the real face on every machine without an installed font, which lets a
+diagram match a document theme that uses it. Being the last stage, it never supplies a character that a Liberation or
+Noto font covers.
+
 To list the characters of a text that nothing covers (so that you can warn about them), or to choose a font by a CSS
 `font-family` list, use the types of DemaConsulting.Fonts directly; the fonts they choose load with
 `TrueTypeFont.Load(FontFace)`:
@@ -1587,15 +1595,17 @@ To list the characters of a text that nothing covers (so that you can warn about
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.Fonts;
 using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.Montserrat;
 using DemaConsulting.Fonts.NotoEmoji;
 using DemaConsulting.Fonts.NotoMath;
 using DemaConsulting.Fonts.NotoSans;
 using DemaConsulting.Fonts.NotoSymbols;
 
-// The standard chain of CanvasNet: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, Noto Emoji
+// The standard chain of CanvasNet: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, Noto Emoji,
+// and then Montserrat (a family that is not a standard stage follows them)
 var chain = FontFallbackChain.CreateStandard(
     LiberationFonts.Collection, NotoSansFonts.Collection, NotoMathFonts.Collection,
-    NotoSymbolsFonts.Collection, NotoEmojiFonts.Collection);
+    NotoSymbolsFonts.Collection, NotoEmojiFonts.Collection, MontserratFonts.Collection);
 
 // The characters that neither the face nor the chain covers
 var missing = GlyphFallback.FindMissing(LiberationFonts.SansRegular, "a ∝ b \uE000 c", chain);   // [0xE000]

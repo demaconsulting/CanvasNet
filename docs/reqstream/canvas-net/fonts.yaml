@@ -263,6 +263,7 @@ sections:
               - CanvasNet-Fonts-FontChain-LoadResolved
               - CanvasNet-Fonts-FontChain-CreateResolver
               - CanvasNet-Fonts-FontChain-InstalledFonts
+              - CanvasNet-Fonts-FontChain-MontserratFamily
             tests:
               - CanvasNet_SystemIntegration_ResolveFontFamilyList_ReturnsChainFontsAndFailureReason
 
@@ -271,7 +272,8 @@ sections:
               Text that the chosen font lacks shall draw with a font that has the glyph,
               deterministically, in the same order on every machine: each character the chosen font
               has no glyph for is taken, in order, from the Liberation, Noto Sans, Noto Sans Math,
-              Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji fonts that cover it, a character
+              Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji fonts that cover it, then from the
+              Montserrat font that covers it, a character
               no font covers keeps the chosen font's missing glyph, white space and invisible
               characters never fall back, and the characters of a text that are still missing can be
               listed so that a caller can report them.

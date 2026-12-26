@@ -213,10 +213,10 @@ public sealed partial class VsdxDocument
     /// <summary>
     ///     Resolves a VisioML <c>Font</c> cell's family-name hint to a run's <see cref="TrueTypeFont"/>:
     ///     searches the host operating system's installed fonts via <c>DemaConsulting.Fonts</c>'
-    ///     <c>SystemFontCatalog.FindBestMatch</c> (through <see cref="FontChain.TryLoadInstalled"/>; VisioML never signals
+    ///     <c>SystemFontCatalog.FindBestMatch</c> (through <see cref="FontChain.TryLoadInstalled(string?, bool, bool, bool, bool)"/>; VisioML never signals
     ///     serif/fixed-pitch classification, so both are always passed as <see langword="false"/>, mirroring
     ///     <c>PptxDocument.ResolveTextFont</c>'s own convention), falling back to a
-    ///     Liberation Sans face (<see cref="FontChain.LoadDefault"/>) when no
+    ///     Liberation Sans face (<see cref="FontChain.LoadDefault(bool, bool, bool, bool)"/>) when no
     ///     installed font matches. This is the default <c>fontResolver</c> delegate production
     ///     callers drive <see cref="ResolveTextLayout"/> with; a test may inject its own delegate
     ///     instead for deterministic, machine-independent assertions.

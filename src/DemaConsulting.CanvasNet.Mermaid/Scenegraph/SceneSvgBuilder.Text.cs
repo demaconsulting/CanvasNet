@@ -37,7 +37,7 @@ internal sealed partial class SceneSvgBuilder
                 continue;
             }
 
-            var face = _fonts.Resolve(run.Font.Family, run.Font.Bold, run.Font.Italic, out _);
+            var face = _fonts.Resolve(run.Font.Family, Math.Clamp(run.Font.Weight, 1, 1000), run.Font.Italic, out _);
             var metrics = TextRenderer.MeasureText(run.Text, FontChain.LoadResolved(face), size);
             runs.Add((run, face, size, metrics.Width));
             total += metrics.Width;
@@ -188,7 +188,7 @@ internal sealed partial class SceneSvgBuilder
     ///     stroke.
     /// </summary>
     /// <param name="run">The run.</param>
-    /// <param name="face">The face the run resolves to.</param>
+    /// <param name="face">The face the run resolves to; its weight is the one that is written, so that the SVG says what was drawn.</param>
     /// <param name="stroke">The stroke of the line that is drawn, or null.</param>
     /// <param name="anchor">The anchor of the text element, which is the start for a run with its own <c>x</c>.</param>
     /// <returns>The style, not yet interned.</returns>
@@ -199,7 +199,7 @@ internal sealed partial class SceneSvgBuilder
             Fill = SvgValue<SvgPaint>.Of(run.Color.A > 0 ? new SvgPaintColor(run.Color) : SvgPaintNone.Instance),
             FontFamily = SvgValue<IReadOnlyList<string>>.Of(Families(face.Family)),
             FontSize = SvgValue<SvgFontSize>.Of(SvgLength.User((float)run.Font.Size)),
-            FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, run.Font.Bold ? BoldWeight : NormalWeight)),
+            FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, face.Weight)),
             FontStyle = SvgValue<SvgFontSlant>.Of(run.Font.Italic ? SvgFontSlant.Italic : SvgFontSlant.Normal),
         };
         if (anchor != SceneTextAnchor.Start)

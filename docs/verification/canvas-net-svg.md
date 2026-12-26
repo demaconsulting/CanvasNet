@@ -210,6 +210,17 @@ sharing a font-family, one with `font-weight="bold"`, through the public
 selects the correctly matching registered face, confirming face-matching integrates correctly
 with text rendering.
 
+### Integration: Svg Font Weight Selects Face By Weight
+
+**Test**: `CanvasNetSvg_SystemIntegration_SvgFontWeight_SelectsFaceByWeight`
+
+Exercises end-to-end system behavior for the face by font weight: rasterizes the same text with
+`font-family: Montserrat` at the weights 300, 400, and 800 and in `sans-serif` at 400 and 700, through the public
+`LoadWithFontFaces` API with `UseSystemFonts` set to `false`. Asserts that the 300 and 800 renderings are
+pixel-identical to the same text with the Montserrat Light and ExtraBold faces registered by the caller (and different
+from the Regular one), and that 400 and 700 of `sans-serif` are the Liberation Sans Regular and Bold faces, as they were
+before the weight was used.
+
 ### Integration: Svg Validation Null Null Stream Throws Argument Null Exception
 
 **Test**: `CanvasNetSvg_SystemIntegration_SvgValidationNull_NullStreamThrowsArgumentNullException`

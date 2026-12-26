@@ -33,7 +33,9 @@ The unit's behavior is specified by the `CanvasNetMermaid-Scenegraph-SceneModel-
   an arc its radii in `X1`, `Y1`, its rotation in degrees in `X2`, and its flags in `LargeArc` and `Sweep`.
 - **`SceneStroke(Color, Width)`** - the stroke color (opacity folded in) and width, with `Dash` (the dash lengths, or
   null for solid), `DashOffset`, `Cap` (butt by default), and `Join` (miter by default), the SVG defaults.
-- **`SceneFont(Family, Size, Bold, Italic)`** - a CSS `font-family` list, a size in scene units, and a style;
+- **`SceneFont(Family, Size, Weight, Italic)`** - a CSS `font-family` list, a size in scene units, a CSS weight (1 to
+  1000; 400 regular and 700 bold, which select the face by weight), and a style; a constructor of a bold flag (700
+  or 400) and a `Bold` property (weight 600 or more) keep the callers that only have a flag;
   **`SceneTextRun(Text, Font, Color)`** - a run of text with one font and color, with `Underline` (false by default;
   CSS's `text-decoration: underline`, which a class diagram gives the runs of a static member), which the painter draws
   as a bar under the run and which does not change the box of its line.

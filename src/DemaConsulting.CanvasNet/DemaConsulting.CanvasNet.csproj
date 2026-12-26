@@ -67,16 +67,17 @@
     <PackageReference Include="DemaConsulting.FileScope" Version="$(FileScopeVersion)" />
 
     <!-- Provides the fonts and the font selection: DemaConsulting.Fonts holds FontFace, FontFallbackChain,
-         GlyphFallback and FontResolver (and contains no font data), and the five data packages embed the Liberation
-         and Noto fonts that make up the default fallback chain (FontChain.Standard). CanvasNet only renders text; it
+         GlyphFallback and FontResolver (and contains no font data), and the six data packages embed the Liberation,
+         Noto and Montserrat fonts that make up the default fallback chain (FontChain.Standard). CanvasNet only renders text; it
          neither bundles fonts nor selects them itself. The packages carry their own SIL Open Font License texts and
          SBOM entries, so they flow to every consumer as ordinary package dependencies; see docs/design/shared/fonts.md. -->
-    <PackageReference Include="DemaConsulting.Fonts" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Montserrat" Version="0.2.0" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

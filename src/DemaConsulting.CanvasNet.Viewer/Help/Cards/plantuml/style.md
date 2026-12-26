@@ -58,8 +58,8 @@ PNG.
   (#8), and transparent; a gradient uses its first color.
 - Fonts: sans-serif, SansSerif, Arial, and any unknown name are Liberation
   Sans; Serif and Times Liberation Serif; Monospaced and Courier Liberation
-  Mono. Creole markup (**bold**, //italic//, ""mono"", <color:red>,
-  <size:16>) styles part of a text.
+  Mono; Montserrat its own Regular and Bold faces. Creole markup (**bold**,
+  //italic//, ""mono"", <color:red>, <size:16>) styles part of a text.
 
 ## Unsupported
 

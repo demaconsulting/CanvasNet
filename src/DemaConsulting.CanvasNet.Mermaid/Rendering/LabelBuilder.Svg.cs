@@ -26,7 +26,7 @@ internal sealed partial class LabelBuilder
             : NonMarkdownToLines(normalized);
 
         // The wrapping is measured with the inherited font: the label's own style is applied after the lines are made
-        var wrapFont = new SceneFont(request.Font.Family, request.RootFontSize, Bold: false, Italic: false);
+        var wrapFont = new SceneFont(request.Font.Family, request.RootFontSize, bold: false, italic: false);
         var lines = new List<List<(string Content, WordType Type)>>();
         foreach (var words in structured.Select(line => line.Where(word => word.Content.Length > 0).ToList()))
         {
@@ -81,8 +81,9 @@ internal sealed partial class LabelBuilder
             var words = lines[index];
             for (var w = 0; w < words.Count; w++)
             {
-                var bold = words[w].Type == WordType.Strong || (request.SvgInheritsWeight && request.Font.Bold);
-                var font = new SceneFont(request.Font.Family, size, bold, words[w].Type == WordType.Em);
+                var inherited = request.SvgInheritsWeight ? request.Font.Weight : SceneFont.RegularWeight;
+                var weight = words[w].Type == WordType.Strong ? SceneFont.BoldWeight : inherited;
+                var font = new SceneFont(request.Font.Family, size, weight, words[w].Type == WordType.Em);
                 var content = (w == 0 ? string.Empty : " ") + DecodeHtmlEntities(words[w].Content);
                 runs.Add(new LabelRun(content, font, request.Font.Color, SvgRunAdvance(Advance(content, font))));
             }
@@ -140,7 +141,7 @@ internal sealed partial class LabelBuilder
         var width = 0.0;
         for (var i = 0; i < words.Count; i++)
         {
-            var wordFont = font with { Bold = words[i].Type == WordType.Strong, Italic = words[i].Type == WordType.Em };
+            var wordFont = font with { Weight = words[i].Type == WordType.Strong ? SceneFont.BoldWeight : font.Weight, Italic = words[i].Type == WordType.Em };
             width += Advance((i == 0 ? string.Empty : " ") + DecodeHtmlEntities(words[i].Content), wordFont);
         }
 
@@ -225,7 +226,7 @@ internal sealed partial class LabelBuilder
             boundaries.Add(enumerator.ElementIndex + ((string)enumerator.Current).Length);
         }
 
-        var wordFont = font with { Bold = word.Type == WordType.Strong, Italic = word.Type == WordType.Em };
+        var wordFont = font with { Weight = word.Type == WordType.Strong ? SceneFont.BoldWeight : font.Weight, Italic = word.Type == WordType.Em };
         var low = 0;
         var high = boundaries.Count;
         while (low < high)

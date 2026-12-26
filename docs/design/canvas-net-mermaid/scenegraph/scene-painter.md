@@ -89,18 +89,19 @@ The unit's behavior is specified by the `CanvasNetMermaid-Scenegraph-ScenePainte
 - **`DashFor`** - the device dash pattern, or null (solid) when there is no pattern, the offset is not finite, an
   entry is negative or not finite, the scaled period is under 0.25 pixel, or the length of the path (estimated from
   its control polygon, an upper bound) divided by the period exceeds 50,000.
-- **`PaintText`** (`ScenePainter.Text.cs`) - resolves each run's face with the resolver (family, bold, italic) and
-  measures it at the scaled size with `TextRenderer.MeasureText`, skipping empty runs and runs whose size is not
-  bounded; places the line at its anchor (start, centered on it, or ending at it) on the scaled baseline; charges the
-  line box (from the largest ascent to the largest descent, grown by half the stroke width of a stroked line) once;
-  then fills each run with a color that has alpha with `TextRenderer.CreateTextPath`, one after the other, followed,
-  for an underlined run, by its underline bar in the same color; and, for a line with a stroke (a color with alpha and
-  a positive bounded width), strokes the glyph outlines over the fill with `PathStroker`, also when the fill is
-  transparent. Characters missing from a face come from the standard fallback chain of DemaConsulting.Fonts. A line with
-  a `Rotation` is placed as without it, then its glyph paths and underline bars are transformed (**`Turn`**) by
-  `Matrix3x2.CreateRotation` about the device point of its pivot (the pivot scaled and offset by the placement), and the
-  box charged is the device box of its turned line box (**`Turned`**, the box of the four turned corners); a line whose
-  angle is not finite or whose pivot is not bounded is not drawn.
+- **`PaintText`** (`ScenePainter.Text.cs`) - resolves each run's face with the resolver (family, weight, italic: the
+  face of the weight, or the nearest weight by the CSS rule) and measures it at the scaled size with
+  `TextRenderer.MeasureText`, skipping empty runs and runs whose size is not bounded; places the line at its anchor
+  (start, centered on it, or ending at it) on the scaled baseline; charges the line box (from the largest ascent to the
+  largest descent, grown by half the stroke width of a stroked line) once; then fills each run with a color that has
+  alpha with `TextRenderer.CreateTextPath`, one after the other, followed, for an underlined run, by its underline bar
+  in the same color; and, for a line with a stroke (a color with alpha and a positive bounded width), strokes the glyph
+  outlines over the fill with `PathStroker`, also when the fill is transparent. Characters missing from a face come from
+  the standard fallback chain of DemaConsulting.Fonts. A line with a `Rotation` is placed as without it, then its glyph
+  paths and underline bars are transformed (**`Turn`**) by `Matrix3x2.CreateRotation` about the device point of its
+  pivot (the pivot scaled and offset by the placement), and the box charged is the device box of its turned line box
+  (**`Turned`**, the box of the four turned corners); a line whose angle is not finite or whose pivot is not bounded is
+  not drawn.
 - **`UnderlineBar(face, size, x, baseline, width)`** - the bar of CSS's `text-decoration: underline` under a run, in
   device space: a rectangle across the run's whole advance from its start, its top the face's underline position below
   the baseline and its height the face's thickness, both scaled by the font size over the face's units per em; a face

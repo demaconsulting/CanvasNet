@@ -28,11 +28,14 @@ sections:
               - id: CanvasNetPlantUml-Scenegraph-TextLayout-Fonts
                 title: >-
                   The TextLayout unit shall draw SansSerif, Arial, and unknown families with the Liberation
-                  Sans, Serif and Times with Liberation Serif, and Monospaced and Courier with Liberation Mono.
+                  Sans, Serif and Times with Liberation Serif, Monospaced and Courier with Liberation Mono, and
+                  Montserrat with the Regular and Bold faces of Montserrat.
                 justification: |
-                  A picture must not depend on the fonts installed on the machine.
+                  A picture must not depend on the fonts installed on the machine, and a diagram that names the
+                  Montserrat of the standard fonts is drawn in it.
                 tests:
                   - PlantUmlTextLayout_CssFamily_MapsToBundledFamilies
+                  - PlantUmlTextLayout_Width_MontserratFamily_IsMeasuredWithTheMontserratFaces
 
               - id: CanvasNetPlantUml-Scenegraph-TextLayout-Lines
                 title: >-

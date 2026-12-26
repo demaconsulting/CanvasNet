@@ -171,10 +171,10 @@ public sealed partial class PptxDocument
     ///     Resolves a DrawingML <c>&lt;a:latin typeface="..."/&gt;</c> family name hint to a run's
     ///     single <em>primary</em> <see cref="TrueTypeFont"/> only: searches the host operating
     ///     system's installed fonts (<c>DemaConsulting.Fonts</c>' <c>SystemFontCatalog.FindBestMatch</c>, through
-    ///     <see cref="FontChain.TryLoadInstalled"/>; DrawingML
+    ///     <see cref="FontChain.TryLoadInstalled(string?, bool, bool, bool, bool)"/>; DrawingML
     ///     never signals serif/fixed-pitch classification the way PDF's Standard-14/
     ///     FontDescriptor flags do, so both are always passed as <see langword="false"/>), falling
-    ///     back to a Liberation Sans face (<see cref="FontChain.LoadDefault"/>,
+    ///     back to a Liberation Sans face (<see cref="FontChain.LoadDefault(bool, bool, bool, bool)"/>,
     ///     also always <c>serif: false, fixedPitch: false</c>) when no installed font matches or the
     ///     matched font file cannot be loaded. This
     ///     is the default <c>fontResolver</c> delegate production callers drive

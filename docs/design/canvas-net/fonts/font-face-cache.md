@@ -22,7 +22,7 @@ fonts that the code had before.
 #### Data Model
 
 - **Capacity** - the largest number of faces the cache holds. The shared cache uses
-  `DefaultCapacity` (48), which holds the 17 faces of the standard chain and many more.
+  `DefaultCapacity` (48), which holds the 26 faces of the standard chain and many more.
 - **Entries** - a dictionary from `FontFace` to a linked-list node. `FontFace` is a value-equal key
   (equal faces have the same index, family, style, and font data), so two equal faces are one entry.
   Each entry holds its face and a `Lazy<TrueTypeFont>` created with

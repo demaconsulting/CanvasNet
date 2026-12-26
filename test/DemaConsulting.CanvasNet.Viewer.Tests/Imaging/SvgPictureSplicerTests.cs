@@ -549,6 +549,30 @@ public class SvgPictureSplicerTests
         Assert.Equal((SvgVisibility.Hidden, SvgPaintOrder.StrokeFillMarkers), (set.Visibility.Value, set.PaintOrder.Value));
         Assert.Equal((SvgVisibility.Visible, SvgPaintOrder.Normal), (inherited.Visibility.Value, inherited.PaintOrder.Value));
     }
+
+    /// <summary>
+    ///     Test that a relative <c>font-weight</c> of the root of the picture is relative to the initial weight of a separate
+    ///     document (400), not to the weight of the drawing around the picture: <c>bolder</c> is 700 and <c>lighter</c> is
+    ///     100 by the CSS table, and an absolute weight, <c>inherit</c>, and none are pinned as before.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_RelativeRootFontWeight_IsPinnedAgainstTheInitialWeight()
+    {
+        // Act
+        var bolder = InnerOf(Splice(Picture("viewBox='0 0 10 10' font-weight='bolder'"), new SpliceBox(0, 0, 10, 10))).Style;
+        var lighter = InnerOf(Splice(Picture("viewBox='0 0 10 10' font-weight='lighter'"), new SpliceBox(0, 0, 10, 10))).Style;
+        var absolute = InnerOf(Splice(Picture("viewBox='0 0 10 10' font-weight='300'"), new SpliceBox(0, 0, 10, 10))).Style;
+        var inherited = InnerOf(Splice(Picture("viewBox='0 0 10 10' font-weight='inherit'"), new SpliceBox(0, 0, 10, 10))).Style;
+        var unset = InnerOf(Splice(Picture("viewBox='0 0 10 10'"), new SpliceBox(0, 0, 10, 10))).Style;
+
+        // Assert: the numbers of the relative keywords against 400, the absolute weight itself, and the initial value otherwise
+        Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 700), bolder.FontWeight.Value);
+        Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 100), lighter.FontWeight.Value);
+        Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 300), absolute.FontWeight.Value);
+        Assert.Equal(SvgValueKind.Initial, inherited.FontWeight.Kind);
+        Assert.Equal(SvgValueKind.Initial, unset.FontWeight.Kind);
+    }
+
     /// <summary>
     ///     Test that the group that replaces the <c>image</c> carries over what is not about the picture itself, and not
     ///     what places it.

@@ -764,7 +764,7 @@ internal static partial class SvgRenderSupport
     ///     <see langword="true"/> for any property other than <c>font-size</c>, <c>font-family</c>,
     ///     <c>font-weight</c>, <c>font-style</c> and <c>line-height</c>, and for a CSS-wide keyword.
     ///     Otherwise whether the value parses: <c>font-weight</c> also accepts <c>bolder</c> and
-    ///     <c>lighter</c> (valid, but with no modeled effect), <c>font-family</c> needs at least one
+    ///     <c>lighter</c> (valid; their value is computed by the typed cascade from the inherited weight), <c>font-family</c> needs at least one
     ///     family name, and <c>font-size</c> is checked as a CSS declaration (no number-typed math
     ///     result) against the initial state, since only a parent-dependent over-magnitude result can
     ///     differ, which the cascade handles by falling to the next source.

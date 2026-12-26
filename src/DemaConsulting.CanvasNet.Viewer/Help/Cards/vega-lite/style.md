@@ -58,5 +58,6 @@ into each chart, render it at twice its size, and look at the picture.
   transparent background of the render, keeps it clear.
 - Inside an SVG drawing a chart keeps its own background: write
   `"background": "transparent"` in the chart when the page has a color.
-- Text is drawn with the Liberation fonts, so a chart looks the same on
+- Text is drawn with the Liberation fonts (or Montserrat, by name, in the
+  weight that fontWeight says), so a chart looks the same on
   every machine.

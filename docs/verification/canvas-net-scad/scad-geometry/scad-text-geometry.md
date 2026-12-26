@@ -89,8 +89,10 @@ with the family named explicitly; that the documented forms of the font argument
 warning at the instance naming the family and the sans outline, while a generic name is silent and gives the bundled
 serif outline; that a directory holding a bold serif face is searched first and matched case-insensitively with the
 closest style; that an additional directory is searched recursively (a face in a subdirectory with an upper case
-extension is found), the exact family and style win, the first face in directory order and then ordinal path order wins
-a tie, and the result is the same on every run; that a missing directory, a garbage `.ttf`, an empty `.otf`, and a font
+extension is found), the exact family and style win, a bold italic request takes an italic face over a bold one (the
+font style outranks the weight, as CSS says), the first face in directory order and then ordinal path order wins an
+exact tie of two copies of one face (the order of the directory list decides), and the result is the same on every
+run; that a missing directory, a garbage `.ttf`, an empty `.otf`, and a font
 with another extension are skipped without a failure and without being offered (so the family of a damaged file is "not
 available" with a warning); that the directory list is copied and a later change of the caller's list has no effect;
 that scanning a directory of many faces and selecting some of them loads only the selected faces, which render and are

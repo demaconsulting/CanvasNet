@@ -50,7 +50,7 @@ public class FontFaceCacheTests
     }
 
     /// <summary>
-    ///     Proves that the shared cache is the default one: 48 faces, which hold the 17 faces of the standard chain.
+    ///     Proves that the shared cache is the default one: 48 faces, which hold the 26 faces of the standard chain.
     /// </summary>
     [Fact]
     public void FontFaceCache_Shared_HasTheDefaultCapacity()
@@ -384,7 +384,7 @@ public class FontFaceCacheTests
     }
 
     /// <summary>
-    ///     Proves that the cache of the default capacity holds the 17 faces of the standard chain at once.
+    ///     Proves that the cache of the default capacity holds the 26 faces of the standard chain at once.
     /// </summary>
     [Fact]
     public void FontFaceCache_Load_StandardChainFaces_AreAllHeldAtOnce()
@@ -399,9 +399,9 @@ public class FontFaceCacheTests
         var second = faces.Select(cache.Load).ToArray();
 
         // Assert: parsed once each, and nothing evicted
-        Assert.Equal(17, faces.Count);
-        Assert.Equal(17, parser.Calls);
-        Assert.Equal(17, cache.Count);
+        Assert.Equal(26, faces.Count);
+        Assert.Equal(26, parser.Calls);
+        Assert.Equal(26, cache.Count);
         for (var i = 0; i < first.Length; i++)
         {
             Assert.Same(first[i], second[i]);

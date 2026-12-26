@@ -76,11 +76,22 @@ normalization of white space and of the child combinator.
 ##### CanvasNetMermaid-Configuration-StyleDeclarations-Values: CSS Values Are Read As A Browser Reads Them
 
 **Tests**: `StyleDeclarationsTests.StyleDeclarations_TryParseLength`,
-`StyleDeclarationsTests.StyleDeclarations_ValueParsers`
+`StyleDeclarationsTests.StyleDeclarations_ValueParsers`,
+`StyleDeclarationsTests.StyleDeclarations_TryParseWeight_ReadsKeywordsNumbersAndTheCssTable`,
+`StyleDeclarationsTests.StyleDeclarations_WeightHelpers_AreRelativeToTheInitialWeightAndKeepTheFlagReading`
 
 Asserts the lengths of `4px`, `4`, `1.5em`, `1rem`, and `3pt` and the refusal of `-1px` and `wide`; the dash arrays
-`5, 5`, `3` (repeated), and `0` (solid) and the refusal of `a b`; the opacity `50%`; the weights `700` and `normal`
-and the refusal of `heavy`; the style `oblique 10deg`; and the paint `none` and the refusal of `nonsense`.
+`5, 5`, `3` (repeated), and `0` (solid) and the refusal of `a b`; the opacity `50%`; the weights `700` and `normal` and
+the refusal of `heavy`; the style `oblique 10deg`; and the paint `none` and the refusal of `nonsense`. The weight table
+asserts 52 cases: `normal`, `bold`, numbers (`300`, `800`, `349.9` read as 349), the refusal of `0`, `1001`, `-3`,
+`heavy`, `12px`, `NaN`, `Infinity`, `-Infinity`, `1e309`, `-1e309`, and an empty or blank value with the inherited
+weight kept (never an exception), and the table of CSS Fonts 4 at each of its thresholds (`bolder` of 1, 100, 349, 350,
+400, 549, 550, 749, 750, 899, 900, 950, and 1000 is 400, 400, 400, 700, 700, 700, 900, 900, 900, 900, 900, 950, and
+1000; `lighter` of 1000, 900, 899, 750, 749, 700, 550, 549, 400, 350, 349, 100, 99, 50, and 1 is 700, 700, 700, 700,
+400, 400, 400, 100, 100, 100, 100, 100, 99, 50, and 1). The helper test asserts the weight against the initial weight
+(`300`, `bolder` 700, `lighter` 100, an unreadable value 400), that two `bolder` from 400 are 900, that `bolder` of 1000
+stays 1000, that `lighter` of 1 stays 1, that three `lighter` from 900 are 100, and that the flag reading is what it
+was: `bolder` is bold, `lighter` is not, 599 is not and 600 is, and 0 is refused.
 
 ##### CanvasNetMermaid-Configuration-StyleDeclarations-FontSizes: Only Drawable Font Sizes Are Accepted
 

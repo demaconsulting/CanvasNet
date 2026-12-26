@@ -4,7 +4,7 @@ This document describes the unit-level verification strategy for the internal `F
 
 #### Verification Approach
 
-`FontChainTests.cs` uses the real Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, and Noto Emoji
+`FontChainTests.cs` uses the real Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Emoji, and Montserrat
 fonts of the `DemaConsulting.Fonts` packages, so the tests prove the behavior that users see. The code points
 are chosen from a coverage measurement of the packaged faces (`FontFace.Covers`): U+1F600, U+1F680, and U+2705
 are covered only by Noto Emoji; U+2318 and U+2764 first by Noto Sans Symbols 2 (U+2764 also by Noto Emoji, after
@@ -33,27 +33,41 @@ requirement ID passes across every target framework and every operating system i
 
 ##### CanvasNet-Fonts-FontChain-StandardChain: The Chain And Its Order
 
-**Tests**: `FontChain_Standard_HasSeventeenFacesInChainOrder`
+**Tests**: `FontChain_Standard_HasPackageFacesInChainOrder`
 
-Asserts 17 faces, twelve of them Liberation, and the family order Liberation Sans, Serif, Mono, Noto Sans,
-Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji.
+Asserts 26 faces, twelve of them Liberation and six of them Montserrat, and the family order Liberation Sans, Serif,
+Mono, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji, Montserrat.
+
+##### CanvasNet-Fonts-FontChain-MontserratFamily: The Montserrat Family
+
+**Tests**: `FontChain_CreateResolver_MontserratFamily_ResolvesToMontserratFaceWithoutSystemFonts`
+
+With the default resolver options (no installed font), asserts that `Montserrat` resolves to the Montserrat Regular
+face, that `Montserrat, sans-serif` bold resolves to the Montserrat Bold face, that neither reports a failure, and that
+the glyph for U+221D that a Liberation Sans primary lacks still comes from Noto Sans Math, not from Montserrat.
 
 ##### CanvasNet-Fonts-FontChain-LoadDefault: The Always-Available Default Fonts
 
-**Tests**: `FontChain_LoadDefault_DesignAndStyle_ReturnsLiberationFaceOfThatFamilyAndStyle`
+**Tests**: `FontChain_LoadDefault_DesignAndStyle_ReturnsLiberationFaceOfThatFamilyAndStyle`,
+`FontChain_LoadDefault_Weight_ReturnsLiberationFaceOfNearestWeight`
 
 For all 16 combinations of serif, fixed-pitch, bold, and italic, asserts that the font comes from the
 Liberation face of the expected family (Mono when fixed-pitch, else Serif when serif, else Sans) and style,
 that the font itself reports the style and the fixed-pitch flag, that it maps `A`, and that it is the cached
-font of its face.
+font of its face. A second theory asserts that the font of a CSS weight is the cached font of the Liberation face of
+the nearest weight: weights 1 to 500 give the regular faces and 600 to 1000 the bold faces, for the three designs,
+upright and italic, and equal to what the bold-flag overload gives.
 
 ##### CanvasNet-Fonts-FontChain-LoadResolved: Resolver Results And Unreadable Faces
 
 **Tests**: `FontChain_LoadResolved_UnreadableFace_FallsBackToDefaultOfSameWeightAndStyle`,
+`FontChain_LoadResolved_UnreadableFaceOfAnyWeight_FallsBackToDefaultOfNearestWeight`,
 `FontChain_Load_NullFace_ThrowsArgumentNullException`
 
 Asserts that a resolver result whose face was read and whose file was then removed is replaced by the default
-Liberation Sans face of its weight and style (bold italic), that a readable result is loaded as it is, and that
+Liberation Sans face of its weight and style (bold italic), that a face restyled to the weights 300, 550 and 800 and
+then removed is replaced by the regular, bold and bold default face (the nearest weight, which for 550 is not what the
+bold flag would give), that a readable result is loaded as it is, and that
 a `null` face or result is rejected.
 
 ##### CanvasNet-Fonts-FontChain-CreateResolver: The Resolver Over The Chain
@@ -63,20 +77,27 @@ a `null` face or result is rejected.
 
 Asserts that `monospace` in italic resolves to the Liberation Mono Italic face from the chain with no failure,
 and (system level) that an unknown family followed by `serif` resolves to Liberation Serif Bold with no failure
-and an unknown family alone resolves to Liberation Sans with the failure `no such font family was found`.
+and an unknown family alone resolves to Liberation Sans with the failure `no such font family was found`. The selection
+of a face by a CSS weight, and by the nearest weight, is verified through the shared requirements that this
+requirement has as children (`FontsPackage_Resolve_WeightRequest_SelectsFaceOfThatWeight` and
+`FontsPackage_Resolve_WeightMissingFromFamily_SelectsNearestWeightByCss`).
 
 ##### CanvasNet-Fonts-FontChain-InstalledFonts: The Installed Font That Matches A Family Hint
 
 **Tests**: `FontChain_TryLoadInstalled_InstalledFamily_LoadsTheMatchedInstalledFace`,
 `FontChain_LoadInstalledOrDefault_MadeUpFamily_GivesUsableFont`,
 `FontChain_LoadInstalledOrDefault_NoInstalledMatch_IsTheStandardDefaultFace`,
-`FontChain_Load_InstalledCollectionMember_LoadsThroughFaceIndex`
+`FontChain_Load_InstalledCollectionMember_LoadsThroughFaceIndex`,
+`FontChain_TryLoadInstalled_WeightOverload_AgreesWithBoldFlagAtRegularAndBold`,
+`FontChain_LoadInstalledOrDefault_WeightOverload_NoInstalledMatch_IsTheDefaultFaceOfTheNearestWeight`
 
 The tests run on every runner and strengthen their assertions with what the machine has: when a platform-typical
 family (Arial, Helvetica, Liberation Sans, DejaVu Sans, Nimbus Sans, Segoe UI) is installed, its own family name loads
 the matched face (identified through the cache's face of the font); when none is, a made-up name has no match. A
 made-up family always gives a usable font, the default Liberation face when no installed font matches, and a member of
-an installed collection (a face index above zero), when the machine has one, loads and is shared by the cache.
+an installed collection (a face index above zero), when the machine has one, loads and is shared by the cache. The
+weight overloads give the same font as the bold flag at the weights 400 and 700, and, with no installed match, the
+default face of the nearest weight (800 bold, 300 regular).
 
 ##### CanvasNet-Fonts-FontChain-ResolvePrimary: The Primary Font Where It Has The Glyph
 
@@ -145,10 +166,11 @@ result.
 The requirements state the behavior that a user or a sibling package sees (the same fallback fonts in the same
 fixed order on every machine, a usable font for every design and style, text that is still drawn when a face cannot
 be read, text the chosen font lacks drawn with a font that has the glyph); the exact values that the tests above
-assert are stated in the scenarios and in the unit design: the standard chain has 17 faces in the order Liberation
-Sans, Serif, Mono (twelve faces), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji;
+assert are stated in the scenarios and in the unit design: the standard chain has 26 faces in the order Liberation
+Sans, Serif, Mono (twelve faces), Noto Sans (four), Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto
+Emoji, Montserrat (six);
 the default fonts cover 16 combinations of serif, fixed-pitch, bold, and italic; and the candidates are tried in
-chain order. The eleven unit requirements are verified by the scenarios above; the subsystem requirements
+chain order. The twelve unit requirements are verified by the scenarios above; the subsystem requirements
 `CanvasNet-Fonts-FontResolution` and `CanvasNet-Fonts-GlyphFallback` are verified through them and through the
 `TextRenderer` scenarios (`CanvasNet-Rendering-TextRenderer-GlyphFallback`,
 `CanvasNet-Rendering-TextRenderer-IgnorableCharacters`) that use the chain.

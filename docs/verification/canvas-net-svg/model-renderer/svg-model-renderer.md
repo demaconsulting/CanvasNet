@@ -199,11 +199,15 @@ hint, the same connector without one reports a hint, and the same shapes inside 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-FontCascade: The Font Cascade And Font-Relative Lengths Resolve
 
 **Tests**: `SvgModelRenderer_Render_FontRelativeLengths_FollowTheFontCascade`,
-`SvgReader_Read_FontShorthand_ExpandsBelowTheLonghands`
+`SvgReader_Read_FontShorthand_ExpandsBelowTheLonghands`,
+`SvgFontWeight_Montserrat_BolderAndLighter_ComputeFromInheritedWeightByCssTable`
 
 Renders a document whose `em` and `rem` lengths depend on a font size and a root size and asserts the pixels (the corpus
 adds `ex`, `ch`, families, and the shorthand); asserts that the reader expands the `font` shorthand into longhands that
-rank below the longhands written beside it.
+rank below the longhands written beside it; and asserts the relative `font-weight` keywords against the table of CSS
+Fonts 4 (see the `FontWeightStyleCascade` scenario of the codec; the corpus document `font:weight-relative-css-table`
+records a `lighter` and a `bolder` inside a bold group, which draw Regular and Bold, re-recorded when the keywords began
+to be computed instead of keeping the inherited weight).
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Text: Text Is Laid Out And Drawn
 

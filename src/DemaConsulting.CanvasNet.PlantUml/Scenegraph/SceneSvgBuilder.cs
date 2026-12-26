@@ -77,7 +77,13 @@ internal static class SceneSvgBuilder
     internal static readonly IReadOnlyList<string> MonospaceFamilies = ["Liberation Mono", "Courier New", "Courier", "monospace"];
 
     /// <summary>
-    ///     Gets the font families written for a PlantUML font family: those of the Liberation face that
+    ///     The font families of the Montserrat face: Montserrat, then the sans-serif families, so that a reader of the SVG
+    ///     that has Montserrat draws the face that was drawn.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> MontserratFamilies = ["Montserrat", .. SansFamilies];
+
+    /// <summary>
+    ///     Gets the font families written for a PlantUML font family: those of the face that
     ///     <see cref="TextLayout.CssFamily"/> maps it to.
     /// </summary>
     /// <param name="family">The family as PlantUML writes it.</param>
@@ -87,6 +93,7 @@ internal static class SceneSvgBuilder
         {
             "monospace" => MonospaceFamilies,
             "serif" => SerifFamilies,
+            "Montserrat" => MontserratFamilies,
             _ => SansFamilies,
         };
 

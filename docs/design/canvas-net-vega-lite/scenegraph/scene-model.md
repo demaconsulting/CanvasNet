@@ -61,7 +61,8 @@ replaces the solid `Fill` when it is set and can be drawn.
   (circle by default), `Size`
   (the area of the bounding box in square pixels, 64 by default) and `Angle`; **`SceneText`** `(X, Y, Lines)` with
   `Text`
-  (lines joined by a line feed), `Dx`, `Dy`, `FontFamily`, `FontSize` (11), `FontWeight`, `FontStyle`, `Align` (left,
+  (lines joined by a line feed), `Dx`, `Dy`, `FontFamily`, `FontSize` (11), `FontWeight` (`normal`, `bold`, `bolder`,
+  `lighter`, or a number from 1 to 1000, which selects the face by weight), `FontStyle`, `Align` (left,
   center, right), `Baseline` (alphabetic, top, middle, bottom, line-top, line-bottom), `Angle`, `Limit`, `LineHeight`,
   and
   `Ellipsis` (the horizontal ellipsis); text has no gradient fill. `Source` is a member of every item since phase 14

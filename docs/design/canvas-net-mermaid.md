@@ -443,7 +443,7 @@ instead use `MermaidDocument` directly with `MermaidRenderOptions`.
 - **Fonts**: every font family (Mermaid's default `"trebuchet ms", verdana, arial, sans-serif` and any `fontFamily`)
   resolves to Liberation Sans (a list that names Noto Sans resolves to the real Noto Sans), and system fonts are never
   consulted. The fonts are those of the standard chain of DemaConsulting.Fonts (Liberation, Noto Sans, Noto Sans Math,
-  Noto Sans Symbols, and Noto Emoji). A glyph that the face lacks is
+  Noto Sans Symbols, Noto Emoji, and Montserrat as the last stage). A glyph that the face lacks is
   drawn from the standard fallback fonts of DemaConsulting.Fonts without a report; a character that no font of the
   standard chain has is drawn as the font's missing-glyph box and reported (`mermaid-text-missing-glyph`).
 - **Order**: graphlib's object-key order (array-index keys first, then insertion order) and lodash's and V8's sorting

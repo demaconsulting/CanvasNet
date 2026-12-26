@@ -113,12 +113,12 @@ and before the pen or the previous-glyph state is touched: it takes no glyph and
 either side of it are still kerned as neighbors. For every other rune it asks `FontChain.Resolve(font, rune)` for the
 font and glyph that draw it. For a character the primary font maps this is the primary font itself with its own glyph,
 and nothing else is loaded; for a character it lacks it is the first font of the standard chain's candidates for the
-primary font (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, Noto Emoji) that has a glyph (or
-the primary font's glyph 0, its missing glyph, when none has). The scale is `size / glyphFont.UnitsPerEm` - the Noto
-fonts have 1000 units per em and Liberation 2048, so the scale is that of the font that supplies the glyph. Kerning with
-the previous glyph is applied only when the previous glyph came from the same `TrueTypeFont` instance, since glyph
-indices of different fonts are unrelated. It yields `(glyphFont, glyphIndex, scale, pen)` with the pen after kerning,
-then adds the scaled advance.
+primary font (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, Noto Emoji, Montserrat) that has a
+glyph (or the primary font's glyph 0, its missing glyph, when none has). The scale is `size / glyphFont.UnitsPerEm` -
+the Noto fonts have 1000 units per em and Liberation 2048, so the scale is that of the font that supplies the glyph.
+Kerning with the previous glyph is applied only when the previous glyph came from the same `TrueTypeFont` instance,
+since glyph indices of different fonts are unrelated. It yields `(glyphFont, glyphIndex, scale, pen)` with the pen after
+kerning, then adds the scaled advance.
 
 `MeasureText` takes the pen after the last glyph plus its advance (a run starting at zero), `DrawText`
 and `CreateTextPath` use `EnumerateGlyphPlacements`, which filters `EnumerateRun` to the glyphs that have an

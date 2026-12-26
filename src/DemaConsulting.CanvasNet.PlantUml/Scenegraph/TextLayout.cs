@@ -160,16 +160,22 @@ internal sealed partial class TextLayout
         FontChain.CreateResolver(new FontResolverOptions { MapCommonAliasesToBundled = true });
 
     /// <summary>
-    ///     Maps a PlantUML font family to the CSS generic family of the Liberation font that draws it.
+    ///     Maps a PlantUML font family to the CSS family of the bundled font that draws it: the generic family of a Liberation
+    ///     font, or <c>Montserrat</c> for that family, which the standard chain holds.
     /// </summary>
     /// <param name="family">The family as PlantUML writes it.</param>
-    /// <returns><c>serif</c>, <c>monospace</c>, or <c>sans-serif</c>.</returns>
+    /// <returns><c>serif</c>, <c>monospace</c>, <c>sans-serif</c>, or <c>Montserrat</c>.</returns>
     public static string CssFamily(string family)
     {
         var name = (family ?? string.Empty).Trim().Trim('"', '\'').ToLowerInvariant();
         if (name is "monospaced" or "monospace" or "courier" or "courier new" or "liberation mono" or "consolas")
         {
             return "monospace";
+        }
+
+        if (name == "montserrat")
+        {
+            return "Montserrat";
         }
 
         return name is "serif" or "times" or "times new roman" or "liberation serif" ? "serif" : "sans-serif";

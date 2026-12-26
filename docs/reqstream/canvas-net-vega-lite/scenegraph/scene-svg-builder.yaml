@@ -72,7 +72,8 @@ sections:
                 title: >-
                   The SceneSvgBuilder unit shall write every line of a text item, trimmed and truncated to the limit as
                   the painter draws it, as a text element on its baseline with the baseline offsets of Vega's text mark,
-                  the anchor of the scene as text-anchor, the font size, weight, style, and fill of the item, and white
+                  the anchor of the scene as text-anchor, the font size, weight (the weight of the face that was drawn),
+                  style, and fill of the item, and white
                   space preserved, and a rotated item (text or symbol) as a rotation by the angle itself, which for any
                   finite angle, a full turn either way, a hair under a right angle, or a large angle, is the rotation
                   the painter draws (a zero of either sign is no rotation), and shall not write text or a symbol the
@@ -83,6 +84,7 @@ sections:
                   processor.
                 tests:
                   - VegaLiteSceneSvgBuilder_Build_Text_IsTextOnItsBaselineWithTheAnchorOfTheScene
+                  - VegaLiteSceneSvgBuilder_Build_TextWeight_IsTheWeightOfTheFaceThatWasDrawn
                   - VegaLiteSceneSvgBuilder_Build_TextThePainterSkips_IsNotWritten
                   - VegaLiteSceneSvgBuilder_Build_ExtremeAngles_AreTheRotationOfThePainter
                   - VegaLiteSceneSvgBuilder_Build_ZeroAngleIsNotRotated_AndAnAngleThePainterRejectsIsNotWritten

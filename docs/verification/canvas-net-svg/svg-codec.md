@@ -540,7 +540,37 @@ equivalence test against the algorithm this codec used before the method existed
 `SvgCodec_Load_ClipPathTextWithoutRegisteredFonts_ClipsToDefaultFontGlyphs`,
 `SvgCodec_Load_ClipPathTextExceedingGeometryWorkBudget_ThrowsInvalidDataException`,
 `SvgCodec_Load_FilteredGroupTextWithoutRegisteredFonts_RendersDefaultFontGlyphs`,
-`SvgCodec_Load_ExplicitNullFontsLiteral_CompilesUnambiguouslyAndFallsBackToBuiltInFont`
+`SvgCodec_Load_ExplicitNullFontsLiteral_CompilesUnambiguouslyAndFallsBackToBuiltInFont`,
+`SvgFontWeight_Montserrat_WeightNumberOrKeyword_DrawsFaceOfNearestWeight`,
+`SvgFontWeight_Montserrat_WeightFromTheCascade_DrawsFaceOfThatWeight`,
+`SvgFontWeight_Montserrat_WeightWithItalic_DrawsItalicFaceOfNearestWeight`,
+`SvgFontWeight_Montserrat_FacesOfDifferentWeights_DrawDifferently`,
+`SvgFontWeight_Liberation_RegularAndBold_AreUnchanged`,
+`SvgFontWeight_Liberation_WeightMissingFromFamily_DrawsNearestFace`,
+`SvgFontWeight_ResolveFontCore_WeightOutsideRange_IsClampedAndSelectsExtremeFace`,
+`SvgFontWeight_InvalidWeight_IsIgnoredAndKeepsTheInheritedWeight`,
+`SvgFontWeight_TryParseFontWeight_InvalidValue_ReturnsFalse`
+
+The face by weight is verified in `SvgFontWeightTests.cs` (no installed font is consulted: every document is loaded with
+`UseSystemFonts = false`), again against an oracle, the same text with the expected face registered by the caller.
+Montserrat (Light 300, Regular 400, Bold 700, ExtraBold 800, Italic 400, Bold Italic 700) has more weights than
+Liberation, so the tests tell them apart. `WeightNumberOrKeyword` asserts, for 19 values, the face that CSS Fonts 4
+gives: 1, 100, 200, 300, 350, 399 and 300.5 draw Light; 400, 450, 500 and `normal` draw Regular; 550, 600, 700 and
+`bold` draw Bold; 750, 800, 900 and 1000 draw ExtraBold. `WeightFromTheCascade` asserts the weight from a `style`
+attribute, a style sheet type rule and class rule, the `font` shorthand, and a group, and `inherit`/`initial`.
+`WeightWithItalic` asserts that the italic faces (400 and 700) are chosen by the nearest weight (300 to 500 Italic, 600
+to 800 Bold Italic). `FacesOfDifferentWeights_DrawDifferently` asserts that the four weights draw four different
+pictures, so the oracle comparisons cannot pass vacuously. `Liberation_RegularAndBold_AreUnchanged` asserts, for
+sans-serif, serif and monospace, upright and italic, that 400, `normal` and no weight draw the regular face and 700 and
+`bold` the bold face, exactly the faces of the bold flag that the weight replaced. `Liberation_WeightMissingFromFamily`
+asserts that Liberation Sans (400 and 700 only) draws Regular for 1 to 500 and Bold for 501 to 1000, 501 to 599 being
+the weights that drew Regular before. `ResolveFontCore_WeightOutsideRange` asserts that a computed weight that a model
+built in code can state (0, negative, 1001, and the extremes of `int`) never throws and gives the lightest or the
+heaviest face. `InvalidWeight_IsIgnoredAndKeepsTheInheritedWeight` and `TryParseFontWeight_InvalidValue` assert that a
+`font-weight` of `NaN`, `Infinity`, `-Infinity`, `1e309`, `0`, `1001`, `-5`, or nothing is dropped from the attribute,
+the `style` attribute, and a style sheet rule without throwing, so a group's Light weight (300) is still drawn, and that
+the typed parser rejects each. `CanvasNetSvg_SystemIntegration_SvgFontWeight_SelectsFaceByWeight` repeats the Montserrat
+300, 400 and 800 and the Liberation 400 and 700 results through the public API.
 
 The new `SvgDefaultFontTests.cs` class compares each rendering pixel-for-pixel against an oracle:
 the same text rendered with the expected Liberation font of the standard chain (obtained from
@@ -573,7 +603,8 @@ font's.
 `SvgCodec_Load_TextRegisteredFontLaterInList_TakesPrecedenceOverEarlierGenericKeyword`,
 `SvgCodec_Load_TextRegisteredFontNamedLikeGenericKeyword_TakesPrecedenceOverBundledFont`,
 `SvgCodec_Load_TextLegacyFontsOverload_RegisteredFontWinsAndUnmatchedFamilyFallsThrough`,
-`SvgCodec_Load_TextRegisteredFamilyWithEmptyFaceList_FallsThroughToLaterRegisteredFamily`
+`SvgCodec_Load_TextRegisteredFamilyWithEmptyFaceList_FallsThroughToLaterRegisteredFamily`,
+`SvgFontWeight_RegisteredFace_StillChosenByRegisteredFacePolicy`
 
 Asserts a comma-separated `font-family` fallback list (`"Nonexistent, TestFont"`) matches the
 first family actually present in the caller's dictionary; that the list is split only at commas
@@ -584,7 +615,9 @@ still beats an earlier generic keyword (`"serif, Mine"` renders `Mine`); that a 
 under a generic keyword's own name (`sans-serif`) is used instead of the bundled substitute; and
 that the legacy single-font `Load` overload (with options) uses its registered font for a matching
 family while an unmatched family falls through to the default font; and that a registered family
-whose face list is empty counts as unavailable (`"Empty, Mine"` renders `Mine`).
+whose face list is empty counts as unavailable (`"Empty, Mine"` renders `Mine`); and that a family the caller registered
+with only its Regular face keeps that face for the weight 800, which the default resolution would draw as ExtraBold
+(the registered-face policy is unchanged by the weight selection).
 
 #### CanvasNetSvg-SvgCodec-TextSystemFontsOption: Reproducible Text With UseSystemFonts Disabled
 
@@ -733,22 +766,32 @@ the code `svg-text-not-drawn`, and that a request with `ThrowOnUnsupportedFeatur
 
 **Tests**: `SvgCodec_Load_GroupFontWeightInheritance_AppliesToChildTextWithoutOwnFontWeight`,
 `SvgCodec_Load_GroupFontStyleInheritance_AppliesToChildTextWithoutOwnFontStyle`,
-`SvgCodec_Load_FontWeightAndStyleKeywords_AreCaseInsensitive`
+`SvgCodec_Load_FontWeightAndStyleKeywords_AreCaseInsensitive`,
+`SvgFontWeight_Montserrat_BolderAndLighter_ComputeFromInheritedWeightByCssTable`,
+`SvgFontWeight_Montserrat_RelativeWeightInTspanAndStyleSheet_ComputesFromParentWeight` (`BuildBoldTestFont`, an 80-wide
+square glyph; and `BuildItalicTestFont`, a 50-wide square glyph shifted right by 20 units), each distinguishable from
+`BuildTestFont`'s original 50-wide square by which canvas pixels are/are not filled, so a test can prove *which*
+registered face actually rendered. Asserts a `g` element's own `font-weight="bold"` cascades to a child `text` element
+with no own `font-weight` (the child selects the bold face), and likewise for a `g` element's own `font-style="italic"`
+cascading to a child `text` element with no own `font-style` (the child selects the italic face) - mirroring
+`SvgCodec_Load_GroupFillInheritance_AppliesToChildWithoutOwnFill`'s inheritance pattern for `font-family`/`font-size`'s
+other presentation-attribute siblings. `SvgCodec_Load_FontWeightAndStyleKeywords_AreCaseInsensitive` uses a four-face
+family (regular, bold, italic and bold italic, of different ink areas) to assert the keywords match ASCII
+case-insensitively (`BOLD`, `Bold`, `bOlD`, `NORMAL`, `ITALIC`, `Oblique`, `OBLIQUE 10DEG`) from a presentation
+attribute, an inline style and a stylesheet rule, including `NORMAL` overriding a bold or italic parent.
 
-Uses two new synthetic test fonts (`BuildBoldTestFont`, an 80-wide square glyph; and
-`BuildItalicTestFont`, a 50-wide square glyph shifted right by 20 units), each distinguishable
-from `BuildTestFont`'s original 50-wide square by which canvas pixels are/are not filled, so a
-test can prove *which* registered face actually rendered. Asserts a `g` element's own
-`font-weight="bold"` cascades to a child `text` element with no own `font-weight` (the child
-selects the bold face), and likewise for a `g` element's own `font-style="italic"` cascading to a
-child `text` element with no own `font-style` (the child selects the italic face) - mirroring
-`SvgCodec_Load_GroupFillInheritance_AppliesToChildWithoutOwnFill`'s inheritance pattern for
-`font-family`/`font-size`'s other presentation-attribute siblings.
-`SvgCodec_Load_FontWeightAndStyleKeywords_AreCaseInsensitive` uses a four-face family (regular,
-bold, italic and bold italic, of different ink areas) to assert the keywords match ASCII
-case-insensitively (`BOLD`, `Bold`, `bOlD`, `NORMAL`, `ITALIC`, `Oblique`, `OBLIQUE 10DEG`) from a
-presentation attribute, an inline style and a stylesheet rule, including `NORMAL` overriding a bold
-or italic parent.
+The relative keywords are verified in `SvgFontWeightTests.cs` with Montserrat (Light 300, Regular, Bold, ExtraBold),
+whose four weights tell the results of the table of CSS Fonts 4 apart; each expectation is the same text drawn with the
+expected face registered by the caller. `BolderAndLighter_ComputeFromInheritedWeightByCssTable` asserts, in chains of
+groups, that `bolder` is Regular below 350 (349 and 349.9, whose fraction is dropped), Bold from 350 to 549 (350, 400,
+549), and ExtraBold from 550 (550, 749, 750, 899, 900, 1000 and bold; `bolder` of 1000 stays 1000, which the test
+`BolderAtOrAbove900_KeepsInheritedWeight` tells from 900 with faces registered at 900 and 1000), that `bolder` twice
+from 400 is ExtraBold, that `lighter` is Light below 550 (1, 100, 349, 350, 549, 400, with the root default 400),
+Regular from 550 to 749 (550, 700, 749), and Bold from 750 (750, 800, 899, 900, 1000), that `lighter` three times from
+900 is Light, that the keyword works from the `style` attribute and from the `font` shorthand, and that it needs the
+inherited weight (`bolder` of `300` is Regular). `RelativeWeightInTspanAndStyleSheet_ComputesFromParentWeight` asserts
+that a `tspan` of `bolder` inside a text of 300 is Regular and a rule of `lighter` on a text inside a group of 800 is
+Bold, so the base is the weight of the parent element and not the initial weight.
 
 #### CanvasNetSvg-SvgCodec-FontFaceMatching: Closest-Face Selection Algorithm
 
@@ -1172,16 +1215,17 @@ style over a valid rule, an invalid rule over a valid attribute, `font-size: 20p
 invalid `#id` rule over a valid type rule, an invalid attribute over a valid `font` attribute, an invalid `font`
 shorthand over a valid attribute, both invalid so the parent's 40 is inherited, and a CSS number-typed `calc()` that
 falls to the attribute where it is user units); for `font-weight`, `font-style` and `font-family` (`abc`, `tilted`, an
-out-of-range oblique angle and an empty quoted name fall to the lower source, while the valid `bolder` still masks a
-lower `bold`); for `line-height` (an invalid inline value lets the stylesheet's `20px` apply, measured as `2lh` = 40);
-that an invalid declaration of any other property (`fill: not-a-paint`) is dropped the same way (CSS Syntax 3), so the
-stylesheet's `fill` shows through; and that the root `font-size` falls through in both `GetInfo` and `Load`. The
-shorthand tests assert that repeating a style, variant, weight or stretch component (nine forms, including `bold 700`,
-`italic oblique`, `oblique 10deg italic` and five components) drops the whole declaration, that `normal` fills free
-slots (four valid forms), that a unitless non-zero size (`0.5`, `bold 0.5`, `12`, `400 12`, `bold 12.5`) is invalid
-while a bare `0` is accepted (it masks the attribute and draws nothing). The backslash-newline test registers a `FooBar`
-face and asserts a quoted `"Foo\<newline>Bar"` joins the lines and selects it, while an unquoted one drops the
-declaration so the `font-family` attribute applies.
+out-of-range oblique angle and an empty quoted name fall to the lower source, while a valid relative keyword still masks
+a lower `bold` or `100`: `lighter` against a lower `bold` draws the regular face (lighter of the inherited 400 is 100)
+and `bolder` against a lower `100` draws the bold face (bolder of 400 is 700)); for `line-height` (an invalid inline
+value lets the stylesheet's `20px` apply, measured as `2lh` = 40); that an invalid declaration of any other property
+(`fill: not-a-paint`) is dropped the same way (CSS Syntax 3), so the stylesheet's `fill` shows through; and that the
+root `font-size` falls through in both `GetInfo` and `Load`. The shorthand tests assert that repeating a style, variant,
+weight or stretch component (nine forms, including `bold 700`, `italic oblique`, `oblique 10deg italic` and five
+components) drops the whole declaration, that `normal` fills free slots (four valid forms), that a unitless non-zero
+size (`0.5`, `bold 0.5`, `12`, `400 12`, `bold 12.5`) is invalid while a bare `0` is accepted (it masks the attribute
+and draws nothing). The backslash-newline test registers a `FooBar` face and asserts a quoted `"Foo\<newline>Bar"` joins
+the lines and selects it, while an unquoted one drops the declaration so the `font-family` attribute applies.
 
 `SvgCodec_Load_FontShorthandCssWideKeyword_AppliesToFontSize` asserts `font: inherit` takes the
 parent's size and family and `font: initial` renders pixel-identically to a text element with no

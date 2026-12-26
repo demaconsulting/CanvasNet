@@ -1004,14 +1004,19 @@ written picture (`canvasnet help positions mermaid`).
 ### Fonts, Determinism, and Known Differences
 
 Rendering is **deterministic**: two renders of one document with the same options give identical pixels, for every
-degree of parallelism, on every machine, and in every culture. The package reads no clock, environment variable,
-locale, or installed font, runs no script, and never uses the network: the only "now" a gantt chart knows is
-`MermaidRenderOptions.Now`, and its dates are in UTC. Text is measured and drawn with the
-fonts of DemaConsulting.Fonts only: Mermaid's default `"trebuchet ms", verdana, arial, sans-serif` resolves to
-Liberation Sans, a family that the standard fonts do not have falls back to it (but a list that names Noto Sans resolves
-to Noto Sans), and the fallback fonts of DemaConsulting.Fonts (Noto Sans, Math, Symbols, and Emoji) draw the characters
-it lacks. Compare the pixels of two surfaces, not the bytes of two PNG files, because the PNG encoder of .NET 9 and
-later writes a different stream for the same pixels.
+degree of parallelism, on every machine, and in every culture. The package reads no clock, environment variable, locale,
+or installed font, runs no script, and never uses the network: the only "now" a gantt chart knows is
+`MermaidRenderOptions.Now`, and its dates are in UTC. Text is measured and drawn with the fonts of DemaConsulting.Fonts
+only: Mermaid's default `"trebuchet ms", verdana, arial, sans-serif` resolves to Liberation Sans, a family that the
+standard fonts do not have falls back to it (but a list that names Noto Sans or Montserrat resolves to that family), and
+the fallback fonts of DemaConsulting.Fonts (Noto Sans, Math, Symbols, and Emoji) draw the characters it lacks. A **font
+weight** selects the face of the family by its number: with `fontFamily: Montserrat` a `font-weight` of 300 or 800 in a
+`style`, `classDef`, `themeCSS` rule, or a span of an HTML label draws the Light or the ExtraBold face, a weight that
+the family lacks takes the nearest face by the rule of CSS Fonts 4 (Liberation has Regular and Bold, so it draws Regular
+up to 500 and Bold from 501), `bolder` and `lighter` are relative to the weight around them (the table of CSS Fonts 4;
+`<b>` and `<strong>` are `bolder`), and the weights 400 and 700 draw what they always drew. Compare the pixels of two
+surfaces, not the bytes of two PNG files, because the PNG encoder of .NET 9 and later writes a different stream for the
+same pixels.
 
 The layout is checked against Mermaid itself: a set of reference diagrams is drawn by the Mermaid version pinned in the
 repository's `package.json` (with the same Liberation Sans font) and every node, edge, and subgraph of the CanvasNet
@@ -1250,15 +1255,16 @@ package guide), which this package now references, and writes it with `SvgDocume
 - **Text.** A line of text is a `text` element on its baseline with `xml:space="preserve"`; a line of one run keeps the
   anchor of the diagram as `text-anchor`, and a line of several runs has one `tspan` per run with an explicit `x` (the
   start that the measured advances give), the font, and the color of the run, so the consumer's kerning and shaping
-  cannot move a run. The `font-family` is the Liberation face the text was measured with (Mermaid's default
-  stack resolves to Liberation Sans), then its usual installed equivalents, then a CSS generic family:
-  `'Liberation Sans', Arial, Helvetica, sans-serif`, `'Liberation Serif', 'Times New Roman', Times, serif`, or
-  `'Liberation Mono', 'Courier New', Courier, monospace`, with `font-size`, `font-weight` (700 for bold), `font-style`,
-  and `fill`; the stroke of a line is the stroke of its runs. An underline is a thin `path` bar of the geometry the
-  painter draws, not a `text-decoration`, whose position is the consumer's choice; a rotated line (the commit labels of
-  a git graph) is a `g` that turns about its pivot. A character that XML cannot carry (a control character or an
-  unpaired surrogate), in a line of text or in the title, is written as U+FFFD and reported as
-  `mermaid-text-missing-glyph`.
+  cannot move a run. The `font-family` is the face the text was measured with (Mermaid's default stack resolves to
+  Liberation Sans), then its usual installed equivalents, then a CSS generic family:
+  `'Liberation Sans', Arial, Helvetica, sans-serif`, `'Liberation Serif', 'Times New Roman', Times, serif`,
+  `'Liberation Mono', 'Courier New', Courier, monospace`, or, for a list that names Montserrat or Noto Sans, that family
+  first and then the Liberation Sans chain, with `font-size`, `font-weight` (the weight of the face that was drawn: 700
+  for Bold, 300 for the Light face of Montserrat), `font-style`, and `fill`; the stroke of a line is the stroke of its
+  runs. An underline is a thin `path` bar of the geometry the painter draws, not a `text-decoration`, whose position is
+  the consumer's choice; a rotated line (the commit labels of a git graph) is a `g` that turns about its pivot. A
+  character that XML cannot carry (a control character or an unpaired surrogate), in a line of text or in the title, is
+  written as U+FFFD and reported as `mermaid-text-missing-glyph`.
 - **Shadows.** The drop shadow of a box (the boxes of a sequence diagram, the neo look of a git graph) is an
   `feDropShadow` filter in a `defs` that the path refers to, with the offset, the blur, and the color of the diagram and
   a region that holds the shape and its shadow.

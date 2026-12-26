@@ -382,7 +382,7 @@ internal sealed partial class GanttRenderer
             var lines = LabelBuilder.SplitBreaks(category);
             var fontSize = style.FontSize;
             var dy = -(lines.Count - 1) / 2.0;
-            var (ascent, descent) = _labels.VerticalMetrics(new SceneFont(style.FontFamily, fontSize, style.Bold, style.Italic));
+            var (ascent, descent) = _labels.VerticalMetrics(new SceneFont(style.FontFamily, fontSize, style.Weight, style.Italic));
             for (var j = 0; j < lines.Count; j++)
             {
                 var baseline = y + ((dy + j) * fontSize) + ((ascent - descent) / 2);

@@ -458,24 +458,85 @@ internal static class StyleDeclarations
     /// <param name="value">The value.</param>
     /// <param name="bold">Whether it is bold.</param>
     /// <returns>Whether the value is a font weight.</returns>
+    /// <remarks>
+    ///     The weight against the initial weight of 400 (see <see cref="TryParseWeight"/>), read as a flag: <c>bolder</c>
+    ///     is bold and <c>lighter</c> is not.
+    /// </remarks>
     public static bool TryParseBold(string value, out bool bold)
+    {
+        var valid = TryParseWeight(value, RegularWeight, out var weight);
+        bold = valid && weight >= 600;
+        return valid;
+    }
+
+    /// <summary>The weight of <c>normal</c> text, the initial weight of the property.</summary>
+    public const int RegularWeight = 400;
+
+    /// <summary>
+    ///     Parses a font weight into the CSS number that selects a face.
+    /// </summary>
+    /// <param name="value">The value: <c>normal</c>, <c>bold</c>, <c>bolder</c>, <c>lighter</c>, or a number from 1 to 1000.</param>
+    /// <param name="inherited">The weight of the parent, which <c>bolder</c> and <c>lighter</c> are relative to.</param>
+    /// <param name="weight">The weight, from 1 to 1000; <paramref name="inherited"/> when the value is not a font weight.</param>
+    /// <returns>Whether the value is a font weight.</returns>
+    /// <remarks>
+    ///     <c>normal</c> is 400 and <c>bold</c> 700, a number is itself (its fraction dropped), and <c>bolder</c> and
+    ///     <c>lighter</c> follow the table of CSS Fonts 4: <c>bolder</c> is 400 below 350, 700 from 350 to 549, 900 from
+    ///     550 to 899 and unchanged from 900; <c>lighter</c> is 100 below 550 (a weight below 100 stays), 400 from 550 to 749 and 700 from 750.
+    /// </remarks>
+    public static bool TryParseWeight(string value, int inherited, out int weight)
     {
         ArgumentNullException.ThrowIfNull(value);
         var text = value.Trim().ToLowerInvariant();
         switch (text)
         {
-            case "normal" or "lighter":
-                bold = false;
+            case "normal":
+                weight = RegularWeight;
                 return true;
-            case "bold" or "bolder":
-                bold = true;
+            case "bold":
+                weight = 700;
+                return true;
+            case "bolder":
+                weight = Bolder(inherited);
+                return true;
+            case "lighter":
+                weight = Lighter(inherited);
                 return true;
         }
 
-        var valid = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var weight) && weight is >= 1 and <= 1000;
-        bold = valid && weight >= 600;
-        return valid;
+        // A number is a weight only when it is finite and within 1 to 1000: NaN, the infinities (which "1e309" parses to), and
+        // anything outside the range are not valid, so the inherited weight is kept (and the conversion below never throws)
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number) || number is < 1 or > 1000)
+        {
+            weight = inherited;
+            return false;
+        }
+
+        weight = Convert.ToInt32(Math.Floor(number));
+        return true;
     }
+
+    /// <summary>
+    ///     Gets the weight a font-weight value has when nothing is inherited: the weight of a valid value (a number or a
+    ///     keyword against the initial 400), else 400.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The weight, from 1 to 1000.</returns>
+    public static int WeightOrRegular(string value) => TryParseWeight(value, RegularWeight, out var weight) ? weight : RegularWeight;
+
+    /// <summary>
+    ///     Gets the weight of <c>bolder</c> against an inherited weight, by the table of CSS Fonts 4.
+    /// </summary>
+    /// <param name="inherited">The weight of the parent.</param>
+    /// <returns>400 below 350, 700 from 350 to 549, 900 from 550 to 899, and the inherited weight from 900 (no change).</returns>
+    public static int Bolder(int inherited) => inherited switch { < 350 => 400, < 550 => 700, < 900 => 900, _ => inherited };
+
+    /// <summary>
+    ///     Gets the weight of <c>lighter</c> against an inherited weight, by the table of CSS Fonts 4.
+    /// </summary>
+    /// <param name="inherited">The weight of the parent.</param>
+    /// <returns>100 below 550 (a weight below 100 stays), 400 from 550 to 749, and 700 from 750.</returns>
+    public static int Lighter(int inherited) => inherited switch { < 100 => inherited, < 550 => 100, < 750 => 400, _ => 700 };
 
     /// <summary>
     ///     Parses a font style into whether it is italic (<c>italic</c> or <c>oblique</c>).

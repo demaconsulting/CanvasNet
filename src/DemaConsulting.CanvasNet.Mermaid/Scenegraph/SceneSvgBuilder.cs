@@ -59,12 +59,6 @@ namespace DemaConsulting.CanvasNet.Mermaid.Scenegraph;
 /// </remarks>
 internal sealed partial class SceneSvgBuilder
 {
-    /// <summary>The weight of bold text.</summary>
-    private const float BoldWeight = 700;
-
-    /// <summary>The weight of other text.</summary>
-    private const float NormalWeight = 400;
-
     /// <summary>The replacement of a character that XML cannot carry.</summary>
     private const char Replacement = '\uFFFD';
 
@@ -92,6 +86,12 @@ internal sealed partial class SceneSvgBuilder
     ///     the sans-serif families.
     /// </summary>
     internal static readonly IReadOnlyList<string> NotoSansFamilies = ["Noto Sans", .. SansFamilies];
+
+    /// <summary>
+    ///     The font families of the Montserrat face (a family list that names Montserrat resolves to it): Montserrat, then
+    ///     the sans-serif families, so that a reader of the SVG with Montserrat draws the weight that was drawn.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> MontserratFamilies = ["Montserrat", .. SansFamilies];
 
     /// <summary>The filters of the drop shadows by what makes them equal.</summary>
     private readonly Dictionary<ShadowKey, SvgFilter> _filters = [];
@@ -146,6 +146,7 @@ internal sealed partial class SceneSvgBuilder
             "Liberation Mono" => MonospaceFamilies,
             "Liberation Serif" => SerifFamilies,
             "Noto Sans" => NotoSansFamilies,
+            "Montserrat" => MontserratFamilies,
             _ => SansFamilies,
         };
 

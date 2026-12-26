@@ -74,7 +74,10 @@ of the `Model` namespace (`SvgDocument` and the records it holds, listed last be
   **SvgCodec.LoadWithFontFaces(string path, int width, int height, fontFaces)**: The richer
   loading entry point, accepting more than one registered `SvgFontFace` (weight/style variant)
   per font-family, matching each text element's own cascaded font-weight/font-style to the
-  closest registered face. Same exception contract as `Load` above.
+  closest registered face. Same exception contract as `Load` above. A text whose family has no
+  registered face is drawn with the default font, whose face is chosen by the cascaded
+  `font-weight` itself (the nearest weight by the CSS Fonts 4 rule), so `font-weight: 300` and `800`
+  draw the Light and ExtraBold faces of a family that has them (Montserrat is bundled).
 - **SvgCodec.Load(..., fonts, SvgLoadOptions options)** /
   **SvgCodec.LoadWithFontFaces(..., fontFaces, SvgLoadOptions options)**: Additive overloads
   (stream and path forms) taking a required `SvgLoadOptions`, whose `UseSystemFonts` property

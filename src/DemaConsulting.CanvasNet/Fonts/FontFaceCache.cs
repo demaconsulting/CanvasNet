@@ -16,7 +16,7 @@ namespace DemaConsulting.CanvasNet.Fonts;
 ///     that names many faces (installed system fonts, which the opt-in <c>UseSystemFonts</c> options make reachable, or
 ///     an untrusted document that names many families) can never grow the cache without bound. An evicted font that a
 ///     caller still holds stays valid; it is only parsed again if the face is requested again. The default capacity (48)
-///     holds the 17 faces of the standard fallback chain and many more.
+///     holds the 26 faces of the standard fallback chain and many more.
 ///     </para>
 ///     <para>
 ///     Every member is safe to call concurrently. The cache lock guards only the bookkeeping; the font is parsed outside

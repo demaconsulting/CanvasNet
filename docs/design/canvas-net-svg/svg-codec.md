@@ -140,75 +140,62 @@ nor cacheable) - see *ViewBox Fitting Policy* below
 
 #### Out-of-scope subset (tolerated, skipped)
 
-`animate`/other SMIL
-animation elements and `foreignObject` are both well-formed SVG
-constructs this codec does not implement. Encountering one of these does not fail the whole
-document: `SvgCodec` skips just that element (and, for a container element, everything
-nested inside it) and continues walking the rest of the tree; text inside it is reported (see
-*Unsupported-Feature Reports* below). This is a deliberate,
-tolerant-parsing policy distinct from the codec's malformed-input rejection policy (see
-*Error Handling* below) — a document using an out-of-scope construct is not itself invalid SVG,
-only partially outside this codec's supported feature set. Within a `style` element's own CSS
-engine (see *CSS `<style>` Element and Selector-Based Styling* below), sibling (`+`/`~`)
-combinators, pseudo-classes, at-rules other than `@media`, and `!important` are explicitly out of
-scope - see that section for the per-construct rationale and failure-mode. Within the supported
-`marker` feature itself, `markerContentUnits` (a rarely-used SVG 2 attribute) is explicitly out of scope; marker
-content is clipped to its `markerWidth`/`markerHeight` viewport per `overflow` (see *Marker viewport clipping*
-below). Within the supported `filter` feature itself, `primitiveUnits` and primitive subregions are drawn as
-specified (see *Primitive units and subregions*), while a `filter` on a shape's own `marker`
-content (has no effect - `marker` content is never recursed into by the ordinary element walk, so
-a group-level filter on a `<g>` inside a `marker` is never reached) is explicitly out of
-scope. Encountering a genuinely unrecognized `fe*` primitive name (any type this codec does not
-recognize by name) tolerantly passes through its resolved input rather than rejecting or
-skipping the whole filter. `feImage` is now supported in both its raster-href and
-element-reference forms; because the element-reference form can recurse back into the ordinary
-element walk, filter evaluation now reuses the existing `MaxUseDepth` guard that already bounds
-`use`/marker reference depth, declining the nested render once that limit is reached. Within the
-supported `text` feature itself, the `font-weight` relative keywords `bolder`/`lighter` (which
-resolve to a value relative to the inherited weight rather than an absolute one) are not
-implemented - encountering either keyword tolerantly falls back to the inherited weight - and the
-`font-style` keyword `oblique` is folded into the same `SvgFontStyle.Italic` value as `italic`
-rather than being distinguished as a third style (see
-`SvgFontStyle`'s remarks in the source for the rationale). Within the supported `clipPath`/`mask`
-features themselves, the following are explicitly out of scope (see *Clipping and Masking* below
-for the full rationale behind each): a nested `clip-path`/`mask`/`filter` applied to a `clipPath`
-element's own children (clip children are rasterized directly, not walked through the ordinary
-element-rendering recursion that resolves those attributes elsewhere); a `clip-path`/`mask`/
-`filter` attribute placed on the `clipPath`/`mask` element itself (both are `NonRenderingElements`
-never reached by the top-down walk, so any such attribute is inert); `<use>`/`<g>`/`<line>`
-children of a `clipPath` (only `rect`/`circle`/`ellipse`/`polyline`/`polygon`/`path`/`text` clip
-children are supported - `<line>` is excluded because a zero-area centerline contributes nothing
-to a union clip, matching the SVG specification); `mask-type`/`mask-mode: alpha` (only luminance
-mask semantics are implemented; an alpha-mode request tolerantly falls back to luminance); and a
-`clipPath`/`mask` `href`/`xlink:href` template-inheritance chain (mirroring the gradient
-chain-walk pattern) - an empty `clipPath`/`mask` with only an `href` resolves to "no children."
-Within the supported `pattern` feature itself, the following are explicitly out of scope (see
-*Pattern Paint-Server* below for the full rationale behind each): `href`/`xlink:href` inheritance
-of a pattern's own `x`/`y`/`width`/`height`/`patternUnits`/`patternContentUnits`/
-`patternTransform`/`viewBox`/`preserveAspectRatio` geometry attributes (only tile *content* is
-inherited through the chain, mirroring the gradient `href` chain's identical "geometry is never
-inherited, only stops/content are" simplification); a rendered tile-buffer cache (every pattern
-fill/stroke re-renders its own tile from scratch, since a tile's own pixel size depends on the
-referencing shape's own bounding box, not only the `pattern` element itself); a dedicated
-pattern-reference cycle-depth counter (a pattern-content cycle is instead caught for free by the
-pre-existing `MaxElementDepth` guard, mirroring `mask`'s identical reliance); and per-element
-control of tile resampling beyond the automatic magnified/minified smoothing described below. Within the supported
-`image` feature itself, the following are explicitly
-out of scope (see *Image* below for the full rationale behind each): an `href`/`xlink:href` that
-is not a base64-encoded `data:` URI - an external file path or URL is tolerantly rendered as
-nothing unless the caller opts in with `SvgLoadOptions.ImageResolver` (an `IImageResolver`; see *Image Resolver* below):
-the codec itself never opens a file or the network, since a base path inferred from the document
-would be an arbitrary-file-read vector, and what a resolver may reach is the caller's decision; a
-`data:image/svg+xml` payload (a
-nested SVG document, whether base64-encoded or not) - tolerantly rendered as nothing, for the
-same recursive-parsing-complexity reasoning that already excludes `feImage`'s own
-referenced-element case (an external `.svg` reference can be embedded only through a resolver); an
-external `feImage` `href`, which never uses the resolver; auto-sizing from the decoded raster's own intrinsic
-dimensions when
-`width`/`height` are absent (both default to `0`, rendering nothing, rather than inferring a size
-from the decoded content); and `image-rendering` values other than the recognized keywords
-(`auto`, `optimizeQuality`, `smooth` and `high-quality` select smooth sampling; `pixelated`,
-`crisp-edges` and `optimizeSpeed` select nearest-neighbor sampling), which are ignored.
+`animate`/other SMIL animation elements and `foreignObject` are both well-formed SVG constructs this codec does not
+implement. Encountering one of these does not fail the whole document: `SvgCodec` skips just that element (and, for a
+container element, everything nested inside it) and continues walking the rest of the tree; text inside it is reported
+(see *Unsupported-Feature Reports* below). This is a deliberate, tolerant-parsing policy distinct from the codec's
+malformed-input rejection policy (see *Error Handling* below) — a document using an out-of-scope construct is not itself
+invalid SVG, only partially outside this codec's supported feature set. Within a `style` element's own CSS engine (see
+*CSS `<style>` Element and Selector-Based Styling* below), sibling (`+`/`~`) combinators, pseudo-classes, at-rules other
+than `@media`, and `!important` are explicitly out of scope - see that section for the per-construct rationale and
+failure-mode. Within the supported `marker` feature itself, `markerContentUnits` (a rarely-used SVG 2 attribute) is
+explicitly out of scope; marker content is clipped to its `markerWidth`/`markerHeight` viewport per `overflow` (see
+*Marker viewport clipping* below). Within the supported `filter` feature itself, `primitiveUnits` and primitive
+subregions are drawn as specified (see *Primitive units and subregions*), while a `filter` on a shape's own `marker`
+content (has no effect - `marker` content is never recursed into by the ordinary element walk, so a group-level filter
+on a `<g>` inside a `marker` is never reached) is explicitly out of scope. Encountering a genuinely unrecognized `fe*`
+primitive name (any type this codec does not recognize by name) tolerantly passes through its resolved input rather than
+rejecting or skipping the whole filter. `feImage` is now supported in both its raster-href and element-reference forms;
+because the element-reference form can recurse back into the ordinary element walk, filter evaluation now reuses the
+existing `MaxUseDepth` guard that already bounds `use`/marker reference depth, declining the nested render once that
+limit is reached. Within the supported `text` feature itself, the `font-weight` relative keywords `bolder`/`lighter`
+resolve against the inherited weight by the table of CSS Fonts Level 4 (bolder: 400 below 350, 700 up to 549, 900 up to
+899, unchanged from 900; lighter: 100 below 550, 400 up to 749, 700 from 750; computed by the typed cascade of the model
+renderer), the face of a default family is chosen by the weight itself (the nearest weight by the CSS rule when the
+family lacks it; see *Default font resolution*), and the `font-style` keyword `oblique` is folded into the same
+`SvgFontStyle.Italic` value as `italic` rather than being distinguished as a third style (see `SvgFontStyle`'s remarks
+in the source for the rationale). Within the supported `clipPath`/`mask` features themselves, the following are
+explicitly out of scope (see *Clipping and Masking* below for the full rationale behind each): a nested
+`clip-path`/`mask`/`filter` applied to a `clipPath` element's own children (clip children are rasterized directly, not
+walked through the ordinary element-rendering recursion that resolves those attributes elsewhere); a `clip-path`/`mask`/
+`filter` attribute placed on the `clipPath`/`mask` element itself (both are `NonRenderingElements` never reached by the
+top-down walk, so any such attribute is inert); `<use>`/`<g>`/`<line>` children of a `clipPath` (only
+`rect`/`circle`/`ellipse`/`polyline`/`polygon`/`path`/`text` clip children are supported - `<line>` is excluded because
+a zero-area centerline contributes nothing to a union clip, matching the SVG specification);
+`mask-type`/`mask-mode: alpha` (only luminance mask semantics are implemented; an alpha-mode request tolerantly falls
+back to luminance); and a `clipPath`/`mask` `href`/`xlink:href` template-inheritance chain (mirroring the gradient
+chain-walk pattern) - an empty `clipPath`/`mask` with only an `href` resolves to "no children." Within the supported
+`pattern` feature itself, the following are explicitly out of scope (see *Pattern Paint-Server* below for the full
+rationale behind each): `href`/`xlink:href` inheritance of a pattern's own
+`x`/`y`/`width`/`height`/`patternUnits`/`patternContentUnits`/ `patternTransform`/`viewBox`/`preserveAspectRatio`
+geometry attributes (only tile *content* is inherited through the chain, mirroring the gradient `href` chain's identical
+"geometry is never inherited, only stops/content are" simplification); a rendered tile-buffer cache (every pattern
+fill/stroke re-renders its own tile from scratch, since a tile's own pixel size depends on the referencing shape's own
+bounding box, not only the `pattern` element itself); a dedicated pattern-reference cycle-depth counter (a
+pattern-content cycle is instead caught for free by the pre-existing `MaxElementDepth` guard, mirroring `mask`'s
+identical reliance); and per-element control of tile resampling beyond the automatic magnified/minified smoothing
+described below. Within the supported `image` feature itself, the following are explicitly out of scope (see *Image*
+below for the full rationale behind each): an `href`/`xlink:href` that is not a base64-encoded `data:` URI - an external
+file path or URL is tolerantly rendered as nothing unless the caller opts in with `SvgLoadOptions.ImageResolver` (an
+`IImageResolver`; see *Image Resolver* below): the codec itself never opens a file or the network, since a base path
+inferred from the document would be an arbitrary-file-read vector, and what a resolver may reach is the caller's
+decision; a `data:image/svg+xml` payload (a nested SVG document, whether base64-encoded or not) - tolerantly rendered as
+nothing, for the same recursive-parsing-complexity reasoning that already excludes `feImage`'s own referenced-element
+case (an external `.svg` reference can be embedded only through a resolver); an external `feImage` `href`, which never
+uses the resolver; auto-sizing from the decoded raster's own intrinsic dimensions when `width`/`height` are absent (both
+default to `0`, rendering nothing, rather than inferring a size from the decoded content); and `image-rendering` values
+other than the recognized keywords (`auto`, `optimizeQuality`, `smooth` and `high-quality` select smooth sampling;
+`pixelated`, `crisp-edges` and `optimizeSpeed` select nearest-neighbor sampling), which are ignored.
 
 A percentage value on a shape/text geometry attribute (`x`, `y`, `width`, `height`, `rx`, `ry`,
 `cx`, `cy`, `r`, `x1`/`y1`/`x2`/`y2`, `font-size`, `stroke-width`, `stroke-dasharray`,
@@ -411,20 +398,18 @@ regardless of the parent. A number-typed math result (`calc(5 + 5)`) is user uni
 `font-size` presentation attribute; from an inline style, stylesheet rule, the `font` shorthand or the `font` attribute
 it is ignored (class F), as described under *Result type*.
 
-**Invalid font declarations never mask a lower source.** CSS drops a declaration whose value is
-invalid when it is parsed, so the cascade never sees it (CSS Syntax 3; SVG 2 *Styling* 6.6 ranks
-presentation attributes below CSS). The codec resolves each CSS property to one raw string, so this
-is done in two layers. (A) `ParseDeclarationBlock` - the only producer of inline-style and
-stylesheet declarations - drops an invalid `font-size`, `font-family`, `font-weight`, `font-style`
-or `line-height` (`IsValidFontLonghand`: a CSS-wide keyword is valid; `bolder`/`lighter` are valid
-weights with no modeled effect; a family list needs at least one name; other properties are never
-filtered), so `font-size: 20px; font-size: bad` keeps `20px` and an invalid higher-specificity rule
-no longer hides a lower valid rule. (B) `ApplyPresentationAttributes` picks, per property, the first
-valid of CSS, presentation attribute and `font` attribute (`ResolveFontSize` and
-`FirstValidFontValue`; the `font-size` attribute alone allows a number-typed math result), which
-also covers a value that is only invalid against its parent. `ReadRootFontSize` uses the same
-`ResolveFontSize`. Other properties (`fill`, `stroke-*`) still pick the highest raw source before
-parsing, unchanged.
+**Invalid font declarations never mask a lower source.** CSS drops a declaration whose value is invalid when it is
+parsed, so the cascade never sees it (CSS Syntax 3; SVG 2 *Styling* 6.6 ranks presentation attributes below CSS). The
+codec resolves each CSS property to one raw string, so this is done in two layers. (A) `ParseDeclarationBlock` - the
+only producer of inline-style and stylesheet declarations - drops an invalid `font-size`, `font-family`, `font-weight`,
+`font-style` or `line-height` (`IsValidFontLonghand`: a CSS-wide keyword is valid; `bolder`/`lighter` are valid weights,
+whose value the typed cascade computes from the inherited weight; a family list needs at least one name; other
+properties are never filtered), so `font-size: 20px; font-size: bad` keeps `20px` and an invalid higher-specificity rule
+no longer hides a lower valid rule. (B) `ApplyPresentationAttributes` picks, per property, the first valid of CSS,
+presentation attribute and `font` attribute (`ResolveFontSize` and `FirstValidFontValue`; the `font-size` attribute
+alone allows a number-typed math result), which also covers a value that is only invalid against its parent.
+`ReadRootFontSize` uses the same `ResolveFontSize`. Other properties (`fill`, `stroke-*`) still pick the highest raw
+source before parsing, unchanged.
 
 **font shorthand.** `ExpandFontShorthand` parses `[style || variant || weight || stretch]? size [/ line-height]? family`
 and expands it into the longhands `font-style`, `font-weight`, `font-size`, `line-height` and `font-family`, omitted
@@ -1811,22 +1796,23 @@ family's registered `SvgFontFace` list is narrowed to a single face via a privat
 each candidate face against the element's own cascaded `font-weight`/ `font-style` (parsed by private
 `ParseFontWeight`/`ParseFontStyle` helpers alongside every other presentation attribute in
 `ApplyPresentationAttributes` - `font-weight` accepts the keywords `normal`(`400`)/`bold`(`700`), ASCII
-case-insensitively, or a literal integer, tolerantly falling back to the inherited value for the unimplemented relative
-keywords `bolder`/`lighter` or any other unparseable value; `font-style` accepts `normal`/`italic`/`oblique` (ASCII
-case-insensitive, `oblique` optionally with an angle in `deg`/`grad`/`rad`/`turn` within `[-90deg, 90deg]`), the latter
-two both resolving to `SvgFontStyle.Italic`; any other shape is ignored, so the inherited style applies. The CSS-wide
-keywords `inherit`/`initial`/`unset` on `font-family`, `font-weight` and `font-style` take the parent's or the initial
-value - see *font shorthand* above) in priority order: (1) an exact style match always beats a style mismatch,
-regardless of weight; (2) among faces tied on style match, the smallest absolute `font-weight` distance wins; (3) among
-faces tied on both, the face on the same "boldness side" as the request (its own weight and the requested weight are
-both `>= 400` or both `< 400`) wins over one on the opposite side. This is a deliberately simple approximation of the
-CSS Fonts Module Level 4 font-weight fallback cascade - not a byte-for-byte clone of it - matching a documented "do not
-over-engineer" design choice; the first-registered face wins any remaining tie, since the running best is only replaced
-by a strictly better-scoring candidate. A caller registering exactly one `SvgFontFace` per family (including every
-family registered via the legacy single-font-per-family `Load` overload, which always wraps its entries as a single
-normal-weight/normal-style face) is therefore unaffected by this algorithm: with only one candidate, it is always
-selected regardless of the requested `font-weight`/`font-style`, preserving that overload's pre-existing behavior
-exactly.
+case-insensitively, or a literal integer from 1 to 1000 (any other number is invalid); the relative keywords
+`bolder`/`lighter` are not numbers and are computed by the typed cascade of the model renderer (`ComputeFontWeight`: the
+CSS Fonts 4 table against the weight of the parent), and any other unparseable value tolerantly falls back to the
+inherited value; `font-style` accepts `normal`/`italic`/`oblique` (ASCII case-insensitive, `oblique` optionally with an
+angle in `deg`/`grad`/`rad`/`turn` within `[-90deg, 90deg]`), the latter two both resolving to `SvgFontStyle.Italic`;
+any other shape is ignored, so the inherited style applies. The CSS-wide keywords `inherit`/`initial`/`unset` on
+`font-family`, `font-weight` and `font-style` take the parent's or the initial value - see *font shorthand* above) in
+priority order: (1) an exact style match always beats a style mismatch, regardless of weight; (2) among faces tied on
+style match, the smallest absolute `font-weight` distance wins; (3) among faces tied on both, the face on the same
+"boldness side" as the request (its own weight and the requested weight are both `>= 400` or both `< 400`) wins over one
+on the opposite side. This is a deliberately simple approximation of the CSS Fonts Module Level 4 font-weight fallback
+cascade - not a byte-for-byte clone of it - matching a documented "do not over-engineer" design choice; the
+first-registered face wins any remaining tie, since the running best is only replaced by a strictly better-scoring
+candidate. A caller registering exactly one `SvgFontFace` per family (including every family registered via the legacy
+single-font-per-family `Load` overload, which always wraps its entries as a single normal-weight/normal-style face) is
+therefore unaffected by this algorithm: with only one candidate, it is always selected regardless of the requested
+`font-weight`/`font-style`, preserving that overload's pre-existing behavior exactly.
 
 Each mapped character's glyph outline, advance width, and kerning (against the previous glyph) are
 looked up by core `Rendering.TextRenderer.CreateTextPath` (through `Fonts.TrueTypeFont.GetGlyphIndex`/
@@ -1917,7 +1903,8 @@ child, and the filter bounds pre-pass, always returns a font, in this order:
    standard chain (`FontChain.CreateResolver`; a resolver is
    created once per render, in the `FontEnvironment`, with `UseSystemFonts` from `SvgLoadOptions` and no
    additional directories or alias mapping), whose face the shared `FontChain.LoadResolved` turns into the parsed font
-   (an installed file that cannot be parsed is replaced by the default face of the same weight and style): the list is
+   (an installed file that cannot be parsed is replaced by the default face of the same weight and style; the face of a
+family is chosen by the cascaded weight, see below): the list is
    split by `GenericFontFamilies.SplitFamilyList` (quotes
    respected, so a quoted family may contain a comma); a generic keyword maps to the Liberation
    fonts of the chain (`sans-serif`, `system-ui`,
@@ -1931,18 +1918,25 @@ child, and the filter bounds pre-pass, always returns a font, in this order:
    installed-font step is skipped when `SvgLoadOptions.UseSystemFonts` is `false`; generic keywords never consult
    installed fonts. A name that no installed font has and that is a family of the chain
    (`Liberation Sans`, `Liberation Serif`, `Liberation Mono`, and now also the real `Noto Sans`, `Noto Sans Math`,
-   `Noto Sans Symbols`, `Noto Sans Symbols 2`, and `Noto Emoji`) maps to that font, so an
+   `Noto Sans Symbols`, `Noto Sans Symbols 2`, `Noto Emoji`, and the bundled `Montserrat`) maps to that font, so an
    SVG written for those fonts renders with them, in Serif and Mono as well as Sans, even when nothing is installed
    or the option is `false`.
 3. **Last resort** - Liberation Sans of the standard chain.
 
-The requested weight/style reduce to two flags for steps 2 and 3: bold when the cascaded
-`font-weight` is `>= 600`, italic when `font-style` is `italic`/`oblique`. A `text` with no
-`font-family` at all resolves directly to step 3. The result is cached per render by the
-`FontEnvironment`'s resolver (keyed by the raw `font-family` text and the two flags); the only state
-shared beyond one render is what `DemaConsulting.Fonts` and the core hold (the lazily scanned catalog of installed
-fonts, and the bounded, thread-safe cache of parsed faces behind `FontChain.Load`), so the thread-safety contract is
-unchanged.
+The face of a default family is chosen by the weight. Steps 2 and 3 pass the cascaded `font-weight` itself (an integer,
+brought into 1 to 1000 first, since a model built in code can state any number) and the `font-style` flag to
+`FontResolver.Resolve(families, weight, italic)` of `DemaConsulting.Fonts`, so the face of the family that has that
+weight is drawn (`font-weight: 300` and `800` of `Montserrat` draw its Light and ExtraBold faces), and, for a weight the
+family lacks, the face of the nearest weight by the CSS Fonts Level 4 rule: below 400 the lighter faces nearest first
+and then the heavier ones; from 400 to 500 the faces from the weight up to 500 first, then the lighter ones, then the
+heavier ones; above 500 the heavier faces first and then the lighter ones (so Liberation, which has 400 and 700, draws
+Regular up to 500 and Bold from 501; weights 501 to 599 drew Regular before the weight was used, and now draw Bold as
+CSS says). The results for 400 and 700 are those of the bold flag they replace. A caller-registered family keeps its own
+closest-face policy (step 1), which is unchanged. A `text` with no `font-family` at all resolves directly to step 3; the
+italic flag is `font-style` of `italic`/`oblique`. The result is cached per render by the `FontEnvironment`'s resolver
+(keyed by the raw `font-family` text, the weight and the italic flag); the only state shared beyond one render is what
+`DemaConsulting.Fonts` and the core hold (the lazily scanned catalog of installed fonts, and the bounded, thread-safe
+cache of parsed faces behind `FontChain.Load`), so the thread-safety contract is unchanged.
 
 A character that the resolved font lacks is drawn from the first font of the standard chain's fallback candidates that
 has it (`FontChain.Resolve`; the candidates follow the weight and style of the resolved font where the chain has them),

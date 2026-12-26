@@ -181,7 +181,7 @@ public class ScenePainterTests
     {
         // Arrange
         var regular = new SceneFont("sans-serif", 16, false, false);
-        var bold = regular with { Bold = true };
+        var bold = regular with { Weight = SceneFont.BoldWeight };
         var black = new Rgba32(0, 0, 0, 255);
         var text = new SceneText(90, 20, SceneTextAnchor.End, [new SceneTextRun("ab", regular, black), new SceneTextRun("CD", bold, black)], new SceneRect(50, 4, 40, 20)) { Role = "label" };
 

@@ -503,6 +503,47 @@ public class SceneSvgBuilderTests
     }
 
     /// <summary>
+    ///     Validates that the weight written for a text is the weight of the face that was drawn: Montserrat at 300 and 800 writes 300
+    ///     and 800 and its family first, a weight the family lacks writes the nearest face's weight (Liberation 600 is 700 and 500 is
+    ///     400, as the two-weight reading wrote them), and 400 and 700 and the keywords write 400 and 700.
+    /// </summary>
+    /// <param name="family">The family of the text.</param>
+    /// <param name="weight">The weight of the text.</param>
+    /// <param name="expected">The weight that is written.</param>
+    [Theory]
+    [InlineData("Montserrat", "300", 300)]
+    [InlineData("Montserrat", "800", 800)]
+    [InlineData("Montserrat", "200", 300)]
+    [InlineData("Montserrat", "900", 800)]
+    [InlineData("Montserrat", "400", 400)]
+    [InlineData("Montserrat", "bold", 700)]
+    [InlineData("Montserrat", "bolder", 700)]
+    [InlineData("Montserrat", "lighter", 300)]
+    [InlineData("Montserrat", null, 400)]
+    [InlineData(null, "bold", 700)]
+    [InlineData(null, "normal", 400)]
+    [InlineData(null, "700", 700)]
+    [InlineData(null, "600", 700)]
+    [InlineData(null, "500", 400)]
+    [InlineData(null, "300", 400)]
+    [InlineData(null, "800", 700)]
+    public void VegaLiteSceneSvgBuilder_Build_TextWeight_IsTheWeightOfTheFaceThatWasDrawn(string? family, string? weight, int expected)
+    {
+        // Arrange
+        var scene = SceneOf(new SceneText("t", 5, 20, ["Weight"]) { Fill = "#000000", FontSize = 14, FontFamily = family, FontWeight = weight });
+
+        // Act
+        var text = Assert.IsType<SvgText>(Assert.Single(Items(Build(scene))));
+
+        // Assert: the weight of the face, and the family of a face that is not Liberation names itself first
+        Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, expected), text.Style.FontWeight.Value);
+        if (family == "Montserrat")
+        {
+            Assert.Equal(["Montserrat", "Liberation Sans", "Arial", "Helvetica", "sans-serif"], text.Style.FontFamily.Value);
+        }
+    }
+
+    /// <summary>
     ///     Validates that text the painter does not draw is not written: no fill, a transparent fill, a font size that is not positive, a position
     ///     beyond the bound, a line of white space, and an item whose lines are all empty.
     /// </summary>

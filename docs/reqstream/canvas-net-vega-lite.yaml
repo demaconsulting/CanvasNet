@@ -391,6 +391,25 @@ sections:
         tests:
           - CanvasNetVegaLite_SystemIntegration_TextMissingGlyph_UncoveredCharactersWarnOnceAtTheMark
 
+      - id: CanvasNetVegaLite-TextFontWeight
+        title: >-
+          The library shall draw the text of a chart (the title and subtitle, the axes, the legends, and
+          the text marks) with the face of its fontWeight (a number from 1 to 1000, normal, bold, bolder, or
+          lighter) when the font family has it, and with the face of the nearest weight by the CSS Fonts
+          Level 4 rule when it has not, so that a fontWeight of 300 and of 800 in Montserrat draw its
+          Light and ExtraBold faces in the pixels and in the SVG of the chart (which states the weight
+          of the face that was drawn), while 400 and 700 draw what they drew before.
+        tags: [system]
+        justification: |
+          A chart that is shown beside a document whose theme has Light and ExtraBold faces must be able
+          to draw them; the results that already were right (regular and bold) must not change.
+        children:
+          - CanvasNetVegaLite-Guides-TextMeasurer-FontSelection
+        tests:
+          - CanvasNetVegaLite_SystemIntegration_FontWeight_TitleAndSubtitleSelectTheFaceOfTheWeight
+          - CanvasNetVegaLite_SystemIntegration_FontWeight_AxesAndLegendSelectTheFaceOfTheWeight
+          - CanvasNetVegaLite_SystemIntegration_FontWeight_TextMarkSelectsTheFaceOfTheWeight
+
       - id: CanvasNetVegaLite-UnsupportedFeatures
         title: >-
           The library shall report every recognized construct outside the supported subset - marks,

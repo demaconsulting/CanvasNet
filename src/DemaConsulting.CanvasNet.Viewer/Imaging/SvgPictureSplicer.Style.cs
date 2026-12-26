@@ -49,7 +49,7 @@ internal static partial class SvgPictureSplicer
             // Font
             FontFamily = Pin(root.FontFamily, SvgValue<IReadOnlyList<string>>.Initial),
             FontSize = Pin(root.FontSize, SvgValue<SvgFontSize>.Initial),
-            FontWeight = Pin(root.FontWeight, SvgValue<SvgFontWeight>.Initial),
+            FontWeight = PinFontWeight(root.FontWeight),
             FontStyle = Pin(root.FontStyle, SvgValue<SvgFontSlant>.Initial),
             LineHeight = Pin(root.LineHeight, SvgValue<SvgLength>.Initial),
             LetterSpacing = Pin(root.LetterSpacing, SvgValue<SvgLength>.Initial),
@@ -82,6 +82,26 @@ internal static partial class SvgPictureSplicer
             FloodOpacity = Detach(root.FloodOpacity),
             LightingColor = Detach(root.LightingColor)
         };
+    }
+
+    /// <summary>
+    ///     Gives <c>font-weight</c> the value it has in a separate document: a relative weight (<c>bolder</c> or <c>lighter</c>)
+    ///     of the root of the picture is relative to the initial weight of 400, not to the weight of the drawing around the
+    ///     picture, so it is pinned to the number that it has there.
+    /// </summary>
+    /// <param name="own">The value the root of the picture gives the property.</param>
+    /// <returns>
+    ///     The number of a relative weight against 400 (<c>bolder</c> is 700 and <c>lighter</c> is 100, by the table of CSS
+    ///     Fonts 4); otherwise as <see cref="Pin{T}"/>.
+    /// </returns>
+    private static SvgValue<SvgFontWeight> PinFontWeight(SvgValue<SvgFontWeight> own)
+    {
+        if (own.Kind == SvgValueKind.Value && own.Value.Kind != SvgFontWeightKind.Number)
+        {
+            return SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, own.Value.Kind == SvgFontWeightKind.Bolder ? 700 : 100));
+        }
+
+        return Pin(own, SvgValue<SvgFontWeight>.Initial);
     }
 
     /// <summary>

@@ -3,8 +3,8 @@
 #
 # Requirements for the advertised features of the DemaConsulting.Fonts NuGet packages that the
 # DemaConsulting.CanvasNet core package consumes: the core package DemaConsulting.Fonts (MIT licensed,
-# no font data) and the five data packages DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath,
-# .NotoSymbols and .NotoEmoji (the fonts under the SIL Open Font License 1.1). They are produced by a
+# no font data) and the six data packages DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath,
+# .NotoSymbols, .NotoEmoji and .Montserrat (the fonts under the SIL Open Font License 1.1). They are produced by a
 # different repository within the same program, so only the advertised features CanvasNet relies on
 # are stated here, each as one observable behavior; they are verified through the downstream tests in
 # DemaConsulting.CanvasNet.Tests (Fonts/FontsPackageTests.cs), which exercise each feature through the
@@ -38,6 +38,33 @@ sections:
             tags: [shared]
             tests:
               - FontsPackage_Resolve_BoldItalicRequest_SelectsStyledFace
+
+          - id: CanvasNet-Shared-Fonts-FontSelectionWeight
+            title: >-
+              The Fonts FontResolver shall resolve a CSS font weight (1 to 1000) of a request to the
+              face of the resolved family that has that weight, the weights 400 and 700 resolving to
+              the regular and bold faces that the bold flag selects.
+            justification: |
+              Documents state font weights other than regular and bold (SVG and CSS font-weight,
+              Vega-Lite fontWeight); the face of a family that has a Light or an ExtraBold face must
+              be drawn for the weight that names it, and the results for 400 and 700 must stay what
+              they were.
+            tags: [shared]
+            tests:
+              - FontsPackage_Resolve_WeightRequest_SelectsFaceOfThatWeight
+
+          - id: CanvasNet-Shared-Fonts-FontSelectionNearestWeight
+            title: >-
+              The Fonts FontResolver shall resolve a weight that the resolved family lacks to the face
+              of the nearest weight by the CSS Fonts Level 4 rule: below 400 the lighter faces first, at 500
+              the regular face before the heavier ones, above 500 the heavier faces first.
+            justification: |
+              A document that asks for a weight that its family does not offer must still be drawn,
+              with the face that CSS says to use, so that the same document looks the same in every
+              renderer that follows CSS.
+            tags: [shared]
+            tests:
+              - FontsPackage_Resolve_WeightMissingFromFamily_SelectsNearestWeightByCss
 
           - id: CanvasNet-Shared-Fonts-FontSelectionGenericFamilies
             title: >-
@@ -134,10 +161,12 @@ sections:
             title: >-
               The Fonts FontFallbackChain.CreateStandard shall build the chain Liberation, Noto
               Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji from the
-              collections of the five data packages, in that order.
+              collections of the data packages, in that order, and shall place the collection of a
+              family that is not one of those stages (Montserrat) after them.
             justification: |
               The order is the contract of the fallback: it decides which face draws a symbol that
-              several fonts cover, and it must be the same on every machine.
+              several fonts cover, and it must be the same on every machine; a family that is not a
+              standard stage must not take a symbol from the standard stages.
             tags: [shared]
             tests:
               - FontsPackage_CreateStandard_Collections_GivesDocumentedFamilyOrder
@@ -175,6 +204,18 @@ sections:
             tags: [shared]
             tests:
               - FontsPackage_FindDefault_DesignAndStyle_GivesLiberationFace
+
+          - id: CanvasNet-Shared-Fonts-DefaultFaceByWeight
+            title: >-
+              The Fonts FontFallbackChain.FindDefault shall give, for a CSS weight, the Liberation
+              Sans, Serif or Mono face of the nearest weight, the weights 400 and 700 giving the
+              faces of the bold flag.
+            justification: |
+              CanvasNet replaces a face that cannot be read by the default face of the same weight;
+              the default must follow the weight and not only a bold flag.
+            tags: [shared]
+            tests:
+              - FontsPackage_FindDefault_Weight_GivesNearestLiberationFace
 
           - id: CanvasNet-Shared-Fonts-CandidatesForFaceBestPerStage
             title: >-
@@ -476,8 +517,8 @@ sections:
 
           - id: CanvasNet-Shared-Fonts-LicenseText
             title: >-
-              Each of the five font collections (Liberation, Noto Sans, Noto Sans Math, Noto Sans
-              Symbols, Noto Emoji) shall expose the SIL Open Font License text of its fonts as
+              Each of the six font collections (Liberation, Noto Sans, Noto Sans Math, Noto Sans
+              Symbols, Noto Emoji, Montserrat) shall expose the SIL Open Font License text of its fonts as
               LicenseText.
             justification: |
               Redistributing the fonts requires their license text; applications that ship
@@ -485,18 +526,18 @@ sections:
               file).
             tags: [shared]
             tests:
-              - FontsPackage_Collection_EachOfFivePackages_ExposesLicenseText
+              - FontsPackage_Collection_EachDataPackage_ExposesLicenseText
 
           - id: CanvasNet-Shared-Fonts-Provenance
             title: >-
-              Each of the five font collections shall expose a non-empty Provenance document for
+              Each of the six font collections shall expose a non-empty Provenance document for
               its fonts.
             justification: |
               Applications that ship CanvasNet report where the fonts came from, for example in a
               notice file.
             tags: [shared]
             tests:
-              - FontsPackage_Collection_EachOfFivePackages_ExposesProvenance
+              - FontsPackage_Collection_EachDataPackage_ExposesProvenance
 
           - id: CanvasNet-Shared-Fonts-LicenseIdentifierLiberation
             title: >-
@@ -519,3 +560,27 @@ sections:
             tags: [shared]
             tests:
               - FontsPackage_License_EveryNotoFace_ReportsOpenFontLicenseWithoutReservedFontName
+
+          - id: CanvasNet-Shared-Fonts-LicenseIdentifierMontserrat
+            title: >-
+              Every face of the Montserrat fonts shall report its license as the SPDX identifier
+              OFL-1.1-no-RFN of the SIL Open Font License 1.1 in FontFace.License.
+            justification: |
+              License reports and SBOMs of applications read the identifier of each font instead of
+              parsing the license text; the Montserrat fonts carry no Reserved Font Name.
+            tags: [shared]
+            tests:
+              - FontsPackage_License_EveryMontserratFace_ReportsOpenFontLicenseWithoutReservedFontName
+
+          - id: CanvasNet-Shared-Fonts-MontserratFaces
+            title: >-
+              The Fonts Montserrat collection shall offer the Light (weight 300), Regular, Bold,
+              ExtraBold (weight 800), Italic and Bold Italic faces of the family Montserrat, each
+              found by its family, weight and style.
+            justification: |
+              A diagram that is shown beside a document whose theme uses Montserrat can only match
+              it if the family is available with the weights that the theme uses (300 and 800
+              among them) on every machine.
+            tags: [shared]
+            tests:
+              - FontsPackage_Montserrat_Collection_OffersSixFacesWithTheirWeights

@@ -1185,8 +1185,29 @@ or extra directories does not change a chart without text; that titles in sans-s
 Arial-like, Times-like, and Courier-like names that map to them) render the three Liberation families, look different
 from each other, and render byte-identical bytes whether or not system fonts are allowed; that `Noto Sans` is the real
 Noto Sans of the standard chain (it differs from the sans-serif text, with or without system fonts); that a directory
-that holds the same font file gives the same text and is deterministic; and that a family list falls through unknown
-names to the next family.
+that holds the same font files (the Regular and the Bold file of Noto Sans, since the title is bold and Noto Sans has a
+Bold face from DemaConsulting.Fonts 0.2.0) gives the same text and is deterministic; and that a family list falls
+through unknown names to the next family.
+
+### Font Weight: The Face Of The Weight Is Drawn
+
+**Tests**:
+`VegaLiteSystemIntegrationTests.CanvasNetVegaLite_SystemIntegration_FontWeight_TitleAndSubtitleSelectTheFaceOfTheWeight`,
+`VegaLiteSystemIntegrationTests.CanvasNetVegaLite_SystemIntegration_FontWeight_AxesAndLegendSelectTheFaceOfTheWeight`,
+`VegaLiteSystemIntegrationTests.CanvasNetVegaLite_SystemIntegration_FontWeight_TextMarkSelectsTheFaceOfTheWeight`
+
+Each test renders a chart whose text names `Montserrat` and a `fontWeight`, with no installed font, and compares pixels
+with an oracle that does not use the weight selection: the same chart at weight 400 rendered with a font directory that
+holds only one Montserrat face (every request for the family can then only draw that face). The title test uses a title
+and a subtitle at 300 and 800 and asserts that they are the pixels of the Light and of the ExtraBold face, that the four
+weights 300, 400, 700, and 800 are four different pictures, that numbers and keywords that name the same face draw the
+same pixels (100 and `lighter` the Light face; `normal` the Regular; `bold` and `bolder` the Bold; 900 the ExtraBold),
+and that the SVG of the chart says the weight of the face that was drawn (300, 800, 800 for 900, and 400). The axes and
+legend test sets `labelFontWeight` and `titleFontWeight` of both axes and of the legend at 300 and 800, and asserts the
+same oracle pixels and SVG weights. The text mark test draws a text mark in Montserrat at 300 and 800 against the
+oracle, and asserts that the sans-serif text is unchanged at 400 and 700 (the same pixels for `normal` and 400, `bold`
+and 700, different from each other), that a weight Liberation lacks takes the nearest face (300 draws the regular face
+and 800 the bold face), and that the SVG says 400 and 700 for them.
 
 ### Time Zone: UTC Is The Default
 

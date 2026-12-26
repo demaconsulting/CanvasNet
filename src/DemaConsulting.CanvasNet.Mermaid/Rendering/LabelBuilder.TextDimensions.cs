@@ -188,10 +188,10 @@ internal sealed partial class LabelBuilder
 
         // The size, weight and families the browser measures with
         var size = FontPixels(ParseFontSize(font.Size).Css);
-        var bold = StyleDeclarations.TryParseBold(font.Weight.Text, out var isBold) && isBold;
+        var weight = StyleDeclarations.TryParseWeight(font.Weight.Text, StyleDeclarations.RegularWeight, out var parsedWeight) ? parsedWeight : StyleDeclarations.RegularWeight;
         var lines = SplitBreaks(text);
-        var fallback = MeasureLines(lines, new SceneFont("sans-serif", size, bold, false));
-        var own = MeasureLines(lines, new SceneFont(font.Family, size, bold, false));
+        var fallback = MeasureLines(lines, new SceneFont("sans-serif", size, weight, false));
+        var own = MeasureLines(lines, new SceneFont(font.Family, size, weight, false));
 
         // The family's dimensions, unless sans-serif is larger in all three
         return fallback.Height > own.Height && fallback.Width > own.Width && fallback.LineHeight > own.LineHeight ? fallback : own;
@@ -345,7 +345,7 @@ internal sealed partial class LabelBuilder
             return 0;
         }
 
-        var bounds = TextRenderer.CreateTextPath("x", Face(font.Family, font.Bold, font.Italic), size, 0, 0).GetBounds(0.01f);
+        var bounds = TextRenderer.CreateTextPath("x", Face(font.Family, font.Weight, font.Italic), size, 0, 0).GetBounds(0.01f);
         return bounds.IsEmpty ? 0 : -bounds.Y;
     }
 
@@ -554,7 +554,7 @@ internal sealed partial class LabelBuilder
     /// <returns>The left and right of the box, or null for a glyph without ink.</returns>
     private (double Left, double Right)? GlyphBox(string glyph, SceneFont font)
     {
-        var bounds = TextRenderer.CreateTextPath(glyph, Face(font.Family, font.Bold, font.Italic), (float)font.Size, 0, 0).GetBounds(0.01f);
+        var bounds = TextRenderer.CreateTextPath(glyph, Face(font.Family, font.Weight, font.Italic), (float)font.Size, 0, 0).GetBounds(0.01f);
         return bounds.IsEmpty
             ? null
             : (Math.Ceiling(bounds.X - GlyphAntialiasMargin) - 1, Math.Floor(bounds.X + bounds.Width + GlyphAntialiasMargin) + 1);

@@ -416,15 +416,31 @@ sections:
               DemaConsulting.Fonts chain, and any other
               name to an installed font with that exact family name (or the font of the chain with that
               name, such as Liberation Sans, Serif or Mono) - and finally falling back
-              to Liberation Sans, in each case in the requested font-weight (bold
-              at 600 or more) and font-style.
+              to Liberation Sans, in each case in the requested font-style and with the face of the
+              family that has the requested font-weight (a number from 1 to 1000, normal, bold, bolder
+              or lighter), or the face of the nearest weight by the CSS Fonts Level 4 rule when the
+              family has none of that weight (Montserrat has Light, Regular, Bold and ExtraBold faces;
+              Liberation has Regular and Bold).
             justification: |
               Real-world SVG documents name families such as Arial or sans-serif without the
               caller having any font to register; dropping that text silently loses content
               from the rendering. Resolving fonts through DemaConsulting.Fonts and its standard
               chain, exactly as every other CanvasNet document system does, keeps text visible
-              and consistent across systems.
+              and consistent across systems, and a document that states a weight such as 300 or
+              800 gets the face that the weight names where the family has one.
+            children:
+              - CanvasNet-Shared-Fonts-FontSelectionWeight
+              - CanvasNet-Shared-Fonts-FontSelectionNearestWeight
             tests:
+              - SvgFontWeight_Montserrat_WeightNumberOrKeyword_DrawsFaceOfNearestWeight
+              - SvgFontWeight_Montserrat_WeightFromTheCascade_DrawsFaceOfThatWeight
+              - SvgFontWeight_Montserrat_WeightWithItalic_DrawsItalicFaceOfNearestWeight
+              - SvgFontWeight_Montserrat_FacesOfDifferentWeights_DrawDifferently
+              - SvgFontWeight_Liberation_RegularAndBold_AreUnchanged
+              - SvgFontWeight_Liberation_WeightMissingFromFamily_DrawsNearestFace
+              - SvgFontWeight_ResolveFontCore_WeightOutsideRange_IsClampedAndSelectsExtremeFace
+              - SvgFontWeight_InvalidWeight_IsIgnoredAndKeepsTheInheritedWeight
+              - SvgFontWeight_TryParseFontWeight_InvalidValue_ReturnsFalse
               - SvgCodec_Load_TextWithoutFontsDictionary_RendersWithDefaultFont
               - SvgCodec_Load_TextFontFamilyNoMatch_RendersDefaultFontNotUnrelatedRegisteredFont
               - SvgCodec_Load_TextGenericFamilyWithoutRegisteredFonts_RendersBundledLiberationFont
@@ -461,6 +477,7 @@ sections:
               - SvgCodec_Load_TextRegisteredFontNamedLikeGenericKeyword_TakesPrecedenceOverBundledFont
               - SvgCodec_Load_TextLegacyFontsOverload_RegisteredFontWinsAndUnmatchedFamilyFallsThrough
               - SvgCodec_Load_TextRegisteredFamilyWithEmptyFaceList_FallsThroughToLaterRegisteredFamily
+              - SvgFontWeight_RegisteredFace_StillChosenByRegisteredFacePolicy
 
           - id: CanvasNetSvg-SvgCodec-TextSystemFontsOption
             title: >-
@@ -633,20 +650,27 @@ sections:
           - id: CanvasNetSvg-SvgCodec-FontWeightStyleCascade
             title: >-
               The SvgCodec class shall parse a text element's font-weight (normal/bold
-              keywords or a numeric value) and font-style (normal/italic/oblique) presentation
-              attributes and cascade each down to descendant elements exactly as font-family
-              and font-size already do, matching the keywords ASCII case-insensitively.
+              keywords, a numeric value, or the relative keywords bolder/lighter) and font-style
+              (normal/italic/oblique) presentation attributes and cascade each down to descendant
+              elements exactly as font-family and font-size already do, matching the keywords ASCII
+              case-insensitively, and shall compute bolder and lighter from the inherited weight by
+              the table of CSS Fonts Level 4 (bolder: 400 below 350, 700 from 350 to 549, 900 from
+              550; lighter: 100 below 550, 400 from 550 to 749, 700 from 750).
             justification: |
               Callers need bold titles and italic keywords - a common real-world diagram
               labeling pattern - to inherit through group nesting the same way every other
               presentation attribute already does, rather than requiring every leaf text
               element to repeat its own font-weight/font-style. CSS Values 4 interprets
               keywords ASCII case-insensitively, so BOLD and Italic must work in an attribute,
-              an inline style and a stylesheet rule.
+              an inline style and a stylesheet rule; bolder and lighter are valid CSS weights
+              that a style sheet uses to emphasize inside a text of any weight, so they must
+              follow the weight around them as CSS says.
             tests:
               - SvgCodec_Load_GroupFontWeightInheritance_AppliesToChildTextWithoutOwnFontWeight
               - SvgCodec_Load_GroupFontStyleInheritance_AppliesToChildTextWithoutOwnFontStyle
               - SvgCodec_Load_FontWeightAndStyleKeywords_AreCaseInsensitive
+              - SvgFontWeight_Montserrat_BolderAndLighter_ComputeFromInheritedWeightByCssTable
+              - SvgFontWeight_Montserrat_RelativeWeightInTspanAndStyleSheet_ComputesFromParentWeight
 
           - id: CanvasNetSvg-SvgCodec-FontFaceMatching
             title: >-

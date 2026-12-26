@@ -4,7 +4,7 @@
 # These requirements describe the observable behavior of the FontChain unit: the one standard
 # sequence of fallback fonts, the always-available default fonts, the font-family resolution over that
 # sequence, and the per-character glyph lookup that every text layout uses for a character that the
-# chosen font has no glyph for. The exact chain (17 faces and their order) and the bridge types that
+# chosen font has no glyph for. The exact chain (26 faces and their order) and the bridge types that
 # implement it are design details (docs/design/canvas-net/fonts/font-chain.md) that are verified in
 # docs/verification/canvas-net/fonts/font-chain.md.
 
@@ -19,7 +19,8 @@ sections:
                 title: >-
                   The Fonts subsystem shall make every text path fall back through the same fonts in
                   the same fixed order on every machine whichever fonts are installed: the Liberation
-                  fonts first, then the Noto fonts for text, mathematics, symbols, and emoji.
+                  fonts first, then the Noto fonts for text, mathematics, symbols, and emoji, then
+                  Montserrat.
                 justification: |
                   Every text path must fall back through the same fonts in the same order, and the
                   result must not depend on which fonts are installed; one sequence in one place keeps
@@ -32,49 +33,75 @@ sections:
                   - CanvasNet-Shared-Fonts-Provenance
                   - CanvasNet-Shared-Fonts-LicenseIdentifierLiberation
                   - CanvasNet-Shared-Fonts-LicenseIdentifierNoto
+                  - CanvasNet-Shared-Fonts-LicenseIdentifierMontserrat
                 tests:
-                  - FontChain_Standard_HasSeventeenFacesInChainOrder
+                  - FontChain_Standard_HasPackageFacesInChainOrder
+
+              - id: CanvasNet-Fonts-FontChain-MontserratFamily
+                title: >-
+                  The Fonts subsystem shall resolve the font family Montserrat to its own face of the
+                  requested style from the standard fallback fonts alone, on every machine and
+                  whether or not an installed font of that name exists, without changing which font
+                  supplies a character that the Liberation or Noto fonts cover.
+                justification: |
+                  A diagram that is shown beside a document whose theme uses Montserrat must be able to
+                  draw with the same font; the fonts bundled with the library are the only ones that
+                  every machine has, and the new family must not move any glyph of the existing text.
+                children:
+                  - CanvasNet-Shared-Fonts-MontserratFaces
+                tests:
+                  - FontChain_CreateResolver_MontserratFamily_ResolvesToMontserratFaceWithoutSystemFonts
 
               - id: CanvasNet-Fonts-FontChain-LoadDefault
                 title: >-
                   The Fonts subsystem shall give, for each combination of serif, fixed-pitch, bold,
                   and italic, a usable Liberation font of that design (a fixed-pitch design winning
-                  over serif) and style, the same one on every machine.
+                  over serif) and style, the same one on every machine, and, for a CSS weight, the
+                  Liberation font of the nearest weight (regular up to 500, bold from 600).
                 justification: |
                   A caller that has no font, or whose requested font cannot be found, needs a usable
                   font that is the same on every machine; the Liberation fonts of the standard chain
                   are always available.
                 children:
                   - CanvasNet-Shared-Fonts-DefaultFace
+                  - CanvasNet-Shared-Fonts-DefaultFaceByWeight
                 tests:
                   - FontChain_LoadDefault_DesignAndStyle_ReturnsLiberationFaceOfThatFamilyAndStyle
+                  - FontChain_LoadDefault_Weight_ReturnsLiberationFaceOfNearestWeight
 
               - id: CanvasNet-Fonts-FontChain-LoadResolved
                 title: >-
                   A font face that cannot be read shall not stop text from being drawn: the Fonts
                   subsystem shall give the usable font of a face, and of a resolver result, and shall
-                  replace a face that cannot be read or parsed by the default font of the same weight
-                  and style instead of failing.
+                  replace a face that cannot be read or parsed by the default font of the nearest
+                  weight and the same style instead of failing.
                 justification: |
                   An installed font can be damaged, removed after it was scanned, or in a format that
                   CanvasNet does not read; a text path must still draw its text, with the closest
                   always-available font, rather than fail for one unusable file.
                 tests:
                   - FontChain_LoadResolved_UnreadableFace_FallsBackToDefaultOfSameWeightAndStyle
+                  - FontChain_LoadResolved_UnreadableFaceOfAnyWeight_FallsBackToDefaultOfNearestWeight
                   - FontChain_Load_NullFace_ThrowsArgumentNullException
 
               - id: CanvasNet-Fonts-FontChain-CreateResolver
                 title: >-
                   The Fonts subsystem shall provide a font-family resolver over the standard fallback
                   fonts that, with its default options, resolves a CSS generic family without
-                  consulting any installed font.
+                  consulting any installed font, and that selects the face of a family by a CSS font
+                  weight (1 to 1000), taking the face of the nearest weight when the family has none
+                  of that weight.
                 justification: |
                   Every consumer that draws text from a CSS-style font specification needs the same
                   resolution policy, over the same fonts, and by default the same result on every
-                  machine; installed fonts are an explicit opt-in.
+                  machine; installed fonts are an explicit opt-in. Documents state weights other
+                  than regular and bold (light, extra bold), and the face that is drawn must be the
+                  one that the weight names where the family has it.
                 children:
                   - CanvasNet-Shared-Fonts-FontSelectionFirstFamily
                   - CanvasNet-Shared-Fonts-FontSelectionStyle
+                  - CanvasNet-Shared-Fonts-FontSelectionWeight
+                  - CanvasNet-Shared-Fonts-FontSelectionNearestWeight
                   - CanvasNet-Shared-Fonts-FontSelectionGenericFamilies
                   - CanvasNet-Shared-Fonts-FontSelectionCommonAliasesEnabled
                   - CanvasNet-Shared-Fonts-FontSelectionCommonAliasesDisabled
@@ -196,9 +223,10 @@ sections:
                 title: >-
                   The Fonts subsystem shall give the usable font of the installed face that best
                   matches a family-name hint and a style (an exact family match, else a well-known
-                  generic family), including a member of a font collection, and shall give no font
+                  generic family), including a member of a font collection, and, when the request
+                  states a CSS weight instead of a bold flag, the face of the nearest weight, and shall give no font
                   when nothing matches or the file cannot be read, with a variant that then gives the
-                  default Liberation font of the design and style.
+                  default Liberation font of the design and style (of the nearest weight for a weight).
                 justification: |
                   Documents that name a font without embedding it (PDF, PPTX, and VSDX) were drawn with
                   the installed font of that name in 0.3.0, and the standard chain holds no such font;
@@ -208,6 +236,8 @@ sections:
                   - FontChain_LoadInstalledOrDefault_MadeUpFamily_GivesUsableFont
                   - FontChain_LoadInstalledOrDefault_NoInstalledMatch_IsTheStandardDefaultFace
                   - FontChain_Load_InstalledCollectionMember_LoadsThroughFaceIndex
+                  - FontChain_TryLoadInstalled_WeightOverload_AgreesWithBoldFlagAtRegularAndBold
+                  - FontChain_LoadInstalledOrDefault_WeightOverload_NoInstalledMatch_IsTheDefaultFaceOfTheNearestWeight
 
               - id: CanvasNet-Fonts-FontChain-ArgumentValidation
                 title: >-

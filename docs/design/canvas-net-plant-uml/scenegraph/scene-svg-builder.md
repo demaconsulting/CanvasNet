@@ -24,10 +24,10 @@ drawn twice. The unit's behavior is specified by the `CanvasNetPlantUml-Scenegra
   a matching `viewBox` and an optional `title`; its children are the background `rect` of the call (when the background
   is not fully transparent) and one `g` that holds the nodes of the items in the units of the scene, with the
   placement as its `transform` (omitted when it is the identity).
-- `SansFamilies`, `SerifFamilies`, and `MonospaceFamilies` - the font-family chains: the Liberation family
-  first, its installed equivalents (Arial and Helvetica, Times New Roman and Times, Courier New and Courier), and the
-  CSS generic family last. `Families(family)` chooses the chain with `TextLayout.CssFamily`, so the face that was
-  measured is the first family named.
+- `SansFamilies`, `SerifFamilies`, `MonospaceFamilies`, and `MontserratFamilies` - the font-family chains: the
+  Liberation family (or Montserrat) first, its installed equivalents (Arial and Helvetica, Times New Roman and Times,
+  Courier New and Courier), and the CSS generic family last. `Families(family)` chooses the chain with
+  `TextLayout.CssFamily`, so the face that was measured is the first family named.
 - Styles are shared through `SvgFactory.Share`, so equal fills, strokes, and text styles share one instance.
 
 #### Key Methods

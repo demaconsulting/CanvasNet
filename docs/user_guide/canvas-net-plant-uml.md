@@ -558,12 +558,14 @@ with a warning, so the document shows its code.
 ### Fonts, Determinism, and Known Differences
 
 Rendering is **deterministic**: two renders of one document with the same options give identical pixels, for every
-degree of parallelism, on every machine, and in every culture. The package reads no clock, environment variable,
-locale, or installed font, runs no script, starts no process (no Java, no Graphviz), and never uses the network. Text
-is measured and drawn with the standard fonts only: PlantUML's default `SansSerif` (Arial on Windows), `sans-serif`,
-`Arial`, and any other font name resolve to Liberation Sans, which has Arial's advances;
-`Serif` and `Times` to Liberation Serif; and `Monospaced` and `Courier` to Liberation Mono. The standard fallback fonts
-draw the characters these lack, with the warning `plantuml-text-missing-glyph`.
+degree of parallelism, on every machine, and in every culture. The package reads no clock, environment variable, locale,
+or installed font, runs no script, starts no process (no Java, no Graphviz), and never uses the network. Text is
+measured and drawn with the standard fonts only: PlantUML's default `SansSerif` (Arial on Windows), `sans-serif`,
+`Arial`, and any other font name resolve to Liberation Sans, which has Arial's advances; `Serif` and `Times` to
+Liberation Serif; `Monospaced` and `Courier` to Liberation Mono; and `Montserrat` to the Montserrat Regular and Bold
+faces of the standard fonts (PlantUML has no font weight syntax: text is Regular, or Bold where the markup or the
+`FontStyle` says bold, in every family). The standard fallback fonts draw the characters these lack, with the warning
+`plantuml-text-missing-glyph`.
 
 The layout is checked against PlantUML itself: a set of original reference diagrams is drawn by the MIT distribution of
 PlantUML (`tools/visual-diff/update-plantuml-goldens.ps1` names the release and draws them again; it is never run by the
@@ -671,10 +673,11 @@ package guide), which this package now references, and writes it with `SvgDocume
   the color of the run, so the consumer's kerning and shaping cannot move a run. The `font-family` is the Liberation
   face of the DemaConsulting.Fonts packages that the text was measured with, then its usual installed equivalents, then
   a CSS generic family: `'Liberation Sans', Arial, Helvetica, sans-serif` (PlantUML's `SansSerif`, `Arial`, and any
-  other name), `'Liberation Serif', 'Times New Roman', Times, serif` (`Serif` and `Times`), or
-  `'Liberation Mono', 'Courier New', Courier, monospace` (`Monospaced` and `Courier`), with `font-size`, `font-weight`
-  (700 for bold), `font-style`, and `fill`. An underline or a strike is a thin `rect` of the geometry the painter draws,
-  not a `text-decoration`, whose position is the consumer's choice. A character that XML cannot carry (a control
+  other name), `'Liberation Serif', 'Times New Roman', Times, serif` (`Serif` and `Times`),
+  `'Liberation Mono', 'Courier New', Courier, monospace` (`Monospaced` and `Courier`), or
+  `Montserrat, 'Liberation Sans', Arial, Helvetica, sans-serif` (`Montserrat`), with `font-size`, `font-weight` (700 for
+  bold, else 400), `font-style`, and `fill`. An underline or a strike is a thin `rect` of the geometry the painter
+  draws, not a `text-decoration`, whose position is the consumer's choice. A character that XML cannot carry (a control
   character or an unpaired surrogate), in a line of text or in the title, is written as U+FFFD and reported as
   `plantuml-text-missing-glyph`.
 - **Document.** The root is `width` by `height` pixels with a matching `viewBox`, the size `Render` gives the surface

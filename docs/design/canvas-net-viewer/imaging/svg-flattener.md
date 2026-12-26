@@ -258,10 +258,12 @@ needed a rule-by-rule protection, and a drawing's rule such as `g{opacity:.5}` a
 picture is inheritance from the groups around the `image` element, so the content group states every inherited property
 as the picture would have it as a separate document (**PinnedStyle**: `color`, `fill`, `fill-opacity`, `fill-rule`,
 `stroke` and its properties, `clip-rule`, `image-rendering`, the markers, the text properties, and the font properties
-as `initial`), the values of the root of the picture come after them, and `inherit` on a property of the root is the
-initial value (in a separate document there is nothing to inherit from). The classes are renamed with the prefix
-(`cnv1-node`), so a style sheet another tool adds to the copy later does not match them either. A drawing that embeds
-the copy in a page with its own sheet that names SVG elements (`g`, `path`) is the one limit, which no file can prevent.
+as `initial`, except that a relative `font-weight` of the root, which would otherwise be relative to the drawing around
+the picture, is the number it has against the initial weight of 400: `bolder` is 700 and `lighter` is 100), the values
+of the root of the picture come after them, and `inherit` on a property of the root is the initial value (in a separate
+document there is nothing to inherit from). The classes are renamed with the prefix (`cnv1-node`), so a style sheet
+another tool adds to the copy later does not match them either. A drawing that embeds the copy in a page with its own
+sheet that names SVG elements (`g`, `path`) is the one limit, which no file can prevent.
 
 **Limits.** The SVG text counts against `MaxOutputBytes` when it is kept and again for each splice as the copy grows
 (**Compose**), so a picture linked many times is bounded deterministically; the copy is also checked, as it is written,

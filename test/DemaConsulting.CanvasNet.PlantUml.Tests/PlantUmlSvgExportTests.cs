@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.Svg.Model;
 
 namespace DemaConsulting.CanvasNet.PlantUml.Tests;
@@ -50,6 +51,52 @@ public class PlantUmlSvgExportTests
         Assert.Contains("GET /index", texts);
         Assert.Contains("200 OK", texts);
         Assert.Equal(2.0f, twice.Document.Root.Children.OfType<SvgGroup>().Single().Transform!.Value.M11);
+    }
+
+    /// <summary>
+    ///     Validates that a diagram in Montserrat (<c>skinparam defaultFontName</c>) is drawn with the Montserrat faces and
+    ///     written as such: the SVG names Montserrat first with the weight of the face (400, and 700 for bold text), PlantUML
+    ///     having no other weight syntax, the picture drawn from the SVG agrees with the raster picture, and the diagram
+    ///     differs from the same diagram in the default font.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPlantUml_SvgExport_MontserratFontName_IsDrawnAndWrittenInMontserrat()
+    {
+        // Arrange
+        const string Source = "@startuml\nskinparam defaultFontName Montserrat\nBrowser -> Server : GET /index\nServer --> Browser : **200 OK**\n@enduml\n";
+        var token = TestContext.Current.CancellationToken;
+        var document = PlantUmlDocument.Parse(Source);
+        var plain = PlantUmlDocument.Parse(Source.Replace("skinparam defaultFontName Montserrat\n", string.Empty, StringComparison.Ordinal));
+
+        // Act
+        var picture = document.RenderSvg(null, token);
+        using var raster = document.Render(null, token);
+        using var other = plain.Render(null, token);
+        var texts = Items(picture).OfType<SvgText>().ToList();
+        using var stream = new MemoryStream(new System.Text.UTF8Encoding(false).GetBytes(picture.ToSvgText()));
+        using var fromSvg = SvgCodec.Load(stream, picture.Width, picture.Height, null, new SvgLoadOptions { UseSystemFonts = false });
+
+        // Assert: Montserrat first, in the weights of its Regular and Bold faces
+        Assert.NotEmpty(texts);
+        Assert.All(texts, t => Assert.Equal("Montserrat", t.Style.FontFamily.Value![0]));
+        var weights = texts.Select(t => t.Style.FontWeight.Value.Value).Distinct().Order().ToList();
+        Assert.Equal([400f, 700f], weights);
+
+        // Assert: the picture drawn from the SVG is the raster picture, to the rounding of the SVG renderer, and not the default font
+        var differing = 0;
+        var changed = 0;
+        for (var y = 0; y < raster.Height; y++)
+        {
+            for (var x = 0; x < raster.Width; x++)
+            {
+                differing += Math.Abs(raster[x, y].R - fromSvg[x, y].R) > 128 ? 1 : 0;
+                changed += x < other.Width && y < other.Height && raster[x, y] != other[x, y] ? 1 : 0;
+            }
+        }
+
+        Assert.Equal((raster.Width, raster.Height), (fromSvg.Width, fromSvg.Height));
+        Assert.True(differing <= raster.Width * (double)raster.Height * 0.05, $"{differing} pixels differ");
+        Assert.True(changed > 0 || other.Width != raster.Width);
     }
 
     /// <summary>

@@ -220,12 +220,14 @@ package.
 
 # Third-Party Notices
 
-The `DemaConsulting.CanvasNet` package depends on the `DemaConsulting.Fonts` NuGet package and its five font data
-packages (`DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`, and `.NotoEmoji`), produced by a
+The `DemaConsulting.CanvasNet` package depends on the `DemaConsulting.Fonts` NuGet package and its six font data
+packages (`DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`, `.NotoEmoji`, and `.Montserrat`),
+produced by a
 sibling repository of the same program, which supply the fonts, the font selection, and the glyph fallback of every
 text path. The core package itself contains no font. The Fonts core package is MIT licensed; the fonts are the
-Liberation Sans, Liberation Serif, and Liberation Mono fonts (Copyright (c) 2012 Red Hat, Inc.), and the Noto Sans,
-Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji fonts of the Noto Project, all licensed under
+Liberation Sans, Liberation Serif, and Liberation Mono fonts (Copyright (c) 2012 Red Hat, Inc.), the Noto Sans,
+Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji fonts of the Noto Project, and the Montserrat
+fonts (Copyright 2011 The Montserrat Project Authors), all licensed under
 the SIL Open Font License, Version 1.1. They are ordinary package dependencies restored by NuGet, so each data
 package ships the license text, the provenance of its font files, and its own SBOM, and an application can read the
 license text at run time (`FontCollection.LicenseText` and `Provenance` of each collection, for example
