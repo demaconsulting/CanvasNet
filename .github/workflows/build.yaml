@@ -1120,15 +1120,6 @@ jobs:
       # FileAssert validates that the PDF output contains expected content.
       # Downstream projects: Add any additional user guide steps here.
 
-      - name: Create user guide output directory
-        shell: bash
-        run: mkdir -p docs/user_guide/generated
-
-      # PrintMark draws every example picture of the guide itself, but a few only as pixels (PM0038, an error under
-      # --strict); the guide shows those as the PNG files that the canvasnet tool installed above draws.
-      - name: Draw the User Guide pictures that PrintMark draws only as pixels
-        shell: pwsh
-        run: ./docs/user_guide/render-pictures.ps1
 
       - name: Generate User Guide PDF with PrintMark
         env:

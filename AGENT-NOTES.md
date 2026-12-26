@@ -8,6 +8,9 @@
 
 ## Build, Test, and Tooling
 
+- [2026-12-25] The help-card files card is at its 7000-character limit; a card test failed at 7002 characters, so
+  condense wording before adding text (template sync #328)
+
 ## False Positives and Analyzer Exceptions
 
 ## Standards and Agent Gaps

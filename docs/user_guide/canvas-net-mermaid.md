@@ -1489,10 +1489,7 @@ left to the writer as before.
 ![Release dashboard](examples/composition-dashboard.svg){scale=2 width=100%}
 ```
 
-PrintMark, which compiles this guide, can draw this composite drawing only as pixels, so the picture below is the PNG
-that `canvasnet render` draws from it at scale 2.
-
-![Release dashboard](generated/composition-dashboard.png){width=100%}
+![Release dashboard](examples/composition-dashboard.svg){scale=2 width=100%}
 
 ### Example 57: Drawing a Mermaid Diagram in a Pandoc Document
 
@@ -1569,10 +1566,9 @@ background inside a loop, an asynchronous message, and a note over two participa
 ![Sequence blocks](examples/mermaid-sequence-blocks.mmd){scale=2 width=80%}
 
 *Participant types.* The eight participant types, two boxes with a color and a title, a self message, and a
-participant that is created and destroyed. PrintMark, which compiles this guide, draws the shadows of the participants
-only as pixels, so the picture is the PNG that `canvasnet render` draws at scale 2:
+participant that is created and destroyed:
 
-![Participant types](generated/mermaid-sequence-participants.png){width=100%}
+![Participant types](examples/mermaid-sequence-participants.mmd){scale=2 width=100%}
 
 *Sequence arrows.* `autonumber`, solid and dotted arrows, open, cross, and two-headed arrows, a half arrowhead, central
 connections, and a note that wraps, in the `forest` theme without the mirrored participants:

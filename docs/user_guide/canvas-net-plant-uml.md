@@ -923,10 +923,7 @@ vector graphics, their text staying text).
 ![An order, two views](examples/plantuml-figure.svg){scale=2 width=100%}
 ```
 
-PrintMark, which compiles this guide, can draw this composite drawing only as pixels, so the picture below is the PNG
-that `canvasnet render` draws from it at scale 2.
-
-![An order, two views](generated/plantuml-figure.png){width=100%}
+![An order, two views](examples/plantuml-figure.svg){scale=2 width=100%}
 
 A node of a Mermaid flowchart can show a PlantUML diagram that lies next to it in the same way, through the resolver of
 the Mermaid diagram: `login@{ img: "login.puml", label: "Login", w: 240, h: 200 }`. The `canvasnet montage` command

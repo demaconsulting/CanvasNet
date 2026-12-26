@@ -33,9 +33,7 @@ PrintMark is consumed as a dotnet tool restored from the tool manifest. Each doc
 code quality, review plan, review report, design, verification, user guide, requirements, and trace matrix) has a
 `printmark.yaml` project file; the build-docs job compiles each one with
 `dotnet printmark --project docs/{collection}/printmark.yaml --strict` and writes the PDF into `docs/generated/`.
-Paths in a project file are relative to the folder of the project file. The few User Guide pictures that PrintMark
-can draw only as pixels (which `--strict` reports as an error) are drawn as PNG files by
-`docs/user_guide/render-pictures.ps1` with the `canvasnet` tool before the guide is compiled. The build does not run
+Paths in a project file are relative to the folder of the project file. The build does not run
 the self-validation of PrintMark as evidence; the output is validated by FileAssert assertions on the generated PDF
 instead, so a successful FileAssert step is the integration evidence. The requirements and trace matrix documents are
 compiled twice: after a first, non-enforcing ReqStream run, so that their FileAssert result exists as evidence, and

@@ -1197,14 +1197,14 @@ tests:
           text:
             - contains: "User Guide"
             # Captions of figures that PrintMark draws from their sources (a composite SVG, a PDF page, a slide, a
-            # Visio page, a Mermaid diagram, and a PlantUML diagram) and of the PNG pictures of render-pictures.ps1
+            # Visio page, a Mermaid diagram, and a PlantUML diagram)
             - contains: "A release card"
             - contains: "A PDF page with mesh shading"
             - contains: "The showcase slide"
             - contains: "A client, a service, and a store"
             - contains: "Participant types"
             - contains: "An order, two views"
-            # Equations that the guide draws from .mml files
+            # Equations that the guide draws from MathML code blocks
             - contains: "Euler's identity"
             - contains: "Ohm's law and the power it dissipates"
 
