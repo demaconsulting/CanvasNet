@@ -194,6 +194,7 @@ public class TextMeasurerTests
     [InlineData("1000", 1000)]
     [InlineData("1001", 1000)]
     [InlineData("1e9", 1000)]
+    [InlineData("1e309", 1000)]
     [InlineData("Infinity", 1000)]
     [InlineData("-Infinity", 1)]
     [InlineData("NaN", 400)]

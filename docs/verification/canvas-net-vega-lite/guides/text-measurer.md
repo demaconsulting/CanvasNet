@@ -83,14 +83,14 @@ Asserts that weights `bold`, `700`, `600`, and `599` select the bold face of Lib
 regular face (the weights 501 to 599 selected the regular face before the weight was used, which is the one changed
 result); that `italic` and `oblique` select the italic face; that a bold italic serif is the bold italic Liberation
 Serif; that `bolder` is bold, `lighter` and null are not, and `normal` is not italic; and that resolving the same font
-twice returns the same object. `ParseWeight` is asserted for 24 inputs: `normal`, `bold`, `bolder` (700), and
+twice returns the same object. `ParseWeight` is asserted for 25 inputs: `normal`, `bold`, `bolder` (700), and
 `lighter` (100) in any case and with white space; numbers (300, 800, `300.9` dropping its fraction, `1e2`); the range
-kept (0, -5, 1001, `1e9`, and the two infinities give 1 or 1000); and a missing, blank, `NaN`, or unreadable weight
-(400). `Resolve_MontserratWeight` asserts, with no installed font, that 300, 100, and `lighter` give the Montserrat
-Light face, 400, `normal`, none, and 500 Regular, 600, 700, `bold`, and `bolder` Bold, and 800 and 900 ExtraBold, and
-that the parsed font is the cached font of that face. `RegularAndBold_AreUnchanged` asserts, for the three Liberation
-designs, upright and italic, that 400 and 700 are the faces of no weight and `bold`, with the bold and italic flags of
-the face, and that Montserrat italic at 300 and 800 takes its Italic and Bold Italic faces.
+kept (0, -5, 1001, `1e9`, `1e309`, and the two infinities give 1 or 1000); and a missing, blank, `NaN`, or unreadable
+weight (400). `Resolve_MontserratWeight` asserts, with no installed font, that 300, 100, and `lighter` give the
+Montserrat Light face, 400, `normal`, none, and 500 Regular, 600, 700, `bold`, and `bolder` Bold, and 800 and 900
+ExtraBold, and that the parsed font is the cached font of that face. `RegularAndBold_AreUnchanged` asserts, for the
+three Liberation designs, upright and italic, that 400 and 700 are the faces of no weight and `bold`, with the bold and
+italic flags of the face, and that Montserrat italic at 300 and 800 takes its Italic and Bold Italic faces.
 
 ##### Named Families Need The System Option Or A Directory
 
