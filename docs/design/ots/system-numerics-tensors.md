@@ -34,5 +34,5 @@ consumed directly by `Surface`'s `PremultiplyAlpha`, `UnpremultiplyAlpha`, and
 by `SurfaceResampler`'s separable filter engine (`Multiply`/`MultiplyAdd`), and by
 `ScanlineRasterizer`'s coverage clipping (`Multiply`); no other member of `Surface` depends on it.
 `System.Numerics.Tensors` is not part of the shared framework of any target (`net10.0` or
-`net11.0`), so this package supplies `TensorPrimitives` on both target frameworks; the package version is
-pinned to one value across them so the same code path is exercised everywhere.
+`net11.0`), so this package supplies `TensorPrimitives` on both target frameworks; both target frameworks use the same
+package version so the same code path is exercised everywhere.

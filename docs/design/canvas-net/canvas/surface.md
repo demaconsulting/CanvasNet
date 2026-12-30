@@ -434,7 +434,7 @@ of the member's own argument validation runs.
 
 #### Dependencies
 
-`Surface` has one NuGet package dependency, `System.Numerics.Tensors` (pinned to one version for every
+`Surface` has one NuGet package dependency, `System.Numerics.Tensors` (one version for every
 target framework), used both at compile time (for its `TensorPrimitives` API surface) and
 at runtime by the vectorized bulk pixel operations (`PremultiplyAlpha`, `UnpremultiplyAlpha`,
 `CompositeOver`); no other member of `Surface` depends on it. Every other member of `Surface` is

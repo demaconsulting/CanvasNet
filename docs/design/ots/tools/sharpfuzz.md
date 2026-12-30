@@ -21,12 +21,13 @@ toward inputs that crash, hang, or exhaust the memory of a decoder.
 ### Integration Pattern
 
 The fuzz harness (`fuzz/DemaConsulting.CanvasNet.Fuzz`) is an executable outside the solution and outside the project
-roots of `build.ps1`, so the build and the test runs never see it. It references the `SharpFuzz` package, pinned to an
-exact version, and the CanvasNet projects. The package reference is the only place where SharpFuzz appears in code: the
+roots of `build.ps1`, so the build and the test runs never see it. It references the `SharpFuzz` package and the
+CanvasNet projects. The package reference is the only place where SharpFuzz appears in code: the
 fuzz targets (`fuzz/.../Targets`) are plain functions of a span of bytes that use only the public API of CanvasNet, so
 the test projects also compile them and replay the committed seeds there without SharpFuzz.
 
-The `sharpfuzz` tool is pinned to the same version in `.config/dotnet-tools.json`. `fuzz/run.ps1` publishes the harness,
+The `sharpfuzz` tool is kept on the same version as the `SharpFuzz` package, in `.config/dotnet-tools.json`.
+`fuzz/run.ps1` publishes the harness,
 copies the published folder, and instruments the copy:
 
 1. Every library is instrumented except the harness assembly itself, `SharpFuzz*.dll`, `dnlib.dll`, and the `System.*`

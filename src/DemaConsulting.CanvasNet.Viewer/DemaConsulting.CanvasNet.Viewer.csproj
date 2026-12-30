@@ -65,9 +65,9 @@
        register of 2026-12-13: the nuspec MIT expression and the upstream LICENSE, MIT text) and of the source-only
        Polyfill package that it lists in its own SBOM -->
   <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
-    <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
+    <SbomMarkConclude Include="DemaConsulting.HelpCards" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
-    <SbomMarkConclude Include="Polyfill" Version="[11.0.0, 12.0.0)" Declared="MIT"
+    <SbomMarkConclude Include="Polyfill" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; upstream license.txt at 11.4.5 (MIT text); source-only reviewed 2026-12-13" />
   </ItemGroup>
 

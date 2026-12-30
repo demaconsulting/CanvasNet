@@ -56,8 +56,8 @@
     <!-- Provides TensorPrimitives, used by Surface's vectorized bulk pixel operations
          (PremultiplyAlpha, UnpremultiplyAlpha, CompositeOver) to accelerate per-channel
          floating-point arithmetic. System.Numerics.Tensors is not part of the shared framework
-         of any target (net10.0 or net11.0), so this package supplies it on both TFMs, pinned
-         to one version for a single, auditable, identical API surface. -->
+         of any target (net10.0 or net11.0), so this package supplies it on both TFMs, with
+         one version for a single, identical API surface. -->
     <PackageReference Include="System.Numerics.Tensors" Version="11.0.1" />
 
     <!-- Provides the file-access primitives behind FileReferenceResolver and FileAccessPolicy (Files subsystem): the

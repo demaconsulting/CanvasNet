@@ -25,7 +25,7 @@
 
   <!-- Fuzzing Dependencies -->
   <ItemGroup>
-    <!-- SharpFuzz is pinned to an exact version: it must match the pinned sharpfuzz.commandline tool (see
+    <!-- SharpFuzz must stay on the same version as the sharpfuzz.commandline tool (see
          .config/dotnet-tools.json) that instruments the assemblies, and is bumped together with it. Only this
          executable references it; the code under test and the replay tests do not. -->
     <PackageReference Include="SharpFuzz" Version="2.3.0" />
